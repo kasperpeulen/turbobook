@@ -553,7 +553,15 @@ export function turbobook({
 
     // The dev server has closed, or is restarting: stop watching the manager's files, write the reports, end the runner.
     // (Not `closeBundle`: Vite also calls that one after every build, and once per environment of a server.)
-    async closeServer() {
+    async closeServer({ reason }) {
+      // Vite closes a dev server on SIGTERM and at the end of its input, without a word: this is that
+      // word. A log that ends without it, and without an error, is of a server that was killed
+      // (SIGKILL), which nothing can write down. Not in middleware mode: there the program that
+      // started Vite (the command line, the Node SDK) owns the output and the signals.
+      if (!underVitest && !config.server.middlewareMode && reason === 'close')
+        config.logger.info(`Turbobook: the dev server stopped at ${new Date().toISOString()}.`, {
+          timestamp: true,
+        });
       const closing = manager;
       manager = undefined;
       await Promise.all([
