@@ -1,4 +1,4 @@
-/* The app's themes. An element around the content names the theme; in Storybook a decorator renders it. */
+/* The app's themes. An element around the content names the theme; in Turbobook a decorator renders it. */
 .theme {
   display: contents;
 }

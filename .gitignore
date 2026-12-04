@@ -1,6 +1,8 @@
 node_modules
 dist
 turbobook-static
+# What the real Storybook in real/ builds, when it is built by hand.
+real/storybook-static
 hosts-generated
 .vite
 *.log

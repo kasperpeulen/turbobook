@@ -1,4 +1,4 @@
-// What an endpoint can ask Storybook for: it is `c.var.turbobook` in every route of the API.
+// What an endpoint can ask Turbobook for: it is `c.var.turbobook` in every route of the API.
 import type { Declared } from '../../plugin/declared.ts';
 import type { Block } from '../../plugin/markdown.ts';
 import type { DocsEntry, Entry, StoryEntry, StoryIndex } from '../../plugin/story-index.ts';

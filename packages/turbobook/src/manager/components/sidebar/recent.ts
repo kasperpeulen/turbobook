@@ -24,7 +24,7 @@ function write(ids: string[]) {
 
 function subscribe(listener: () => void) {
   listeners.add(listener);
-  // Another tab of the same Storybook.
+  // Another tab of the same Turbobook.
   window.addEventListener('storage', listener);
   return () => {
     listeners.delete(listener);
