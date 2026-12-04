@@ -28,7 +28,13 @@ export async function browserOptions(browser: Browser = 'chromium') {
     enabled: true,
     headless: true,
     // The Chrome that is installed, as the people who read a Turbobook have it. Another browser is Playwright's own build.
-    provider: playwright(browser === 'chromium' ? { launchOptions: { channel: 'chrome' } } : {}),
+    provider: playwright({
+      ...(browser === 'chromium' && { launchOptions: { channel: 'chrome' } }),
+      // A test asks for no motion, as a person can. What animates and honours that (the manager
+      // does) is at its end at once, so what a test sees does not depend on how fast its machine
+      // is: a closing menu is gone, not fading for as long as the machine takes.
+      contextOptions: { reducedMotion: 'reduce' },
+    }),
     instances: [{ browser }],
     viewport: { width: RUN_WIDTH, height: 800 },
     screenshotFailures: false,
