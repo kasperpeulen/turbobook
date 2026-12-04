@@ -189,7 +189,7 @@ export async function buildIndex(root: string, patterns: string[], resolve: Reso
   const link = (prop: BlockProp): BlockProp => {
     if (Array.isArray(prop)) return prop.map(link);
     if (typeof prop !== 'object' || prop === null) return prop;
-    if (!('$import' in prop) || typeof prop.$import !== 'object') return Object.fromEntries(Object.entries(prop).map(([key, value]) => [key, link(value)]));
+    if (!('$import' in prop) || typeof prop.$import !== 'object' || prop.$import === null) return Object.fromEntries(Object.entries(prop).map(([key, value]) => [key, link(value)]));
     const { file, name } = (prop as ImportRef).$import;
     const from = stories.filter((story) => path.join(root, story.importPath) === file);
     const story = from.find((story) => story.exportName === name);

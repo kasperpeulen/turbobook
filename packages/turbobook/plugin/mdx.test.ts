@@ -80,9 +80,23 @@ test('HTML that is written out is prose, where Markdown could have said it, and 
   assert.deepEqual(inline, []);
   assert.deepEqual(warnings, []);
   // What the sanitiser would change is not Markdown's to say: a script, a style, a class, a prop that is code, a component inside.
-  for (const source of [`<script>alert(1)</script>`, `<div style="color: red">Red</div>`, `<div className="mine">Mine</div>`, `<div hidden={false}>Shown</div>`, `<a href="javascript:alert(1)">Click</a>`, `<div>\n  <Button />\n</div>`]) {
-    assert.deepEqual((await split(`${HEAD}\n${source}\n`)).parts, [{ type: 'inline', n: 1 }], source);
-  }
+  const theirs = [
+    `<script>alert(1)</script>`,
+    `<div style="color: red">Red</div>`,
+    `<div className="mine">Mine</div>`,
+    // A class Markdown gives a code block, and classes of the manager's own next to it.
+    `<code className="language-js fixed inset-0">x</code>`,
+    `<div onClick="alert(1)">Click</div>`,
+    `<div id="main">Named</div>`,
+    `<details open={true}>Open</details>`,
+    `<a href="javascript:alert(1)">Click</a>`,
+    `<div>\n  <Button />\n</div>`,
+  ];
+  for (const source of theirs) assert.deepEqual((await split(`${HEAD}\n${source}\n`)).parts, [{ type: 'inline', n: 1 }], source);
+  // An attribute with a name every object has does not break the file.
+  assert.deepEqual((await split(`<span title="Cascading Style Sheets">CSS</span>\n\n<div constructor="x">Odd</div>\n`)).parts, [{ type: 'prose', html: '<span title="Cascading Style Sheets">CSS</span>' }, { type: 'inline', n: 1 }]);
+  // In a sentence that is the author's own, written-out HTML is docs text like the Markdown around it, and its class stays the word it was.
+  assert.match((await split(`${HEAD}\nUse <code className="language-js">x</code> and <Button />.\n`)).code, /className: "language-js turbobook-md"/);
 });
 
 test('a comment is no part of the page, wherever it stands, and neither is module code', async () => {
@@ -117,7 +131,7 @@ test('a block inside the author’s JSX, in a sentence or in a list is a problem
 });
 
 test('a name that only reads like a block is none: a property, a prop, a part of a component of the author’s', async () => {
-  const head = `import { Canvas, Title, Primary, Source } from 'docs/blocks';\nimport { Card, theme } from './mine';\nimport { Canvas as Mine } from './mine';\n\nexport const labels = { Title: 'Hello', [Source]: 1 };\n`;
+  const head = `import { Canvas, Title, Primary, Source } from 'docs/blocks';\nimport { Card, theme } from './mine';\nimport { Canvas as Mine } from './mine';\n\nexport const labels = { Title: 'Hello', [Source]: 1 };\nexport class Shelf { Title() {} }\n`;
   for (const source of [`<Card color={theme.Primary} />`, `{theme.Title}`, `<Card options={{ Source: 'x' }} />`, `{theme.open && <Card.Title>Hello</Card.Title>}`, `<Card Title="x" />`, `<Mine />`]) {
     const { parts } = await split(`${head}\n${source}\n`);
     // The one problem is the export that does use a block, as a computed key.

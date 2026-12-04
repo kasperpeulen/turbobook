@@ -85,6 +85,8 @@ test('every story of the page’s component, the first one too unless it is left
   const names = async (props: Record<string, unknown>) => (await article([block('Stories', props)])).flatMap((part) => (part.type === 'canvas' ? [part.story.name] : part.type === 'heading' ? [`h${part.level} ${part.text}`] : []));
   assert.deepEqual(await names({}), ['h2 Stories', 'h3 Primary', 'Primary', 'h3 Large', 'Large']);
   assert.deepEqual(await names({ title: 'All of them', includePrimary: false }), ['h2 All of them', 'h3 Large', 'Large']);
+  // A title that is data and no text.
+  assert.deepEqual((await names({ title: { toString: 1 }, includePrimary: false }))[0], 'h2 Stories');
 });
 
 test('a name is text and never HTML, and the inline stories of a page are not among its stories', async () => {

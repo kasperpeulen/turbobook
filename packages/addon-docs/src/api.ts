@@ -117,7 +117,7 @@ const BLOCKS = {
         await canvas(context, story),
       ]),
     );
-    return [{ type: 'heading', level: 2, text: String(title) }, ...each.flat()];
+    return [{ type: 'heading', level: 2, text: typeof title === 'string' ? title : 'Stories' }, ...each.flat()];
   },
 } satisfies Record<keyof typeof import('./blocks.ts'), (context: Context, props: Props) => ArticlePart[] | Promise<ArticlePart[]>>;
 

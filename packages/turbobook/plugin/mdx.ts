@@ -17,6 +17,7 @@ import { compile } from '@mdx-js/mdx';
 import { toEstree } from 'hast-util-to-estree';
 import { sanitize } from 'hast-util-sanitize';
 import { toHtml } from 'hast-util-to-html';
+import { h } from 'hastscript';
 import type { Plugin } from 'vite';
 
 import { INLINE_TAG, type BlockProp, type DocsPart } from '../src/shared/contracts.ts';
@@ -54,7 +55,7 @@ const each = (node: Node, visit: (node: Node) => void): void => (visit(node), no
 /** A comment, `{/* … *\/}`: an expression with nothing in it. */
 const isComment = (node: Node) => (node.type === 'mdxFlowExpression' || node.type === 'mdxTextExpression') && node.data?.estree?.body.length === 0;
 /** Where a name in JavaScript refers to nothing: it is the name of a property, of a prop, or what an import or export is called on the other side. */
-const NOT_A_REFERENCE: Record<string, string> = { MemberExpression: 'property', JSXMemberExpression: 'property', Property: 'key', JSXAttribute: 'name', ImportSpecifier: 'imported', ExportSpecifier: 'exported' };
+const NOT_A_REFERENCE: Record<string, string> = { MemberExpression: 'property', JSXMemberExpression: 'property', Property: 'key', MethodDefinition: 'key', PropertyDefinition: 'key', JSXAttribute: 'name', ImportSpecifier: 'imported', ExportSpecifier: 'exported' };
 /** The first name a piece of JavaScript refers to for which `test` holds, as an identifier or as an element. */
 const named = (code: unknown, test: (name: string) => boolean): string | undefined => {
   if (typeof code !== 'object' || code === null) return;
@@ -76,12 +77,16 @@ const named = (code: unknown, test: (name: string) => boolean): string | undefin
  */
 const asHtml = (node: Node): Node | undefined => {
   if (node.type === 'text') return node;
-  const written = (node.type === 'mdxJsxFlowElement' || node.type === 'mdxJsxTextElement') && /^[a-z][a-z0-9]*$/.test(node.name ?? '') && (node.attributes as Node[]).every((attribute) => attribute.type === 'mdxJsxAttribute' && (attribute.value == null || typeof attribute.value === 'string'));
-  if (node.type !== 'element' && !written) return;
+  // `constructor="x"` is a name every object has, which the table of HTML's attributes is not made for.
+  const written = (attribute: Node) => attribute.type === 'mdxJsxAttribute' && (attribute.value == null || typeof attribute.value === 'string') && !(attribute.name.toLowerCase() in {});
+  const isHtml = (node.type === 'mdxJsxFlowElement' || node.type === 'mdxJsxTextElement') && /^[a-z][a-z0-9]*$/.test(node.name ?? '') && (node.attributes as Node[]).every(written);
+  if (node.type !== 'element' && !isHtml) return;
   const children = (node.children ?? []).map(asHtml);
   if (!children.every((child) => child !== undefined)) return;
   if (node.type === 'element') return { ...node, children };
-  return { type: 'element', tagName: node.name, properties: Object.fromEntries((node.attributes as Node[]).map((attribute) => [attribute.name, attribute.value ?? true])), children, position: node.position };
+  // The element as HTML's own tools make it of a name and attributes: a class is a list of names, `colspan` a number.
+  const element = h(node.name, Object.fromEntries((node.attributes as Node[]).map((attribute) => [attribute.name, attribute.value ?? true])));
+  return { ...element, children, position: node.position };
 };
 /** A tree with its written-out HTML as the elements it stands for, where that is all it is. */
 const withHtml = (node: Node): Node => {
