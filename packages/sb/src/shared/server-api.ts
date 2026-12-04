@@ -1,9 +1,10 @@
 // What a server data function can ask Storybook for. It is passed to every loader as `context`.
+import type { Declared } from '../../plugin/declared.ts';
 import type { Block } from '../../plugin/markdown.ts';
 import type { DocsEntry, Entry, StoryEntry, StoryIndex } from '../../plugin/story-index.ts';
-import type { ChangeKey, Sb, Story } from './contracts.ts';
+import type { ChangeKey, Sb, Story, Tool } from './contracts.ts';
 
-export type { Block, DocsEntry, Entry, StoryEntry, StoryIndex };
+export type { Block, Declared, DocsEntry, Entry, StoryEntry, StoryIndex };
 export type { Inline } from '../../plugin/markdown.ts';
 export type { Prop } from './contracts.ts';
 
@@ -16,6 +17,11 @@ export type { Prop } from './contracts.ts';
 export type ServerApi = Omit<Sb, 'index' | 'story' | 'stale' | 'report' | 'collect'> & {
   index(): Promise<StoryIndex>;
   story(id: string): Promise<(Omit<Story, 'argTypes'> & StoryEntry) | undefined>;
+  /**
+   * What is declared in Node: the toolbar's tools and the globals a story starts with. It depends
+   * on no run and on no change key: it changes when the server starts again.
+   */
+  declared(): Promise<Declared>;
   /** The manager path of a page: a story opens with the first panel, a docs page on its own. */
   href(id: string): Promise<string>;
 };
@@ -50,4 +56,5 @@ export type RouteDefinition = {
   component?: string;
   loader?: string;
 };
-export type AddonDefinition = { routes: RouteDefinition[] };
+/** An addon's `addon.ts`: its pages and panels, and its tools for the toolbar (the contract's `Tool`). */
+export type AddonDefinition = { routes?: RouteDefinition[]; tools?: Tool[] };

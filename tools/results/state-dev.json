@@ -1,7 +1,7 @@
 {
  "typingWithLatency": {
   "typed": 43,
-  "valuesSeen": 40,
+  "valuesSeen": 43,
   "jumpedBack": false,
   "finalValue": true,
   "storyShows": "The quick brown fox jumps over the lazy dog",
@@ -9,12 +9,12 @@
   "problems": []
  },
  "settingsAndArgs": {
-  "url": "/story/example-button--primary/controls?args={\"label\":\"The+quick+brown+fox+jumps+over+the+lazy+dog\",\"size\":\"large\"}&bg=dark&zoom=125&grid=1",
-  "canvas": {
-   "bg": "dark",
-   "zoom": "125",
-   "grid": "true"
+  "url": "/story/example-button--primary/controls?args={\"label\":\"The+quick+brown+fox+jumps+over+the+lazy+dog\",\"size\":\"large\"}&globals={\"background\":\"#333333\",\"zoom\":1.25,\"grid\":true}",
+  "story": {
+   "background": "rgb(51, 51, 51)",
+   "grid": true
   },
+  "zoom": "1.25",
   "requests": []
  }
 }

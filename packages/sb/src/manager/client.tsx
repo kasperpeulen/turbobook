@@ -6,7 +6,7 @@ import { RouterProvider } from 'react-router/dom';
 import { eventsUrl, type ChangeSignal } from '../shared/contracts.ts';
 import { LIVE_HEADER, type Keys, type Live } from '../shared/server-api.ts';
 import { ManagerContext } from './context.tsx';
-import { errorBoundary } from './components/error-page.tsx';
+import { ErrorPage } from './components/error-page.tsx';
 
 export type ClientLoaderArgs = Pick<LoaderFunctionArgs, 'params' | 'request'> & { serverLoader: <T = unknown>() => Promise<T> };
 export type RouteModule = { default?: ComponentType; clientLoader?: (args: ClientLoaderArgs) => unknown };
@@ -120,7 +120,7 @@ export async function hydrate(routes: ClientRoute[]) {
           index: route.index,
           loader: route.hasLoader ? loader : undefined,
           ...(module ? { Component: module.default } : route.load && { lazy: { Component: async () => (await route.load!()).default } }),
-          ErrorBoundary: errorBoundary(parent),
+          ErrorBoundary: ErrorPage,
           ...(!route.index && { children: toRouteObjects(route.id) }),
         } as RouteObject;
       });

@@ -23,6 +23,7 @@ import {
 } from '../src/shared/contracts.ts';
 import type { Keys, ServerApi } from '../src/shared/server-api.ts';
 import type { Collector, Fact } from './collector.ts';
+import type { Declared } from './declared.ts';
 import { createReports } from './reports.ts';
 import type { Route } from './routes.ts';
 import type { Signal } from './signal.ts';
@@ -34,6 +35,7 @@ type Options = {
   base: string;
   stories: string[];
   routes: () => Promise<Route[]>;
+  declared: () => Promise<Declared>;
   resolve: (source: string, importer: string) => Promise<string | undefined>;
   /** The revision of what a story's page loads. `null` asks for that of the preview file. */
   rev: (story: StoryEntry | null) => Promise<string>;
@@ -58,7 +60,7 @@ const worst = (facts: ServerReport[]): Status | undefined => STATUS_ORDER.find((
 const toolsOf = (facts: ProjectFacts | undefined): Tool[] =>
   Object.entries(facts?.globalTypes ?? {}).flatMap(([global, type]) => (type.toolbar ? [{ ...type.toolbar, title: type.toolbar.title ?? type.description ?? global, global }] : []));
 
-export function createServerApi({ root, base, stories, routes, resolve, rev, signal, collector, reportsFile, live }: Options) {
+export function createServerApi({ root, base, stories, routes, declared, resolve, rev, signal, collector, reportsFile, live }: Options) {
   const store = createReports(reportsFile);
   const parsed = new Map<string, Promise<Entry[]>>();
   const meta = new Map<string, Promise<ComponentMeta | undefined>>();
@@ -191,6 +193,7 @@ export function createServerApi({ root, base, stories, routes, resolve, rev, sig
         }
         return statuses;
       },
+      declared,
       async project() {
         touch('project');
         const projectRev = await rev(null);

@@ -5,6 +5,7 @@ import { encodeValue, parseStoryPageUrl, reports, storyEntryUrl, storyPageUrl, t
 import { isPageState } from '../shared/navigate.ts';
 import { answered, base, encodeEach, onProposal, report, sendKey, setState, startRun, storyShown } from './channel.ts';
 import type { PlayContext, Story, StoryContext } from './csf.ts';
+import { paint, withInitialGlobals } from './globals.ts';
 
 /** `<story page>/entry.js`: the story, the title and name the index gives it, and in a static build its stylesheets. */
 type Entry = { default: Story; title: string; name: string; css?: string[] };
@@ -123,6 +124,7 @@ function show(run: Run) {
   }
   root.inert = false;
   shown = run;
+  paint(context.globals);
   story.render(root, context, (error) => fail(run, error, true));
 }
 
@@ -155,7 +157,7 @@ async function execute(run: Run, previous: Run | undefined) {
   if (signal.aborted) return;
   for (const cleanup of cleanups.splice(0).reverse()) await cleanup();
 
-  const globals = story.globals(run.state.globals);
+  const globals = story.globals(withInitialGlobals(run.state.globals));
   const context: StoryContext = (run.context = {
     storyId: run.state.storyId,
     args: story.args(run.state.args, globals),
@@ -221,7 +223,7 @@ function update(state: PageState) {
   setState(state);
   // A run that is still loading starts with these.
   if (!run.story || !run.context) return;
-  run.context.globals = run.story.globals(state.globals);
+  run.context.globals = run.story.globals(withInitialGlobals(state.globals));
   run.context.args = run.story.args(state.args, run.context.globals);
   if (run.mounted) show(run);
 }

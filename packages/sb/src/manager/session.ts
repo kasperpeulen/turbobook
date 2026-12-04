@@ -6,9 +6,11 @@
 // page that was just loaded, a link, back and forward. So a link is the whole state, and the
 // server renders the page from it.
 import { useMemo, useSyncExternalStore } from 'react';
-import { useLocation, useNavigate, type NavigateFunction } from 'react-router';
+import { useLocation, useNavigate, useRouteLoaderData, type NavigateFunction } from 'react-router';
 
+import { sameArg } from '../shared/conditions.ts';
 import { decodeValue, encodeValue, MANAGER_GAP_MS, pageStateFor, type Args, type Globals, type PageState, type SessionState, type StoryId } from '../shared/contracts.ts';
+import type { RootData } from './routes/root.loader.ts';
 
 type Url = { pathname: string; search: string };
 /** The session's two parameters of the manager's URL. Every other parameter belongs to someone else and is left as it is. */
@@ -101,7 +103,7 @@ if (typeof navigation !== 'undefined') {
     at = said(location);
     // This tab's own write coming back, which may be older than what has been typed since.
     if (at === written) return void (written = undefined);
-    // A URL that says what the last one said (another panel, a toolbar setting) was not made to change the session.
+    // A URL that says what the last one said (another panel, another tag filter) was not made to change the session.
     if (at === before) return;
     // A link made from the session, as the sidebar's are, says nothing the session does not hold already.
     const { pathname, search } = location;
@@ -148,17 +150,51 @@ export function useArgs(storyId: StoryId): [args: Args, setArgs: (patch: Args) =
   return [args, (patch) => replace((args) => ({ ...args, ...patch })), (names) => replace((args) => (names ? Object.fromEntries(Object.entries(args).filter(([name]) => !names.includes(name))) : {}))];
 }
 
-/** One global. Setting it to `undefined` takes it out of the session, which leaves the project's own value. */
-export function useGlobal<T>(key: string): [value: T | undefined, setGlobal: (value: T | undefined) => void] {
-  const { globals } = useSession();
-  const setGlobals = useSetGlobals();
-  return [globals[key] as T | undefined, (value) => setGlobals({ [key]: value })];
+/**
+ * What a global is while the session does not hold it: the project's own value. The root's loader
+ * has them, and everything that reads a global is drawn under the root.
+ */
+const useInitialGlobals = (): Globals => useRouteLoaderData<RootData>('root')!.declared.initialGlobals;
+
+/**
+ * The globals the session holds. Whoever reads only these does not render when an arg changes,
+ * which is at every key in a control: a change of args keeps the object the globals are in.
+ */
+function useHeldGlobals(): Globals {
+  const { pathname, search } = useLocation();
+  const asked = useMemo(() => arrive(EMPTY, { pathname, search }, '').globals, [pathname, search]);
+  const held = () => current().globals;
+  return useSyncExternalStore(subscribe, held, typeof window === 'undefined' ? () => asked : held);
 }
 
-/** Several globals at once, by key, as a story page asks for them. `undefined` takes a key out. */
+/** Every global as a story sees it: the project's own, with the session's on top. */
+export function useGlobals(): Globals {
+  const initial = useInitialGlobals();
+  const globals = useHeldGlobals();
+  return useMemo(() => ({ ...initial, ...globals }), [initial, globals]);
+}
+
+/**
+ * One global: its value, which is the project's own while the session does not hold it, and a way
+ * to set it. (A link can name a value that is the project's own. It is held until a global is set.)
+ */
+export function useGlobal<T>(key: string): [value: T | undefined, setGlobal: (value: T | undefined) => void] {
+  const initial = useInitialGlobals();
+  const globals = useHeldGlobals();
+  const setGlobals = useSetGlobals();
+  return [(key in globals ? globals[key] : initial[key]) as T | undefined, (value) => setGlobals({ [key]: value })];
+}
+
+/**
+ * Several globals at once, by key: a tool sets one, a story page asks for some. What is held is
+ * only what differs from the project's own, as with args: so `undefined`, and the project's own
+ * value, both take a key out.
+ */
 export function useSetGlobals(): (patch: Globals) => void {
+  const initial = useInitialGlobals();
   const navigate = useNavigate();
-  return (patch) => update(({ globals, ...session }) => ({ ...session, globals: Object.fromEntries(Object.entries({ ...globals, ...patch }).filter(([, value]) => value !== undefined)) }), navigate);
+  const differs = ([key, value]: [string, unknown]) => value !== undefined && !sameArg(value, initial[key]);
+  return (patch) => update(({ globals, ...session }) => ({ ...session, globals: Object.fromEntries(Object.entries({ ...globals, ...patch }).filter(differs)) }), navigate);
 }
 
 /**

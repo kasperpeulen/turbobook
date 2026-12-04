@@ -2,7 +2,7 @@ import { prerender } from 'react-dom/static';
 import { createStaticHandler, createStaticRouter, StaticRouterProvider, type RouteObject } from 'react-router';
 
 import type { Live, ServerApi } from '../shared/server-api.ts';
-import { errorBoundary } from './components/error-page.tsx';
+import { ErrorPage } from './components/error-page.tsx';
 import { PLACED } from './components/sidebar/tree.tsx';
 import { ManagerContext, type Panel } from './context.tsx';
 import { RESTORE } from './layout.ts';
@@ -34,8 +34,8 @@ const escapeAttribute = (value: string) => value.replace(/&/g, '&amp;').replace(
 
 export function createHandler({ routes, panels, basename }: Options) {
   // The same error boundaries as in the browser, or the two would not agree on what was rendered.
-  const withBoundaries = (list: RouteObject[], parent?: string): RouteObject[] =>
-    list.map((route) => ({ ...route, ErrorBoundary: errorBoundary(parent), ...(route.children && { children: withBoundaries(route.children, route.id) }) }) as RouteObject);
+  const withBoundaries = (list: RouteObject[]): RouteObject[] =>
+    list.map((route) => ({ ...route, ErrorBoundary: ErrorPage, ...(route.children && { children: withBoundaries(route.children) }) }) as RouteObject);
   const handler = createStaticHandler(withBoundaries(routes), { basename });
 
   return {

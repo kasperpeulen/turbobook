@@ -5,14 +5,15 @@ import { glob } from 'node:fs/promises';
 import path from 'node:path';
 import type { Plugin, ResolvedConfig } from 'vite';
 
-import { storyPageUrl } from '../src/shared/contracts.ts';
+import { storyPageUrl, type StorybookOptions as Contract } from '../src/shared/contracts.ts';
 import { buildStorybook } from './build.ts';
 import { createCollector } from './collector.ts';
+import { declare, GLOBALS, globalsModule, type Declared } from './declared.ts';
 import { createDevMiddleware } from './dev.ts';
 import { link, type Link } from './link.ts';
 import type { Handler } from '../src/manager/server.tsx';
 import { createRevisions, projectSeed, type Change } from './revisions.ts';
-import { addonFile, clientEntryModule, collectRoutes, serverEntryModule, type Route } from './routes.ts';
+import { addonFile, clientEntryModule, collectRoutes, collectTools, serverEntryModule, type Route } from './routes.ts';
 import { createServerApi } from './server-api.ts';
 import { createSignal } from './signal.ts';
 import type { StoryEntry } from './story-index.ts';
@@ -33,16 +34,18 @@ export type StorybookOptions = {
    * there is none. `concurrency` is how many stories run at the same time.
    */
   collector?: boolean | { concurrency?: number };
-};
+  // The toolbar's tools of the project, and the globals a story starts with: as the contract has them.
+} & Pick<Contract, 'tools' | 'initialGlobals'>;
 
 /** The environment that builds the story pages. It is the user's client environment under another name. */
 export const PREVIEW = 'sb_preview';
 
 const pkgDir = path.join(import.meta.dirname, '..');
 
-export function storybook({ stories = ['src/**/*.stories.tsx'], addons = [], base = '/__storybook', outDir = 'storybook-static', collector = true }: StorybookOptions = {}): Plugin {
+export function storybook({ stories = ['src/**/*.stories.tsx'], addons = [], base = '/__storybook', outDir = 'storybook-static', collector = true, ...declarations }: StorybookOptions = {}): Plugin {
   let config: ResolvedConfig;
   let routes: Promise<Route[]> | undefined;
+  let declared: Promise<Declared> | undefined;
   let building = false;
   let manager: Promise<Link<Handler>> | undefined;
   /** What the dev server does with a change to a file, and what it has to end when it closes. */
@@ -53,6 +56,7 @@ export function storybook({ stories = ['src/**/*.stories.tsx'], addons = [], bas
   const concurrency = typeof collector === 'object' ? collector.concurrency : undefined;
   const basename = () => (building ? config.base : base).replace(/\/$/, '');
   const getRoutes = () => (routes ??= collectRoutes(config.root, addons));
+  const getDeclared = () => (declared ??= collectTools(config.root, addons).then((tools) => declare(tools, declarations)));
 
   /**
    * Links the manager of this project: the core, both halves of every addon and the user's manager
@@ -105,6 +109,7 @@ export function storybook({ stories = ['src/**/*.stories.tsx'], addons = [], bas
                 config,
                 link: (outDir) => linkManager({ outDir }),
                 routes: getRoutes,
+                declared: getDeclared,
                 stories,
                 basename: basename(),
                 outDir,
@@ -121,6 +126,7 @@ export function storybook({ stories = ['src/**/*.stories.tsx'], addons = [], bas
     },
 
     async resolveId(source, importer, options) {
+      if (source === GLOBALS) return `\0${source}`;
       const entry = entryId(basename(), source);
       if (entry) return entry;
       // The story page's runtime lives in this package, but it renders the user's components:
@@ -130,7 +136,9 @@ export function storybook({ stories = ['src/**/*.stories.tsx'], addons = [], bas
       }
     },
 
-    load(id) {
+    async load(id) {
+      // The one crossing from the plugin's options to a story page: the globals a story starts with.
+      if (id === `\0${GLOBALS}`) return globalsModule(await getDeclared());
       if (api) return loadEntry(api, id);
     },
 
@@ -165,6 +173,7 @@ export function storybook({ stories = ['src/**/*.stories.tsx'], addons = [], bas
         base: basename(),
         stories,
         routes: getRoutes,
+        declared: getDeclared,
         resolve: async (source, importer) => (await client.pluginContainer.resolveId(source, importer))?.id,
         rev,
         signal,

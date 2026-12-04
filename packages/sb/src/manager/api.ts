@@ -2,14 +2,13 @@
 // a plain import: both get the same React and the same router, and never the host app's copies.
 export { data, redirect, Link, NavLink, Outlet, useLoaderData, useLocation, useNavigation, useParams, useRouteLoaderData, useSearchParams } from 'react-router';
 
-export { useArgs, useGlobal, useLinkSearch, usePageState, useSession } from './session.ts';
+export { useArgs, useGlobal, useGlobals, useLinkSearch, usePageState, useSession } from './session.ts';
 export { meets, sameArg } from '../shared/conditions.ts';
 export { decodeValue, isOpaque, storyPageUrl } from '../shared/contracts.ts';
 export type { Args, Condition, Globals, Opaque, PageState, SessionState } from '../shared/contracts.ts';
 export { useManager } from './context.tsx';
 export { StoryFrame } from './components/story-frame.tsx';
 export { Tool } from './components/tool.tsx';
-export { Toolbar } from './components/toolbar.tsx';
 export { clearStream, useReport, useStream } from './reports.ts';
 export { actionCalls } from '../shared/actions.ts';
 export type { ClientLoaderArgs } from './client.tsx';

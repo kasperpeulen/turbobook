@@ -12,6 +12,9 @@ import type { Collector, Fact } from './collector.ts';
 import { createServerApi } from './server-api.ts';
 import { createSignal } from './signal.ts';
 
+/** What Node declares: here one tool of an addon. */
+const declared = async () => ({ tools: [{ global: 'outline', title: 'Outline' }], initialGlobals: {} });
+
 function start() {
   const root = mkdtempSync(path.join(tmpdir(), 'sb-server-api-'));
   mkdirSync(path.join(root, 'src'));
@@ -32,10 +35,17 @@ function start() {
   const bumped: string[] = [];
   const bump = signal.bump;
   signal.bump = (key) => (bumped.push(key), bump(key));
-  const state = createServerApi({ root, base: '/sb', stories: ['src/**/*.stories.tsx'], routes: async () => [], resolve: async () => undefined, rev: async () => now.rev, signal, collector, live: true });
+  const state = createServerApi({ root, base: '/sb', stories: ['src/**/*.stories.tsx'], routes: async () => [], declared, resolve: async () => undefined, rev: async () => now.rev, signal, collector, live: true });
   const label = async (id: string) => ((await state.api.story(id))?.prepared?.args as Record<string, Json> | undefined)?.label;
   return { root, state: { ...state, collector }, now, ran, bumped, label, signal };
 }
+
+test('what is declared in Node is served without a run, and without a key to ask again for', async () => {
+  const { state, ran } = start();
+  const { api, keys } = state.track();
+  assert.deepEqual((await api.declared()).tools, [{ global: 'outline', title: 'Outline' }]);
+  assert.deepEqual([ran, keys], [[], {}]);
+});
 
 test('a story is served with what its run reported, and the run happens once', async () => {
   const { state, ran, label } = start();
@@ -59,7 +69,7 @@ test('a report of another revision is not served: the story runs again', async (
 
 test('without a browser a story is served without what it would report', async () => {
   const { root } = start();
-  const bare = createServerApi({ root, base: '', stories: ['src/**/*.stories.tsx'], routes: async () => [], resolve: async () => undefined, rev: async () => 'first', signal: createSignal(), live: true });
+  const bare = createServerApi({ root, base: '', stories: ['src/**/*.stories.tsx'], routes: async () => [], declared, resolve: async () => undefined, rev: async () => 'first', signal: createSignal(), live: true });
   const story = (await bare.api.story('thing--one'))!;
   assert.equal(story.prepared, undefined);
   assert.deepEqual(story.reports, {});

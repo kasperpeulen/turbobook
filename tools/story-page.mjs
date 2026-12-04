@@ -125,7 +125,7 @@ if (only.includes('alone')) {
     await page.locator('[data-theme="dark"]').waitFor();
     await show(pageUrl('fixture-greeting--dark', { globals: { theme: 'light' } }));
     await page.waitForFunction(() => window.__heard.some((message) => message.storyId === 'fixture-greeting--dark' && message.value?.phase === 'played'));
-    alone.globals = { ownGlobalsWin: await page.locator('#storybook-root > div').getAttribute('data-theme'), prepared: (await heard()).findLast((message) => message.kind === 'core/prepared').value.globals };
+    alone.globals = { ownGlobalsWin: await page.locator('#storybook-root [data-theme]').getAttribute('data-theme'), prepared: (await heard()).findLast((message) => message.kind === 'core/prepared').value.globals };
     check('globals: a story own globals win', alone.globals.ownGlobalsWin === 'dark' && alone.globals.prepared.theme === 'dark', alone.globals);
 
     // 7. What the story does with its own URL is its own business.
