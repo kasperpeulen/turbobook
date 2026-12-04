@@ -89,6 +89,7 @@ function defineStory(project: PreviewAddon[], own: Annotations<any>[], component
     ...compose(levels, project.length),
     input: own.at(-1)!,
     extend: (input) => defineStory(project, [...own, input], component),
+    // The run is the same for every renderer (`run.ts`): what a renderer adds is `render`.
     run: (options) => runStory(story, options),
     render(target, context, onError) {
       let root = roots.get(target);
