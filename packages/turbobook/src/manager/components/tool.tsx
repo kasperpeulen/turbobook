@@ -14,7 +14,7 @@ type Props = {
 
 /** An icon button with a tooltip: what the toolbar, the panel's tab bar and the top of the sidebar are made of. */
 export function Tool({ label, children, active, className }: Props) {
-  const look = cn(active ? 'bg-accent text-primary' : 'text-muted-foreground', className);
+  const look = cn(active ? 'bg-accent text-primary hover:bg-accent hover:text-primary' : 'text-muted-foreground', className);
   return (
     <Tooltip>
       <TooltipTrigger

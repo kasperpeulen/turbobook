@@ -48,6 +48,20 @@ export function createReports(file?: string) {
       return before?.rev !== report.rev || JSON.stringify(before.value) !== JSON.stringify(report.value);
     },
 
+    /**
+     * Keeps what one run of a story reported, in place of everything kept of that story: a fact
+     * the run before reported and this one did not (its check never ran, because the story failed
+     * first) is not this run's. Returns whether that changed what is known.
+     */
+    replace(storyId: StoryId, reports: ServerReport[]): boolean {
+      const before = facts.get(storyId);
+      const said = (kinds: Map<string, ServerReport> | undefined) => JSON.stringify([...(kinds ?? [])].map(([kind, { rev, value }]) => [kind, rev, value]).sort());
+      const kinds = new Map(reports.map((report) => [report.kind, report]));
+      facts.set(storyId, kinds);
+      if (file) pending ??= setTimeout(save, 1000).unref();
+      return said(before) !== said(kinds);
+    },
+
     /** Forgets the facts of stories that no longer exist. */
     prune(exists: (storyId: StoryId) => boolean) {
       for (const storyId of facts.keys()) if (storyId !== '' && !exists(storyId)) facts.delete(storyId);

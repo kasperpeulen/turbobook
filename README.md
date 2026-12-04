@@ -67,10 +67,10 @@ A switch is equal because both switch inside a frame that is already there. 32 m
 
 ### What the numbers do not say
 
-- **Turbobook does far less.** It has no test widget, no composition, no theming, no onboarding, no Accessibility panel (the check itself runs), one renderer (React) and one bundler (Vite). Storybook's numbers carry all of that. How much of the difference is the design and how much is the missing features was not separated.
+- **Turbobook does far less.** It has no composition, no theming, no onboarding, no Accessibility panel (the check itself runs), one renderer (React) and one bundler (Vite). Storybook's numbers carry all of that. How much of the difference is the design and how much is the missing features was not separated.
 - **Turbobook's numbers have grown with every feature.** Its first prototype painted a story in 67 ms, with 178 KB of manager JavaScript (measured once, by its builder).
 - **The stories are small examples.** No large real project was measured, and each number here was measured on one machine, on one day. A comparison that anyone can repeat with one command is being built.
-- **These are static builds.** No dev server was timed against `storybook dev`. And dev has a cost that a static site has not. To know every panel's values before a page is asked for, the dev server opens each story once in a headless Chrome of its own, in the background. A page that needs a story that Chrome has not opened yet waits for it, up to 400 ms, and the first page after a cold start also waits about a second for that Chrome to come up. It is [decided](#where-it-stands) that this goes: a page will not start a run, or wait for one.
+- **These are static builds.** No dev server was timed against `storybook dev`. And dev has a cost that a static site has not. A page that needs a story nobody has run yet has a headless Chrome of the server open it, and waits for it, up to 400 ms, and the first page after a cold start also waits about a second for that Chrome to come up. It is [decided](#where-it-stands) that this goes: a page will not start a run, or wait for one.
 - **Painted is not interactive.** The table says when the story is on the screen, not when the manager's buttons answer.
 
 ### Why it is faster
@@ -159,9 +159,9 @@ Wire 3 has two listeners, the two hosts: the manager's frame, and a runner. A st
 
 **Why a runner at all?** The server reads story files as text. Some of what the first HTML shows cannot be read that way: args that are spread, imported or computed, and how tall a story is (a docs page needs that). Only a run knows those. So something has to run stories outside the tab and keep the results.
 
-- **Today** the runner is part of the server: a headless Chrome that the server starts and drives itself. It runs every story once, in dev and in a build. Because it is part of the server, its arrow to the server has no number: nothing crosses between runtimes there.
+- **Today** the runner is part of the server: a headless Chrome that the server starts and drives itself. It runs stories when someone asks: the test widget at the foot of the sidebar, watch mode, or the build, which asks for every story. Because it is part of the server, its arrow to the server has no number: nothing crosses between runtimes there.
 - **Decided, not built:** the runner becomes Vitest. A Vitest browser test opens the same story page, and Vitest's reporter tells the server.
-- **Also decided, not built:** opening a page will never start such a run, or wait for one. Today it does both: the server's Chrome runs every story in the background, and a page waits for a run it needs. See [where it stands](#where-it-stands).
+- **Also decided, not built:** opening a page will never start such a run, or wait for one. Today a page still does both when no run of its story is kept: the server's Chrome runs it, and the page waits for it. Nothing runs in the background any more. See [where it stands](#where-it-stands).
 
 ### Why there is no shared store
 
@@ -169,7 +169,7 @@ In Storybook the same state lives in more than one runtime. The preview owns the
 
 Here every kind of state has one owner and nothing is mirrored, so there is nothing to sync. That claim has limits:
 
-- **It is shown for reading only:** a first paint, a static build, and live updates in dev. No state is written to the server yet. There is no `POST` endpoint, and the first write will test the claim: saving a story from Controls would be one, and asking for a test run from the UI another.
+- **It is shown for reading only:** a first paint, a static build, and live updates in dev. Three writes exist: the test widget asks the server for a run of stories, to stop it, and for watch mode. They ask for work, and write no state a tab owns: what a run found is what the runner heard. Saving a story from Controls would be the first write of state.
 - **The manager does listen to its frame.** Controls shows the values the story on screen really has, the Interactions panel shows the steps as they happen, and shortcuts work while the focus is in the story. Where the server and the tab both know a thing, a panel takes the tab's. That rule is written by hand in five places.
 - **The manager keeps a cache of the server's answers**, and the server tells it which to ask again. That is a cache of what was read, not a second owner.
 - **A proposal is the one fragile spot.** For a moment two sides hold the same state: the story page shows what it asked for before the manager answers.
@@ -510,7 +510,7 @@ It is [decided](#where-it-stands), and not built, that the open panel moves from
 
 As of 4 December 2026.
 
-**Built, on `main`.** Everything in the ten choices above, except what they mark as not built or not solved. The runner is the server's own headless Chrome. An accessibility check runs on the story page, and its panel lists what it found. The sidebar shows how each story's last run went.
+**Built, on `main`.** Everything in the ten choices above, except what they mark as not built or not solved. The runner is the server's own headless Chrome. An accessibility check runs on the story page, and its panel lists what it found. The sidebar shows how each story's last run went, and its test widget asks for a run of every story, a component or one story, with watch mode.
 
 **Decided, not built.** The first two were decided from the start. The other four were decided on 4 December 2026, on reviews of the design, and can still be reversed.
 

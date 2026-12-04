@@ -91,7 +91,7 @@ export async function buildTurbobook(builder: ViteBuilder, { config, link, addon
     });
   // A story's component is found the way the user's build finds it: their aliases, their resolve options.
   const resolve = createIdResolver(config);
-  const { api, fill } = createServerApi({
+  const { api, idle } = createServerApi({
     root: config.root,
     base: basename,
     stories,
@@ -134,9 +134,16 @@ export async function buildTurbobook(builder: ViteBuilder, { config, link, addon
   /** With `strict`: what is wrong with this build. It is written whole all the same, and fails at its end. */
   const wrong: string[] = [];
   await time('run stories', async () => {
-    const { ran, failed } = await fill();
-    written.storiesRun = ran;
-    for (const { id, message } of failed) config.logger.warn(`Turbobook: the story "${id}" failed when it ran. ${message}`);
+    // The build is someone who asks for a run of every story. What that run was is frozen with the
+    // rest: the test widget of a static build shows it.
+    await api.run();
+    await idle();
+    written.storiesRun = (await api.tests()).done;
+    // The pages need what every other story reports too (a story that is no test, the inline story
+    // of a docs page): they run as a page asks for them, at the same time.
+    const stories = [...entries.values()].filter((entry) => entry.type === 'story');
+    const ran = await Promise.all(stories.map(async (story) => [story.id, (await api.story(story.id))?.reports[reports.render.kind]?.value as RenderFact | undefined] as const));
+    for (const [id, render] of ran) if (render?.phase === 'failed') config.logger.warn(`Turbobook: the story "${id}" failed when it ran. ${render.error?.message ?? 'It failed.'}`);
     if (browser) await browser.close();
     if (!strict) return;
     if (noBrowser) return void wrong.push(`no browser ran its stories (${noBrowser})`);

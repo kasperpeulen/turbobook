@@ -31,9 +31,10 @@ export type TurbobookOptions = {
   base?: string;
   outDir?: string;
   /**
-   * The background browser that runs every story once, so the server knows what a story reports
-   * before a page asks. On by default; it uses the Chrome that is installed and does without when
-   * there is none. `concurrency` is how many stories run at the same time.
+   * The server's own browser, which runs a story when someone asks for a run (the test widget, the
+   * static build) and when a page needs what only a run can tell. On by default; it uses the
+   * Chrome that is installed and does without when there is none. `concurrency` is how many
+   * stories run at the same time.
    */
   collector?: boolean | { concurrency?: number };
   /**
@@ -260,15 +261,6 @@ export function turbobook({ stories = ['src/**/*.stories.tsx', 'src/**/*.mdx'], 
         state.close();
         await browser?.close();
       };
-      // Every story runs once in the background, starting when the server is up, not before.
-      const whenUp = (start: () => void) => (server.httpServer?.listening ? start() : server.httpServer?.once('listening', start));
-      whenUp(async () => {
-        const started = performance.now();
-        const { ran, failed } = await state.fill().catch(() => ({ ran: 0, failed: [] }));
-        // `DEBUG=turbobook` says it also when every story was up to date, which is the time a warm start takes.
-        if (ran > 0 || process.env.DEBUG?.includes('turbobook')) server.config.logger.info(`  Turbobook: ran ${ran} ${ran === 1 ? 'story' : 'stories'} in the background (${((performance.now() - started) / 1000).toFixed(1)} s)${failed.length > 0 ? `, ${failed.length} failed` : ''}`);
-      });
-
       // Registered directly, so it runs before Vite's own middlewares and before whatever the host adds.
       server.middlewares.use(middleware);
       if (!server.config.isProduction) server.config.logger.info(`  Turbobook: ${basename()}/`);

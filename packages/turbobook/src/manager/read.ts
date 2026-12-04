@@ -74,5 +74,7 @@ export const pathOf = (queryKey: readonly unknown[]) => queryKey.join('/');
 const core = api();
 export const sidebarRows = read(core.sidebar);
 export const statuses = read(core.statuses);
+export const found = read(core.found);
+export const tests = read(core.tests);
 export const declared = read(core.declared);
 export const story = (storyId: string) => read(core.story[':storyId'], { param: { storyId } });

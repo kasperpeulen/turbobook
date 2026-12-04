@@ -2,13 +2,14 @@ import { memo, useCallback, useMemo, useState } from 'react';
 import { Link, useLocation, useNavigate } from '@tanstack/react-router';
 
 import type { Statuses } from '../../shared/contracts.ts';
-import { ALL, filterRows, isOpenIn, leadingTo, neighbour, readFilter, rowStatuses, visibleRows, type Row, type Sidebar as SidebarData } from '../../shared/tree.ts';
+import { ALL, countStatuses, filterRows, storiesBelow, isOpenIn, leadingTo, neighbour, readFilter, rowStatuses, visibleRows, type Row, type Sidebar as SidebarData } from '../../shared/tree.ts';
 import { pathTo } from '../router.tsx';
 import { useLinkSearch, type Search as Query } from '../session.ts';
 import { useShortcuts } from '../shortcuts.ts';
 import { Brand } from './brand.tsx';
 import { Filter } from './sidebar/filter.tsx';
 import { Search } from './sidebar/search.tsx';
+import { TestWidget } from './sidebar/test-widget.tsx';
 import { SettingsMenu } from './sidebar/settings-menu.tsx';
 import { Tree } from './sidebar/tree.tsx';
 
@@ -44,6 +45,12 @@ export const Sidebar = memo(function Sidebar({ rendered, rows: all, statuses: kn
     const rows = filterRows(all, readFilter({ tags, status }), known);
     return [rows, rowStatuses(rows, known)];
   }, [rendered, all, known, tags, status]);
+
+  // What the test widget counts is every story, whatever the filter leaves. Until both lists are here it is what the page came with.
+  const counts = useMemo(() => (all && known ? countStatuses(all, known) : rendered.counts), [rendered, all, known]);
+
+  // A run of a component is of every story below it, whatever the filter leaves and whatever is open.
+  const below = useCallback((id: string) => storiesBelow(all ?? rendered.rows, id), [all, rendered]);
 
   // What is open is derived from the page, by the same rule as on the server, so the two agree
   // without storing it: the branches that lead to the page. On top of that, what was opened or
@@ -96,8 +103,9 @@ export const Sidebar = memo(function Sidebar({ rendered, rows: all, statuses: kn
             </Link>
           </p>
         )}
-        <Tree rows={visible} statuses={statuses} current={current} isOpen={isOpenIn(open)} onToggle={toggle} link={link} />
+        <Tree rows={visible} statuses={statuses} current={current} isOpen={isOpenIn(open)} onToggle={toggle} link={link} below={below} />
       </Search>
+      <TestWidget counts={counts} />
     </nav>
   );
 });
