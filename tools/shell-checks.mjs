@@ -121,7 +121,7 @@ for (const [name, remembered, expected] of [
   expect('narrow', await boxes(page), { sidebar: null, toolbar: '0 0 390 40', canvas: '0 40 390 764', panel: null });
   expect('narrow, the bar', await page.getByRole('button', { name: 'Open navigation menu' }).innerText(), 'Example/Button/Primary');
   await page.getByRole('button', { name: 'Open navigation menu' }).click();
-  await page.getByTestId('sidebar').getByRole('link', { name: 'Secondary' }).click();
+  await page.getByTestId('sidebar').getByRole('treeitem', { name: 'Secondary' }).click();
   await page.waitForURL('**/example-button--secondary/**');
   // The drawer slides out; then it is gone.
   await page.getByTestId('sidebar').waitFor({ state: 'hidden' });
@@ -151,8 +151,8 @@ if (!isStatic) {
   const page = await open();
   await page.goto(`${base}/story/nope--nope/controls`);
   expect('unknown story, the message', await page.getByRole('alert').innerText(), 'There is no story "nope--nope".');
-  await page.getByTestId('sidebar').getByRole('button', { name: 'Button' }).click();
-  await page.getByTestId('sidebar').getByRole('link', { name: 'Primary' }).click();
+  await page.getByTestId('sidebar').getByRole('treeitem', { name: 'Button' }).click();
+  await page.getByTestId('sidebar').getByRole('treeitem', { name: 'Primary' }).click();
   await page.getByTestId('canvas').waitFor();
   expect('unknown story, hydration errors', await page.evaluate(() => window.__sbRecoverable), []);
   // The same when the browser gets there by itself, as after a click on a row whose story is gone.

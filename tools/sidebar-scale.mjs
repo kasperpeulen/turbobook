@@ -9,18 +9,20 @@ const browser = await chromium.launch({ channel: 'chrome' });
 const out = {};
 const inView = () => {
   const tree = document.querySelector('#storybook-explorer-tree');
-  const row = tree?.querySelector('[aria-current="page"]');
+  const row = tree?.querySelector('[aria-selected="true"]');
   if (!tree || !row) return null;
   const [outer, inner] = [tree.getBoundingClientRect(), row.getBoundingClientRect()];
   return { inView: inner.top >= outer.top && inner.bottom <= outer.bottom, scrollTop: tree.scrollTop, rows: tree.childElementCount };
 };
 
-// Without JavaScript: whatever is right here is right in the first paint.
+// As the server sent it: the manager's modules never arrive. Whatever is right here is right in the first paint.
 {
-  const page = await (await browser.newContext({ viewport: { width: 1440, height: 900 }, javaScriptEnabled: false })).newPage();
+  const bare = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+  await bare.route('**/*', (route) => (route.request().resourceType() === 'script' ? route.abort() : route.continue()));
+  const page = await bare.newPage();
   await page.goto(`${origin}/story/${story}/controls`);
-  out.withoutJavaScript = await page.evaluate(inView);
-  await page.context().close();
+  out.asSent = await page.evaluate(inView);
+  await bare.close();
 }
 
 const context = await browser.newContext({ viewport: { width: 1440, height: 900 } });
@@ -56,7 +58,8 @@ out.rows.expanded = await rows();
 out.nextStoryExpandedMs = await timed(key('Alt+ArrowRight'), () => !location.pathname.includes('--selected'));
 out.collapseAllMs = await timed(key('ControlOrMeta+Shift+ArrowUp'), () => document.querySelector('#storybook-explorer-tree').childElementCount < 300);
 out.rows.collapsed = await rows();
-out.nextStoryMs = await timed(key('Alt+ArrowRight'), () => document.querySelector('[aria-current="page"]'));
+await page.evaluate(() => (window.__from = location.pathname));
+out.nextStoryMs = await timed(key('Alt+ArrowRight'), () => location.pathname !== window.__from);
 out.nextComponentMs = await timed(key('Alt+ArrowDown'), () => location.pathname.includes('--docs'));
 
 // Search: per key, from the key press until the results for it are on screen.
