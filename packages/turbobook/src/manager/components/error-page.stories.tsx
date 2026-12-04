@@ -1,4 +1,4 @@
-import preview from '#turbobook';
+import preview from '../../../.turbobook/preview.tsx';
 
 import { Failed, Missing } from './error-page.tsx';
 

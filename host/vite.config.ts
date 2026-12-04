@@ -4,7 +4,7 @@ import { turbobook } from 'turbobook/vite';
 import { defineConfig } from 'vite';
 
 export default defineConfig({
-  // The packages whose stories are shown here have no React of their own: on a story page they get this project's.
+  // A story of a package is shown with this project's React, whichever React that package would find by itself.
   resolve: { dedupe: ['react', 'react-dom'] },
   plugins: [
     react(),

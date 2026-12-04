@@ -18,7 +18,7 @@ const PAGE_SCRIPT = path.join(preview, 'page.ts');
 /** The page's first script, inline: it reports what fails before the page's own script runs. */
 const FAIL_SCRIPT = EARLY_FAILURES;
 
-const ENTRY_ID = '\0sb:entry:';
+const ENTRY_ID = '\0turbobook:entry:';
 const escape = (value: string) => value.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;');
 
 /** The layouts of Storybook: `padded`, `centered` and `fullscreen`. */
@@ -80,8 +80,9 @@ if (import.meta.hot) import.meta.hot.accept((next) => next && hot(${JSON.stringi
 export function createStoryPages(server: ViteDevServer, base: string, api: ServerApi) {
   const importsOf = createImportClosure(server.environments.client);
   // The URL Vite itself gives the script when a module imports it (`entry.js` does): from the
-  // project's root when the script is inside it, which it is when the project is this package.
-  // Under any other URL the browser would load the script a second time, and run every story twice.
+  // project's root when the script is inside it, as it is in a project that has this package in
+  // its `node_modules`. Under any other URL the browser would load the script a second time, and
+  // run every story twice.
   const { root } = server.config;
   const script = PAGE_SCRIPT.startsWith(`${root}/`) ? PAGE_SCRIPT.slice(root.length) : `/@fs${PAGE_SCRIPT}`;
 

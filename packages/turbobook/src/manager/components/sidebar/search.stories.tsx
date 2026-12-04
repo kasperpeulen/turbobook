@@ -1,4 +1,4 @@
-import preview from '#turbobook';
+import preview from '../../../../.turbobook/preview.tsx';
 
 import { ROWS } from '../../../../.turbobook/fixtures.ts';
 import type { Row } from '../../../shared/tree.ts';

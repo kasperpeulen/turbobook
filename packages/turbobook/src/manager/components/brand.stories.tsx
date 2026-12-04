@@ -1,4 +1,4 @@
-import preview from '#turbobook';
+import preview from '../../../.turbobook/preview.tsx';
 import { CogIcon } from '@storybook/icons';
 
 import { Brand, Logo, Mark } from './brand.tsx';

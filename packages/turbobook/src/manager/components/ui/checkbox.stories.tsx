@@ -1,4 +1,4 @@
-import preview from '#turbobook';
+import preview from '../../../../.turbobook/preview.tsx';
 import { fn } from 'turbobook/test';
 
 import { Checkbox } from './checkbox.tsx';

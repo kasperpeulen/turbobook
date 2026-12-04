@@ -1,4 +1,4 @@
-import preview from '#turbobook';
+import preview from '../../../../.turbobook/preview.tsx';
 import { CogIcon, InfoIcon, TrashIcon } from '@storybook/icons';
 import { useState } from 'react';
 import { fn } from 'turbobook/test';

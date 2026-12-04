@@ -14,9 +14,6 @@
     "./server": "./src/server/api.ts",
     "./package.json": "./package.json"
   },
-  "imports": {
-    "#turbobook": "./.turbobook/preview.tsx"
-  },
   "dependencies": {
     "@base-ui/react": "^1.9.0",
     "@hono/node-server": "2.1.11",

@@ -1,4 +1,4 @@
-import preview from '#turbobook';
+import preview from '../../../.turbobook/preview.tsx';
 
 import { DECLARED, PANELS, ROWS, STATUSES, story } from '../../../.turbobook/fixtures.ts';
 import { inManager, isWide, NOT_IN_FRAMES } from '../../../.turbobook/in-manager.tsx';

@@ -85,7 +85,8 @@ export default function StoryRoute() {
               </Tool>
             </div>
           </div>
-          <div className="min-h-0 flex-1 overflow-auto">
+          {/* `relative`: what a panel positions by itself (a text for a screen reader is) is laid out against what scrolls, and is cut off with it. Against anything further out it would stick out under the page, and the page itself would scroll. */}
+          <div className="relative min-h-0 flex-1 overflow-auto">
             <Outlet />
           </div>
         </section>

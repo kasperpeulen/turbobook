@@ -1,10 +1,12 @@
 // A manager for one story. A part of the manager reads three things from the world around it:
 // where the router is, what the server answers, and what the story pages of the tab reported. A
-// story says those three (`parameters: inManager({ … })`) and gets the real ones: the manager's own
-// router on a history in memory, its own cache with the answers in it, and its own store of reports.
-// So a story renders the component itself, with its hooks, and nothing of it is stood in for.
+// story says those three (`parameters: inManager({ … })`) and gets the real ones: a router of
+// TanStack's on a history in memory, the manager's cache with the answers in it, and its store of
+// reports. So a story renders the component itself, with its hooks, and nothing of it is stood in
+// for. The routes are the fixture's: the one the story names, and no table of the manager's own,
+// so what the manager's route table does (its redirects, its loaders in order) is not in a story.
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { createMemoryHistory, createRootRouteWithContext, createRoute, createRouter, Outlet, RouterProvider, type AnyRouter } from '@tanstack/react-router';
+import { createMemoryHistory, createRootRouteWithContext, createRoute, createRouter, defaultStringifySearch, Outlet, RouterProvider, type AnyRouter } from '@tanstack/react-router';
 import { createContext, use, type ReactNode } from 'react';
 import type { Decorator, StoryContext } from 'turbobook/react';
 
@@ -58,7 +60,7 @@ export const NOT_IN_FRAMES = { a11y: { options: { iframes: false } } };
 export const isWide = () => matchMedia('(min-width: 600px)').matches;
 
 /** A URL of the manager with a query, as its router writes one: text as it is, anything else as JSON. */
-export const at = (pathname: string, search: Record<string, unknown>) => `${pathname}?${new URLSearchParams(Object.entries(search).map(([name, value]) => [name, typeof value === 'string' ? value : JSON.stringify(value)]))}`;
+export const at = (pathname: string, search: Record<string, unknown>) => `${pathname}${defaultStringifySearch(search)}`;
 
 /** What a story's play function finds in `loaded.manager`. */
 export type Loaded = { router: AnyRouter; queryClient: QueryClient };

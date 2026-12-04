@@ -1,4 +1,4 @@
-import preview from '#turbobook';
+import preview from '../../../../.turbobook/preview.tsx';
 import { fn } from 'turbobook/test';
 
 import { RadioGroup, RadioGroupItem } from './radio-group.tsx';

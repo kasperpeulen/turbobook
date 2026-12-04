@@ -1,4 +1,4 @@
-import preview from '#turbobook';
+import preview from '../../../../.turbobook/preview.tsx';
 
 import { useShortcuts } from '../../shortcuts.ts';
 import { SettingsMenu } from './settings-menu.tsx';

@@ -285,8 +285,8 @@ stories: ['../packages/turbobook/src/manager/components/ui/*.stories.tsx', '../p
 **A story of the manager renders the real component, in a manager of its own.** A part of the manager reads three things from the world around it: where the router is, what the server answers, and what the story pages of the tab reported. A story says those three, and gets the real ones (`packages/turbobook/.turbobook/in-manager.tsx`): the manager's router on a history in memory, its cache with the answers in it, its store of reports. Nothing of the component is stood in for.
 
 ```tsx
-import preview from '#turbobook';
-import { at, inManager } from '../../../.turbobook/in-manager.tsx';
+import preview from '../../turbobook/.turbobook/preview.tsx';
+import { at, inManager } from '../../turbobook/.turbobook/in-manager.tsx';
 
 const meta = preview.meta({
   title: 'Panels/Controls/Panel',
@@ -308,7 +308,6 @@ export const Default = meta.story({
 });
 ```
 
-- **`#turbobook`** is the manager's preview file, by Node's own subpath imports (`imports` in `packages/turbobook/package.json`). The addons are other packages, so their stories name it by its path: `../../turbobook/.turbobook/preview.tsx`.
 - **`inManager()` is said whole.** Parameters are merged key by key all the way down, which suits settings and not data: a story's answer would keep the fields its meta's answer has. So what `inManager` returns is not a plain object, which a merge replaces.
 - **A story of a route** hands over the route's `loader` too (`inManager({ loader })`): it asks before the component reads, and a problem it meets is shown as the manager shows it. A story with an `<Outlet />` in it, the shell, says what is inside (`inManager({ page })`).
 - **A frame in a story shows a real story page**, one of this Turbobook itself (`SHOWN` in `.turbobook/fixtures.ts`). Such a story keeps the accessibility check out of the frame (`NOT_IN_FRAMES`): what is in it is checked as its own story.

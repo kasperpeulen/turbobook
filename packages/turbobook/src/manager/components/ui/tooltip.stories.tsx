@@ -1,4 +1,4 @@
-import preview from '#turbobook';
+import preview from '../../../../.turbobook/preview.tsx';
 
 import { Button } from './button.tsx';
 import { Tooltip, TooltipContent, TooltipTrigger } from './tooltip.tsx';
@@ -35,18 +35,15 @@ export const Closed = meta.story({
 
 export const Open = meta.story({ args: { defaultOpen: true } });
 
-const side = (side: 'top' | 'right' | 'bottom' | 'left') =>
-  meta.story({
-    args: {
-      defaultOpen: true,
-      children: (
-        <>
-          <TooltipTrigger render={<Button variant="outline" />}>Hover me</TooltipTrigger>
-          <TooltipContent side={side}>On the {side}</TooltipContent>
-        </>
-      ),
-    },
-  });
-export const Right = side('right');
-export const Bottom = side('bottom');
-export const Left = side('left');
+const on = (side: 'right' | 'bottom' | 'left') => ({
+  children: (
+    <>
+      <TooltipTrigger render={<Button variant="outline" />}>Hover me</TooltipTrigger>
+      <TooltipContent side={side}>On the {side}</TooltipContent>
+    </>
+  ),
+});
+// Each is written as a story where it is exported: the index reads the file and does not run it.
+export const Right = Open.extend({ args: on('right') });
+export const Bottom = Open.extend({ args: on('bottom') });
+export const Left = Open.extend({ args: on('left') });

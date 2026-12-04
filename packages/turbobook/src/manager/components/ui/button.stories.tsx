@@ -1,4 +1,4 @@
-import preview from '#turbobook';
+import preview from '../../../../.turbobook/preview.tsx';
 import { PlusIcon } from '@storybook/icons';
 import { fn } from 'turbobook/test';
 

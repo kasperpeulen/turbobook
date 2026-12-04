@@ -1,4 +1,4 @@
-import preview from '#turbobook';
+import preview from '../../../../.turbobook/preview.tsx';
 import { fn } from 'turbobook/test';
 
 import { ToggleGroup, ToggleGroupItem } from './toggle-group.tsx';

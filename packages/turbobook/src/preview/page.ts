@@ -52,8 +52,17 @@ async function load(storyId: StoryId): Promise<Entry> {
   const url = storyEntryUrl(storyPageUrl(base, { storyId, args: {}, globals: {} }));
   try {
     // The browser remembers a module that failed. Another query makes it ask again.
-    const entry = updated.get(storyId) ?? (await import(/* @vite-ignore */ broken.has(storyId) ? `${url}?t=${Date.now()}` : url));
+    const entry: Entry = updated.get(storyId) ?? (await import(/* @vite-ignore */ broken.has(storyId) ? `${url}?t=${Date.now()}` : url));
     broken.delete(storyId);
+    // A document holds the stories of one preview file. What such a file brings is the page's for
+    // good (a stylesheet, what an addon's half set up), and a story of another one did not ask for
+    // it. It is said here, of every entry that loads, also when the run that asked for it was told
+    // to stop meanwhile: its file's stylesheets came along all the same.
+    if (world && world !== entry.default.preview) {
+      fresh();
+      return new Promise<never>(() => {});
+    }
+    world = entry.default.preview;
     return entry;
   } catch (error) {
     broken.add(storyId);
@@ -165,10 +174,6 @@ async function execute(run: Run, previous: Run | undefined) {
   const story = (run.story = entry.default);
   // A story that shares its document with nothing gets a fresh one, unless this one still is.
   if (story.composed.parameters.isolate && previous) return fresh();
-  // A document holds the stories of one preview file. What such a file brings is the page's for
-  // good (a stylesheet, what an addon's half set up), and a story of another one did not ask for it.
-  if (world && world !== story.preview) return fresh();
-  world = story.preview;
 
   // What a story is tested with, a story that has a test loads. It is on its way while the loaders run.
   const playing = story.tested ? import('./play.ts') : undefined;

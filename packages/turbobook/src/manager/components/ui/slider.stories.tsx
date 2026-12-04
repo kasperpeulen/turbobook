@@ -1,4 +1,4 @@
-import preview from '#turbobook';
+import preview from '../../../../.turbobook/preview.tsx';
 import { fn } from 'turbobook/test';
 
 import { Slider } from './slider.tsx';

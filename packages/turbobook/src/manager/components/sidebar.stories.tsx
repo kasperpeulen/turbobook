@@ -1,4 +1,4 @@
-import preview from '#turbobook';
+import preview from '../../../.turbobook/preview.tsx';
 
 import { ROWS, STATUSES } from '../../../.turbobook/fixtures.ts';
 import { at, inManager } from '../../../.turbobook/in-manager.tsx';

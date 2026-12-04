@@ -26,7 +26,8 @@ const meta = preview.meta({
   argTypes: { value: { control: 'object' } },
 });
 
-export const Boolean = meta.story({
+export const BooleanControl = meta.story({
+  name: 'Boolean',
   args: { control: { type: 'boolean' }, value: false },
   play: async ({ args, canvas, userEvent, expect }) => {
     await userEvent.click(canvas.getByRole('button', { name: 'true' }));
@@ -49,7 +50,8 @@ export const Text = meta.story({
 /** A text with a limit counts, and says when it is reached. */
 export const TextAtItsLimit = meta.story({ args: { control: { type: 'text', maxLength: 12 }, value: 'Twelve chars' } });
 
-export const Number = meta.story({
+export const NumberControl = meta.story({
+  name: 'Number',
   args: { control: { type: 'number', min: 0, max: 10 }, value: 3 },
   play: async ({ args, canvas, userEvent, expect }) => {
     const field = canvas.getByRole('spinbutton', { name: 'Set value' });
@@ -83,15 +85,17 @@ export const Color = meta.story({
 });
 
 /** A date and a time in UTC, whatever the time zone of the browser. */
-export const Date = meta.story({
-  args: { control: { type: 'date' }, value: new globalThis.Date('2026-01-15T09:30:00Z') },
+export const DateControl = meta.story({
+  name: 'Date',
+  args: { control: { type: 'date' }, value: new Date('2026-01-15T09:30:00Z') },
   play: ({ canvas, expect }) => {
     expect(canvas.getByLabelText('Set value')).toHaveValue('2026-01-15T09:30');
   },
 });
 
 /** An object is a tree whose values are edited in place, or the same value as raw JSON. */
-export const Object = meta.story({
+export const ObjectControl = meta.story({
+  name: 'Object',
   args: { control: { type: 'object' }, value: { name: 'Ada', tags: ['math', 'engines'], active: true, visits: 3 } },
   play: async ({ args, canvas, userEvent, expect }) => {
     const name = canvas.getByRole('textbox', { name: 'Set value.name' });
@@ -114,7 +118,8 @@ export const ObjectAsTextThatIsNotJson = meta.story({
   },
 });
 
-export const File = meta.story({ args: { control: { type: 'file', accept: 'image/*' } } });
+export const FileControl = meta.story({
+  name: 'File', args: { control: { type: 'file', accept: 'image/*' } } });
 
 export const Radio = meta.story({
   args: { control: { type: 'radio', options: SIZES }, value: 'medium' },
@@ -169,7 +174,7 @@ const EVERY: ControlProps['control'][] = [
   { type: 'select', options: SIZES },
   { type: 'multi-select', options: SIZES },
 ];
-const VALUES: Record<string, unknown> = { boolean: true, text: 'Button', number: 3, range: 40, color: '#ff4785', date: new globalThis.Date('2026-01-15T09:30:00Z'), object: { name: 'Ada' }, 'inline-radio': 'medium', 'inline-check': ['small'], select: 'small', 'multi-select': ['medium'] };
+const VALUES: Record<string, unknown> = { boolean: true, text: 'Button', number: 3, range: 40, color: '#ff4785', date: new Date('2026-01-15T09:30:00Z'), object: { name: 'Ada' }, 'inline-radio': 'medium', 'inline-check': ['small'], select: 'small', 'multi-select': ['medium'] };
 
 /** A row that is read-only shows its value, and no control of it can change it. */
 export const Disabled = meta.story({

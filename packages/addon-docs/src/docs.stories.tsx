@@ -51,7 +51,7 @@ export const Written = meta.story({
       { type: 'heading', level: 2, content: ['A second heading'] },
       { type: 'list', items: [['One thing'], ['Another, with ', { type: 'code', text: 'code' }], ['A third']] },
       { type: 'heading', level: 3, content: ['A third heading'] },
-      { type: 'code', lang: 'ts', text: "import preview from '#turbobook';\n\nexport const Primary = meta.story({ args: { primary: true } });" },
+      { type: 'code', lang: 'ts', text: "import preview from '../.turbobook/preview';\n\nexport const Primary = meta.story({ args: { primary: true } });" },
       { type: 'heading', level: 4, content: ['A fourth heading'] },
       { type: 'paragraph', content: ['And a closing paragraph.'] },
     ],

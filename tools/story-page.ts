@@ -161,6 +161,27 @@ if (only.includes('alone')) {
     alone.isolated = { freshOnArrival: true, argsInPlace, freshOnLeaving: true, shows: await greeting() };
     check('isolated: other args stay in place', argsInPlace);
 
+    // 8b. A document holds the stories of one preview file. The manager's parts are made with
+    // another one than the app's, which brings a stylesheet with a reset: a story of it gets a
+    // new document, the next story of it stays there (also one of another package, which names
+    // the same file by another path), and the way back is a new document without that reset.
+    const played = (storyId: string) => page.waitForFunction((storyId) => window.__heard?.some((message) => message.storyId === storyId && message.value?.phase === 'played'), storyId);
+    const boxSizing = () => page.evaluate(() => getComputedStyle(document.body).boxSizing);
+    await mark();
+    await show(pageUrl('shell-tool--default'));
+    await page.waitForFunction(() => window.__mark === undefined);
+    await played('shell-tool--default');
+    const reset = await boxSizing();
+    await mark();
+    await show(pageUrl('panels-actions--no-calls-yet'));
+    await played('panels-actions--no-calls-yet');
+    const stays = await sameDocument();
+    await show(pageUrl('fixture-greeting--default'));
+    await page.waitForFunction(() => window.__mark === undefined);
+    await played('fixture-greeting--default');
+    alone.previewFiles = { freshOnArrival: true, reset, stays, freshOnLeaving: true, without: await boxSizing(), shows: await greeting() };
+    check('another preview file: its stories share a document, and an example comes back without its reset', reset === 'border-box' && stays && alone.previewFiles.without === 'content-box' && alone.previewFiles.shows === 'Hi, world!', alone.previewFiles);
+
     // 9. A story that throws while it renders, and the next one after it.
     await mark();
     await show(pageUrl('fixture-greeting--throws'));

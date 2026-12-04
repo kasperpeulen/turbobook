@@ -97,8 +97,8 @@ function tabOf(router: AnyRouter): Tab {
     const subscribe = (listener: () => void) => (listeners.add(listener), () => void listeners.delete(listener));
     tabs.set(router, (tab = { session, rendered: session, at: said(here(router)), subscribe, listeners }));
     // The router arrived at another URL: a link, back and forward, a URL that is replaced. Its
-    // history tells its listeners in the order they came, and this one came with the first render,
-    // before the router's own. So the session has arrived before the router renders.
+    // history says so at once, and nothing renders before that is over: the session has arrived
+    // by the time a component reads it.
     router.history.subscribe(() => arrived(router, tab!));
   }
   return tab;

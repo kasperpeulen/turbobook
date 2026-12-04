@@ -1,4 +1,4 @@
-import preview from '#turbobook';
+import preview from '../../../.turbobook/preview.tsx';
 
 import { SHOWN } from '../../../.turbobook/fixtures.ts';
 import { at, inManager, NOT_IN_FRAMES } from '../../../.turbobook/in-manager.tsx';

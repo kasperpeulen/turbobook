@@ -1,8 +1,9 @@
-import preview from '#turbobook';
+import preview from '../../../.turbobook/preview.tsx';
 
 import { inManager } from '../../../.turbobook/in-manager.tsx';
 import About from '../routes/about.tsx';
 import Shortcuts from '../routes/shortcuts.tsx';
+import { shortcuts } from '../shortcuts.ts';
 import { SettingsPage } from './settings-page.tsx';
 
 const meta = preview.meta({
@@ -32,6 +33,7 @@ export const ShortcutsPage = meta.story({
   parameters: inManager({ url: '/settings/shortcuts' }),
   render: () => <Shortcuts />,
   play: ({ canvas, expect }) => {
-    expect(canvas.getAllByRole('row')).toHaveLength(15);
+    // A row for each, under the row of the headings.
+    expect(canvas.getAllByRole('row')).toHaveLength(Object.keys(shortcuts).length + 1);
   },
 });

@@ -1,4 +1,4 @@
-import preview from '#turbobook';
+import preview from '../../../.turbobook/preview.tsx';
 
 import { isWide } from '../../../.turbobook/in-manager.tsx';
 import { Resizer } from './resizer.tsx';
