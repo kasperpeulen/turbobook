@@ -135,10 +135,10 @@ export function createServerApi({ root, base, stories, blocks, declared, resolve
     /** What every fact of the story says its status is: the sidebar and the test widget show nothing else of it. */
     const said = () => JSON.stringify(Object.entries(store.valid(storyId, storyRev)).map(([kind, fact]) => [kind, statusOf(fact)]).sort());
     const before = said();
-    const own = facts.filter((fact) => fact.scope === 'story').map(({ kind, value }): ServerReport => ({ kind, storyId, value, at, by: 'test', rev: storyRev }));
+    const own = facts.filter((fact) => fact.scope === 'story').map(({ kind, value }): ServerReport => ({ kind, storyId, value, at, rev: storyRev }));
     if (store.replace(storyId, own)) signal.bump(`story:${storyId}`);
     // Every run reports the project's facts. They are news once per revision of the preview file.
-    for (const { kind, scope, value } of facts) if (scope === 'project' && store.put({ kind, storyId: null, value, at, by: 'test', rev: projectRev })) signal.bump('project');
+    for (const { kind, scope, value } of facts) if (scope === 'project' && store.put({ kind, storyId: null, value, at, rev: projectRev })) signal.bump('project');
     if (said() !== before) statusesChanged();
   }
 

@@ -10,7 +10,7 @@
 // a run compiles is what the asker's revision is of.
 import type { Reporter, TestModule, TestCase } from 'vitest/node';
 
-import type { Json } from '../../src/shared/contracts.ts';
+import { reports, type Json } from '../../src/shared/contracts.ts';
 import type { Fact } from '../tests.ts';
 import type { Said } from './host.ts';
 import { NAME } from './project.ts';
@@ -55,7 +55,7 @@ const reporter: Reporter = {
     const [error] = module.errors();
     if (!error) return;
     const value = { phase: 'failed', status: 'error', error: { message: error.message, ...(error.stack && { stack: error.stack }) } };
-    const facts: Fact[] = [{ kind: 'core/render', scope: 'story', value }];
+    const facts: Fact[] = [{ kind: reports.render.kind, scope: 'story', value }];
     for (const story of asked[module.moduleId] ?? []) send({ type: 'heard', said: { storyId: story.id, facts } });
   },
 };
@@ -75,8 +75,6 @@ try {
       watch: true,
       reporters: [reporter],
       maxWorkers: start.concurrency,
-      // The dev server and the build look at what the stories report; pictures are a command line's.
-      provide: { turbobook: { pictures: [] } } as never,
     },
     { server: { watch: null }, logLevel: 'error' },
   );
@@ -96,9 +94,8 @@ try {
         asked = ask.stories;
         for (const file of ask.changed) vitest.invalidateFile(file);
         const specifications = Object.entries(asked).map(([file, stories]) => project.createSpecification(file, { testNames: stories.map((story) => story.name) }));
-        await vitest.runTestSpecifications(specifications);
         // What stopped the run itself, not a story: a browser that did not start, for one.
-        const [stopped] = vitest.state.getUnhandledErrors() as { message?: string }[];
+        const [stopped] = (await vitest.runTestSpecifications(specifications)).unhandledErrors as { message?: string }[];
         if (stopped) error = firstLine(stopped);
       })
       .catch((thrown) => void (error = firstLine(thrown)))

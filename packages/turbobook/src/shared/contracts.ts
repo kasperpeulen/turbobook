@@ -577,7 +577,6 @@ export type ServerReport<T = Json> = {
   storyId: StoryId | null;
   value: T;
   at: number;
-  by: 'test';
   /** The source revision the run saw. See `Story.rev`. */
   rev: string;
 };

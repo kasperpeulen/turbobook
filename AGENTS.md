@@ -53,8 +53,9 @@ What keeps Storybook's name, because it is Storybook's: the packages `@storybook
 pnpm install --frozen-lockfile   # also installs Node 26
 pnpm typecheck                   # no JavaScript file, and the core, the addons and tools/ in one program
 pnpm test                        # the unit tests, on Vitest
+pnpm test:stories                # every story that is a test, on Vitest in Chrome; on Linux also against its picture
 pnpm dev                         # http://localhost:6700/__turbobook/ (PORT for another port)
-pnpm build                       # the static build, into host/turbobook-static. It runs every story, and fails when one fails
+pnpm build                       # the static build, into host/turbobook-static. It runs every story through Vitest, and fails when one fails
 pnpm serve                       # serves it on http://localhost:6701/ (STATIC_PORT)
 pnpm check                       # the type check, then the checks against the dev server
 pnpm check:static                # and against the static build
@@ -94,13 +95,14 @@ Its piece, end to end: the solution, the build, a draft pull request against `ma
 
 Nothing reaches `main` without a pull request and a green `check`. That holds for everyone, the product owner included (the ruleset `main` on GitHub). Nobody pushes to `main`.
 
-* **The job `check`** of `.github/workflows/ci.yml` is `pnpm typecheck`, `pnpm test`, `pnpm build`, on a machine of its own with Chrome, in about a minute. It runs on every push to a pull request, a draft too, and on `main` after every merge. Run the three yourself before you push.
+* **The job `check`** of `.github/workflows/ci.yml` is `pnpm typecheck`, `pnpm test`, `pnpm build`, `pnpm test:stories`, on a Linux machine of its own with Chrome, in about two minutes. It runs on every push to a pull request, a draft too, and on `main` after every merge. Run the four yourself before you push (on a Mac `pnpm test:stories` does not look at pictures).
 * **It checks your branch merged with `main`**, not your branch alone, and it runs when you push. So a pull request shows `check` as waiting, without end, when it was opened before 4 December 2026 and has not been pushed to since, or when it conflicts with `main` (GitHub then has nothing to run): merge `main` and push.
 * **To merge**: `gh pr ready <number>`, then `gh pr merge <number> --squash --auto`. GitHub merges when `check` is green and deletes the branch. Squash is the only way in: one pull request is one commit on `main`.
 * A pull request need not be up to date with `main` to merge. So `main` can break although every pull request was green, and that is why **the builder that merged stays until the run of CI on `main` that holds its merge is green**: `gh run list --branch main --workflow CI`. Runs on `main` go one after another, and when merges come fast one run can stand for several of them.
 * **A red `main` is the first job of the builder whose merge made it red**: fix it forward or revert, through a pull request like any other. `check` red on your pull request and also red on `main` is `main`'s problem: do not fix it in your branch. Wait until `main` is green, then merge `main` and push: running the old run again checks the old `main` again.
 * **A unit test** is a `*.test.ts` under `packages/` and imports `test` from `vitest`. A test that still imports it from `node:test` fails with "No test suite found": change the import (`t.after` is `onTestFinished`, `after` is `afterAll`).
-* **A story is a test**: the static build is strict (`strict: true` in `host/vite.config.ts`). It fails when a story fails, when one does not run to its end within ten seconds, when one reports an error (an accessibility finding in a story that says `a11y: { test: 'error' }`), or when no browser starts, and it names the story and says why. A story that does one of those on purpose says so with Storybook's own tag: `tags: ['!test']`. The build is written whole all the same, so a failed `pnpm build` leaves a folder that can be served.
+* **A story is a test**, a Vitest test that calls the story's own run, and the static build runs every one. It fails when a story fails, when one does not run to its end within ten seconds, when one reports an error (an accessibility finding in a story that says `a11y: { test: 'error' }`), or when nothing can run them, and it names the story and says why. A story that does one of those on purpose says so with Storybook's own tag: `tags: ['!test']`. The build is written whole all the same, so a failed `pnpm build` leaves a folder that can be served.
+* **A story has a picture**, kept next to its file in `__screenshots__` and made on CI's Linux, which `check` compares it with. A new or changed story needs a new picture, or `check` goes red: put the label `pictures` on the pull request, and CI makes them and commits them to the branch. That commit starts no CI run of its own: push again after it. A story that cannot have a stable picture is tagged `!screenshot`.
 
 ## The demo
 

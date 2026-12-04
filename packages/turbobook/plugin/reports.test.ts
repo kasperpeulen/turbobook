@@ -7,7 +7,7 @@ import { test } from 'vitest';
 import type { ServerReport } from '../src/shared/contracts.ts';
 import { createReports } from './reports.ts';
 
-const fact = (overrides: Partial<ServerReport>): ServerReport => ({ kind: 'core/height', storyId: 'a--b', value: { height: 10, width: 958 }, at: 1, by: 'test', rev: 'one', ...overrides });
+const fact = (overrides: Partial<ServerReport>): ServerReport => ({ kind: 'core/height', storyId: 'a--b', value: { height: 10, width: 958 }, at: 1, rev: 'one', ...overrides });
 
 test('a fact is handed out for the revision its run saw, and for no other', () => {
   const reports = createReports();

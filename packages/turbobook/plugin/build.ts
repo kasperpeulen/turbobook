@@ -34,10 +34,10 @@ type Options = {
 
 /**
  * Why a story did not pass its run, or nothing when it did: it ran to its end, and nothing it
- * reported is an error. A story tagged `!test` is not a test, as in Storybook, and passes whatever it did.
+ * reported is an error. A story that is no test (tagged `!test`, as in Storybook, or a piece of a docs page) passes whatever it did.
  */
 export function shortfall({ tags, reports: facts, status }: { tags: string[]; reports: Record<string, ServerReport>; status?: Status }): string | undefined {
-  if (tags.includes('!test')) return;
+  if (!isTest({ tags })) return;
   const render = facts[reports.render.kind]?.value as RenderFact | undefined;
   if (!render) return 'it did not run';
   if (render.phase === 'failed') return `it failed: ${(render.error?.message ?? 'no message').split('\n')[0]}`;

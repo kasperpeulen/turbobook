@@ -6,7 +6,7 @@ import { glob } from 'node:fs/promises';
 import path from 'node:path';
 import { normalizePath, type Plugin, type ResolvedConfig } from 'vite';
 
-import { isInline, type TurbobookOptions as Contract } from '../src/shared/contracts.ts';
+import { isTest, type TurbobookOptions as Contract } from '../src/shared/contracts.ts';
 import { buildTurbobook } from './build.ts';
 import { declare, GLOBALS, globalsModule, type Declared } from './declared.ts';
 import { createDevMiddleware } from './dev.ts';
@@ -57,14 +57,14 @@ export type TurbobookOptions = {
   // The toolbar's tools of the project, and the globals a story starts with: as the contract has them.
 } & Pick<Contract, 'tools' | 'initialGlobals'>;
 
-/** The environment that builds the story pages. It is the user's client environment under another name. */
 /** Where a picture of a story is made: what Node calls the platform. */
 type Platform = 'linux' | 'darwin' | 'win32';
 
+/** The environment that builds the story pages. It is the user's client environment under another name. */
 export const PREVIEW = 'turbobook_preview';
 
 const pkgDir = path.join(import.meta.dirname, '..');
-/** The names of the story projects each Vitest was given. */
+/** The configs each Vitest was given a project of stories for. */
 const given = new WeakMap<object, Set<string>>();
 
 const previewFile = (root: string) => ['ts', 'tsx', 'js', 'jsx'].map((extension) => path.join(root, `.turbobook/preview.${extension}`)).find(existsSync);
@@ -329,7 +329,7 @@ export function turbobook({ stories = ['src/**/*.stories.tsx', 'src/**/*.mdx'], 
   /**
    * What only `vitest` on a command line uses. Vitest reads the project's Vite config, finds this
    * plugin in it, and is given a project for the stories: there is no Vitest config to write.
-   * A test of that project runs no story code: it opens the story's page and listens (`vitest/host.ts`).
+   * A test of that project calls the story's own run, in Vitest's page (`vitest/host.ts`).
    */
   const vitest: Plugin = {
     name: 'turbobook:vitest',
@@ -344,18 +344,22 @@ export function turbobook({ stories = ['src/**/*.stories.tsx', 'src/**/*.mdx'], 
       if (!test || !(name === NAME || name?.endsWith(`:${NAME}`))) return;
       test.include = testFiles;
       test.setupFiles = [];
-      test.provide = { ...test.provide, turbobook: { pictures: typeof screenshots === 'object' ? screenshots.platforms : ['linux'] } satisfies Told } as never;
+      // The runs of the dev server and the build (every story) look at what a story reports, and make no pictures: those are a command line's.
+      test.provide = { ...test.provide, turbobook: { pictures: everyStory || !screenshots ? [] : typeof screenshots === 'object' ? screenshots.platforms : ['linux'] } };
     },
 
-    // A config that does not list that project itself is given it, once for every project that has
-    // this plugin. A browser project is there once per browser, as `turbobook (chromium)`.
+    // A config that does not list that project itself is given it, once for every config that has
+    // this plugin: two projects of one config share it. A browser project is there once per
+    // browser, as `turbobook (chromium)`.
     async configureVitest({ vitest, project, injectTestProjects }) {
+      const isStories = (name: string) => ((name = name.replace(/ \(.*\)$/, '')), name === NAME || name.endsWith(`:${NAME}`));
+      if (isStories(project.name)) return;
+      const from = project.vite.config.configFile || project.config.root;
+      const done = (given.get(vitest) ?? given.set(vitest, new Set()).get(vitest))!;
+      if (done.has(from) || vitest.projects.some((other) => isStories(other.name) && other.config.root === project.config.root)) return;
+      done.add(from);
       const name = project.name.replace(/ \(.*\)$/, '');
-      if (name === NAME || name.endsWith(`:${NAME}`)) return;
       const own = name ? `${name}:${NAME}` : NAME;
-      const names = (given.get(vitest) ?? given.set(vitest, new Set()).get(vitest))!;
-      if (names.has(own) || vitest.projects.some((other) => other.name.replace(/ \(.*\)$/, '') === own)) return;
-      names.add(own);
       const stories = await storiesProject();
       // It extends the config this plugin is in, which need not be the root's: a workspace lists its apps as projects.
       await injectTestProjects({ ...stories, extends: project.vite.config.configFile || true, root: project.config.root, test: { ...stories.test, name: own } });
@@ -377,8 +381,7 @@ export function turbobook({ stories = ['src/**/*.stories.tsx', 'src/**/*.mdx'], 
     transform: {
       async handler(code, id) {
         if (!underVitest || !api || id.includes('?')) return;
-        /** A story that is not a test (`!test`, or a piece of a docs page) runs only when every story does, and passes whatever it reports. */
-        const isTest = (story: StoryEntry) => !story.tags.includes('!test') && !isInline(story);
+        // A story that is not a test (`!test`, or a piece of a docs page) runs only when every story does, and passes whatever it reports.
         const here = (await storiesIn(id)).filter((story) => everyStory || isTest(story));
         if (here.length === 0) return;
         const shot = (story: StoryEntry) => !story.tags.includes('!screenshot') && (Boolean(screenshots) || story.tags.includes('screenshot'));

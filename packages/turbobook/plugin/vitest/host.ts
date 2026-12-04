@@ -19,6 +19,11 @@ export type Told = {
   /** The platforms a picture of a story is made and compared on. None: no pictures. */
   pictures: string[];
 };
+declare module 'vitest' {
+  interface ProvidedContext {
+    turbobook: Told;
+  }
+}
 
 /** How long the last frame of a run may take. A page that gets no frame is not waited for. */
 const FRAME_MS = 1_000;
@@ -89,6 +94,6 @@ export async function runStory(story: Story, { id, name, test, screenshot }: { i
     const { message, stack } = (failed.value as { error?: { message: string; stack?: string } }).error ?? { message: `${failed.kind} says it is an error.` };
     throw Object.assign(new Error(message), stack ? { stack } : {});
   }
-  if (!screenshot || !(inject('turbobook' as never) as Told | undefined)?.pictures.includes(server.platform)) return;
+  if (!screenshot || !inject('turbobook')?.pictures.includes(server.platform)) return;
   await expect(page.elementLocator(document.body)).toMatchScreenshot();
 }

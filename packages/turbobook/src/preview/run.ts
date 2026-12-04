@@ -96,7 +96,9 @@ export function runStory(story: Story, { canvas, state, name, signal: told, sinc
   /** Another run took this one's place. A run that failed is not that: its story can still be on the page, and grow. */
   let stopped = false;
   // Whoever asked stops the run as a run that takes its place would.
-  told?.addEventListener('abort', () => ((stopped = true), abort.abort()), { once: true });
+  const stopAsTold = () => ((stopped = true), abort.abort());
+  if (told?.aborted) stopAsTold();
+  else told?.addEventListener('abort', stopAsTold, { once: true });
   /** The state the run shows: what it was given, and what it was told since. */
   let current = { ...state };
   let measured: { height?: number; width?: number } = {};

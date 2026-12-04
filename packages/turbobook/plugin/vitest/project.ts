@@ -9,7 +9,12 @@ export const RUN_WIDTH = 958;
 export const HOST = path.join(import.meta.dirname, 'host.ts');
 export const NAME = 'turbobook';
 
-/** The line Vitest's own server puts in front of a worker: a context that is not its test page. A story page it serves is one too. */
+/**
+ * The line Vitest's own server puts in front of a worker: a context that is not its test page. A
+ * story page it serves is one too. Vitest's server rewrites every dynamic import to a call of this
+ * global, which is Vitest's own and not documented: an upgrade can change it. It is here only for
+ * a story that shows another story in a frame (the manager's own stories).
+ */
 export const NOT_A_TEST_PAGE = 'globalThis.__vitest_browser_runner__ ??= { wrapDynamicImport: (f, specifier) => f(specifier) };';
 /** How long a story may take, as the static build has always given it. */
 export const STORY_MS = 10_000;
