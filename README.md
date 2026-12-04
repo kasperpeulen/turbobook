@@ -133,12 +133,14 @@ A static build is the server frozen as files. It is not a fourth runtime.
   "doc": "k3f9",
   "run": 1,
   "storyId": "button--primary",
-  "url": "/__turbobook/preview/…/",
+  "url": "/__turbobook/…",
   "type": "report",
   "kind": "core/render",
   "mode": "fact",
   "scope": "story",
-  "value": { "phase": "rendered" }
+  "value": {
+    "phase": "rendered"
+  }
 }
 ```
 
@@ -226,7 +228,7 @@ export default defineConfig({
         'src/**/*.mdx',
       ],
       addons: [
-        'turbobook-addon-controls',
+        'turbobook-addon-a11y',
         // … and six more
       ],
     }),
@@ -275,8 +277,8 @@ export default defineConfig({
 **Turbobook.** To change anything, a host navigates the story page to the next URL, with the Navigation API, and marks the navigation as its own:
 
 ```ts
-// packages/turbobook/src/shared/
-//   navigate.ts
+// packages/turbobook/src/
+//   shared/navigate.ts
 const MARK = { turbobook: 2 };
 …
 page.navigation.navigate(url, {
@@ -311,7 +313,8 @@ When a page cannot intercept, the browser loads the URL as a fresh page. So a fi
 An addon defines its report once, for its panel and for its part on the story page:
 
 ```ts
-// packages/addon-a11y/src/report.ts
+// packages/addon-a11y/src/
+//   report.ts
 export const a11yResult =
   defineReport<A11yResult>(
     'a11y/result',
@@ -347,7 +350,8 @@ export const a11yResult =
 **Turbobook.** Three libraries from npm, each used as it comes: **Hono** for the endpoints, **TanStack Router** for the pages, **TanStack Query** to fetch and keep the answers. An addon adds an endpoint as a route:
 
 ```ts
-// packages/addon-controls/src/api.ts
+// packages/addon-controls/
+//   src/api.ts
 createApi().get(
   '/controls/:storyId',
   // a static build writes this
@@ -360,11 +364,12 @@ createApi().get(
 Its address is `api/controls/<story id>.json`. The dev server answers there, and a static build has a file there, so `curl` and an agent read what the manager reads. The panel reads it through Hono's typed client, so a wrong address or field does not compile:
 
 ```tsx
-// packages/addon-controls/src/
-//   panel.tsx
-const { data } = useSuspenseQuery(
-  controls(storyId),
-);
+// packages/addon-controls/
+//   src/panel.tsx
+const { data } =
+  useSuspenseQuery(
+    controls(storyId),
+  );
 ```
 
 **It costs.**
@@ -379,7 +384,8 @@ const { data } = useSuspenseQuery(
 **Turbobook.** The server renders the toolbar and the tabs, and it cannot run the preview file. So an addon is an `addon.ts` that Node reads: its tools, its tabs and the count on a tab are data. Only what is inside a panel is a React component. A **tool** is something in the toolbar that sets a global. This is everything the outline addon has in the manager:
 
 ```ts
-// packages/addon-outline/addon.ts
+// packages/addon-outline/
+//   addon.ts
 export default {
   tools: [
     {
@@ -412,16 +418,21 @@ The two sides of an addon talk the way the architecture does: state goes down as
 
 ```tsx
 // host/src/stories/
-//   Subscribe.stories.tsx, shortened
-export const Subscribes = meta.story({
-  play: async ({
-    args, canvas, userEvent,
-    expect, step,
-  }) => {
-    await step('Fill in the form', …);
-    …
-  },
-});
+//   Subscribe.stories.tsx
+// (shortened)
+export const Subscribes =
+  meta.story({
+    play: async ({
+      args, canvas, userEvent,
+      expect, step,
+    }) => {
+      await step(
+        'Fill in the form',
+        …,
+      );
+      …
+    },
+  });
 ```
 
 The step debugger is state, not a message: a global says after which step the play function pauses. Forward is a higher number, back is a rerun with a lower one. No command is sent to the story page.
@@ -457,19 +468,20 @@ The step debugger is state, not a message: a global says after which step the pl
 **Turbobook.** `vite build --mode turbobook` runs every story once in a headless Chrome, then asks the same server as dev for everything and writes each answer as a file at its own address. So there is one code path, a static site paints as complete as dev does, and a plain file server is all it needs:
 
 ```
-# a complete page per story, per panel
-story/<story id>/controls/index.html
-story/<story id>/actions/index.html
-docs/<docs id>/index.html
+# a complete page per story,
+# per panel
+story/<id>/controls/index.html
+story/<id>/actions/index.html
+docs/<id>/index.html
 
 # an answer per address
-api/story/<story id>.json
-api/controls/<story id>.json
+api/story/<id>.json
+api/controls/<id>.json
 api/sidebar.json
 
-# the story pages, and the scripts
-preview/<story id>/index.html
-preview/<story id>/entry.js
+# the story pages, the scripts
+preview/<id>/index.html
+preview/<id>/entry.js
 assets/…
 ```
 
