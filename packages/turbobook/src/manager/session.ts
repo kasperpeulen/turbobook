@@ -9,7 +9,7 @@
 // The router is used in two places here: `useUrl` reads where it is, and `update` writes the query.
 import { useSuspenseQuery } from '@tanstack/react-query';
 import { useLocation, useRouter, type AnyRouter } from '@tanstack/react-router';
-import { useMemo, useSyncExternalStore } from 'react';
+import { useSyncExternalStore } from 'react';
 
 import { sameArg } from '../shared/conditions.ts';
 import { decodeValue, encodeValue, MANAGER_GAP_MS, pageStateFor, type Args, type Encoded, type Globals, type PageState, type SessionState, type StoryId } from '../shared/contracts.ts';
@@ -34,6 +34,12 @@ function read(search: Search, name: Name): Record<string, unknown> {
 }
 
 const put = (search: Search, name: Name, value: Record<string, unknown>): Search => ({ ...search, [name]: Object.keys(value).length > 0 ? encodeValue(value) : undefined });
+
+/** A record without one of its keys. */
+function without<T>(record: Record<string, T>, key: string): Record<string, T> {
+  const { [key]: _, ...rest } = record;
+  return rest;
+}
 
 /** The story a manager URL shows, if it shows one: `/story/<id>/<panel>`. */
 const storyOf = ({ pathname }: Url): StoryId | undefined => /^\/story\/([^/]+)/.exec(pathname)?.[1];
@@ -150,7 +156,7 @@ function update(next: (session: SessionState) => SessionState, router: AnyRouter
 function useUrl(): Url {
   const pathname = useLocation({ select: (location) => location.pathname });
   const search = useLocation({ select: (location) => location.search as Search });
-  return useMemo(() => ({ pathname, search }), [pathname, search]);
+  return { pathname, search };
 }
 
 const useTab = () => tabOf(useRouter());
@@ -197,17 +203,19 @@ const withoutKeys = (record: Globals, keys: string[]): Globals => (keys.some((ke
 export function useTools() {
   const { tools } = useManager();
   const { data } = useSuspenseQuery(projectTools);
-  return useMemo(() => {
-    const byName = new Map<string, ManagerTool>();
-    for (const tool of [...tools, ...(data.tools as ManagerTool[])]) byName.set(tool.name, tool);
-    const all = [...byName.values()];
-    return {
-      tools: all,
-      problems: data.problems,
-      defaults: { ...data.initialGlobals, ...Object.fromEntries(all.flatMap((tool) => (tool.reader === 'manager' && tool.default !== undefined ? [[tool.name, tool.default]] : []))) } as Globals,
-      mine: all.filter((tool) => tool.reader === 'manager').map((tool) => tool.name),
-    };
-  }, [tools, data]);
+  return { ...toolsOf([...tools, ...(data.tools as ManagerTool[])], data.initialGlobals), problems: data.problems };
+}
+
+/** One tool per name, the later in the list in the place of the earlier; and what each value is while the session does not hold it. */
+function toolsOf(list: ManagerTool[], initialGlobals: Globals) {
+  const byName = new Map<string, ManagerTool>();
+  for (const tool of list) byName.set(tool.name, tool);
+  const all = [...byName.values()];
+  return {
+    tools: all,
+    defaults: { ...initialGlobals, ...Object.fromEntries(all.flatMap((tool) => (tool.reader === 'manager' && tool.default !== undefined ? [[tool.name, tool.default]] : []))) } as Globals,
+    mine: all.filter((tool) => tool.reader === 'manager').map((tool) => tool.name),
+  };
 }
 
 /** What a value is while the session does not hold it. */
@@ -226,7 +234,7 @@ function useHeldGlobals(): Globals {
 export function useGlobals(): Globals {
   const { defaults, mine } = useTools();
   const globals = useHeldGlobals();
-  return useMemo(() => withoutKeys({ ...defaults, ...globals }, mine), [defaults, mine, globals]);
+  return withoutKeys({ ...defaults, ...globals }, mine);
 }
 
 /**
@@ -253,7 +261,7 @@ export function useStoryGlobal<T>(storyId: StoryId, key: string): [value: T | un
   const router = useRouter();
   const set = (next: T | undefined) =>
     update((session) => {
-      const { [key]: _, ...rest } = session.stories[storyId]?.globals ?? {};
+      const rest = without(session.stories[storyId]?.globals ?? {}, key);
       return withStory(session, storyId, { globals: next === undefined ? rest : { ...rest, [key]: next } });
     }, router);
   return [value, set];
@@ -295,8 +303,8 @@ export function useLinkSearch(): (storyId?: StoryId) => Search {
   const open = storyOf(url) ?? '';
   // As text, so that it is the same value for as long as it says the same.
   const others = () => {
-    const { globals, stories: { [open]: _, ...stories } } = tab.session;
-    return JSON.stringify(encodeValue([globals, stories]));
+    const { globals, stories } = tab.session;
+    return JSON.stringify(encodeValue([globals, without(stories, open)]));
   };
   useSyncExternalStore(tab.subscribe, others, others);
   const bare = project(url.search, tab.session);

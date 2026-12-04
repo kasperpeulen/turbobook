@@ -1,8 +1,8 @@
-import { memo, useCallback, useMemo, useState } from 'react';
+import { useState } from 'react';
 import { Link, useLocation, useNavigate } from '@tanstack/react-router';
 
 import type { Statuses } from '../../shared/contracts.ts';
-import { ALL, countStatuses, filterRows, storiesBelow, isOpenIn, leadingTo, neighbour, readFilter, rowStatuses, visibleRows, type Row, type Sidebar as SidebarData } from '../../shared/tree.ts';
+import { ALL, countStatuses, filterRows, storiesBelow, isOpenIn, leadingTo, neighbour, readFilter, rowStatuses, visibleRows, type Filter as RowFilter, type Row, type Sidebar as SidebarData } from '../../shared/tree.ts';
 import { pathTo } from '../router.tsx';
 import { useLinkSearch, type Search as Query } from '../session.ts';
 import { useShortcuts } from '../shortcuts.ts';
@@ -27,37 +27,41 @@ type Props = {
 export type To = { to: string; search: Query };
 
 /**
+ * The rows the tree shows, each with the status it shows. What the page came with is filtered
+ * already; the two full lists take its place once both are here, by the same rules.
+ */
+function shownLists(rendered: SidebarData, all: Row[] | undefined, known: Statuses | undefined, filter: RowFilter): [rows: Row[], statuses: Statuses] {
+  if (!all || !known) return [rendered.rows, rendered.statuses];
+  const rows = filterRows(all, filter, known);
+  return [rows, rowStatuses(rows, known)];
+}
+
+/**
  * The search field, the filter, the tree and the settings menu. The server renders the rows that
  * are open for the current page, each with the status it shows; the full lists arrive next to the
  * scripts and replace them without a visible change.
  */
-export const Sidebar = memo(function Sidebar({ rendered, rows: all, statuses: known, current, panel }: Props) {
+export function Sidebar({ rendered, rows: all, statuses: known, current, panel }: Props) {
   const pathname = useLocation({ select: (location) => location.pathname });
   const href = useLocation({ select: (location) => location.href });
   const cameFrom = useLocation({ select: (location) => location.state.from });
   const navigate = useNavigate();
   const tags = useLocation({ select: (location) => String(location.search.tags ?? '') });
   const status = useLocation({ select: (location) => String(location.search.status ?? '') });
-  const [rows, statuses] = useMemo(() => {
-    // What the page came with is filtered already, and has the status each row shows. The two lists
-    // take its place once both are here, by the same rules.
-    if (!all || !known) return [rendered.rows, rendered.statuses];
-    const rows = filterRows(all, readFilter({ tags, status }), known);
-    return [rows, rowStatuses(rows, known)];
-  }, [rendered, all, known, tags, status]);
+  const [rows, statuses] = shownLists(rendered, all, known, readFilter({ tags, status }));
 
   // What the test widget counts is every story, whatever the filter leaves. Until both lists are here it is what the page came with.
-  const counts = useMemo(() => (all && known ? countStatuses(all, known) : rendered.counts), [rendered, all, known]);
+  const counts = all && known ? countStatuses(all, known) : rendered.counts;
 
   // A run of a component is of every story below it, whatever the filter leaves and whatever is open.
-  const below = useCallback((id: string) => storiesBelow(all ?? rendered.rows, id), [all, rendered]);
+  const below = (id: string) => storiesBelow(all ?? rendered.rows, id);
 
   // What is open is derived from the page, by the same rule as on the server, so the two agree
   // without storing it: the branches that lead to the page. On top of that, what was opened or
   // closed by hand, in memory.
   const [open, setOpen] = useState(() => leadingTo(rows, current));
   // The page that is open, when the tree has it: a filter can leave it out.
-  const here = useMemo(() => (rows.some((row) => row[0] === current) ? current : undefined), [rows, current]);
+  const here = rows.some((row) => row[0] === current) ? current : undefined;
   const [shown, setShown] = useState(here);
   if (shown !== here) {
     // Going to another page opens the way to it, and leaves the rest as it was: no row moves under
@@ -65,8 +69,8 @@ export const Sidebar = memo(function Sidebar({ rendered, rows: all, statuses: kn
     setShown(here);
     setOpen((before) => ({ ...before, ...leadingTo(rows, here) }));
   }
-  const visible = useMemo(() => visibleRows(rows, isOpenIn(open)), [rows, open]);
-  const toggle = useCallback((row: Row) => setOpen((before) => ({ ...before, [row[0]]: !isOpenIn(before)(row) })), []);
+  const visible = visibleRows(rows, isOpenIn(open));
+  const toggle = (row: Row) => setOpen((before) => ({ ...before, [row[0]]: !isOpenIn(before)(row) }));
 
   // The globals, the filter and the toolbar's settings travel along. Args belong to one story: a link to a story has the args that story has.
   const linkSearch = useLinkSearch();
@@ -108,4 +112,4 @@ export const Sidebar = memo(function Sidebar({ rendered, rows: all, statuses: kn
       <TestWidget counts={counts} />
     </nav>
   );
-});
+}

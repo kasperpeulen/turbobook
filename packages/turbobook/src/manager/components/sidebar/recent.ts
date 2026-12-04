@@ -1,6 +1,6 @@
 // The pages this browser opened last. Only the search field shows them, and only once it has
 // focus, so they are not part of any first paint and can live in local storage.
-import { useMemo, useSyncExternalStore } from 'react';
+import { useSyncExternalStore } from 'react';
 
 const KEY = 'turbobook:recent';
 const LIMIT = 8;
@@ -45,7 +45,7 @@ function parse(stored: string): string[] {
 export function useRecent(): string[] {
   // The server knows of none, and neither does the first render in the browser: nothing shows them yet.
   const stored = useSyncExternalStore(subscribe, read, () => '[]');
-  return useMemo(() => parse(stored), [stored]);
+  return parse(stored);
 }
 
 export const addRecent = (id: string) => write([id, ...parse(read()).filter((other) => other !== id)].slice(0, LIMIT));

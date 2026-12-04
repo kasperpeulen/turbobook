@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useEffectEvent, useRef, useState } from 'react';
 import { useLocation, useNavigate } from '@tanstack/react-router';
 
 import { decodeValue, FRAME_GAP_MS, reports, SHOWN_ONLY, storyPageUrl, type Args, type Up } from '../../shared/contracts.ts';
@@ -65,15 +65,15 @@ export function StoryFrame({ storyId, title, reruns = 0, own, shownOnly, height:
   const [src, setSrc] = useState(url);
   const sent = useRef({ url, reruns, storyId, at: 0 });
   const heard = useRef<ReturnType<typeof listen>>(undefined);
-  const propose = useProposals(storyId);
-  const proposeLatest = useRef(propose);
-  proposeLatest.current = propose;
+  // What a page asks for is answered with what this frame holds now, not with what it held when it started listening.
+  const answer = useProposals(storyId);
+  const propose = useEffectEvent(answer);
 
   useEffect(() => {
     const element = frame.current!;
     const page = element.contentWindow!;
     const joined = (heard.current = listen(page, storyId, (message) => {
-      if (message.type === 'propose') proposeLatest.current(message);
+      if (message.type === 'propose') propose(message);
     }));
 
     // A document that loads is owed a report. One that stays silent is not a story page that works:

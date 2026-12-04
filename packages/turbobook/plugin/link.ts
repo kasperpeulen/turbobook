@@ -12,6 +12,7 @@ import { mkdir, readFile, realpath, rm, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import tailwindcss from '@tailwindcss/vite';
+import react from '@vitejs/plugin-react';
 import { createBuilder, normalizePath, type Manifest, type ManifestChunk, type Rolldown, type ViteBuilder } from 'vite';
 
 import type { Assets } from '../src/manager/context.tsx';
@@ -68,7 +69,7 @@ export async function link<Exported, Server>({ pkgDir, workDir, outDir, client, 
   // The generated entries are in a `node_modules` folder too, and they are not a package.
   const generated = normalizePath(await realpath(workDir));
   const packages = { name: 'packages', test: (id: string) => id.includes('/node_modules/') && !id.startsWith(generated) };
-  const react = { name: 'react', test: /\/node_modules\/(react|react-dom|scheduler)\//, priority: 2 };
+  const reactChunk = { name: 'react', test: /\/node_modules\/(react|react-dom|scheduler)\//, priority: 2 };
   const router = { name: 'router', test: /\/node_modules\/(@tanstack|seroval|seroval-plugins|tiny-invariant|tiny-warning|isbot|cookie-es|use-sync-external-store)\//, priority: 1 };
 
   // Vite reads NODE_ENV when it resolves a config, to decide whether this is a production build.
@@ -94,7 +95,10 @@ export async function link<Exported, Server>({ pkgDir, workDir, outDir, client, 
       // Nor does a file's place on disk decide how it is compiled: not the tsconfig next to it, not a PostCSS config above it.
       tsconfig: path.join(pkgDir, 'tsconfig.json'),
       css: { postcss: {} },
-      plugins: [tailwindcss()],
+      // React Compiler memoises the manager's components and hooks, so none of them does it by hand. It
+      // is the Rust port (`oxc-transform-react`): `@vitejs/plugin-react` calls it experimental, and it
+      // is what the product owner chose. The way back is the Babel preset, `reactCompilerPreset`.
+      plugins: [react({ compiler: { logDiagnostics: process.env.DEBUG?.includes('turbobook') ?? false } }), tailwindcss()],
       build: {
         emptyOutDir: false,
         target: 'esnext',
@@ -115,7 +119,7 @@ export async function link<Exported, Server>({ pkgDir, workDir, outDir, client, 
             // The page lists what it needs itself (see `assets`), and all CSS is one file that the page links.
             modulePreload: false,
             cssCodeSplit: false,
-            rolldownOptions: { input: path.join(workDir, 'client.js'), output: { codeSplitting: { groups: [react, router, { ...packages, minShareCount: 2 }] } } },
+            rolldownOptions: { input: path.join(workDir, 'client.js'), output: { codeSplitting: { groups: [reactChunk, router, { ...packages, minShareCount: 2 }] } } },
           },
         },
         ssr: {

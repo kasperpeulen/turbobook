@@ -25,7 +25,8 @@ function useDraft(value: unknown, format: (value: unknown) => string) {
   const [draft, setDraft] = useState({ text: format(value), of: value });
   const current = sameArg(draft.of, value) ? draft : { text: format(value), of: value };
   if (current !== draft) setDraft(current);
-  return [current.text, (text: string, of: unknown = current.of) => setDraft({ text, of })] as const;
+  const { text, of: last } = current;
+  return [text, (next: string, of: unknown = last) => setDraft({ text: next, of })] as const;
 }
 
 function BooleanControl({ label, value, onChange, disabled }: ControlProps) {

@@ -1,6 +1,6 @@
 // Storybook's args table: a row per arg with its name, description, type, default and control,
 // in sections that fold. It is given rows and args and reports changes; where args live is not its business.
-import { memo, useCallback, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import { memo, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { Button, ChevronSmallDownIcon, ChevronSmallRightIcon, cn, DocumentIcon, meets, sameArg, Tooltip, TooltipContent, TooltipTrigger, UndoIcon, type Args, type Globals } from 'turbobook/manager';
 
 import { ControlFor } from './controls.tsx';
@@ -53,7 +53,11 @@ function Summary({ text }: { text?: string }) {
 
 type ArgRowProps = { row: Row; value: unknown; onChange: (name: string, value: unknown) => void; indent: boolean };
 
-/** A key press changes one arg, so one row renders: a row is the same while its value reads the same. */
+/**
+ * A key press changes one arg, so one row renders: a row is the same while its value reads the same.
+ * That is a comparison by value (`sameArg`), which React Compiler does not make: it compares by
+ * reference, and a value read back from the URL is a new object that says the same. So this `memo` stays.
+ */
 const ArgRow = memo(function ArgRow({ row, value, onChange, indent }: ArgRowProps) {
   return (
     <tr data-arg={row.name} className="@max-md:block">
@@ -124,7 +128,7 @@ export function ControlsTable({ rows, own, args, globals, onChange, onReset }: P
   // The rows keep one `change` for as long as the table lives; it calls the `onChange` of the latest render.
   const latest = useRef(onChange);
   useLayoutEffect(() => void (latest.current = onChange));
-  const change = useCallback((name: string, value: unknown) => latest.current(name, value), []);
+  const change = (name: string, value: unknown) => latest.current(name, value);
 
   // What the story renders with, as far as it is known here.
   const shown = rows.filter((row) => meets(row.if, { ...own, ...args }, globals));

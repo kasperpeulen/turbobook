@@ -1,7 +1,7 @@
 import { Autocomplete } from '@base-ui/react/autocomplete';
 import { CloseIcon, SearchIcon, TrashIcon } from '@storybook/icons';
 import Fuse, { type FuseResultMatch } from 'fuse.js/basic';
-import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { Link } from '@tanstack/react-router';
 
 import { isLeaf, type Row } from '../../../shared/tree.ts';
@@ -107,29 +107,26 @@ export function Search({ rows, current, link, tools, children }: Props) {
     if (current) addRecent(current);
   }, [current]);
 
-  const items = useMemo(() => toItems(rows), [rows]);
+  const items = toItems(rows);
   const searching = query.trim() !== '';
   // The index is built when the first letter is typed, not on every page load.
-  const fuse = useMemo(
-    () =>
-      searching &&
-      new Fuse(items, {
-        keys: [
-          { name: 'name', weight: 0.6 },
-          { name: 'path', weight: 0.3 },
-        ],
-        // One wrong letter in four is still a match. Where a match stands hardly matters (a path
-        // is long), but the earlier the better; how long the text around it is does not matter.
-        threshold: 0.25,
-        distance: 1000,
-        ignoreFieldNorm: true,
-        includeScore: true,
-        includeMatches: true,
-      }),
-    [items, searching],
-  );
-  const found = useMemo(() => (fuse ? search(fuse, query) : []), [fuse, query]);
-  const opened = useMemo(() => recent.filter((id) => id !== current).flatMap((id) => items.find((item) => item.row[0] === id) ?? []), [recent, current, items]);
+  const fuse =
+    searching &&
+    new Fuse(items, {
+      keys: [
+        { name: 'name', weight: 0.6 },
+        { name: 'path', weight: 0.3 },
+      ],
+      // One wrong letter in four is still a match. Where a match stands hardly matters (a path
+      // is long), but the earlier the better; how long the text around it is does not matter.
+      threshold: 0.25,
+      distance: 1000,
+      ignoreFieldNorm: true,
+      includeScore: true,
+      includeMatches: true,
+    });
+  const found = fuse ? search(fuse, query) : [];
+  const opened = recent.filter((id) => id !== current).flatMap((id) => items.find((item) => item.row[0] === id) ?? []);
   // With the field in focus and nothing typed, the pages opened last stand in for the tree.
   const listed = searching ? found.slice(0, MAX_RESULTS) : focused ? opened : [];
   const showList = searching || listed.length > 0;
