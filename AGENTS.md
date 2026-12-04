@@ -66,7 +66,7 @@ pnpm fix                         # formats every file, with Oxfmt (oxfmt.config.
 pnpm lint                        # fails on a file that is not formatted
 ```
 
-`pnpm node tools/dev.ts` and `pnpm node tools/static.ts` start the same two servers detached from the shell, and restart what already runs.
+`pnpm node tools/dev.ts` and `pnpm node tools/static.ts` start the same two servers detached from the shell, restart what this checkout already runs, return once the server listens, and refuse a port another process holds.
 
 ## The documents
 

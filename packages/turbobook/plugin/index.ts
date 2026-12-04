@@ -78,6 +78,12 @@ export function turbobook({
   /** The API of the dev server, in this process: for a program that started the server itself (`turbobook/node`). */
   let app: App | undefined;
   /**
+   * Under Vitest: reads a story file again. Nothing watches the files there (the runner says which
+   * changed, and Vitest compiles those again), so the list of stories is read again with the file:
+   * a story file that is new, or a story that is new in a file, is a test the run has.
+   */
+  let readAgain: ((file: string) => void) | undefined;
+  /**
    * Under Vitest, a run of every story: the runner of the dev server and the static build
    * (`vitest/runner-process.ts`). It needs what every story reports, also of a story that is not a
    * test (`!test`) and of the pieces of a docs page that are stories. On a command line those are
@@ -368,6 +374,7 @@ export function turbobook({
         // Under Vitest the story files are its tests (`turbobook:vitest`): no manager, and no runner of
         // its own. A story page it serves all the same: a story that shows another story in a frame
         // (the manager's own) needs one.
+        readAgain = state.forget;
         const pages = createStoryPages(server, basename(), state.api);
         server.middlewares.use((req, res, next) => {
           const pathname = new URL(req.url ?? '', 'http://localhost').pathname;
@@ -642,6 +649,7 @@ export function turbobook({
             ? { code: code.replace(/font-display:\s*optional/g, 'font-display: block'), map: null }
             : undefined;
         if (!api || id.includes('?')) return;
+        if (isTestFile(id)) readAgain?.(id);
         // A story that is not a test (`!test`, or a piece of a docs page) runs only when every story does, and passes whatever it reports.
         const here = (await storiesIn(id)).filter((story) => everyStory || isTest(story));
         if (here.length === 0) return;

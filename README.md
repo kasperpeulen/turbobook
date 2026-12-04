@@ -91,7 +91,7 @@ Turbobook exists to learn this. It is advice that follows from what was built an
 1. **Put the first page in the HTML**, so the story's iframe is requested at once and the sidebar is there at the first paint. It costs: the server has to know everything a first paint shows. → [The server renders the complete page](#3-the-server-renders-the-complete-page-for-a-url)
 2. **Build the manager as one bundle, on the user's machine**, so `__REACT__` and the other globals can go, and an addon's panel costs what it imports. It costs: that build at every start, and an answer to what an addon on npm ships, which this prototype does not have. → [The manager is one build](#2-the-manager-is-one-build-on-the-users-machine)
 3. **Declare everything with real imports**, an addon as an imported call as CSF4 and Vite do, so a wrong name fails where it is written, and link its manager entry into the one manager build, so its tabs and tools are in the first HTML. It costs: an addon names the files of its other runtimes by address, and a project's own toolbar menus must be literals. → [An addon is three halves, declared with imports](#7-an-addon-is-three-halves-declared-with-imports)
-4. **Hand a play function all of its tools in its context**, `expect` too, so no imported module has to be patched in place. It costs: a helper outside the play function cannot import `expect`. → [A play function gets its tools from its context](#8-a-play-function-gets-its-tools-from-its-context)
+4. **Hand a play function all of its tools in its context**, `expect` too, so no test library has to be patched in place. `turbobook/test` exports the same tools for a play function written for Storybook: it points at the ones of the run under way. It costs: an imported tool works only while a play function or an `afterEach` runs. → [A play function gets its tools from its context](#8-a-play-function-gets-its-tools-from-its-context)
 5. **Let a story run itself, and let the story page and a test call that same run**: CSF4's `story.run()`, so there is one way to run a story, and every run outside the tab is a Vitest test. It costs: outside the tab a story runs in Vitest's own page and not in its story page, and the stories of one file share that page. → [Two callers of one run](#two-callers-of-one-run)
 
 ## The architecture
@@ -437,7 +437,9 @@ A project lists it in two places: `turbobook({ addons: [a11y()] })` in `vite.con
 
 **Storybook today.** A play function gets `canvas` and `userEvent` in its context, and imports `expect` from `storybook/test`. The instrumenter records each call, and can pause it while debugging. For that it hands out wrapped copies of `canvas` and `userEvent`, and patches `expect` in place.
 
-**Turbobook.** Everything a play function tests with arrives in its context and belongs to that one run, `expect` too. So nothing is patched in place: the page hands out tools that stand in front of the test libraries, and each call through one is reported as a step. A story without a play function loads none of it.
+**Turbobook.** Everything a play function tests with arrives in its context and belongs to that one run, `expect` too. So no test library is patched: the page hands out tools that stand in front of the test libraries, and each call through one is reported as a step. A story without a play function loads none of it.
+
+A play function written for Storybook imports its tools, and moves over by changing that import to `turbobook/test`: `expect`, `userEvent`, `within`, `screen`, `waitFor`, `spyOn` and `fn`. Each but `fn` is an export that the run sets to its own tool while its play function and its `afterEach` hooks run (an ES module's binding changes, and every importer sees the change). So an imported tool is the same object as the context's, and `within(canvasElement)` is `canvas`.
 
 ```tsx
 // host/src/stories/
@@ -462,12 +464,11 @@ The step debugger is state, not a message: a global says after which step the pl
 
 **It costs.**
 
-- There is no `expect` to import. A helper outside the play function has to be handed the tools.
+- An imported tool works only while a play function or an `afterEach` runs, and says so when it is called at another time: a story that uses `spyOn` in a `beforeEach`, as Storybook allows, does not move over by its import alone. When a run takes the place of one whose play function is still going, what that play function imports from then on is the new run's: its own context's tools stop at their next step, the imported ones do not.
 - Every debugger step renders the story again, because a global is input for the story. It is [decided](#where-it-stands) that the pause stops being a global.
 
 **Not solved yet.**
 
-- `within` is missing, so a dialog in a portal cannot be reached with the tools.
 - The Interactions panel is slow on a long run: in a review of the design, 2,201 steps took 53 to 63 s with the panel open, and 3.4 s without.
 
 ### 9. Docs are rendered by the manager

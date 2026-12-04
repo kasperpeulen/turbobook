@@ -12,3 +12,5 @@ compare-out
 shots/film-*
 # What Vitest writes when a picture differs: the actual picture and the diff.
 .vitest
+# Written by tools/failing-test.ts for as long as a check runs.
+**/src/stories/FailsItsTest.stories.*
