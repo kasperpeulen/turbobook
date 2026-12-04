@@ -1,7 +1,7 @@
 import preview from '#turbobook';
 
 import { DECLARED, PANELS, SHOWN, story } from '../../../.turbobook/fixtures.ts';
-import { at, inManager, NOT_IN_FRAMES, type Manager } from '../../../.turbobook/in-manager.tsx';
+import { at, inManager, isWide, NOT_IN_FRAMES, type Manager } from '../../../.turbobook/in-manager.tsx';
 import StoryRoute from './story.tsx';
 
 const url = `/story/${SHOWN}/controls`;
@@ -22,6 +22,8 @@ const meta = preview.meta({
 /** The canvas with the story's frame, and under it the tabs of the addon panels. A tab is a link, so the panel that is open is in the URL. */
 export const Default = meta.story({
   play: async ({ canvas, userEvent, expect, waitFor, loaded }) => {
+    // On a narrow screen the panel is a drawer, which the shell's bar opens: here it is closed.
+    if (!isWide()) return expect(canvas.queryByRole('link', { name: 'Controls' })).toBeNull();
     expect(canvas.getByRole('link', { name: 'Controls' })).toHaveAttribute('aria-current', 'page');
     await userEvent.click(canvas.getByRole('link', { name: 'Actions' }));
     expect(loaded.manager.router.history.location.pathname).toBe(`/story/${SHOWN}/actions`);
@@ -43,6 +45,7 @@ export const TabsWithFacts = meta.story({
   }),
   play: ({ canvas, expect }) => {
     expect(canvas.getByLabelText('12 passed')).toHaveTextContent('12');
+    if (!isWide()) return;
     expect(canvas.getByLabelText('2 warning')).toBeVisible();
     expect(canvas.getByLabelText('1 failed')).toBeVisible();
   },
@@ -71,6 +74,7 @@ export const Zoomed = meta.story({ parameters: page({ url: at(url, { globals: { 
 export const PanelAtTheRight = meta.story({
   beforeEach: () => void (document.documentElement.dataset.panelPosition = 'right'),
   play: async ({ canvas, userEvent, expect }) => {
+    if (!isWide()) return;
     await userEvent.click(canvas.getByRole('button', { name: 'Move addon panel to the bottom' }));
     expect(document.documentElement.dataset.panelPosition).toBeUndefined();
   },

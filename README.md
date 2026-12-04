@@ -315,6 +315,7 @@ export const Default = meta.story({
 - **The theme menu** of the toolbar sets `data-theme` on the story page's root element. The manager's palette is `light-dark()` pairs on `color-scheme`, which follows the system and which an element with `data-theme` overrides (`src/manager/styles.css`), so no story depends on the system's setting.
 - **A story page has a storage of its own** while a story of the manager is shown (`ownStorage` in the preview file). A story page is on the origin of the manager that shows it, and here both are a manager: a story that resizes a sidebar would otherwise resize the real one.
 - **The accessibility check waits for animations to end** (`settled` in the preview file, an `afterEach` that runs before the addon's): a menu that is half faded in fails on contrast.
+- **A story is shown as wide as its frame is**, and under 600 px the manager has another layout. A story cannot ask for a viewport of its own, so a test of the wide layout asks first (`isWide()`), and the story of the shell goes through the sidebar's drawer on a narrow screen. The server's browser is wide: the narrow half of such a test runs when someone looks at the story on a phone, or picks a viewport in the toolbar.
 - **For a screenshot**: nothing on screen comes from a clock or a random value. Two things still follow the machine: the browser's own file and date fields are written in its language, and a font that is not there yet is not swapped in.
 
 ```sh
@@ -326,7 +327,7 @@ The report fails on a story that did not run, and on one that failed and is not 
 
 **The demo** is the static build of this project. Until CI does it (SB-2685), by hand: `pnpm build`, copy `host/turbobook-static` to a folder outside the repository, add a `vercel.json` that marks `/assets/(.*)` as immutable for a year, `vercel link --yes --project turbobook --scope kasper-peulens-projects`, `vercel deploy --prod --yes --archive=tgz`. The project is not connected to Git: Vercel serves the files and builds nothing, because the build runs every story in a browser.
 
-Not there: a story of the document the root renders (a story lives inside a document), a test of the drawers of the narrow shell and of a drag of the resizer (a story cannot ask for a viewport of its own, and a play function's pointer is not a real one), and stories of the outside addon. The Accessibility panel gets its stories with the piece that builds it.
+Not there: a story of the document the root renders (a story lives inside a document), a test of a drag of the resizer (a play function's pointer is not a real one), and stories of the outside addon. The Accessibility panel gets its stories with the piece that builds it.
 
 ## Check it
 

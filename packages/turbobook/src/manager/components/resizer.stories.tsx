@@ -1,5 +1,6 @@
 import preview from '#turbobook';
 
+import { isWide } from '../../../.turbobook/in-manager.tsx';
 import { Resizer } from './resizer.tsx';
 
 const meta = preview.meta({
@@ -18,6 +19,8 @@ const meta = preview.meta({
 /** The sidebar's handle, on its right edge. The arrow keys move it by ten pixels, and never under its minimum. */
 export const OnTheRight = meta.story({
   play: async ({ canvas, userEvent, expect }) => {
+    // On a narrow screen nothing is resized: there is no handle.
+    if (!isWide()) return expect(canvas.queryByRole('separator')).toBeNull();
     const handle = canvas.getByRole('separator', { name: 'Resize the sidebar' });
     const width = () => document.documentElement.style.getPropertyValue('--nav-width');
     handle.focus();
@@ -37,6 +40,7 @@ export const OnTheTop = meta.story({
   args: { size: '--panel-height', edge: 'top', min: 100, label: 'Resize the addon panel' },
   decorators: [(Story) => <div className="pt-6">{Story()}</div>],
   play: async ({ canvas, userEvent, expect }) => {
+    if (!isWide()) return expect(canvas.queryByRole('separator')).toBeNull();
     canvas.getByRole('separator').focus();
     await userEvent.keyboard('{ArrowUp}');
     expect(document.documentElement.style.getPropertyValue('--panel-height')).toBe('310px');

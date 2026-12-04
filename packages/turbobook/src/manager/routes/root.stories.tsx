@@ -1,7 +1,7 @@
 import preview from '#turbobook';
 
 import { DECLARED, PANELS, ROWS, STATUSES, story } from '../../../.turbobook/fixtures.ts';
-import { inManager, NOT_IN_FRAMES } from '../../../.turbobook/in-manager.tsx';
+import { inManager, isWide, NOT_IN_FRAMES } from '../../../.turbobook/in-manager.tsx';
 import Root from './root.tsx';
 import StoryRoute from './story.tsx';
 
@@ -28,13 +28,23 @@ const meta = preview.meta({
 /**
  * Everything around a page: the sidebar, the toolbar, and here a story's page inside them. On a
  * screen under 600 px wide it is the page alone with a bar under it, and the sidebar and the panel
- * are drawers: the viewport menu of the toolbar shows that.
+ * are drawers: the viewport menu of the toolbar shows that, and the test goes through the drawer.
  */
 export const Default = meta.story({
-  play: async ({ canvas, userEvent, expect, loaded }) => {
-    expect(canvas.getByRole('treeitem', { name: 'Primary' })).toHaveAttribute('aria-selected', 'true');
+  play: async ({ canvas, userEvent, expect, waitFor, loaded }) => {
+    if (!isWide()) {
+      // The bar says where the page is, by the names of the sidebar, and opens the sidebar as a drawer.
+      const bar = canvas.getByRole('button', { name: 'Open navigation menu' });
+      expect(bar).toHaveTextContent('Example/Button/Primary');
+      await userEvent.click(bar);
+      expect(document.documentElement.dataset.drawer).toBe('nav');
+    }
+    // A drawer slides in: its rows are there a moment later.
+    expect(await canvas.findByRole('treeitem', { name: 'Primary' })).toHaveAttribute('aria-selected', 'true');
     await userEvent.click(canvas.getByRole('treeitem', { name: 'Secondary' }));
     expect(loaded.manager.router.history.location.pathname).toBe(`/story/${NEXT}/controls`);
+    // A drawer has done its work once a page was chosen.
+    await waitFor(() => expect(document.documentElement.dataset.drawer).toBeUndefined());
   },
 });
 
@@ -43,6 +53,7 @@ export const WithoutTheSidebar = meta.story({
   beforeEach: () => void (document.documentElement.dataset.nav = 'hidden'),
   play: ({ canvas, expect }) => {
     expect(canvas.queryByRole('tree', { name: 'Stories' })).toBeNull();
-    expect(canvas.getByRole('button', { name: 'Show sidebar' })).toBeVisible();
+    // On a narrow screen the sidebar is a drawer, and there is nothing to bring back.
+    if (isWide()) expect(canvas.getByRole('button', { name: 'Show sidebar' })).toBeVisible();
   },
 });

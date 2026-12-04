@@ -1,7 +1,7 @@
 import preview from '#turbobook';
 
 import { DECLARED, SHOWN } from '../../../.turbobook/fixtures.ts';
-import { at, inManager } from '../../../.turbobook/in-manager.tsx';
+import { at, inManager, isWide } from '../../../.turbobook/in-manager.tsx';
 import { Toolbar } from './toolbar.tsx';
 
 const meta = preview.meta({
@@ -90,6 +90,8 @@ export const SidebarHidden = meta.story({
 export const FullScreen = meta.story({
   beforeEach: () => void Object.assign(document.documentElement.dataset, { nav: 'hidden', panel: 'hidden' }),
   play: async ({ canvas, userEvent, expect }) => {
+    // A narrow screen has no full screen to leave: the sidebar and the panel are drawers there.
+    if (!isWide()) return expect(canvas.queryByRole('button', { name: 'Exit full screen' })).toBeNull();
     await userEvent.click(canvas.getByRole('button', { name: 'Exit full screen' }));
     expect(document.documentElement.dataset.nav).toBeUndefined();
     expect(canvas.getByRole('button', { name: 'Enter full screen' })).toBeVisible();

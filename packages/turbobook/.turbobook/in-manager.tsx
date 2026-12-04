@@ -51,6 +51,12 @@ export const inManager = (manager: Manager): { manager: Manager } => ({ manager:
  */
 export const NOT_IN_FRAMES = { a11y: { options: { iframes: false } } };
 
+/**
+ * Under 600 px the manager has another layout: the sidebar and the panel are drawers, and nothing
+ * is resized. A story is shown as wide as its frame is, so a test of the wide layout asks first.
+ */
+export const isWide = () => matchMedia('(min-width: 600px)').matches;
+
 /** A URL of the manager with a query, as its router writes one: text as it is, anything else as JSON. */
 export const at = (pathname: string, search: Record<string, unknown>) => `${pathname}?${new URLSearchParams(Object.entries(search).map(([name, value]) => [name, typeof value === 'string' ? value : JSON.stringify(value)]))}`;
 
