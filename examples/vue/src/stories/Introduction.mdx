@@ -1,0 +1,61 @@
+{/* A docs page written by hand. The real Storybook that `pnpm compare` builds reads this same file (real/.storybook/main.ts). */}
+
+import { ArgTypes, Canvas, Markdown, Meta } from 'turbobook/blocks';
+
+import { Callout } from '../../.turbobook/manager';
+import Button from './Button.vue';
+import * as ButtonStories from './Button.stories';
+
+<Meta title="Introduction" />
+
+# Introduction
+
+This page is written by hand, as **MDX**. Its prose and its blocks are drawn by the manager, from _data_: nothing of this file runs there.
+
+A block shows a story of the project. It is the story's own page in a frame:
+
+<Canvas of={ButtonStories.Primary} withToolbar />
+
+And the props of a component, taken from its TypeScript types:
+
+<ArgTypes of={ButtonStories} />
+
+## Your own components
+
+JSX of your own runs where a story runs: in a frame, with the app's Vue and its styles.
+
+<div style={{ display: 'flex', gap: '12px', alignItems: 'center' }}>
+  <Button primary label="Sign up" />
+  <Button label="Log in" />
+  <Button size="small" label="Skip" />
+</div>
+
+## Docs components of your own
+
+A component that the project's manager file exports is drawn by the manager, like a block. It holds what the page puts inside it: Markdown, a story, your own JSX.
+
+<Callout tone="tip" title="Where it runs">
+  `Callout` comes from `.turbobook/manager.tsx`, so it runs in the manager, with the manager's React. Change its props in this file, and only the page is asked again.
+
+  <Canvas of={ButtonStories.Secondary} />
+</Callout>
+
+## What it supports
+
+- Headings, paragraphs and lists
+- `inline code`, **bold**, _italic_ and [links](https://storybook.js.org)
+- Code blocks, stories and props tables
+- HTML that is written out, like the keys <kbd>⌘</kbd> <kbd>K</kbd>
+
+```tsx
+export const Primary = meta.story({
+  args: { primary: true, label: 'Button' },
+});
+```
+
+<Markdown>
+  {`
+  And Markdown that is a string, which a page can also import from a file:
+  \`import readme from './README.md?raw'\`, then \`<Markdown>{readme}</Markdown>\`.
+`}
+</Markdown>

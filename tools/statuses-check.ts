@@ -28,6 +28,7 @@ import {
 } from '../packages/turbobook/src/shared/tree.ts';
 import { FAILING_TEST, FAILING_TEST_SAYS, writeAFailingTest } from './failing-test.ts';
 import type { CoreFact, Heard } from './heard.ts';
+import { projectFile } from './project.ts';
 
 const args = process.argv.slice(2);
 const base = args.find((arg) => arg.startsWith('http')) ?? 'http://localhost:6700/__turbobook';
@@ -388,7 +389,7 @@ const items = () =>
     await menu().getByRole('menuitem', { name: 'Open in editor' }).click();
     await expect(
       '"Open in editor" asks the dev server for the story’s file',
-      () => opened.at(-1)?.includes('Notice.stories.tsx'),
+      () => opened.at(-1)?.includes(projectFile('src/stories/Notice.stories')),
       true,
     );
   } else await page.keyboard.press('Escape');
