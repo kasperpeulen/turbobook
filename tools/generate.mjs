@@ -1,6 +1,6 @@
 // Generates a project with many stories, to see what the design does at scale.
 // Usage: node tools/generate.mjs [stories=2000]   ->  generated/large  (10 stories per component, 20 components per section)
-import { cpSync, mkdirSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { cpSync, mkdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 
 const total = Number(process.argv[2] ?? 2000);
@@ -9,6 +9,8 @@ const out = path.join(root, 'generated/large');
 rmSync(out, { recursive: true, force: true });
 mkdirSync(path.join(out, 'src'), { recursive: true });
 for (const file of ['vite.config.ts', 'tsconfig.json', 'package.json', 'index.html', '.storybook']) cpSync(path.join(root, 'host', file), path.join(out, file), { recursive: true });
+// The copy is one folder deeper than the host, and so is the way to the addon outside the workspace.
+writeFileSync(path.join(out, 'vite.config.ts'), readFileSync(path.join(out, 'vite.config.ts'), 'utf8').replace("'../outside-addon/", "'../../outside-addon/"));
 writeFileSync(path.join(out, 'src/main.tsx'), `document.getElementById('root')!.textContent = 'A generated host app.';\n`);
 symlinkSync(path.join(root, 'host/node_modules'), path.join(out, 'node_modules'));
 

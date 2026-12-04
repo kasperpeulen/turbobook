@@ -1,0 +1,14 @@
+/* Plain CSS of the addon's own, imported by its component. It becomes part of the manager's one
+   stylesheet, so it is there for the first paint. It can use the manager's variables. */
+.outside-file dd {
+  border-left: 2px solid var(--border);
+  padding-left: 0.5rem;
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 767px) {
+  .outside-file dd {
+    border-left-width: 0;
+    padding-left: 0;
+  }
+}

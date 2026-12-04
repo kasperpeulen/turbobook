@@ -2,6 +2,9 @@
 // Nothing about the project is injected. Which export to show is in the markup; args are in the URL.
 import type { ServerApi } from '../src/shared/server-api.ts';
 
+/** The module id of a story page's script: the story file, and the few lines that show one of its stories. */
+export const STORY = 'virtual:sb/story:';
+
 const escape = (value: string) => value.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;');
 
 /** The layouts of Storybook: `padded`, `centered` and `fullscreen`. */

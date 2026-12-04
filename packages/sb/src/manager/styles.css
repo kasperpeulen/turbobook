@@ -1,13 +1,12 @@
-@import 'tailwindcss';
+/* Compiled when the manager is linked, on the user's machine. Only named folders are read for class
+   names: this one, and the folder of every addon, which the link adds. */
+@import 'tailwindcss' source(none);
 @import 'tw-animate-css';
 @import 'shadcn/tailwind.css';
 /* The sidebar's own rules: the tree, the search field, what a search found. */
 @import './components/sidebar/sidebar.css';
 
-/* Addons are compiled on the user's machine, but their classes are known here, at publish time. */
-@source '../../../addon-controls';
-@source '../../../addon-actions';
-@source '../../../addon-docs';
+@source './';
 
 /* The theme follows the system. No script decides it, so there is nothing to flash. */
 @custom-variant dark (@media (prefers-color-scheme: dark));

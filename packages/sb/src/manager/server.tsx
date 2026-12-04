@@ -6,20 +6,21 @@ import { errorBoundary } from './components/error-page.tsx';
 import { ManagerContext, type Panel } from './context.tsx';
 import { RESTORE } from './layout.ts';
 
+/** What a page asks the browser for, as URLs. */
 export type Assets = {
-  /** The stylesheet and the fonts the first paint needs. */
-  css: string;
+  /** The page's one script. */
+  entry: string;
+  /** Every other module the page's routes need, so the browser fetches them next to the entry. */
+  modules: string[];
+  /** The stylesheets and the fonts the first paint needs. */
+  styles: string[];
   fonts: string[];
-  /** Every module the browser needs for these routes, as URLs. */
-  preload: string[];
-  /** The script tag that imports the entry and the matched route modules. */
-  bootstrap: string;
 };
 
 type Options = { routes: RouteObject[]; panels: Panel[]; basename: string };
 type RenderOptions = {
   context: ServerApi;
-  assets: (routeIds: string[]) => Promise<Assets> | Assets;
+  assets: (routeIds: string[]) => Promise<Assets>;
   /** True when a server stays around to push changes (dev). A static build has none. */
   live: boolean;
 };
@@ -42,7 +43,7 @@ export function createHandler({ routes, panels, basename }: Options) {
       const stop = (cause: unknown) => new Error(`${new URL(request.url).pathname} could not be rendered.`, { cause });
       if (!live && result.errors) throw stop(Object.values(result.errors)[0]);
 
-      const { css, fonts, preload, bootstrap } = await assets(result.matches.map((match) => match.route.id));
+      const { entry, modules, styles, fonts } = await assets(result.matches.map((match) => match.route.id));
       // `prerender` resolves when nothing is suspended any more: the markup is final before the first byte.
       const render = async () => {
         const { prelude } = await prerender(
@@ -70,11 +71,11 @@ export function createHandler({ routes, panels, basename }: Options) {
         // Before the stylesheet, so the first paint already has the layout this browser remembers.
         `<script>${RESTORE}</script>`,
         `<link rel="icon" href="${FAVICON}">`,
-        `<link rel="stylesheet" href="${escapeAttribute(css)}">`,
+        ...styles.map((href) => `<link rel="stylesheet" href="${escapeAttribute(href)}">`),
         ...fonts.map((href) => `<link rel="preload" as="font" type="font/woff2" crossorigin href="${escapeAttribute(href)}">`),
         // The full sidebar is not in this page. It is fetched next to the scripts, not after them.
         `<link rel="preload" as="fetch" crossorigin href="${basename}/_data/root.json">`,
-        ...preload.map((href) => `<link rel="modulepreload" href="${escapeAttribute(href)}">`),
+        ...modules.map((href) => `<link rel="modulepreload" href="${escapeAttribute(href)}">`),
       ];
       const html = `<!doctype html>
 <html lang="en">
@@ -86,7 +87,7 @@ ${head.join('\n')}
 <body>
 <div id="root">${app}</div>
 <script>window.__sb=${JSON.stringify({ basename, live, search: new URL(request.url).search }).replace(/</g, '\\u003c')}</script>
-${bootstrap}
+<script type="module" src="${escapeAttribute(entry)}"></script>
 </body>
 </html>`;
       return new Response(html, { status: result.statusCode, headers: { 'content-type': 'text/html; charset=utf-8' } });
