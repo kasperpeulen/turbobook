@@ -61,14 +61,16 @@ await shot('tree-focus');
 await open('/story/example-button--primary/controls');
 await frame().getByRole('button', { name: 'Button' }).waitFor();
 await page.locator('body').click({ position: { x: 700, y: 450 } });
+// The selection follows the URL a few milliseconds later, and a shortcut starts from the selection.
+const selected = (id) => sidebar.locator(`[aria-current=page][href*="${id}"]`).waitFor();
 await page.keyboard.press('Alt+ArrowRight');
-await page.waitForURL(/example-button--secondary/);
+await selected('example-button--secondary');
 await page.keyboard.press('Alt+ArrowDown');
-await page.waitForURL(/example-header--docs/);
+await selected('example-eventcard--filled');
 await page.keyboard.press('Alt+ArrowUp');
-await page.waitForURL(/example-button--docs/);
+await selected('example-button--docs');
 await page.keyboard.press('Alt+ArrowRight');
-await page.waitForURL(/example-button--primary/);
+await selected('example-button--primary');
 await frame().getByRole('button', { name: 'Button' }).click();
 await page.keyboard.press('Alt+ArrowRight');
 await page.waitForURL(/example-button--secondary/);
@@ -81,7 +83,7 @@ await tree.getByRole('link', { name: 'Logged Out' }).first().waitFor();
 out.shortcuts.expandAll = (await rowNames()).length;
 await page.keyboard.press('ControlOrMeta+Shift+ArrowUp');
 await tree.getByRole('link', { name: 'Primary' }).waitFor({ state: 'detached' });
-out.shortcuts.collapseAll = expect('collapse all leaves sections open', await rowNames(), ['Example', 'Button', 'Header', 'Page', 'Swatch', 'Fixture', 'Deep', 'Every control', 'Introduction']);
+out.shortcuts.collapseAll = expect('collapse all leaves sections open', await rowNames(), ['Example', 'Button', 'EventCard', 'Header', 'Page', 'Swatch', 'Fixture', 'Deep', 'Every control', 'Introduction']);
 await shot('collapsed');
 
 // Search: recently opened, fuzzy results with the match marked, keys, nothing found.

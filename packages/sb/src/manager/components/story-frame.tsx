@@ -1,13 +1,13 @@
 import { useEffect, useRef, useState } from 'react';
 
+import { storyPageUrl } from '../../shared/contracts.ts';
 import { useManager } from '../context.tsx';
 import { record, resetFrame, type PreviewMessage } from '../preview-store.ts';
+import { usePageState } from '../session.ts';
 
 type Props = {
   storyId: string;
   title: string;
-  /** Args that replace the story's own. They are part of the story page's URL. */
-  args?: Record<string, unknown>;
   /**
    * The frame is as tall as its story (docs). The value is the height the server knows, if any.
    * Without this prop the frame fills its container (canvas).
@@ -25,17 +25,15 @@ const DEFAULT_HEIGHT = 120;
 /** Heights measured in this session. They are newer than what the server said when it rendered the page. */
 const measured = new Map<string, number>();
 
-export const storyUrl = (basename: string, storyId: string, args?: Record<string, unknown>) =>
-  `${basename}/preview/${storyId}${args && Object.keys(args).length > 0 ? `?args=${encodeURIComponent(JSON.stringify(args))}` : ''}`;
-
 /**
  * A story is a page, and this is the frame around that page. The frame is loaded once per story;
- * after that, new args are sent to the page as its next URL, so typing does not reload it.
+ * after that, new args and globals are sent to the page as its next URL, so typing does not reload it.
  */
-export function StoryFrame({ storyId, title, args, height: known, onReady, loading, className }: Props) {
+export function StoryFrame({ storyId, title, height: known, onReady, loading, className }: Props) {
   const { basename } = useManager();
   const frame = useRef<HTMLIFrameElement>(null);
-  const url = storyUrl(basename, storyId, args);
+  // The story page's URL is its whole input: the session's globals, and the args it holds for this story.
+  const url = storyPageUrl(basename, usePageState(storyId));
   // The `src` the frame was created with. It only changes with the story.
   const created = useRef({ storyId, url });
   if (created.current.storyId !== storyId) created.current = { storyId, url };
@@ -87,8 +85,12 @@ export function StoryFrame({ storyId, title, args, height: known, onReady, loadi
       key={storyId}
       title={title}
       src={created.current.url}
-      // The story may still be loading when the first edit arrives. Once it has loaded, it gets the latest URL.
-      onLoad={() => send(url)}
+      // The story may still be loading when the first edit arrives, and a page that is loading does not listen yet.
+      // What has loaded is the URL the frame was created with; from there it gets the latest one.
+      onLoad={() => {
+        sent.current = created.current.url;
+        send(url);
+      }}
       className={className}
       data-story-frame={storyId}
       data-loading={loading || undefined}

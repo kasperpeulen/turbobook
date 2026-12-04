@@ -2,6 +2,7 @@ import { memo, useCallback, useMemo, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router';
 
 import { ALL, filterByTags, isOpenIn, leadingTo, neighbour, readTags, visibleRows, type Row, type Sidebar as SidebarData } from '../../shared/tree.ts';
+import { useLinkSearch } from '../session.ts';
 import { useShortcuts } from '../shortcuts.ts';
 import { Brand } from './brand.tsx';
 import { Search } from './sidebar/search.tsx';
@@ -36,13 +37,11 @@ export const Sidebar = memo(function Sidebar({ data, current, panel }: Props) {
   const visible = useMemo(() => visibleRows(rows, isOpenIn(open)), [rows, open]);
   const toggle = useCallback((row: Row) => setOpen((before) => ({ ...before, [row[0]]: !isOpenIn(before)(row) })), []);
 
-  // Args belong to one story. The tag filter and the toolbar's settings travel along.
-  const kept = new URLSearchParams(search);
-  kept.delete('args');
-  const keptSearch = kept.size > 0 ? `?${kept}` : '';
-  const href = (row: Row) => (row[2] === 'd' ? `/docs/${row[0]}${keptSearch}` : `/story/${row[0]}/${panel}${keptSearch}`);
+  // The globals, the tag filter and the toolbar's settings travel along. Args belong to one story: a link to a story has the args that story has.
+  const linkSearch = useLinkSearch();
+  const href = (row: Row) => (row[2] === 'd' ? `/docs/${row[0]}${linkSearch()}` : `/story/${row[0]}/${panel}${linkSearch(row[0])}`);
   const go = (row: Row | undefined) => row && navigate(href(row));
-  const settings = (page: string) => ({ pathname: `/settings/${page}`, search: keptSearch });
+  const settings = (page: string) => ({ pathname: `/settings/${page}`, search: linkSearch() });
   // A settings page goes back to the page it was opened from.
   const from: string | undefined = pathname.startsWith('/settings/') ? state?.from : pathname + search;
 

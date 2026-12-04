@@ -2,9 +2,12 @@
 // a plain import: both get the same React and the same router, and never the host app's copies.
 export { data, redirect, Link, NavLink, Outlet, useLoaderData, useLocation, useNavigation, useParams, useRouteLoaderData, useSearchParams } from 'react-router';
 
-export { useArgs, readArgs } from './args.ts';
+export { useArgs, useGlobal, useLinkSearch, usePageState, useSession } from './session.ts';
+export { meets, sameArg } from '../shared/conditions.ts';
+export { storyPageUrl } from '../shared/contracts.ts';
+export type { Args, Condition, Globals, PageState, SessionState } from '../shared/contracts.ts';
 export { useManager } from './context.tsx';
-export { StoryFrame, storyUrl } from './components/story-frame.tsx';
+export { StoryFrame } from './components/story-frame.tsx';
 export { Tool } from './components/tool.tsx';
 export { Toolbar } from './components/toolbar.tsx';
 export { clearActions, previewState } from './preview-store.ts';
@@ -14,10 +17,14 @@ export type { AddonDefinition, Block, Inline, LoaderArgs, Opaque, Prop, RouteDef
 
 export { cn } from './lib/utils.ts';
 export { Button } from './components/ui/button.tsx';
+export { Checkbox } from './components/ui/checkbox.tsx';
 export { Input } from './components/ui/input.tsx';
+export { NativeSelect, NativeSelectOption } from './components/ui/native-select.tsx';
+export { RadioGroup, RadioGroupItem } from './components/ui/radio-group.tsx';
+export { Slider } from './components/ui/slider.tsx';
 export { Textarea } from './components/ui/textarea.tsx';
 export { ToggleGroup, ToggleGroupItem } from './components/ui/toggle-group.tsx';
 export { Tooltip, TooltipContent, TooltipTrigger } from './components/ui/tooltip.tsx';
 
 // Storybook's icons, for an addon that does not bring its own. Only these are in the core: the whole set is 250 KB.
-export { ShareAltIcon, UndoIcon } from '@storybook/icons';
+export { ChevronSmallDownIcon, ChevronSmallRightIcon, DocumentIcon, ShareAltIcon, UndoIcon } from '@storybook/icons';

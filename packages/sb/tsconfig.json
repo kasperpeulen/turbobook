@@ -14,5 +14,5 @@
     "resolveJsonModule": true,
     "types": ["node", "vite/client"]
   },
-  "include": ["src", "plugin"]
+  "include": ["src", "plugin", "../addon-*"]
 }

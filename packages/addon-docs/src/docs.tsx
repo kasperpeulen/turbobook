@@ -1,4 +1,4 @@
-import { ShareAltIcon, StoryFrame, storyUrl, Toolbar, useLoaderData, useManager, type Inline, type Prop } from 'sb/manager';
+import { ShareAltIcon, StoryFrame, storyPageUrl, Toolbar, useLoaderData, useManager, type Inline, type Prop } from 'sb/manager';
 
 import type { DocsBlock, DocsData, DocsStory } from './docs.loader.ts';
 
@@ -28,7 +28,7 @@ function Story({ story, id }: { story?: DocsStory; id: string }) {
       {story.description && <p>{story.description}</p>}
       <div className="border-border bg-canvas overflow-hidden rounded-md border shadow-sm">
         <div className="border-border flex h-10 items-center justify-end border-b px-2.5">
-          <a className="text-muted-foreground hover:text-foreground flex size-7 items-center justify-center rounded-md" href={storyUrl(basename, story.id)} target="_blank" rel="noreferrer" aria-label={`Open ${story.name || 'the story'} in a new tab`}>
+          <a className="text-muted-foreground hover:text-foreground flex size-7 items-center justify-center rounded-md" href={storyPageUrl(basename, { storyId: story.id, args: {}, globals: {} })} target="_blank" rel="noreferrer" aria-label={`Open ${story.name || 'the story'} in a new tab`}>
             <ShareAltIcon />
           </a>
         </div>

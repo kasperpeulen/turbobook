@@ -77,11 +77,38 @@ node tools/shell-checks.mjs http://localhost:6700/__storybook     # the shell: r
 node tools/outside-addon.mjs http://localhost:6701
 node tools/shift.mjs http://localhost:6701 static    # layout shifts on a docs page, blank frames on a story switch
 node tools/sidebar-checks.mjs http://localhost:6700/__storybook   # search, tree keys, shortcuts (also from inside a story), tag filter, settings pages
+node tools/controls-check.mjs http://localhost:6701   # every control of the Controls panel, used against the story it changes
+node tools/session-check.mjs http://localhost:6701 --static   # args per story, globals, and both URLs against the contract's URL functions
 ```
 
 `pnpm test` is Node's own runner over `packages/**/*.test.ts`. Node strips the types and knows no JSX, so it can test what has no `.tsx` in its imports (`src/shared`, most of `plugin`): a test that imports a `.tsx` module fails, and a `*.test.tsx` is not found at all. Tests of components need a runner that is not here yet.
 
-`pnpm check` takes `PORT`. The scripts print JSON; `problems` should be empty, `jumpedBack` false, and `shift.mjs` should report no layout shifts and no blank periods.
+`pnpm typecheck` covers the core and the addons. `pnpm check` takes `PORT` and runs the controls and session checks too. The scripts print JSON; `problems` and `failed` should be empty, `jumpedBack` false, and `shift.mjs` should report no layout shifts and no blank periods.
+
+## Controls
+
+`packages/addon-controls` in four parts, so that what it shows is separate from how it is wired:
+
+| File | What |
+| -- | -- |
+| `src/rows.ts` | Props, argTypes and args in, rows out. Runs on the server; plain data. |
+| `src/controls.tsx` | One component per control type: a value in, the next value out. |
+| `src/table.tsx` | The table: sections, conditional rows, the three widths. Knows nothing of the router. |
+| `src/panel.tsx`, `panel.loader.ts` | The wiring: the loader's rows, and the args and globals of the session. |
+
+`host/src/stories/EventCard.stories.tsx` has a prop for every control type and every way to arrange a row.
+
+## The session
+
+`packages/sb/src/manager/session.ts` is what the tab holds: the globals, and for every story the args that replace its own (the contract's `SessionState`).
+
+- **It lives in the tab's memory**, so a control and the story follow a change at once.
+- **The URL of the page that is open says the same**, 300 ms after the last change: `?args=…&globals=…`, in the contract's encoding (JSON, plus `{"$date": …}` and `{"$undefined": true}` for what JSON cannot say). A browser lets a page write its URL only so often, and a slider changes sixty times a second.
+- **The URL is read when the router arrives somewhere**: a page that was just loaded, a link, back and forward. So a link is the whole state and the server renders the page from it. A URL that says what the last one said (another panel, a toolbar setting) changes nothing.
+- **A link to a story carries the args that story has**, so going to another story and back keeps them. `useLinkSearch()` gives the query of such a link; the sidebar builds its links with it. Globals travel to every page.
+- **A story frame reads `usePageState(storyId)`**: the globals and that story's args. Its URL is the contract's `storyPageUrl`, and the story page reads it back with `parseStoryPageUrl`. A decorator, `render` and `play` get `globals` in their context; a row or an arg with `if: { global }` follows them.
+
+For an addon: `useArgs(storyId)` is `[args, setArgs(patch), resetArgs(names?)]`, `useGlobal(key)` is `[value, setGlobal]`, `useSession()` is all of it. Nothing sets a global yet: that comes with the toolbar's tools. The session is gone when the page is loaded again, except for what the URL holds.
 
 ## Compare it with the real Storybook
 

@@ -1,16 +1,17 @@
 import { BottomBarIcon, CloseIcon, SidebarAltIcon } from '@storybook/icons';
 import { useEffect, useState } from 'react';
-import { NavLink, Outlet, useLoaderData, useLocation, useSearchParams } from 'react-router';
+import { NavLink, Outlet, useLoaderData, useLocation } from 'react-router';
 
-import { readArgs, type ArgOverrides } from '../args.ts';
+import { storyPageUrl } from '../../shared/contracts.ts';
 import type { ClientLoaderArgs } from '../client.tsx';
 import { Resizer } from '../components/resizer.tsx';
-import { StoryFrame, storyUrl } from '../components/story-frame.tsx';
+import { StoryFrame } from '../components/story-frame.tsx';
 import { Tool } from '../components/tool.tsx';
 import { CanvasToolbar, useCanvasSettings } from '../components/toolbar.tsx';
 import { useManager } from '../context.tsx';
 import { closeDrawer, movePanel, toggle } from '../layout.ts';
 import { previewState, type FrameState } from '../preview-store.ts';
+import { usePageState } from '../session.ts';
 import type { StoryData } from './story.loader.ts';
 
 /** Adds what the story page has reported so far. It runs again after every message from that page. */
@@ -18,7 +19,7 @@ export async function clientLoader({ params, serverLoader }: ClientLoaderArgs) {
   return { ...(await serverLoader<StoryData>()), preview: previewState(params.storyId!) };
 }
 
-type Shown = { key: string; storyId: string; title: string; args: ArgOverrides };
+type Shown = { key: string; storyId: string; title: string };
 
 /**
  * The canvas. A story is its own page, and a new page starts blank. So the next story loads in a
@@ -36,8 +37,8 @@ function Canvas({ next }: { next: Shown }) {
   return (
     <>
       {/* While another story loads, the one on screen stays as it was. */}
-      <StoryFrame key={shown.key} storyId={shown.storyId} title={shown.title} args={loading ? shown.args : next.args} />
-      {loading && <StoryFrame key={next.key} storyId={next.storyId} title={next.title} args={next.args} onReady={() => setShown(next)} loading />}
+      <StoryFrame key={shown.key} storyId={shown.storyId} title={shown.title} />
+      {loading && <StoryFrame key={next.key} storyId={next.storyId} title={next.title} onReady={() => setShown(next)} loading />}
     </>
   );
 }
@@ -46,8 +47,7 @@ export default function StoryRoute() {
   const { story, preview } = useLoaderData<StoryData & { preview?: FrameState }>();
   const { panels, basename } = useManager();
   const { search } = useLocation();
-  const [searchParams] = useSearchParams();
-  const args = readArgs(searchParams);
+  const state = usePageState(story.id);
   const { bg, grid, viewport, zoom } = useCanvasSettings();
   const [mounts, setMounts] = useState(0);
 
@@ -61,9 +61,9 @@ export default function StoryRoute() {
   return (
     <div className="sb-story">
       <title>{`${story.title.split('/').at(-1)} - ${story.name} ⋅ Storybook`}</title>
-      <CanvasToolbar storyHref={storyUrl(basename, story.id, args)} onRemount={() => setMounts((count) => count + 1)} status={status} />
+      <CanvasToolbar storyHref={storyPageUrl(basename, state)} onRemount={() => setMounts((count) => count + 1)} status={status} />
       <div className="sb-canvas" data-bg={bg} data-grid={grid || undefined} data-zoom={zoom === 100 ? undefined : zoom} data-vp={viewport} data-testid="canvas">
-        <Canvas next={{ key: `${story.id}:${mounts}`, storyId: story.id, title: `${story.title} / ${story.name}`, args }} />
+        <Canvas next={{ key: `${story.id}:${mounts}`, storyId: story.id, title: `${story.title} / ${story.name}` }} />
       </div>
       {panels.length > 0 && (
         <section className="sb-panel" aria-label="Addons" data-testid="panel">
