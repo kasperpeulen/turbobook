@@ -4,6 +4,7 @@
 import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
+import { isCSSRequest } from 'vite';
 
 import {
   COLLECT_WAIT_MS,
@@ -341,9 +342,9 @@ export function createServerApi({ root, base, stories, declared, renderer = asyn
       for (const entry of entries.values()) if (entry.type === 'docs' && files.includes(path.join(root, entry.importPath))) signal.bump(`docs:${entry.id}`);
 
       // Component meta is read from TypeScript's types. Those follow imports that Vite's graph does
-      // not have (type-only ones), and a component may be a file of any kind (`.vue`), so a change to
-      // any file asks again for every meta that was handed out.
-      if (files.length > 0) {
+      // not have (type-only ones), and a component may be a file of another kind than a script
+      // (`.vue`), so a change to any file but a stylesheet asks again for every meta that was handed out.
+      if (files.some((file) => !isCSSRequest(file))) {
         for (const file of new Set([...meta.keys()].map((key) => key.slice(0, key.lastIndexOf('#'))))) signal.bump(`component:${file}`);
         meta.clear();
       }

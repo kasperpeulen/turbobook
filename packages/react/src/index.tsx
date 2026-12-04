@@ -45,7 +45,7 @@ export type PreviewInput = PreviewAddon & {
    * file's own: its decorators go around the project's, its hooks before them (and, after a story,
    * after them), and what this file says goes over what it says.
    */
-  addons?: (PreviewAddon | import('turbobook/preview').PreviewAddon)[];
+  addons?: PreviewAddon[];
 };
 export type Preview = {
   input: PreviewInput;

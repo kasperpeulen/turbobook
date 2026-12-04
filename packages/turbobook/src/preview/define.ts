@@ -25,10 +25,12 @@ export type PreviewRenderer<TElement = unknown> = {
   render(args: Args, context: StoryContext): TElement;
   /**
    * Shows a story in `canvas`. `story(context)` makes it: the story's render inside its decorators,
-   * as a component of the renderer that reads what `context` holds. Called again with the same
-   * context when that holds other args or globals: the story is shown again, as it is. Another
-   * context is another story, or the same one run again: it takes the place of the one before.
-   * What fails while the story is shown goes to `onError`, and nothing of the story is then shown.
+   * as a component of the renderer that reads what `context` holds. A story that arrives is on the
+   * page when this returns: the run reports it as rendered and measures it right after. Called
+   * again with the same context when that holds other args or globals: the story is shown again,
+   * as it is, when the renderer schedules it. Another context is another story, or the same one run
+   * again: it takes the place of the one before. What fails while the story is shown goes to
+   * `onError`, and nothing of the story is then shown.
    */
   renderToCanvas(canvas: HTMLElement, context: StoryContext, story: (context: StoryContext) => () => TElement, onError: (error: Error) => void): void;
 };

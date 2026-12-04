@@ -1,9 +1,9 @@
 // How Node learns a project's renderer: from the preview file's import of `definePreview`, and from nothing else.
 import assert from 'node:assert/strict';
-import { mkdtempSync, mkdirSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { test } from 'vitest';
+import { onTestFinished, test } from 'vitest';
 
 import { definePreviewSource, findRenderer } from './renderer.ts';
 
@@ -15,6 +15,7 @@ test('the module definePreview is imported from, under whatever name the file gi
 
 test('the package it is in gives its half for Node as <package>/node', async () => {
   const root = mkdtempSync(path.join(tmpdir(), 'turbobook-renderer-'));
+  onTestFinished(() => rmSync(root, { recursive: true, force: true }));
   const pkg = path.join(root, 'node_modules/@turbobook/fake');
   mkdirSync(path.join(pkg, 'src'), { recursive: true });
   writeFileSync(path.join(pkg, 'package.json'), JSON.stringify({ name: '@turbobook/fake', type: 'module', exports: { '.': './src/index.ts', './node': './node.ts' } }));

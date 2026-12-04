@@ -75,10 +75,17 @@ export function turbobook({ stories = ['src/**/*.stories.{ts,tsx,js,jsx}', 'src/
   const getDeclared = () => (declared ??= getAddons().then(({ tools }) => declare(tools, declarations)));
   /** The renderer the project's preview file imports `definePreview` from. Without one, there is nothing to read a component's props with. */
   const getRenderer = () =>
-    (renderer ??= findRenderer(previewFile(config.root)).then((found) => {
-      if (!found) config.logger.warn('Turbobook: .turbobook/preview does not import definePreview from a renderer (@turbobook/react, @turbobook/vue), so the props of a component are known only once its story has run.');
-      return found;
-    }));
+    (renderer ??= findRenderer(previewFile(config.root)).then(
+      (found) => {
+        if (!found) config.logger.warn('Turbobook: .turbobook/preview does not import definePreview from a renderer (@turbobook/react), so the props of a component are known only once its story has run.');
+        return found;
+      },
+      // What cannot be followed (an alias, a file of the project that re-exports it) is said once, and the project goes on without.
+      (error) => {
+        config.logger.warn(`Turbobook: the renderer could not be found from .turbobook/preview, so the props of a component are known only once its story has run, and a docs page's JSX is React's. Import definePreview from the renderer's package.\n${error?.message ?? error}`);
+        return undefined;
+      },
+    ));
 
   /**
    * Links the manager of this project: the core, both halves of every addon and the user's manager
@@ -135,8 +142,7 @@ export function turbobook({ stories = ['src/**/*.stories.{ts,tsx,js,jsx}', 'src/
           // story imports is found before its first run, and not by it: that would load its page again.
           // Only for a project that leaves the entries to Vite. The first lines are what Vite looks at
           // by itself (`computeEntries`), less the static build, which is a folder full of pages.
-          // The preview file is there too: through it Vite finds the renderer, and what the renderer imports.
-          ...(leftToVite && { entries: ['**/*.html', '!**/__tests__/**', '!**/coverage/**', `!**/${outDir}/**`, '.turbobook/preview.*', ...stories.filter((pattern) => !pattern.endsWith('.mdx'))] }),
+          ...(leftToVite && { entries: ['**/*.html', '!**/__tests__/**', '!**/coverage/**', `!**/${outDir}/**`, ...stories.filter((pattern) => !pattern.endsWith('.mdx'))] }),
           include: [
             ...['@testing-library/dom', '@testing-library/user-event', '@testing-library/jest-dom/matchers', '@vitest/expect', '@vitest/spy', '@vitest/utils/error', '@jridgewell/trace-mapping'].map((name) => `turbobook > ${name}`),
           ],
@@ -199,6 +205,8 @@ export function turbobook({ stories = ['src/**/*.stories.{ts,tsx,js,jsx}', 'src/
       const signal = createSignal();
 
       // A story's revision is that of its file and all that file loads; the project's is that of the preview file.
+      // The renderer's half for Node loads TypeScript: started now, it is not the first page's to wait for.
+      void getRenderer();
       const seed = projectSeed(config);
       const revisions = createRevisions(client, seed);
       const preview = previewFile(config.root);
