@@ -14,8 +14,8 @@ const repo = path.join(import.meta.dirname, '..');
 
 const [runs = '5', ...extra] = process.argv.slice(2);
 const root = path.join(repo, 'host');
-// The addons of `host/vite.config.ts`.
-const addons = ['turbobook-addon-controls', 'turbobook-addon-actions', 'turbobook-addon-interactions', 'turbobook-addon-docs', 'turbobook-addon-outline', 'turbobook-addon-a11y', '../outside-addon/addon.ts', ...extra.map((file) => path.relative(root, path.resolve(file)).replace(/^(?!\.)/, './'))];
+// The addons of `host/vite.config.ts`. What is core is linked without being listed.
+const addons = ['turbobook-addon-outline', 'turbobook-addon-a11y', '../outside-addon/addon.ts', ...extra.map((file) => path.relative(root, path.resolve(file)).replace(/^(?!\.)/, './'))];
 const found = await collectAddons(root, addons);
 const times: number[] = [];
 let out: { files: number; clientKB: number; serverKB: number } | undefined;

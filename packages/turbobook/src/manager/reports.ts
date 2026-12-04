@@ -18,6 +18,10 @@ type Frame = { storyId: StoryId; doc?: string; run: number; onMessage: (message:
 type Story = { facts: Record<string, Json>; streams: Record<string, Json[]> };
 
 const NONE: Json[] = [];
+const NOTHING: Story = { facts: {}, streams: {} };
+/** A story with one more report: a fact takes the place of the one before it, a stream gets an entry. */
+const said = ({ facts, streams }: Story, { kind, mode }: Pick<ReportDef<unknown>, 'kind' | 'mode'>, value: Json): Story =>
+  mode === 'fact' ? { facts: { ...facts, [kind]: value }, streams } : { facts, streams: { ...streams, [kind]: [...(streams[kind] ?? NONE), value] } };
 const frames = new Map<MessageEventSource, Frame>();
 const stories = new Map<StoryId, Story>();
 /** Facts about the project. They are the same whichever story reported them. */
@@ -55,8 +59,7 @@ function receive(event: MessageEvent) {
     else if (message.storyId !== frame.storyId) return;
     else {
       // What a run reports replaces what the run before it reported, all of it.
-      const { facts, streams } = (!newRun && stories.get(message.storyId)) || { facts: {}, streams: {} };
-      stories.set(message.storyId, message.mode === 'fact' ? { facts: { ...facts, [message.kind]: message.value }, streams } : { facts, streams: { ...streams, [message.kind]: [...(streams[message.kind] ?? NONE), message.value] } });
+      stories.set(message.storyId, said((!newRun && stories.get(message.storyId)) || NOTHING, message, message.value));
     }
     changed();
   }
@@ -97,10 +100,9 @@ export function listen(page: MessageEventSource, storyId: StoryId, onMessage: (m
   };
 }
 
-/** What this tab knows without a message: a page that loaded and never said anything. */
+/** What this tab knows without a message: a page that loaded and never said anything. A stream gets one more entry. */
 export function record<T>(def: ReportDef<T>, storyId: StoryId, value: T) {
-  const { facts = {}, streams = {} } = stories.get(storyId) ?? {};
-  stories.set(storyId, { facts: { ...facts, [def.kind]: value as Json }, streams });
+  stories.set(storyId, said(stories.get(storyId) ?? NOTHING, def, value as Json));
   changed();
 }
 

@@ -18,7 +18,7 @@ const PAGE_SCRIPT = path.join(preview, 'page.ts');
 /** The page's first script, inline: it reports what fails before the page's own script runs. */
 const FAIL_SCRIPT = EARLY_FAILURES;
 
-const ENTRY_ID = '\0sb:entry:';
+const ENTRY_ID = '\0turbobook:entry:';
 const escape = (value: string) => value.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;');
 
 /** The layouts of Storybook: `padded`, `centered` and `fullscreen`. */
@@ -79,7 +79,12 @@ if (import.meta.hot) import.meta.hot.accept((next) => next && hot(${JSON.stringi
 /** Answers `<base>/preview/…` in dev. `pathname` is the part after the base. */
 export function createStoryPages(server: ViteDevServer, base: string, api: ServerApi) {
   const importsOf = createImportClosure(server.environments.client);
-  const script = `/@fs${PAGE_SCRIPT}`;
+  // The URL Vite itself gives the script when a module imports it (`entry.js` does): from the
+  // project's root when the script is inside it, as it is in a project that has this package in
+  // its `node_modules`. Under any other URL the browser would load the script a second time, and
+  // run every story twice.
+  const { root } = server.config;
+  const script = PAGE_SCRIPT.startsWith(`${root}/`) ? PAGE_SCRIPT.slice(root.length) : `/@fs${PAGE_SCRIPT}`;
 
   return async (pathname: string, req: IncomingMessage, res: ServerResponse, next: () => void) => {
     const match = /^\/preview\/([^/]+)\/?$/.exec(pathname);
@@ -139,7 +144,8 @@ export function storyPageFiles(story: StoryEntry, { root, base, chunks }: { root
   const css = [...closure(file)].flatMap((chunk) => [...(chunk.viteMetadata?.importedCss ?? [])]).map(url);
   const head = [
     ...css.map((href) => `<link rel="stylesheet" href="${escape(href)}">`),
-    `<link rel="modulepreload" href="entry.js">`,
+    // By its whole address, like every other file: a host may serve this page without the slash at its end.
+    `<link rel="modulepreload" href="${escape(url(`preview/${story.id}/entry.js`))}">`,
     ...[...closure(file, closure(page))].filter((chunk) => chunk !== page).map((chunk) => `<link rel="modulepreload" href="${escape(url(chunk.fileName))}">`),
   ];
   return {

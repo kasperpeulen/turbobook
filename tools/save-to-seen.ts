@@ -6,7 +6,7 @@ import { chromium } from 'playwright-core';
 
 const origin = process.argv[2] ?? 'http://localhost:6700/__turbobook';
 const runs = Number(process.argv[3] ?? 5);
-const file = path.join(import.meta.dirname, '../packages/addon-actions/src/panel.tsx');
+const file = path.join(import.meta.dirname, '../packages/turbobook/src/addons/actions/panel.tsx');
 const original = readFileSync(file, 'utf8');
 const marker = 'This story reports calls to';
 if (!original.includes(marker)) throw new Error(`"${marker}" is no longer in ${file}.`);

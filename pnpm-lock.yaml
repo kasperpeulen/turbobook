@@ -200,18 +200,21 @@ importers:
   host:
     dependencies:
       react:
-        specifier: 18.3.1
-        version: 18.3.1
+        specifier: 19.3.1
+        version: 19.3.1
       react-dom:
-        specifier: 18.3.1
-        version: 18.3.1(react@18.3.1)
+        specifier: 19.3.1
+        version: 19.3.1(react@19.3.1)
     devDependencies:
+      '@tailwindcss/vite':
+        specifier: ^4.3.5
+        version: 4.3.5(vite@8.4.1(@types/node@26.6.11)(esbuild@0.28.2)(jiti@2.7.0))
       '@types/react':
-        specifier: ^18.3.12
-        version: 18.3.32
+        specifier: ^19.3.3
+        version: 19.3.3
       '@types/react-dom':
-        specifier: ^18.3.1
-        version: 18.3.7(@types/react@18.3.32)
+        specifier: ^19.3.0
+        version: 19.3.0(@types/react@19.3.3)
       '@vitejs/plugin-react':
         specifier: ^6.3.1
         version: 6.3.1(vite@8.4.1(@types/node@26.6.11)(esbuild@0.28.2)(jiti@2.7.0))
@@ -221,18 +224,6 @@ importers:
       turbobook-addon-a11y:
         specifier: workspace:*
         version: link:../packages/addon-a11y
-      turbobook-addon-actions:
-        specifier: workspace:*
-        version: link:../packages/addon-actions
-      turbobook-addon-controls:
-        specifier: workspace:*
-        version: link:../packages/addon-controls
-      turbobook-addon-docs:
-        specifier: workspace:*
-        version: link:../packages/addon-docs
-      turbobook-addon-interactions:
-        specifier: workspace:*
-        version: link:../packages/addon-interactions
       turbobook-addon-outline:
         specifier: workspace:*
         version: link:../packages/addon-outline
@@ -251,50 +242,6 @@ importers:
       axe-core:
         specifier: ^4.14.1
         version: 4.14.1
-    devDependencies:
-      '@types/react':
-        specifier: ^19.3.3
-        version: 19.3.3
-      turbobook:
-        specifier: workspace:*
-        version: link:../turbobook
-
-  packages/addon-actions:
-    devDependencies:
-      '@types/react':
-        specifier: ^19.3.3
-        version: 19.3.3
-      turbobook:
-        specifier: workspace:*
-        version: link:../turbobook
-
-  packages/addon-controls:
-    devDependencies:
-      '@types/react':
-        specifier: ^19.3.3
-        version: 19.3.3
-      turbobook:
-        specifier: workspace:*
-        version: link:../turbobook
-
-  packages/addon-docs:
-    dependencies:
-      turbobook-addon-controls:
-        specifier: workspace:*
-        version: link:../addon-controls
-    devDependencies:
-      '@types/react':
-        specifier: ^19.3.3
-        version: 19.3.3
-      turbobook:
-        specifier: workspace:*
-        version: link:../turbobook
-
-  packages/addon-interactions:
-    dependencies:
-      '@storybook/icons':
-        specifier: ^2.2.0
-        version: 2.2.0(react@19.3.1)
     devDependencies:
       '@types/react':
         specifier: ^19.3.3

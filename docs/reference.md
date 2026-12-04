@@ -60,10 +60,10 @@ useSuspenseQuery(controls(storyId)).data.rowz
 | `tests.json` | The run of stories someone asked for: `{ total, done, running, ms?, watching, error? }` | `tests` |
 | `declared.json` | What is declared in Node: the toolbar's tools and the initial globals | nothing, until the server starts again |
 | `story/<story id>.json` | A story: its entry in the index, its revision, and what its last run reported about it (`prepared`, `status`, and the status and count of every fact that has one, `facts`) | `story:<id>`, `index` |
-| `interactions/<story id>.json` | The Interactions addon: the steps of the story's test as its last run left them, and what that run failed with | `story:<id>`, `index` |
+| `interactions/<story id>.json` | Interactions: the steps of the story's test as its last run left them, and what that run failed with | `story:<id>`, `index` |
 | `a11y/<story id>.json` | The Accessibility addon: what the check found in the story's last run | `story:<id>`, `index` |
-| `controls/<story id>.json` | The Controls addon: the rows of the table, the story's own args, the component's props | `story:<id>`, `component:<file>`, `index` |
-| `docs/<docs id>.json` | The Docs addon: a docs page as data, with what every block on it shows | `docs:<id>`, `index`, every story on the page, `component:<file>` |
+| `controls/<story id>.json` | Controls: the rows of the table, the story's own args, the component's props | `story:<id>`, `component:<file>`, `index` |
+| `docs/<docs id>.json` | Docs: a docs page as data, with what every block on it shows | `docs:<id>`, `index`, every story on the page, `component:<file>` |
 | `file/<story id>.json` | The addon outside the workspace: where a story comes from | `index` |
 
 What is not there answers `404` with `{ "message": "There is no story …" }`, and the route that asked shows the message where its page would be. A file server has no such words: there the route says which address has no answer.
@@ -288,15 +288,15 @@ Not there: a tool's shortcut (`keys`), a tool that is locked because the story s
 
 ## Controls
 
-`packages/addon-controls` in four parts, so that what it shows is separate from how it is wired:
+`packages/turbobook/src/addons/controls` in four parts, so that what it shows is separate from how it is wired:
 
 | File | What |
 | -- | -- |
-| `src/rows.ts` | Props, argTypes and args in, rows out. Runs on the server; plain data. |
-| `src/controls.tsx` | One component per control type: a value in, the next value out. |
-| `src/table.tsx` | The table: sections, conditional rows, the three widths. Knows nothing of the router. |
-| `src/api.ts` | The endpoint: `controls/<story id>.json` answers with the rows. |
-| `src/panel.tsx` | The wiring: the rows the endpoint answered with, and the args and globals of the session. |
+| `rows.ts` | Props, argTypes and args in, rows out. Runs on the server; plain data. |
+| `controls.tsx` | One component per control type: a value in, the next value out. |
+| `table.tsx` | The table: sections, conditional rows, the three widths. Knows nothing of the router. |
+| `api.ts` | The endpoint: `controls/<story id>.json` answers with the rows. |
+| `panel.tsx` | The wiring: the rows the endpoint answered with, and the args and globals of the session. |
 
 `host/src/stories/EventCard.stories.tsx` has a prop for every control type and every way to arrange a row.
 
@@ -322,7 +322,7 @@ A story is a page: `<base>/preview/<story id>/?args=…&globals=…`. Its URL is
 | `src/preview/channel.ts` | Everything the page says, as one `postMessage` to its host: reports, proposals, keys. |
 | `src/preview/api.ts` | What story code imports as `turbobook/preview`: `updateArgs`, `updateGlobals`, `showStory`, and `channel` for an addon's preview half. |
 | `src/preview/csf.ts`, `react.tsx` | What a CSF4 story is made of (its preview, its meta, itself) and its lifecycle; how React shows one. `csf.test.ts` holds the rules. |
-| `src/preview/play.ts`, `expect.ts`, `where.ts`, `takes.ts` | What a story does once it can be shown: its play function with `canvas`, `userEvent`, `expect`, `step`, `mount`, `waitFor` and `spyOn`, then `afterEach`, each call reported as a step. Only a story that plays loads these. |
+| `src/preview/play.ts`, `expect.ts`, `where.ts`, `takes.ts` | What a story does once it can be shown: its play function with `canvas`, `screen`, `userEvent`, `expect`, `step`, `mount`, `waitFor` and `spyOn`, then `afterEach`, each call reported as a step. Only a story that plays loads these. |
 | `src/preview/test.ts` | What story code imports as `turbobook/test`: `fn()`, a spy. |
 | `src/preview/fail.ts` | The page's first script, inline: it reports what fails before the page's own script runs. |
 | `src/shared/navigate.ts` | The way down, for any host: `showPage(window, url)` and `rerunPage(window, url)`. |
@@ -332,7 +332,7 @@ A story is a page: `<base>/preview/<story id>/?args=…&globals=…`. Its URL is
 
 **A host can ask for the story and not for its test**: the global `shownOnly` (`SHOWN_ONLY`). The story is then shown and its run is over, with `played` as its last word: no play function, no `afterEach`, nothing they need loaded. A play function that takes `mount` is not asked, and the story is shown as any other. A docs page does this for its frames: see [Docs pages](#docs-pages).
 
-**A frame is not tied to a story.** It is created with its first URL and lives on. Another story, other args and other globals are all a navigation of the page inside it, which that page takes without loading again. When it cannot, the browser loads a fresh page, and that works too: the page is broken or still loading, it is on another origin, the browser has no Navigation API, the story has `parameters.isolate`, or the story before it has not stopped 100 ms after it was told to (a play function in a long wait). The canvas is one such frame. On a docs page the frames are a pool by their keys: the nth frame of one page is the nth of the next.
+**A frame is not tied to a story.** It is created with its first URL and lives on. Another story, other args and other globals are all a navigation of the page inside it, which that page takes without loading again. When it cannot, the browser loads a fresh page, and that works too: the page is broken or still loading, it is on another origin, the browser has no Navigation API, the story has `parameters.isolate`, the story was made with another preview file than the one before it, or the story before it has not stopped 100 ms after it was told to (a play function in a long wait). The canvas is one such frame. On a docs page the frames are a pool by their keys: the nth frame of one page is the nth of the next.
 
 **While the next story is on its way, the one before it stays on the page**, so the canvas is never empty. It takes no input in that time (`inert`), and what it still asks for or throws is not taken for the next story's.
 
@@ -356,7 +356,7 @@ A story is a page: `<base>/preview/<story id>/?args=…&globals=…`. Its URL is
 | `beforeEach`: in order, and what each returns runs, last first, before the next story starts | `argsEnhancers`, `argTypesEnhancers` (the server merges argTypes with component meta) |
 | Decorators: the story's own closest to the component | Mocking a module |
 | `addons` in `definePreview`: each is a level of annotations outside the preview file's own | |
-| `play` with `canvas` (Testing Library, bound to the story), `userEvent`, `expect`, `step`, `mount`, and an `abortSignal` | |
+| `play` with `canvas` (Testing Library, bound to the story), `screen` (the same, bound to the page: a menu, a tooltip and a dialog are drawn outside the story), `userEvent`, `expect`, `step`, `mount`, and an `abortSignal` | |
 | `mount`: a play function that takes it in its parameter runs before the story is shown, and shows it itself | |
 | `afterEach`: after the play function, the story's own first, every hook also after one that threw. Unlike Storybook's, also after a play function that failed | |
 | A story that changes ends the run before it: every tool of the play context throws from then on | |
@@ -367,7 +367,7 @@ A story is a page: `<base>/preview/<story id>/?args=…&globals=…`. Its URL is
 
 ## A play function is a test
 
-Everything a play function tests with arrives in its context, and belongs to that one run: `canvas`, `userEvent`, `expect`, `step`, `mount`, `waitFor`, `spyOn`. `turbobook/test` has one export, `fn()`, because a spy is made where the args are written.
+Everything a play function tests with arrives in its context, and belongs to that one run: `canvas`, `screen`, `userEvent`, `expect`, `step`, `mount`, `waitFor`, `spyOn`. `turbobook/test` has one export, `fn()`, because a spy is made where the args are written.
 
 ```tsx
 // Subscribe.stories.tsx
@@ -416,7 +416,7 @@ beforeEach() {
 },
 ```
 
-**The libraries.** `expect` is Vitest's (`@vitest/expect`: Jest's matchers on Chai) with Testing Library's matchers for the DOM (`@testing-library/jest-dom`). `fn()` is Vitest's spy (`@vitest/spy`), which also reports each call to the Actions panel. `canvas`, `userEvent` and `waitFor` are Testing Library's, `spyOn` is Vitest's. Ours is the glue `@vitest/expect` asks for, and the stand-ins below.
+**The libraries.** `expect` is Vitest's (`@vitest/expect`: Jest's matchers on Chai) with Testing Library's matchers for the DOM (`@testing-library/jest-dom`). `fn()` is Vitest's spy (`@vitest/spy`), which also reports each call to the Actions panel. `canvas`, `screen`, `userEvent` and `waitFor` are Testing Library's, `spyOn` is Vitest's. Ours is the glue `@vitest/expect` asks for, and the stand-ins below.
 
 **Steps.** Nothing is patched to learn what a play function did. The page hands out the tools, and what it hands out stands in front of the library: a call goes through it, and is reported as a step of the run. That is the stream `core/steps` (`StepEntry` in the contracts). A step has two entries with the same `id`, one when it starts and one when it ends. From `FailsAnAssertion`:
 
@@ -610,15 +610,15 @@ Not there: choosing one element of a rule and highlighting only that, a button t
 
 ## The Interactions panel
 
-`packages/addon-interactions`: the steps of a story's test, as they happen, and a debugger to walk through them. It is the first panel written on the addon shape from nothing, and the first that reads a stream.
+`packages/turbobook/src/addons/interactions`: the steps of a story's test, as they happen, and a debugger to walk through them. It is the first panel written on the addon shape from nothing, and the first that reads a stream.
 
 | File | What |
 | -- | -- |
 | `addon.ts` | The manifest: the server file, the panel, and the fact its tab shows (`core/test`). |
-| `src/api.ts` | The endpoint: `interactions/<story id>.json` answers with the steps of the last run the server kept, and what that run failed with. |
-| `src/steps.ts` | The rules, as plain data: which rows the list has, and what each button of the debugger asks for. `steps.test.ts` holds them. |
-| `src/value.tsx` | How a step reads: `userEvent.click(<button#save.primary>)`, `expect(<p>).not.toHaveTextContent("Thanks!")`. |
-| `src/panel.tsx` | The wiring and the panel itself. |
+| `api.ts` | The endpoint: `interactions/<story id>.json` answers with the steps of the last run the server kept, and what that run failed with. |
+| `steps.ts` | The rules, as plain data: which rows the list has, and what each button of the debugger asks for. `steps.test.ts` holds them. |
+| `value.tsx` | How a step reads: `userEvent.click(<button#save.primary>)`, `expect(<p>).not.toHaveTextContent("Thanks!")`. |
+| `panel.tsx` | The wiring and the panel itself. |
 
 **Three things say what it shows.** The server: the steps of the last run its browser made (`core/test`, a fact, so it is kept and a static build has it). The story page of the tab: its own run as it happens (the stream `core/steps`), and its `core/test` when the test is over. The session: where the debugger was told to hold, the story's own global `pauseAfter`.
 
@@ -663,7 +663,7 @@ Not there: collapsing a group, a button that scrolls to the end or to the error,
 A docs page is an MDX file, as in Storybook: prose, docs blocks under the names Storybook gives them, and JSX of the author's own with its own imports.
 
 ```mdx
-import { Canvas, Controls, Meta } from 'turbobook-addon-docs/blocks';
+import { Canvas, Controls, Meta } from 'turbobook/blocks';
 
 import { Header } from './Header';
 import * as HeaderStories from './Header.stories';
@@ -705,7 +705,7 @@ So the manager is sent data and never runs the author's code, and the author's J
 - **A block's props are data.** A literal is itself. Something the file imports is a reference: `of={HeaderStories.LoggedOut}` is that story, `of={HeaderStories}` those stories' component, `of={Header}` the file and the export. Nothing is run to find out.
 - **A page says what it is with `<Meta>`.** `<Meta of={HeaderStories} />`: the docs page of that component, under it in the sidebar, where the page that the tag `autodocs` generates would be. `<Meta title="Guides/Start" />`: a page of its own. Neither: a page named after its file.
 
-**The blocks** are the docs addon's (`packages/addon-docs`). `src/blocks.ts` lists them with their props, for the author's editor; that module is never run. A block has two halves: `src/api.ts` makes of its name and props what it shows, on the server, inside the one answer of the page (`docs/<docs id>.json`), and `src/docs.tsx` draws that.
+**The blocks** are Docs' own (`packages/turbobook/src/addons/docs`). `blocks.ts` lists them with their props, for the author's editor; that module is never run. A block has two halves: `api.ts` makes of its name and props what it shows, on the server, inside the one answer of the page (`docs/<docs id>.json`), and `docs.tsx` draws that.
 
 | Block | Shows |
 | -- | -- |
@@ -713,11 +713,11 @@ So the manager is sent data and never runs the author's code, and the author's J
 | `Title`, `Description` | The page's name, and the component's doc comment (or a story's, or another component's, with `of`), read as Markdown |
 | `Primary`, `Canvas`, `Story` | A story in a frame: the first of the component, one that `of` names with its code under it, or one with nothing around it |
 | `Source` | A story as it is written, or any code |
-| `Controls` | The controls of a story, which change that story wherever the page shows it. They are the Controls panel's own (`turbobook-addon-controls/story`). |
+| `Controls` | The controls of a story, which change that story wherever the page shows it. They are the Controls panel's own (`addons/controls/story.tsx`). |
 | `ArgTypes` | A component's props, as a table |
 | `Stories` | Every story of the component, each under its name and its doc comment |
 
-**The page a component gets without anyone writing one** (`autodocs`) is the same list of parts, written down once in `src/api.ts`: `Title`, `Description`, `Primary`, `Controls`, `Stories`. There is one way a docs page is made.
+**The page a component gets without anyone writing one** (`autodocs`) is the same list of parts, written down once in `api.ts`: `Title`, `Description`, `Primary`, `Controls`, `Stories`. There is one way a docs page is made.
 
 **The server's HTML is the whole page.** Prose, every block with what it shows, and every frame at the height its story has: the first screen below is the page before any script ran. What comes after is the stories in their frames. Nothing on the page moves when they arrive (`tools/shift.ts --docs /docs/example-header--docs`: no layout shift).
 
@@ -762,18 +762,18 @@ A block is drawn by the manager, from data, and none of this file runs there.
 
 - A block cannot be inside the author's JSX, nor the author's JSX inside a block. So no `<Canvas>` in a grid of your own, and none of the blocks that wrap your components (`IconGallery`, `ColorPalette`, `Unstyled`).
 - A block's props are literals and imports. No `of={stories[0]}`, no function, no `parameters.docs` that is code.
-- The blocks are imported from `turbobook-addon-docs/blocks`. `real/.storybook/main.ts` points that at Storybook's own, so both read `host/src/stories/*.mdx`.
+- The blocks are imported from `turbobook/blocks`. `real/.storybook/main.ts` points that at Storybook's own, so both read `host/src/stories/*.mdx`.
 - A component has one written page: a file with `<Meta of>` and the tag `autodocs` in the story file is an error in Storybook, and here the written page is taken.
 
 **To know.**
 
-- **A frame's height is what the server's browser measured, for a run that played.** A story that grows while it plays (12 of the 68 here) therefore has a frame on a docs page that is taller than the story it shows: 46 px of white under `Fixture/Notice`'s stories. Never shorter, and nothing moves. Where a frame's height comes from is being decided apart from this piece; it is in one place, `Frame` in `src/docs.tsx`.
+- **A frame's height is what the server's browser measured, for a run that played.** A story that grows while it plays (12 of the 68 here) therefore has a frame on a docs page that is taller than the story it shows: 46 px of white under `Fixture/Notice`'s stories. Never shorter, and nothing moves. Where a frame's height comes from is being decided apart from this piece; it is in one place, `Frame` in `docs.tsx`.
 - Markdown in a frame is in the system's font: the manager's own font is a file of the manager.
 - An MDX file that does not parse leaves the index as it was, with the reason in the terminal, like a story file that does not parse. Its page shows what it last was. A file that never parsed has no page yet, and when there is no index to keep (at startup, in a build) the reason is the answer.
 - **The transform takes every MDX file under the `stories` globs**, in the app's own Vite pipeline, and the default globs now have `src/**/*.mdx`. An app that renders MDX files of its own names other globs for its docs pages: such a file would reach the app as the module of a story page, which draws nothing.
 - An inline story is a story to the server too: its browser runs it, with the accessibility check, and its status is kept. Nothing shows that status.
 - The module code of an MDX file is JavaScript, not TypeScript, as in MDX itself.
-- Another addon can name a blocks module in its manifest, and the split then sends its elements to the manager. Only the docs addon's own are drawn there.
+- Another addon can name a blocks module in its manifest, and the split then sends its elements to the manager. Only Docs' own are drawn there.
 
 Not there: `Subtitle`, `Markdown`, `Unstyled` and the blocks for design tokens (`ColorPalette`, `IconGallery`, `Typeset`), a table of contents, anchors on headings, GitHub's Markdown (tables, task lists), coloured code, a second written page per component (`<Meta name>`), and the zoom and reload buttons of a canvas.
 
