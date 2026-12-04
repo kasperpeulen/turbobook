@@ -20,6 +20,8 @@ export type Addons = {
   tools: Tool[];
   /** The halves for the story page, each with its addon as the plugin's options name it. The project's preview file imports them. */
   previews: { addon: string; file: string }[];
+  /** The modules of docs blocks, as files: what an MDX file imports its blocks from. */
+  blocks: string[];
 };
 
 const core = (file: string) => path.join(import.meta.dirname, '../src/manager', file);
@@ -33,7 +35,7 @@ export const addonFile = (root: string, addon: string) =>
   realpathSync(addon.startsWith('.') ? path.resolve(root, addon) : createRequire(path.join(root, 'package.json')).resolve(`${addon}/addon`));
 
 export async function collectAddons(root: string, addons: string[]): Promise<Addons> {
-  const found: Addons = { pages: [...CORE_PAGES], panels: [], servers: [], tools: [], previews: [] };
+  const found: Addons = { pages: [...CORE_PAGES], panels: [], servers: [], tools: [], previews: [], blocks: [] };
   for (const addon of addons) {
     const file = addonFile(root, addon);
     const { default: manifest } = (await import(pathToFileURL(file).href)) as { default: Addon };
@@ -44,6 +46,7 @@ export async function collectAddons(root: string, addons: string[]): Promise<Add
     if (manifest.server) found.servers.push(absolute(manifest.server));
     found.tools.push(...(manifest.tools ?? []));
     if (manifest.preview) found.previews.push({ addon, file: absolute(manifest.preview) });
+    if (manifest.blocks) found.blocks.push(absolute(manifest.blocks));
   }
   return found;
 }

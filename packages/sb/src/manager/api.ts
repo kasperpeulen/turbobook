@@ -19,7 +19,7 @@ export { StoryFrame } from './components/story-frame.tsx';
 export { Tool } from './components/tool.tsx';
 export { clearStream, useReport, useStream } from './reports.ts';
 export { actionCalls } from '../shared/actions.ts';
-export type { Block, Inline, Prop, StoryEntry } from '../shared/server-api.ts';
+export type { Prop, StoryEntry } from '../shared/server-api.ts';
 
 export { cn } from './lib/utils.ts';
 export { Button } from './components/ui/button.tsx';

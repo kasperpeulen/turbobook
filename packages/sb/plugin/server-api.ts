@@ -24,6 +24,7 @@ import {
 import type { ServerApi } from '../src/shared/server-api.ts';
 import type { Collector, Fact } from './collector.ts';
 import type { Declared } from './declared.ts';
+import { markdown } from './mdx.ts';
 import { createReports } from './reports.ts';
 import type { Signal } from './signal.ts';
 import { buildIndex, type Entry, type StoryEntry, type StoryIndex } from './story-index.ts';
@@ -33,6 +34,8 @@ type Options = {
   /** Where Storybook is served, without a trailing slash. */
   base: string;
   stories: string[];
+  /** The blocks modules of the addons, as files: what an MDX file imports its blocks from. */
+  blocks: () => Promise<string[]>;
   declared: () => Promise<Declared>;
   resolve: (source: string, importer: string) => Promise<string | undefined>;
   /** The revision of what a story's page loads. `null` asks for that of the preview file. */
@@ -58,9 +61,9 @@ const worst = (facts: ServerReport[]): Status | undefined => STATUS_ORDER.find((
 const toolsOf = (facts: ProjectFacts | undefined): Tool[] =>
   Object.entries(facts?.globalTypes ?? {}).flatMap(([global, type]) => (type.toolbar ? [{ ...type.toolbar, title: type.toolbar.title ?? type.description ?? global, global }] : []));
 
-export function createServerApi({ root, base, stories, declared, resolve, rev, signal, collector, reportsFile, live }: Options) {
+export function createServerApi({ root, base, stories, blocks, declared, resolve, rev, signal, collector, reportsFile, live }: Options) {
   const store = createReports(reportsFile);
-  const parsed = new Map<string, Promise<Entry[]>>();
+  const parsed: Parameters<typeof buildIndex>[3] = new Map();
   const meta = new Map<string, Promise<ComponentMeta | undefined>>();
   let index: Promise<StoryIndex> | undefined;
   // A story file is often broken while it is being edited. Until every file can be read again the
@@ -68,7 +71,9 @@ export function createServerApi({ root, base, stories, declared, resolve, rev, s
   // wrong. With no earlier index there is nothing to keep, and the error is the answer.
   let lastIndex: StoryIndex | undefined;
   const readIndex = () =>
-    buildIndex(root, stories, resolve, parsed).then(
+    blocks()
+      .then((blocks) => buildIndex(root, stories, resolve, parsed, blocks))
+      .then(
       (read) => (lastIndex = read),
       (error) => {
         if (!lastIndex) throw error;
@@ -190,6 +195,12 @@ export function createServerApi({ root, base, stories, declared, resolve, rev, s
           source: { file: path.join(root, entry.importPath), line: entry.line },
         };
       },
+      async docs(id) {
+        touch(`docs:${id}`);
+        const entry = (await api.index()).entries.get(id);
+        return entry?.type === 'docs' ? entry : undefined;
+      },
+      markdown,
       async statuses() {
         touch('statuses');
         const { entries } = await api.index();
@@ -242,8 +253,9 @@ export function createServerApi({ root, base, stories, declared, resolve, rev, s
      * be another one now. Every key that something behind it changed for is bumped, and nothing else.
      */
     async changed(files: string[], stale: (story: StoryEntry | null) => boolean) {
-      // The line a story is on moves with every edit above it. That alone is no change to the list.
-      const list = async () => JSON.stringify([...(await getIndex()).entries.values()], (key, value) => (key === 'line' ? undefined : value));
+      // The line a story is on moves with every edit above it, and how a story or a page is written
+      // changes with every edit of it. Neither is a change to the list.
+      const list = async () => JSON.stringify([...(await getIndex()).entries.values()], (key, value) => (key === 'line' || key === 'code' || key === 'parts' ? undefined : value));
       if (files.some((file) => stories.some((pattern) => path.matchesGlob(path.relative(root, file), pattern)))) {
         // A list nobody asked for yet is in no answer.
         // `null`: it was asked for and could not be read. That is in the answers too, as their failure.
@@ -255,6 +267,8 @@ export function createServerApi({ root, base, stories, declared, resolve, rev, s
       }
       const { entries } = await getIndex();
       store.prune((id) => entries.has(id));
+      // A docs page whose file changed may read differently now.
+      for (const entry of entries.values()) if (entry.type === 'docs' && files.includes(path.join(root, entry.importPath))) signal.bump(`docs:${entry.id}`);
 
       // Component meta is read from TypeScript's types. Those follow imports that Vite's graph does
       // not have (type-only ones), so a change to any script asks again for every meta that was handed out.

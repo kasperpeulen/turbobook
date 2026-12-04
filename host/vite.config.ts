@@ -6,7 +6,7 @@ export default defineConfig({
   plugins: [
     react(),
     storybook({
-      stories: ['src/**/*.stories.tsx', 'src/**/*.docs.md'],
+      stories: ['src/**/*.stories.tsx', 'src/**/*.mdx'],
       // The last one is not a package: it is a folder outside the workspace, with no dependencies and no build.
       addons: ['sb-addon-controls', 'sb-addon-actions', 'sb-addon-interactions', 'sb-addon-docs', 'sb-addon-outline', 'sb-addon-a11y', '../outside-addon/addon.ts'],
       // A menu in the toolbar. It sets the global `theme`, which a decorator in .storybook/preview.tsx reads.

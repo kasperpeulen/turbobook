@@ -3,7 +3,17 @@
   "version": "0.0.0",
   "private": true,
   "type": "module",
-  "exports": { "./addon": "./addon.ts", "./package.json": "./package.json" },
-  "peerDependencies": { "sb": "workspace:*" },
-  "devDependencies": { "sb": "workspace:*", "@types/react": "^19.3.3" }
+  "exports": {
+    "./addon": "./addon.ts",
+    "./rows": "./src/rows.ts",
+    "./story": "./src/story.tsx",
+    "./package.json": "./package.json"
+  },
+  "peerDependencies": {
+    "sb": "workspace:*"
+  },
+  "devDependencies": {
+    "sb": "workspace:*",
+    "@types/react": "^19.3.3"
+  }
 }

@@ -1,0 +1,42 @@
+{/* A docs page written by hand. The real Storybook that `pnpm compare` builds reads this same file (real/.storybook/main.ts). */}
+
+import { ArgTypes, Canvas, Meta } from 'sb-addon-docs/blocks';
+
+import { Button } from './Button';
+import * as ButtonStories from './Button.stories';
+
+<Meta title="Introduction" />
+
+# Introduction
+
+This page is written by hand, as **MDX**. Its prose and its blocks are drawn by Storybook itself, from *data*: nothing of this file runs there.
+
+A block shows a story of the project. It is the story's own page in a frame:
+
+<Canvas of={ButtonStories.Primary} />
+
+And the props of a component, taken from its TypeScript types:
+
+<ArgTypes of={ButtonStories} />
+
+## Your own components
+
+JSX of your own runs where a story runs: in a frame, with the app's React and its styles.
+
+<div style={{ display: 'flex', gap: 12, alignItems: 'center' }}>
+  <Button primary label="Sign up" />
+  <Button label="Log in" />
+  <Button size="small" label="Skip" />
+</div>
+
+## What it supports
+
+- Headings, paragraphs and lists
+- `inline code`, **bold**, *italic* and [links](https://storybook.js.org)
+- Code blocks, stories and props tables
+
+```tsx
+export const Primary = meta.story({
+  args: { primary: true, label: 'Button' },
+});
+```

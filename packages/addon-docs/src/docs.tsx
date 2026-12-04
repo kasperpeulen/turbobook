@@ -1,29 +1,28 @@
-import { api, read, ShareAltIcon, StoryFrame, storyPageUrl, useManager, usePageState, useParams, useSuspenseQuery, type Inline, type LoaderArgs, type Prop } from 'sb/manager';
+// A docs page in the manager. The server sends the page as data, complete (`api.ts`), and this
+// draws it: prose is the HTML Markdown stands for, a story and a piece of the author's own JSX are
+// each a story page in a frame, and the rest is the manager's own components. Nothing of the
+// author's file runs here.
+import { useState } from 'react';
+import { StoryControls } from 'sb-addon-controls/story';
+import { api, cn, read, ShareAltIcon, StoryFrame, storyPageUrl, useManager, usePageState, useParams, useSuspenseQuery, type LoaderArgs, type Prop } from 'sb/manager';
 
 import type server from './api.ts';
-import type { DocsBlock, DocsStory } from './api.ts';
+import type { ArticlePart, DocsStory } from './api.ts';
 
-/** The article of a docs page, as data. */
+/** A docs page, as data. */
 const article = (docsId: string) => read(api<typeof server>().docs[':docsId'], { param: { docsId } });
 
 export const loader = ({ params, context }: LoaderArgs) => context.queryClient.fetchQuery(article(params.docsId));
 
 const Code = ({ children }: { children: string }) => <code className="border-border bg-muted text-muted-foreground rounded-sm border px-1 py-0.5 font-mono text-[12px]">{children}</code>;
 
-function Text({ content }: { content: Inline[] }) {
-  return content.map((part, i) => {
-    if (typeof part === 'string') return part;
-    if (part.type === 'link') {
-      return (
-        <a key={i} href={part.href}>
-          {part.text}
-        </a>
-      );
-    }
-    if (part.type === 'code') return <code key={i}>{part.text}</code>;
-    if (part.type === 'strong') return <strong key={i}>{part.text}</strong>;
-    return <em key={i}>{part.text}</em>;
-  });
+/**
+ * A frame of the page: a story, or a piece of the author's own JSX, which is a story too. Every
+ * frame of a docs page is this one, so what decides its height is in one place: the height the
+ * server's browser measured, when it has, and the frame's own default until the story says it.
+ */
+function Frame({ story }: { story: DocsStory }) {
+  return <StoryFrame storyId={story.id} title={story.name || 'Story'} height={story.height ?? 'unknown'} className="block w-full border-0" />;
 }
 
 /** The story's own page, with the globals of the session, as its frame has them. */
@@ -36,18 +35,30 @@ function OpenAlone({ story }: { story: DocsStory }) {
   );
 }
 
-/** A story on a docs page is the story's own page in a frame. Nothing of the story runs in the manager. */
-function Story({ story, id }: { story?: DocsStory; id: string }) {
-  if (!story) return <p className="text-destructive">There is no story "{id}".</p>;
+const Source = ({ code, className }: { code: string; className?: string }) => (
+  <pre className={cn('m-0 overflow-auto bg-[#1b1c1d] p-4 font-mono text-[13px] leading-5 text-[#c9cccf]', className)} data-testid="docs-source">
+    <code>{code}</code>
+  </pre>
+);
+
+/** A story as Storybook shows it on a docs page: its frame, a link to its own page, and its code. */
+function Canvas({ story, code, open: opened = false }: { story: DocsStory; code?: string; open?: boolean }) {
+  const [open, setOpen] = useState(opened);
   return (
     <section className="my-6" data-testid="docs-story" data-story={story.id}>
-      {story.name && <h3 id={story.id}>{story.name}</h3>}
-      {story.description && <p>{story.description}</p>}
       <div className="border-border bg-canvas overflow-hidden rounded-md border shadow-sm">
         <div className="border-border flex h-10 items-center justify-end border-b px-2.5">
           <OpenAlone story={story} />
         </div>
-        <StoryFrame storyId={story.id} title={story.name || 'Story'} height={story.height ?? 'unknown'} className="block w-full border-0" />
+        <Frame story={story} />
+        {code !== undefined && (
+          <div className="border-border flex justify-end border-t">
+            <button type="button" className="text-muted-foreground hover:text-foreground border-border bg-background -mt-px rounded-tl-md border-t border-l px-2.5 py-1 text-[12px] font-bold" aria-expanded={open} onClick={() => setOpen(!open)}>
+              {open ? 'Hide code' : 'Show code'}
+            </button>
+          </div>
+        )}
+        {open && code !== undefined && <Source code={code} />}
       </div>
     </section>
   );
@@ -89,60 +100,53 @@ function PropsTable({ props }: { props: Prop[] }) {
   );
 }
 
-function BlockView({ block }: { block: DocsBlock }) {
-  switch (block.type) {
-    case 'heading': {
-      const Heading = `h${block.level}` as 'h1';
-      return (
-        <Heading>
-          <Text content={block.content} />
-        </Heading>
+function Part({ part }: { part: ArticlePart }) {
+  switch (part.type) {
+    case 'prose':
+      // What Markdown stands for, made on the server from the author's own file.
+      return <div dangerouslySetInnerHTML={{ __html: part.html }} />;
+    case 'canvas':
+      return part.bare ? (
+        <div className="my-4" data-testid="docs-frame" data-story={part.story.id}>
+          <Frame story={part.story} />
+        </div>
+      ) : (
+        <Canvas story={part.story} code={part.code} open={part.open} />
       );
-    }
-    case 'paragraph':
+    case 'source':
+      return <Source code={part.code} className="my-6 rounded-md" />;
+    case 'controls':
       return (
-        <p>
-          <Text content={block.content} />
+        <div className="border-border @container my-6 overflow-hidden rounded-md border shadow-sm" data-testid="docs-controls">
+          <StoryControls storyId={part.storyId} data={part.controls} />
+        </div>
+      );
+    case 'props':
+      return <PropsTable props={part.props} />;
+    case 'problem':
+      return (
+        <p className="text-destructive border-destructive/30 bg-destructive/5 rounded-md border px-4 py-3" role="alert">
+          {part.message}
         </p>
       );
-    case 'list':
-      return (
-        <ul>
-          {block.items.map((item, i) => (
-            <li key={i}>
-              <Text content={item} />
-            </li>
-          ))}
-        </ul>
-      );
-    case 'code':
-      return (
-        <pre>
-          <code>{block.text}</code>
-        </pre>
-      );
-    case 'story':
-      return <Story story={block.story} id={block.id} />;
-    case 'props':
-      return <PropsTable props={block.props} />;
   }
 }
 
 export default function DocsPage() {
   const { docsId } = useParams();
-  const { title, blocks } = useSuspenseQuery(article(docsId)).data;
+  const { title, parts } = useSuspenseQuery(article(docsId)).data;
   // The frames are a pool. The nth frame of this page is the nth frame of the next: it stays, and
   // is shown another story, which a story page that is alive does without loading again. Everything
   // else is new on every page, so React never has a reason to move a frame (which would reload it).
   let frames = 0;
-  const key = (block: DocsBlock, i: number) => (block.type === 'story' ? `frame-${frames++}` : `${title}:${i}`);
+  const key = (part: ArticlePart, i: number) => (part.type === 'canvas' ? `frame-${frames++}` : `${docsId}:${i}`);
   return (
     <>
       <title>{`${title.split('/').at(-1)} - Docs ⋅ Storybook`}</title>
       <div className="bg-background min-h-0 flex-1 overflow-auto" data-testid="docs">
         <article className="sb-prose mx-auto max-w-[1000px] px-5 py-16">
-          {blocks.map((block, i) => (
-            <BlockView key={key(block, i)} block={block} />
+          {parts.map((part, i) => (
+            <Part key={key(part, i)} part={part} />
           ))}
         </article>
       </div>
