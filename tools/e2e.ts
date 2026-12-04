@@ -1,17 +1,17 @@
 // The three ways state changes, checked in system Chrome against the dev server.
 // Usage: node tools/e2e.ts [origin] [--static]   (static: only the paths that need no server)
-import { rmSync, writeFileSync } from 'node:fs';
+import { readFileSync, rmSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { chromium } from 'playwright-core';
 
 import type { Notes } from './heard.ts';
+import { project, projectFile } from './project.ts';
 
 /** What this script keeps on a page: a mark that a reload would lose, the time of every key, and what the story painted when. */
 declare const window: Window & typeof globalThis & { __marker?: string; __keys: number[]; __paints: { text: string | null; at: number }[] };
 
 const origin = process.argv[2] ?? 'http://localhost:6700/__turbobook';
 const isStatic = process.argv.includes('--static');
-const host = path.join(import.meta.dirname, '../host');
 const browser = await chromium.launch({ channel: 'chrome' });
 const page = await (await browser.newContext({ viewport: { width: 1440, height: 900 } })).newPage();
 const problems: string[] = [];
@@ -87,8 +87,11 @@ out.previewChange.playFunctionRan = true;
 if (!isStatic) {
   await page.goto(`${origin}/story/example-button--primary/controls`);
   await page.evaluate(() => (window.__marker = 'same document'));
-  const file = path.join(host, 'src/stories/Extra.stories.tsx');
-  const story = (title: string) => `import preview from '../../.turbobook/preview';\nimport { Button } from './Button';\nconst meta = preview.meta({ title: '${title}', component: Button });\nexport const Fresh = meta.story({ args: { label: 'Fresh' } });\n`;
+  // In the project's own language: the extension of its story files, and its import of the button as Button.stories has it.
+  const buttonStories = projectFile('src/stories/Button.stories');
+  const file = path.join(project, buttonStories.replace('Button', 'Extra'));
+  const importButton = /^import .*\bButton\b.* from '\.\/Button(\.\w+)?';$/m.exec(readFileSync(path.join(project, buttonStories), 'utf8'))![0];
+  const story = (title: string) => `import preview from '../../.turbobook/preview';\n${importButton}\nconst meta = preview.meta({ title: '${title}', component: Button });\nexport const Fresh = meta.story({ args: { label: 'Fresh' } });\n`;
   try {
     let started = Date.now();
     writeFileSync(file, story('Example/Extra'));

@@ -9,6 +9,7 @@ import { a11yResult } from '../packages/addon-a11y/src/report.ts';
 import { reports, type FactFields, type Status, type Statuses, type TestRun } from '../packages/turbobook/src/shared/contracts.ts';
 import { filterRows, isLeaf, isOpenIn, leadingTo, LOUD, rowStatuses, visibleRows, type Filter, type Open, type Row } from '../packages/turbobook/src/shared/tree.ts';
 import type { CoreFact, Heard } from './heard.ts';
+import { projectFile } from './project.ts';
 
 const args = process.argv.slice(2);
 const base = args.find((arg) => arg.startsWith('http')) ?? 'http://localhost:6700/__turbobook';
@@ -175,7 +176,7 @@ const items = () =>
   await expect('the shortcut opens the menu of the row that has the focus', async () => (await items()).find(([name]) => name === 'Accessibility'), ['Accessibility', '1', 'warning']);
   if (live) {
     await menu().getByRole('menuitem', { name: 'Open in editor' }).click();
-    await expect('"Open in editor" asks the dev server for the story’s file', () => opened.at(-1)?.includes('Notice.stories.tsx'), true);
+    await expect('"Open in editor" asks the dev server for the story’s file', () => opened.at(-1)?.includes(projectFile('src/stories/Notice.stories')), true);
   } else await page.keyboard.press('Escape');
   await expect('the menu closes', () => menu().count(), 0);
   await expect('and the focus is back on the row it was opened from', () => page.evaluate(() => document.activeElement?.firstChild?.textContent), 'Hard To Read');

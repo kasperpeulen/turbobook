@@ -5,6 +5,7 @@
 import { chromium, type Page } from 'playwright-core';
 
 import type { Notes } from './heard.ts';
+import { projectFile } from './project.ts';
 
 const origin = process.argv[2] ?? 'http://localhost:6700/__turbobook';
 const url = `${origin}/story/example-button--primary/file`;
@@ -34,7 +35,7 @@ for (const [name, width] of [['wide', 1440], ['narrow', 700]] as const) {
   await context.close();
 }
 // `Elements 2`: what the addon's preview entry reported in the server's run of the story, read by its endpoint.
-expect('text', out.wide.text, 'Story file /src/stories/Button.stories.tsx Export Primary Component Button Elements 2 Copy path');
+expect('text', out.wide.text, `Story file /${projectFile('src/stories/Button.stories')} Export Primary Component Button Elements 2 Copy path`);
 // Tailwind classes, two of which nothing else in the manager uses: compiled when the manager is linked.
 expect('grid columns', out.wide.columns, 2);
 expect('letter spacing of the button (tracking-wide)', out.wide.buttonSpacing !== 'normal' && out.wide.buttonSpacing !== '0px', true);

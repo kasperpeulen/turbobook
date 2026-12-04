@@ -10,7 +10,7 @@
 
 <picture><source media="(prefers-color-scheme: dark)" srcset="docs/diagrams/how-fast.dark.svg"><img src="docs/diagrams/how-fast.light.svg" width="400" alt="Opening the URL of one story with nothing cached. Storybook 11.1 requests the story's iframe at 78 ms, paints the manager at 112 ms and has painted the story at 254 ms. Turbobook: 10 ms, 40 ms and 81 ms."></picture>
 
-It is a design exploration by a core Storybook maintainer, not a product and not planned work. Nobody uses it, and it does far less than Storybook: read [what the numbers do not say](#what-the-numbers-do-not-say). React, Vite and CSF4 (Storybook's newest story format) only, for now: the renderer is a package of its own, `@turbobook/react`, and Vue is to be the second. Its purpose is to learn something for Storybook: [what Storybook could take from this](#what-storybook-could-take-from-this).
+It is a design exploration by a core Storybook maintainer, not a product and not planned work. Nobody uses it, and it does far less than Storybook: read [what the numbers do not say](#what-the-numbers-do-not-say). React and Vue, Vite and CSF4 (Storybook's newest story format) only: each renderer is a package of its own, `@turbobook/react` and `@turbobook/vue`. Its purpose is to learn something for Storybook: [what Storybook could take from this](#what-storybook-could-take-from-this).
 
 **On this page**
 
@@ -67,7 +67,7 @@ A switch is equal because both switch inside a frame that is already there. 32 m
 
 ### What the numbers do not say
 
-- **Turbobook does far less.** It has no composition, no theming, no onboarding, no Accessibility panel (the check itself runs), one renderer (React) and one bundler (Vite). Storybook's numbers carry all of that. How much of the difference is the design and how much is the missing features was not separated.
+- **Turbobook does far less.** It has no composition, no theming, no onboarding, no Accessibility panel (the check itself runs), two renderers (React and Vue) and one bundler (Vite). Storybook's numbers carry all of that. How much of the difference is the design and how much is the missing features was not separated.
 - **Turbobook's numbers have grown with every feature.** Its first prototype painted a story in 67 ms, with 178 KB of manager JavaScript (measured once, by its builder).
 - **The stories are small examples.** No large real project was measured, and each number here was measured on one machine, on one day. A comparison that anyone can repeat with one command is being built.
 - **These are static builds.** No dev server was timed against `storybook dev`. And dev has a cost that a static site has not. A page that needs a story nobody has run yet has a headless Chrome of the server open it, and waits for it, up to 400 ms, and the first page after a cold start also waits about a second for that Chrome to come up. It is [decided](#where-it-stands) that this goes: a page will not start a run, or wait for one.
@@ -238,12 +238,25 @@ export default defineConfig({
 });
 ```
 
-The renderer is not named here: the project's preview file imports `definePreview` from it (`@turbobook/react`), and the plugin follows that import to the renderer's half for Node, which reads a component's props. The order of the `stories` patterns is the order of the sidebar's sections. A project can have more than one preview file: a story file imports its own, and a story page holds the stories of one preview file, so a story of another one gets a fresh page. This repository uses that for its two kinds of story: the example app's, and the manager's own parts with the manager's stylesheet.
+The renderer is not named here: the project's preview file imports `definePreview` from it, and the plugin follows that import to the renderer's half for Node, which reads a component's props. A Vue project writes:
+
+```ts
+// .turbobook/preview.ts
+import { definePreview } from '@turbobook/vue';
+export default definePreview({ decorators: [(Story) => h('div', { class: 'theme' }, h(Story))] });
+
+// src/Button.stories.ts
+import Button from './Button.vue';
+const meta = preview.meta({ component: Button });
+export const Primary = meta.story({ args: { primary: true, label: 'Button', onClick: fn() } });
+```
+
+A renderer adds how a story is shown (`render`, `renderToCanvas`, Storybook's names) and what a component's props are; the run of a story exists once, in the core. The order of the `stories` patterns is the order of the sidebar's sections. A project can have more than one preview file: a story file imports its own, and a story page holds the stories of one preview file, so a story of another one gets a fresh page. This repository uses that for its two kinds of story: the example app's, and the manager's own parts with the manager's stylesheet.
 
 **It costs.**
 
 - Vite only. Webpack users are dropped.
-- One React per project: the example app is React 19 because the manager's parts are.
+- The repository's app is on React 19 because the manager's parts are stories in it. A story page renders with the project's own React or Vue, whatever the manager's is: `examples/react-18` shows the host's stories with React 18, and `examples/vue` the same stories written for Vue.
 
 ### 2. The manager is one build, on the user's machine
 
@@ -507,7 +520,7 @@ It is [decided](#where-it-stands), and not built, that the open panel moves from
 
 - **CSF4 only**, Storybook's newest story format: `definePreview`, `preview.meta`, `meta.story`.
 - **Vite only.**
-- **React only**, so far. The renderer is a package of its own (`@turbobook/react`) that the preview file imports `definePreview` from, and a second one (Vue) is being built.
+- **Two renderers**, React and Vue: each a package of its own (`@turbobook/react`, `@turbobook/vue`) that the preview file imports `definePreview` from. The manager is React in every project, so a project's own docs components are React in a Vue project too.
 - **No compatibility** with Storybook's URLs (`?path=`), its `index.json`, its `iframe.html` or its addon API.
 
 ## Where it stands

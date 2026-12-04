@@ -278,6 +278,13 @@ export function turbobook({ stories = ['src/**/*.stories.{ts,tsx,js,jsx}', 'src/
           }).catch((error) => server.config.logger.error(`Turbobook: ${error?.stack ?? error}`));
         }, 30);
       };
+      // Vite watches the project's folder, and a file elsewhere once a page loaded it. A pattern of
+      // stories that reaches outside the folder is watched from where it starts, so a story file
+      // that is added there is found too.
+      for (const pattern of stories) {
+        const start = path.resolve(config.root, pattern.split(/[*?{[]/)[0]);
+        if (path.relative(config.root, start).startsWith('..')) server.watcher.add(start);
+      }
       // With hot updates switched off Vite does not call `hotUpdate`, so the watcher has to say it.
       const TYPES: Record<string, Change['type']> = { add: 'create', change: 'update', unlink: 'delete' };
       if (server.config.server.hmr === false) server.watcher.on('all', (event, file) => TYPES[event] && onChange?.({ type: TYPES[event], file }));

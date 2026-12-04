@@ -3,10 +3,12 @@
 // Usage: node tools/interactions-check.ts [base] [--static] [--browser chrome|webkit]      base: http://localhost:6700/__turbobook (dev) or http://localhost:6701 (static)
 // Prints JSON. `failed` and `problems` should be empty.
 import { readFileSync } from 'node:fs';
+import path from 'node:path';
 import { chromium, webkit, type Locator } from 'playwright-core';
 
 import { parseManagerHref, parseStoryPageUrl, reports, type TestRun } from '../packages/turbobook/src/shared/contracts.ts';
 import type { Heard } from './heard.ts';
+import { placeOf, project, projectFile } from './project.ts';
 
 const args = process.argv.slice(2);
 const base = args.find((arg) => arg.startsWith('http')) ?? 'http://localhost:6700/__turbobook';
@@ -179,10 +181,10 @@ await expect('the tab says how the test went with another panel open', tabSays, 
 const FAILS = 'fixture-subscribe--fails-an-assertion';
 // Where the assertion that fails is, read from the file, so a line added above it does not break this check.
 const PLACE = (() => {
-  const file = 'src/stories/Subscribe.stories.tsx';
-  const lines = readFileSync(new URL(`../host/${file}`, import.meta.url), 'utf8').split('\n');
+  const file = projectFile('src/stories/Subscribe.stories');
+  const lines = readFileSync(path.join(project, file), 'utf8').split('\n');
   const line = lines.findIndex((text) => text.includes("toHaveTextContent('Thanks!')"));
-  return `${file}:${line + 1}:${lines[line].indexOf('toHaveTextContent') + 1}`;
+  return `${placeOf(file, live).slice(1)}:${line + 1}:${lines[line].indexOf('toHaveTextContent') + 1}`;
 })();
 const failedStep = () => page.locator('[data-testid=step][data-status=failed]');
 await go(FAILS);
@@ -193,9 +195,10 @@ await expect('it says why, in the library’s words', () => page.getByTestId('st
 await expect('and where in the author’s file', () => failedStep().getByTestId('place').innerText(), PLACE);
 if (live) {
   await failedStep().getByTestId('place').click();
-  await expect('the place opens in the editor: Vite is asked, with the file from the project’s root', () => opened.at(-1), `?file=${PLACE}`);
-  await page.getByTestId('interactions').getByRole('button', { name: 'Subscribe.stories.tsx', exact: true }).click();
-  await expect('and so does the story’s file', () => opened.at(-1), '?file=src/stories/Subscribe.stories.tsx');
+  await expect('the place opens in the editor: Vite is asked, with the file from the project’s root', () => opened.at(-1), `?file=${PLACE.replace(/^@fs/, '')}`);
+  const stories = projectFile('src/stories/Subscribe.stories');
+  await page.getByTestId('interactions').getByRole('button', { name: path.basename(stories), exact: true }).click();
+  await expect('and so does the story’s file', () => opened.at(-1), `?file=${stories}`);
 } else {
   await expect('a static build has no editor to open: the place is text', () => page.getByTestId('interactions').getByTestId('place').evaluateAll((places) => places.map((place) => place.tagName)), ['SPAN', 'SPAN']);
 }
@@ -206,7 +209,7 @@ const html = async (storyId: string) => (await page.request.get(at(storyId))).te
 await expect('a play function that throws outside every step: the first HTML says that it failed', async () => /data-testid="interactions" data-status="fail"/.test(await html(OUTSIDE)), true);
 await go(OUTSIDE);
 // The column of a `throw` differs between dev and a build, so the place is compared up to its line.
-await expect('and so does the page alive, with what it threw and where, under its one step', async () => [await badge(), await statuses(), await page.getByTestId('run-error').getByTestId('step-error').innerText(), (await page.getByTestId('run-error').getByTestId('place').innerText()).replace(/:\d+$/, '')], ['FAIL', ['passed'], 'Expected the button to say "Count: 2", but it says "Count: 1".', 'src/stories/Counter.stories.tsx:24']);
+await expect('and so does the page alive, with what it threw and where, under its one step', async () => [await badge(), await statuses(), await page.getByTestId('run-error').getByTestId('step-error').innerText(), (await page.getByTestId('run-error').getByTestId('place').innerText()).replace(/:\d+$/, '')], ['FAIL', ['passed'], 'Expected the button to say "Count: 2", but it says "Count: 1".', `${placeOf(projectFile('src/stories/Counter.stories'), live).slice(1)}:24`]);
 await go('fixture-deep-deeper-deepest-counter--throws');
 await expect('a story without a test that throws while it renders has no test to show: the canvas says what it threw', async () => (await panel().innerText()).split('\n')[0], 'This story has no test');
 await go('fixture-subscribe--fails-afterwards');

@@ -11,6 +11,7 @@ import { chromium, type Page } from 'playwright-core';
 
 import type { Found, Statuses, TestRun } from '../packages/turbobook/src/shared/contracts.ts';
 import { countStatuses, storiesBelow, type Row } from '../packages/turbobook/src/shared/tree.ts';
+import { project, projectFile } from './project.ts';
 
 const args = process.argv.slice(2);
 const base = args.find((arg) => arg.startsWith('http')) ?? 'http://localhost:6700/__turbobook';
@@ -212,7 +213,7 @@ if (live) {
 
   // 7. Watch mode: a change asks for a run of the stories it reached.
   {
-    const file = path.join(import.meta.dirname, '../host/src/stories/Header.tsx');
+    const file = path.join(project, projectFile('src/stories/Header'));
     const original = readFileSync(file, 'utf8');
     try {
       const eye = widget.getByRole('button', { name: 'Watch mode' });
@@ -220,7 +221,7 @@ if (live) {
       await eye.click();
       await expect('the eye switches watch mode on, on the server', async () => [(await run()).watching, await eye.getAttribute('aria-pressed')], [true, 'true']);
       await shoot('watching');
-      writeFileSync(file, `${original}\n// tests-check\n`);
+      writeFileSync(file, `${original}\n${file.endsWith('.vue') ? '<!-- tests-check -->' : '// tests-check'}\n`);
       const reached = storiesBelow(rows, 'example-header').length + storiesBelow(rows, 'example-page').length;
       // The stories of Header and Page load it, and so can a docs page's own stories, which the sidebar does not list.
       await expect('a save runs the stories that load the file, and not every story', async () => {

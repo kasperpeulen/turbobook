@@ -84,9 +84,10 @@ export function encodeValue(value: unknown): Encoded {
     }
     if (!Array.isArray(value)) {
       const object = value as Record<string, unknown>;
-      if ('$$typeof' in object) {
-        const type = object.type as { displayName?: unknown; name?: unknown } | string | undefined;
-        return { $jsx: typeof type === 'string' ? type : named(type?.displayName, named(type?.name, 'element')) };
+      // An element of a renderer: React's (`$$typeof`) or Vue's (`__v_isVNode`). The one place the core knows both.
+      if ('$$typeof' in object || '__v_isVNode' in object) {
+        const type = object.type as { displayName?: unknown; name?: unknown; __name?: unknown } | string | undefined;
+        return { $jsx: typeof type === 'string' ? type : named(type?.displayName, named(type?.name, named(type?.__name, 'element'))) };
       }
       if (!isPlain(object)) return { $instance: named(object.constructor?.name, 'object') };
     }
