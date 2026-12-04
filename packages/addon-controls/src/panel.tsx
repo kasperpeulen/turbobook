@@ -1,20 +1,40 @@
-import { useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Button, Input, RotateCcw, Textarea, ToggleGroup, ToggleGroupItem, Tooltip, TooltipContent, TooltipTrigger, useArgs, useLoaderData, useParams } from 'sb/manager';
 
 import type { ControlsData, Row } from './panel.loader.ts';
 
-/**
- * A control keeps what the user typed in its own state, so the field never waits for anything.
- * The same value goes into the URL, and the URL is what the story is rendered from.
- */
-function Control({ row, initial, onChange }: { row: Row; initial: unknown; onChange: (value: unknown) => void }) {
-  const [value, setValue] = useState(initial);
-  const change = (next: unknown) => {
-    setValue(next);
-    onChange(next);
-  };
-  const label = `Set ${row.name}`;
+const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
 
+/**
+ * The value of a control. The URL is where it lives; this keeps what the user typed, so the field
+ * never waits for the URL. Values on their way to the URL are remembered: when one comes back it is
+ * an echo, and anything else that shows up in the URL (a reset, a link, a reload) replaces the field.
+ */
+function useControlValue<T>(external: T, write: (value: T) => void, toLocal: (value: T) => any = (value) => value) {
+  const [local, setLocal] = useState(() => toLocal(external));
+  const [shown, setShown] = useState(external);
+  const sent = useRef<unknown[]>([]);
+  if (!same(external, shown)) {
+    setShown(external);
+    if (!sent.current.some((value) => same(value, external))) setLocal(toLocal(external));
+  }
+  // What came back is no longer on its way, and neither is anything sent before it.
+  useEffect(() => {
+    const echo = sent.current.findLastIndex((value) => same(value, shown));
+    sent.current = echo >= 0 ? sent.current.slice(echo + 1) : [];
+  }, [shown]);
+  const change = (nextLocal: any, next: T) => {
+    setLocal(nextLocal);
+    sent.current.push(next);
+    write(next);
+  };
+  return [local, change, setLocal] as const;
+}
+
+function Control({ row, external, onChange }: { row: Row; external: unknown; onChange: (value: unknown) => void }) {
+  const [value, set] = useControlValue(external, onChange);
+  const change = (next: unknown) => set(next, next);
+  const label = `Set ${row.name}`;
   switch (row.control) {
     case 'boolean':
       return (
@@ -55,7 +75,7 @@ function Control({ row, initial, onChange }: { row: Row; initial: unknown; onCha
         </div>
       );
     case 'object':
-      return <ObjectControl label={label} initial={initial} onChange={onChange} />;
+      return <ObjectControl label={label} external={external} onChange={onChange} />;
     case 'text':
       return <Textarea aria-label={label} rows={1} className="min-h-8 max-w-[250px] px-2 py-1.5 font-mono text-[13px]" placeholder="Edit string..." value={(value as string) ?? ''} onChange={(event) => change(event.target.value)} />;
     default:
@@ -63,8 +83,8 @@ function Control({ row, initial, onChange }: { row: Row; initial: unknown; onCha
   }
 }
 
-function ObjectControl({ label, initial, onChange }: { label: string; initial: unknown; onChange: (value: unknown) => void }) {
-  const [text, setText] = useState(() => (initial === undefined ? '' : JSON.stringify(initial, null, 2)));
+function ObjectControl({ label, external, onChange }: { label: string; external: unknown; onChange: (value: unknown) => void }) {
+  const [text, set, setText] = useControlValue(external, onChange, (value) => (value === undefined ? '' : JSON.stringify(value, null, 2)));
   const [invalid, setInvalid] = useState(false);
   return (
     <Textarea
@@ -75,11 +95,12 @@ function ObjectControl({ label, initial, onChange }: { label: string; initial: u
       placeholder="Edit JSON..."
       value={text}
       onChange={(event) => {
-        setText(event.target.value);
         try {
-          onChange(event.target.value.trim() === '' ? undefined : JSON.parse(event.target.value));
+          set(event.target.value, event.target.value.trim() === '' ? undefined : JSON.parse(event.target.value));
           setInvalid(false);
         } catch {
+          // Not JSON yet: the field keeps the text, the story keeps its last valid value.
+          setText(event.target.value);
           setInvalid(true);
         }
       }}
@@ -92,20 +113,7 @@ const Cell = ({ children, className = '' }: { children: ReactNode; className?: s
 export default function ControlsPanel() {
   const { rows } = useLoaderData() as ControlsData;
   const { storyId } = useParams();
-  const { resetArgs } = useArgs();
-  // Resetting gives every control a fresh start, and so does another story.
-  const [resets, setResets] = useState(0);
-  const reset = () => {
-    resetArgs();
-    setResets((count) => count + 1);
-  };
-  return <ControlsTable key={`${storyId}:${resets}`} rows={rows} wasReset={resets > 0} onReset={reset} />;
-}
-
-function ControlsTable({ rows, wasReset, onReset }: { rows: Row[]; wasReset: boolean; onReset: () => void }) {
-  const { args, setArg } = useArgs();
-  // The values the controls start from. After a reset the URL still holds the old args for a moment.
-  const [initial] = useState(() => (wasReset ? {} : args));
+  const { args, setArg, resetArgs } = useArgs();
 
   return (
     <table className="w-full border-collapse text-[13px]" data-testid="controls">
@@ -116,7 +124,7 @@ function ControlsTable({ rows, wasReset, onReset }: { rows: Row[]; wasReset: boo
             <div className="flex items-center justify-between">
               Control
               <Tooltip>
-                <TooltipTrigger render={<Button variant="ghost" size="icon-xs" aria-label="Reset controls" onClick={onReset} />}>
+                <TooltipTrigger render={<Button variant="ghost" size="icon-xs" aria-label="Reset controls" onClick={resetArgs} />}>
                   <RotateCcw />
                 </TooltipTrigger>
                 <TooltipContent side="left">Reset controls</TooltipContent>
@@ -125,7 +133,8 @@ function ControlsTable({ rows, wasReset, onReset }: { rows: Row[]; wasReset: boo
           </th>
         </tr>
       </thead>
-      <tbody>
+      {/* Another story starts with fresh controls. */}
+      <tbody key={storyId}>
         {rows.map((row) => (
           <tr key={row.name}>
             <Cell className="font-bold">
@@ -137,7 +146,7 @@ function ControlsTable({ rows, wasReset, onReset }: { rows: Row[]; wasReset: boo
               )}
             </Cell>
             <Cell>
-              <Control row={row} initial={row.name in initial ? initial[row.name] : row.value} onChange={(value) => setArg(row.name, value)} />
+              <Control row={row} external={row.name in args ? args[row.name] : row.value} onChange={(value) => setArg(row.name, value)} />
             </Cell>
           </tr>
         ))}

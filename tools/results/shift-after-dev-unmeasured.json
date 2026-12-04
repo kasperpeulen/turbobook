@@ -1,0 +1,94 @@
+{
+ "label": "after-dev-unmeasured",
+ "docsFirstLoad": {
+  "layoutShifts": 0,
+  "shiftSum": 0,
+  "shifts": [],
+  "frameHeightChanges": 2,
+  "heights": [
+   {
+    "at": 454,
+    "heights": [
+     120,
+     120,
+     120,
+     120
+    ]
+   },
+   {
+    "at": 563,
+    "heights": [
+     120,
+     68,
+     120,
+     120
+    ]
+   },
+   {
+    "at": 581,
+    "heights": [
+     120,
+     68,
+     72,
+     64
+    ]
+   }
+  ]
+ },
+ "docsReload": {
+  "layoutShifts": 0,
+  "shiftSum": 0,
+  "shifts": [],
+  "frameHeightChanges": 0,
+  "heights": [
+   {
+    "at": 22,
+    "heights": [
+     68,
+     68,
+     72,
+     64
+    ]
+   }
+  ]
+ },
+ "docsScroll": {
+  "layoutShifts": 0,
+  "shiftSum": 0,
+  "finalHeights": [
+   68,
+   68,
+   72,
+   64
+  ]
+ },
+ "storySwitch": {
+  "switches": 4,
+  "blankPeriods": 0,
+  "blankMs": [],
+  "timeline": [
+   {
+    "at": 1095,
+    "state": "example-button--primary"
+   },
+   {
+    "at": 1195,
+    "state": "example-button--secondary"
+   },
+   {
+    "at": 1812,
+    "state": "example-button--large"
+   },
+   {
+    "at": 2445,
+    "state": "example-button--small"
+   },
+   {
+    "at": 3078,
+    "state": "example-button--primary"
+   }
+  ],
+  "layoutShifts": 0,
+  "filmFrames": 14
+ }
+}

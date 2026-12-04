@@ -1,0 +1,181 @@
+{
+  "label": "static-docs",
+  "deep": "http://localhost:6701/docs/example-button--docs",
+  "noJs": {
+    "htmlBytes": {
+      "raw": 14296,
+      "gzip": 3520
+    },
+    "sidebarRows": [
+      "Example",
+      "Button",
+      "Docs",
+      "Primary",
+      "Secondary",
+      "Large",
+      "Small",
+      "Header",
+      "Page",
+      "Swatch",
+      "Introduction"
+    ],
+    "selected": "Docs",
+    "toolbarButtons": 0,
+    "canvasFrame": "/preview/example-button--primary",
+    "controlValues": [],
+    "article": "Button Primary UI component for user interaction Name Description Default primary Is this the principal call to action on the page? boolean false backgroundColor What background color to use string - size How large should the button be? \"small\" | \"medium\" | \"large\" 'medium' label* Button contents string - onClick Optional click handler () => void - Stories Secondary Large Small",
+    "title": "Button - Docs ⋅ Storybook"
+  },
+  "load": {
+    "managerRequests": 16,
+    "managerWaves": {
+      "1": 1,
+      "2": 15
+    },
+    "previewRequests": 24,
+    "previewWaves": {
+      "2": 4,
+      "3": 20
+    },
+    "detail": {
+      "manager": {
+        "1": [
+          "/docs/example-button--docs"
+        ],
+        "2": [
+          "/assets/style.css",
+          "/assets/nunito-sans-regular.woff2",
+          "/assets/nunito-sans-bold.woff2",
+          "/_data/root.json",
+          "/assets/entry-BT7_3TZ1.js",
+          "/assets/react-BSSAjCrg.js",
+          "/assets/router--jK4-Orx.js",
+          "/assets/context-CVYoIjVd-DLzQ7DCa.js",
+          "/assets/ui-BDa5uqcM.js",
+          "/assets/preview-store-DAdxwjEv-CYnyTWli.js",
+          "/assets/route-root-DsVMsdRl.js",
+          "/assets/tooltip-Bt-dyTF0-D5LDexlb.js",
+          "/assets/route-docs-7jKCvubo.js",
+          "/assets/button-8DwPh86M-C5JwIEPb.js",
+          "/assets/jsx-runtime-D0oWIDhm.js"
+        ]
+      },
+      "preview": {
+        "2": [
+          "/preview/example-button--secondary",
+          "/preview/example-button--primary",
+          "/preview/example-button--small",
+          "/preview/example-button--large"
+        ],
+        "3": [
+          "/assets/Button-C9QAnAgh.css",
+          "/assets/page-CShzblkS.js",
+          "/assets/test-Bfn7sqLw.js",
+          "/assets/Button-frKl67gH.js",
+          "/assets/story-0-BuXKVgYg.js",
+          "/assets/Button-C9QAnAgh.css",
+          "/assets/page-CShzblkS.js",
+          "/assets/test-Bfn7sqLw.js",
+          "/assets/Button-frKl67gH.js",
+          "/assets/story-0-BuXKVgYg.js",
+          "/assets/Button-C9QAnAgh.css",
+          "/assets/page-CShzblkS.js",
+          "/assets/test-Bfn7sqLw.js",
+          "/assets/Button-frKl67gH.js",
+          "/assets/story-0-BuXKVgYg.js",
+          "/assets/Button-C9QAnAgh.css",
+          "/assets/page-CShzblkS.js",
+          "/assets/test-Bfn7sqLw.js",
+          "/assets/Button-frKl67gH.js",
+          "/assets/story-0-BuXKVgYg.js"
+        ]
+      }
+    },
+    "recoverableHydrationErrors": [],
+    "problems": []
+  },
+  "managerJs": {
+    "storybook and addons": {
+      "raw": 24788,
+      "gzip": 10194,
+      "files": 8
+    },
+    "react": {
+      "raw": 222059,
+      "gzip": 68731,
+      "files": 1
+    },
+    "router": {
+      "raw": 95394,
+      "gzip": 31445,
+      "files": 1
+    },
+    "ui library": {
+      "raw": 185401,
+      "gzip": 65027,
+      "files": 1
+    },
+    "total": {
+      "raw": 527642,
+      "gzip": 175397,
+      "files": 11
+    },
+    "list": [
+      {
+        "url": "/assets/entry-BT7_3TZ1.js",
+        "raw": 5740,
+        "gzip": 2446
+      },
+      {
+        "url": "/assets/react-BSSAjCrg.js",
+        "raw": 222059,
+        "gzip": 68731
+      },
+      {
+        "url": "/assets/router--jK4-Orx.js",
+        "raw": 95394,
+        "gzip": 31445
+      },
+      {
+        "url": "/assets/context-CVYoIjVd-DLzQ7DCa.js",
+        "raw": 124,
+        "gzip": 128
+      },
+      {
+        "url": "/assets/ui-BDa5uqcM.js",
+        "raw": 185401,
+        "gzip": 65027
+      },
+      {
+        "url": "/assets/preview-store-DAdxwjEv-CYnyTWli.js",
+        "raw": 531,
+        "gzip": 306
+      },
+      {
+        "url": "/assets/route-root-DsVMsdRl.js",
+        "raw": 3967,
+        "gzip": 2046
+      },
+      {
+        "url": "/assets/tooltip-Bt-dyTF0-D5LDexlb.js",
+        "raw": 1951,
+        "gzip": 713
+      },
+      {
+        "url": "/assets/route-docs-7jKCvubo.js",
+        "raw": 3390,
+        "gzip": 1314
+      },
+      {
+        "url": "/assets/button-8DwPh86M-C5JwIEPb.js",
+        "raw": 4513,
+        "gzip": 1881
+      },
+      {
+        "url": "/assets/jsx-runtime-D0oWIDhm.js",
+        "raw": 4572,
+        "gzip": 1360
+      }
+    ]
+  }
+}

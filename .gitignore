@@ -4,5 +4,4 @@ storybook-static
 hosts-generated
 .vite
 *.log
-tools/results
 generated

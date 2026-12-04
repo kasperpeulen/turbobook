@@ -1,0 +1,225 @@
+{
+  "label": "dev",
+  "deep": "http://localhost:6700/__storybook/story/example-button--primary/controls",
+  "noJs": {
+    "htmlBytes": {
+      "raw": 28647,
+      "gzip": 5118
+    },
+    "sidebarRows": [
+      "Example",
+      "Button",
+      "Docs",
+      "Primary",
+      "Secondary",
+      "Large",
+      "Small",
+      "Header",
+      "Page",
+      "Swatch",
+      "Introduction"
+    ],
+    "selected": "Primary",
+    "toolbarButtons": 8,
+    "canvasFrame": "/__storybook/preview/example-button--primary",
+    "panelTabs": [
+      "Controls",
+      "Actions"
+    ],
+    "panel": [
+      "primary False True",
+      "backgroundColor ",
+      "size small medium large",
+      "label* ",
+      "onClick -"
+    ],
+    "controlValues": [
+      "",
+      "Button"
+    ],
+    "title": "Button - Primary ⋅ Storybook"
+  },
+  "load": {
+    "managerRequests": 23,
+    "managerWaves": {
+      "1": 1,
+      "2": 22
+    },
+    "previewRequests": 18,
+    "previewWaves": {
+      "2": 1,
+      "3": 17
+    },
+    "detail": {
+      "manager": {
+        "1": [
+          "/__storybook/story/example-button--primary/controls"
+        ],
+        "2": [
+          "/__storybook/@core/assets/style.css",
+          "/__storybook/@core/assets/nunito-sans-regular.woff2",
+          "/__storybook/@core/assets/nunito-sans-bold.woff2",
+          "/__storybook/_data/root.json",
+          "/__storybook/@core/client.mjs",
+          "/__storybook/@core/chunks/react-C71yjuqe.mjs",
+          "/__storybook/@core/chunks/rolldown-runtime-DoHqwKmD.mjs",
+          "/__storybook/@core/chunks/router-B_MnQrE4.mjs",
+          "/__storybook/@core/chunks/context-CVYoIjVd.mjs",
+          "/__storybook/@core/chunks/ui-CON0O5f0.mjs",
+          "/__storybook/@core/chunks/preview-store-DAdxwjEv.mjs",
+          "/__storybook/@m/@id/__x00__virtual:sb/routes",
+          "/__storybook/@core/routes/root.mjs",
+          "/__storybook/@core/chunks/tooltip-Bt-dyTF0.mjs",
+          "/__storybook/@core/routes/story.mjs",
+          "/__storybook/@core/chunks/button-8DwPh86M.mjs",
+          "/__storybook/@m~/packages/addon-controls/src/panel.tsx.mjs",
+          "/__storybook/@core/react.mjs",
+          "/__storybook/@core/manager.mjs",
+          "/__storybook/@core/jsx-runtime.mjs",
+          "/__storybook/@m/@id/__x00__virtual:sb/boot/root+story+controls",
+          "/__storybook/_events"
+        ]
+      },
+      "preview": {
+        "2": [
+          "/__storybook/preview/example-button--primary"
+        ],
+        "3": [
+          "/@vite/client",
+          "/src/stories/Button.stories.tsx",
+          "/@fs~/packages/sb/src/preview/page.ts",
+          "/.storybook/preview.ts",
+          "/@fs~/packages/sb/src/preview/test.ts",
+          "/src/stories/Button.tsx",
+          "/@fs~/packages/sb/src/preview/channel.ts",
+          "/@fs~/packages/sb/src/preview/react.tsx",
+          "/src/stories/button.css",
+          "/node_modules/.vite/deps/react_jsx-dev-runtime.js?v=8065114c",
+          "/@react-refresh",
+          "/node_modules/.vite/deps/react.js?v=8065114c",
+          "/node_modules/.vite/deps/react-dom_client.js?v=8065114c",
+          "/@fs~/…/node_modules/vite/dist/client/env.mjs",
+          "/node_modules/.vite/deps/react-DQ4GExnn.js?v=8065114c",
+          "/node_modules/.vite/deps/react-dom-XU5TSRjR.js?v=8065114c",
+          "/@id/__x00__virtual:sb/story:/src/stories/Button.stories.tsx"
+        ]
+      }
+    },
+    "recoverableHydrationErrors": [],
+    "problems": []
+  },
+  "managerJs": {
+    "storybook and addons": {
+      "raw": 36750,
+      "gzip": 14957,
+      "files": 14
+    },
+    "react": {
+      "raw": 221467,
+      "gzip": 68507,
+      "files": 1
+    },
+    "router": {
+      "raw": 95649,
+      "gzip": 31511,
+      "files": 1
+    },
+    "ui library": {
+      "raw": 185484,
+      "gzip": 64941,
+      "files": 1
+    },
+    "total": {
+      "raw": 539350,
+      "gzip": 179916,
+      "files": 17
+    },
+    "list": [
+      {
+        "url": "/__storybook/@core/client.mjs",
+        "raw": 2796,
+        "gzip": 1443
+      },
+      {
+        "url": "/__storybook/@core/chunks/react-C71yjuqe.mjs",
+        "raw": 221467,
+        "gzip": 68507
+      },
+      {
+        "url": "/__storybook/@core/chunks/rolldown-runtime-DoHqwKmD.mjs",
+        "raw": 964,
+        "gzip": 531
+      },
+      {
+        "url": "/__storybook/@core/chunks/router-B_MnQrE4.mjs",
+        "raw": 95649,
+        "gzip": 31511
+      },
+      {
+        "url": "/__storybook/@core/chunks/context-CVYoIjVd.mjs",
+        "raw": 125,
+        "gzip": 131
+      },
+      {
+        "url": "/__storybook/@core/chunks/ui-CON0O5f0.mjs",
+        "raw": 185484,
+        "gzip": 64941
+      },
+      {
+        "url": "/__storybook/@core/chunks/preview-store-DAdxwjEv.mjs",
+        "raw": 531,
+        "gzip": 306
+      },
+      {
+        "url": "/__storybook/@m/@id/__x00__virtual:sb/routes",
+        "raw": 1656,
+        "gzip": 384
+      },
+      {
+        "url": "/__storybook/@core/routes/root.mjs",
+        "raw": 4002,
+        "gzip": 2045
+      },
+      {
+        "url": "/__storybook/@core/chunks/tooltip-Bt-dyTF0.mjs",
+        "raw": 1957,
+        "gzip": 712
+      },
+      {
+        "url": "/__storybook/@core/routes/story.mjs",
+        "raw": 6232,
+        "gzip": 2567
+      },
+      {
+        "url": "/__storybook/@core/chunks/button-8DwPh86M.mjs",
+        "raw": 4502,
+        "gzip": 1868
+      },
+      {
+        "url": "/__storybook/@m~/packages/addon-controls/src/panel.tsx.mjs",
+        "raw": 6964,
+        "gzip": 2308
+      },
+      {
+        "url": "/__storybook/@core/react.mjs",
+        "raw": 1214,
+        "gzip": 656
+      },
+      {
+        "url": "/__storybook/@core/manager.mjs",
+        "raw": 5254,
+        "gzip": 1666
+      },
+      {
+        "url": "/__storybook/@core/jsx-runtime.mjs",
+        "raw": 84,
+        "gzip": 94
+      },
+      {
+        "url": "/__storybook/@m/@id/__x00__virtual:sb/boot/root+story+controls",
+        "raw": 469,
+        "gzip": 246
+      }
+    ]
+  }
+}

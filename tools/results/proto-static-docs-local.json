@@ -1,0 +1,226 @@
+{
+ "summary": {
+  "label": "proto-static-docs-local",
+  "url": "http://localhost:6701/docs/example-button--docs",
+  "net": "none",
+  "cpu": 1,
+  "runs": 5,
+  "median": {
+   "htmlResponseEnd": 2,
+   "managerFCP": 36,
+   "managerDCL": 34,
+   "sidebarTree": 7,
+   "iframeRequestStart": 6,
+   "previewHtmlEnd": 27,
+   "storyDom": 61,
+   "storyPainted": 67
+  },
+  "storyPaintedAll": [
+   63,
+   77,
+   65,
+   67,
+   67
+  ],
+  "blockingMs": 0,
+  "network": {
+   "manager": {
+    "requests": 19,
+    "transferKB": 278,
+    "decodedKB": 658
+   },
+   "managerScripts": {
+    "requests": 11,
+    "transferKB": 175,
+    "decodedKB": 515
+   },
+   "preview": {
+    "requests": 20,
+    "transferKB": 53,
+    "decodedKB": 565
+   },
+   "beforeStoryRequested": {
+    "requests": 15,
+    "transferKB": 278,
+    "decodedKB": 658
+   }
+  }
+ },
+ "results": [
+  {
+   "milestones": {
+    "htmlResponseEnd": 2,
+    "managerFCP": 44,
+    "managerDCL": 37,
+    "sidebarTree": 8,
+    "iframeRequestStart": 6,
+    "previewHtmlEnd": 27,
+    "storyDom": 61,
+    "storyPainted": 63
+   },
+   "blockingMs": 0,
+   "network": {
+    "manager": {
+     "requests": 19,
+     "transferKB": 278,
+     "decodedKB": 658
+    },
+    "managerScripts": {
+     "requests": 11,
+     "transferKB": 175,
+     "decodedKB": 515
+    },
+    "preview": {
+     "requests": 20,
+     "transferKB": 53,
+     "decodedKB": 565
+    },
+    "beforeStoryRequested": {
+     "requests": 15,
+     "transferKB": 278,
+     "decodedKB": 658
+    }
+   }
+  },
+  {
+   "milestones": {
+    "htmlResponseEnd": 1,
+    "managerFCP": 40,
+    "managerDCL": 34,
+    "sidebarTree": 7,
+    "iframeRequestStart": 6,
+    "previewHtmlEnd": 27,
+    "storyDom": 63,
+    "storyPainted": 77
+   },
+   "blockingMs": 0,
+   "network": {
+    "manager": {
+     "requests": 19,
+     "transferKB": 278,
+     "decodedKB": 658
+    },
+    "managerScripts": {
+     "requests": 11,
+     "transferKB": 175,
+     "decodedKB": 515
+    },
+    "preview": {
+     "requests": 20,
+     "transferKB": 53,
+     "decodedKB": 565
+    },
+    "beforeStoryRequested": {
+     "requests": 15,
+     "transferKB": 278,
+     "decodedKB": 658
+    }
+   }
+  },
+  {
+   "milestones": {
+    "htmlResponseEnd": 1,
+    "managerFCP": 32,
+    "managerDCL": 31,
+    "sidebarTree": 7,
+    "iframeRequestStart": 6,
+    "previewHtmlEnd": 21,
+    "storyDom": 55,
+    "storyPainted": 65
+   },
+   "blockingMs": 0,
+   "network": {
+    "manager": {
+     "requests": 19,
+     "transferKB": 278,
+     "decodedKB": 658
+    },
+    "managerScripts": {
+     "requests": 11,
+     "transferKB": 175,
+     "decodedKB": 515
+    },
+    "preview": {
+     "requests": 20,
+     "transferKB": 53,
+     "decodedKB": 565
+    },
+    "beforeStoryRequested": {
+     "requests": 15,
+     "transferKB": 278,
+     "decodedKB": 658
+    }
+   }
+  },
+  {
+   "milestones": {
+    "htmlResponseEnd": 2,
+    "managerFCP": 36,
+    "managerDCL": 39,
+    "sidebarTree": 7,
+    "iframeRequestStart": 6,
+    "previewHtmlEnd": 30,
+    "storyDom": 63,
+    "storyPainted": 67
+   },
+   "blockingMs": 0,
+   "network": {
+    "manager": {
+     "requests": 19,
+     "transferKB": 278,
+     "decodedKB": 658
+    },
+    "managerScripts": {
+     "requests": 11,
+     "transferKB": 175,
+     "decodedKB": 515
+    },
+    "preview": {
+     "requests": 20,
+     "transferKB": 53,
+     "decodedKB": 565
+    },
+    "beforeStoryRequested": {
+     "requests": 15,
+     "transferKB": 278,
+     "decodedKB": 658
+    }
+   }
+  },
+  {
+   "milestones": {
+    "htmlResponseEnd": 2,
+    "managerFCP": 36,
+    "managerDCL": 33,
+    "sidebarTree": 7,
+    "iframeRequestStart": 6,
+    "previewHtmlEnd": 25,
+    "storyDom": 59,
+    "storyPainted": 67
+   },
+   "blockingMs": 0,
+   "network": {
+    "manager": {
+     "requests": 19,
+     "transferKB": 278,
+     "decodedKB": 658
+    },
+    "managerScripts": {
+     "requests": 11,
+     "transferKB": 175,
+     "decodedKB": 515
+    },
+    "preview": {
+     "requests": 20,
+     "transferKB": 53,
+     "decodedKB": 565
+    },
+    "beforeStoryRequested": {
+     "requests": 15,
+     "transferKB": 278,
+     "decodedKB": 658
+    }
+   }
+  }
+ ]
+}

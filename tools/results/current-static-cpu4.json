@@ -1,0 +1,298 @@
+{
+ "summary": {
+  "label": "current-static-cpu4",
+  "url": "http://localhost:6740/?path=/story/example-button--primary",
+  "net": "none",
+  "cpu": 4,
+  "runs": 7,
+  "median": {
+   "htmlResponseEnd": 2,
+   "managerFCP": 512,
+   "managerDCL": 227,
+   "sidebarTree": 668,
+   "iframeRequestStart": 380,
+   "previewHtmlEnd": 383,
+   "storyDom": 1238,
+   "storyPainted": 1248
+  },
+  "storyPaintedAll": [
+   1212,
+   1338,
+   1198,
+   1151,
+   1252,
+   1337,
+   1248
+  ],
+  "blockingMs": 791,
+  "network": {
+   "manager": {
+    "requests": 54,
+    "transferKB": 1266,
+    "decodedKB": 4719
+   },
+   "managerScripts": {
+    "requests": 49,
+    "transferKB": 1165,
+    "decodedKB": 4596
+   },
+   "preview": {
+    "requests": 17,
+    "transferKB": 883,
+    "decodedKB": 2923
+   },
+   "beforeStoryRequested": {
+    "requests": 49,
+    "transferKB": 1165,
+    "decodedKB": 4596
+   }
+  }
+ },
+ "results": [
+  {
+   "milestones": {
+    "htmlResponseEnd": 2,
+    "managerFCP": 512,
+    "managerDCL": 227,
+    "sidebarTree": 648,
+    "iframeRequestStart": 375,
+    "previewHtmlEnd": 377,
+    "storyDom": 1202,
+    "storyPainted": 1212
+   },
+   "blockingMs": 748,
+   "network": {
+    "manager": {
+     "requests": 54,
+     "transferKB": 1266,
+     "decodedKB": 4719
+    },
+    "managerScripts": {
+     "requests": 49,
+     "transferKB": 1165,
+     "decodedKB": 4596
+    },
+    "preview": {
+     "requests": 17,
+     "transferKB": 883,
+     "decodedKB": 2923
+    },
+    "beforeStoryRequested": {
+     "requests": 49,
+     "transferKB": 1165,
+     "decodedKB": 4596
+    }
+   }
+  },
+  {
+   "milestones": {
+    "htmlResponseEnd": 2,
+    "managerFCP": 576,
+    "managerDCL": 244,
+    "sidebarTree": 745,
+    "iframeRequestStart": 429,
+    "previewHtmlEnd": 435,
+    "storyDom": 1327,
+    "storyPainted": 1338
+   },
+   "blockingMs": 885,
+   "network": {
+    "manager": {
+     "requests": 54,
+     "transferKB": 1266,
+     "decodedKB": 4719
+    },
+    "managerScripts": {
+     "requests": 49,
+     "transferKB": 1165,
+     "decodedKB": 4596
+    },
+    "preview": {
+     "requests": 17,
+     "transferKB": 883,
+     "decodedKB": 2923
+    },
+    "beforeStoryRequested": {
+     "requests": 49,
+     "transferKB": 1165,
+     "decodedKB": 4596
+    }
+   }
+  },
+  {
+   "milestones": {
+    "htmlResponseEnd": 2,
+    "managerFCP": 516,
+    "managerDCL": 236,
+    "sidebarTree": 668,
+    "iframeRequestStart": 389,
+    "previewHtmlEnd": 397,
+    "storyDom": 1185,
+    "storyPainted": 1198
+   },
+   "blockingMs": 740,
+   "network": {
+    "manager": {
+     "requests": 54,
+     "transferKB": 1266,
+     "decodedKB": 4719
+    },
+    "managerScripts": {
+     "requests": 49,
+     "transferKB": 1165,
+     "decodedKB": 4596
+    },
+    "preview": {
+     "requests": 17,
+     "transferKB": 883,
+     "decodedKB": 2923
+    },
+    "beforeStoryRequested": {
+     "requests": 49,
+     "transferKB": 1165,
+     "decodedKB": 4596
+    }
+   }
+  },
+  {
+   "milestones": {
+    "htmlResponseEnd": 1,
+    "managerFCP": 480,
+    "managerDCL": 216,
+    "sidebarTree": 633,
+    "iframeRequestStart": 363,
+    "previewHtmlEnd": 365,
+    "storyDom": 1141,
+    "storyPainted": 1151
+   },
+   "blockingMs": 697,
+   "network": {
+    "manager": {
+     "requests": 54,
+     "transferKB": 1266,
+     "decodedKB": 4719
+    },
+    "managerScripts": {
+     "requests": 49,
+     "transferKB": 1165,
+     "decodedKB": 4596
+    },
+    "preview": {
+     "requests": 17,
+     "transferKB": 883,
+     "decodedKB": 2923
+    },
+    "beforeStoryRequested": {
+     "requests": 49,
+     "transferKB": 1165,
+     "decodedKB": 4596
+    }
+   }
+  },
+  {
+   "milestones": {
+    "htmlResponseEnd": 1,
+    "managerFCP": 512,
+    "managerDCL": 227,
+    "sidebarTree": 678,
+    "iframeRequestStart": 380,
+    "previewHtmlEnd": 383,
+    "storyDom": 1238,
+    "storyPainted": 1252
+   },
+   "blockingMs": 818,
+   "network": {
+    "manager": {
+     "requests": 54,
+     "transferKB": 1266,
+     "decodedKB": 4719
+    },
+    "managerScripts": {
+     "requests": 49,
+     "transferKB": 1165,
+     "decodedKB": 4596
+    },
+    "preview": {
+     "requests": 17,
+     "transferKB": 883,
+     "decodedKB": 2923
+    },
+    "beforeStoryRequested": {
+     "requests": 49,
+     "transferKB": 1165,
+     "decodedKB": 4596
+    }
+   }
+  },
+  {
+   "milestones": {
+    "htmlResponseEnd": 2,
+    "managerFCP": 584,
+    "managerDCL": 240,
+    "sidebarTree": 766,
+    "iframeRequestStart": 433,
+    "previewHtmlEnd": 435,
+    "storyDom": 1328,
+    "storyPainted": 1337
+   },
+   "blockingMs": 902,
+   "network": {
+    "manager": {
+     "requests": 54,
+     "transferKB": 1266,
+     "decodedKB": 4719
+    },
+    "managerScripts": {
+     "requests": 49,
+     "transferKB": 1165,
+     "decodedKB": 4596
+    },
+    "preview": {
+     "requests": 17,
+     "transferKB": 883,
+     "decodedKB": 2923
+    },
+    "beforeStoryRequested": {
+     "requests": 49,
+     "transferKB": 1165,
+     "decodedKB": 4596
+    }
+   }
+  },
+  {
+   "milestones": {
+    "htmlResponseEnd": 1,
+    "managerFCP": 492,
+    "managerDCL": 218,
+    "sidebarTree": 648,
+    "iframeRequestStart": 367,
+    "previewHtmlEnd": 369,
+    "storyDom": 1239,
+    "storyPainted": 1248
+   },
+   "blockingMs": 791,
+   "network": {
+    "manager": {
+     "requests": 54,
+     "transferKB": 1266,
+     "decodedKB": 4719
+    },
+    "managerScripts": {
+     "requests": 49,
+     "transferKB": 1165,
+     "decodedKB": 4596
+    },
+    "preview": {
+     "requests": 17,
+     "transferKB": 883,
+     "decodedKB": 2923
+    },
+    "beforeStoryRequested": {
+     "requests": 49,
+     "transferKB": 1165,
+     "decodedKB": 4596
+    }
+   }
+  }
+ ]
+}

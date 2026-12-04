@@ -4,10 +4,12 @@
   "type": "module",
   "packageManager": "pnpm@12.18.0",
   "scripts": {
-    "prebuild": "node packages/sb/scripts/prebuild.ts",
-    "dev": "pnpm prebuild && pnpm --dir host dev",
-    "build": "pnpm prebuild && pnpm --dir host build-storybook",
-    "serve": "node tools/serve.mjs host/storybook-static 6701"
+    "core": "node packages/sb/scripts/prebuild.ts",
+    "dev": "pnpm core && pnpm --dir host dev",
+    "build": "pnpm core && pnpm --dir host build-storybook",
+    "serve": "node tools/serve.mjs host/storybook-static ${STATIC_PORT:-6701}",
+    "typecheck": "pnpm --dir packages/sb exec tsc --noEmit -p .",
+    "check": "node tools/e2e.mjs http://localhost:${PORT:-6700}/__storybook && node tools/state-checks.mjs http://localhost:${PORT:-6700}/__storybook"
   },
   "devDependencies": {
     "playwright-core": "^1.65.2",

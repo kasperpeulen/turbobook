@@ -1,0 +1,182 @@
+{
+  "label": "static",
+  "deep": "http://localhost:6701/story/example-button--primary/controls",
+  "noJs": {
+    "htmlBytes": {
+      "raw": 28128,
+      "gzip": 5141
+    },
+    "sidebarRows": [
+      "Example",
+      "Button",
+      "Docs",
+      "Primary",
+      "Secondary",
+      "Large",
+      "Small",
+      "Header",
+      "Page",
+      "Swatch",
+      "Introduction"
+    ],
+    "selected": "Primary",
+    "toolbarButtons": 8,
+    "canvasFrame": "/preview/example-button--primary",
+    "panelTabs": [
+      "Controls",
+      "Actions"
+    ],
+    "panel": [
+      "primary False True",
+      "backgroundColor ",
+      "size small medium large",
+      "label* ",
+      "onClick -"
+    ],
+    "controlValues": [
+      "",
+      "Button"
+    ],
+    "title": "Button - Primary ⋅ Storybook"
+  },
+  "load": {
+    "managerRequests": 17,
+    "managerWaves": {
+      "1": 1,
+      "2": 16
+    },
+    "previewRequests": 6,
+    "previewWaves": {
+      "2": 1,
+      "3": 5
+    },
+    "detail": {
+      "manager": {
+        "1": [
+          "/story/example-button--primary/controls"
+        ],
+        "2": [
+          "/assets/style.css",
+          "/assets/nunito-sans-regular.woff2",
+          "/assets/nunito-sans-bold.woff2",
+          "/_data/root.json",
+          "/assets/entry-BT7_3TZ1.js",
+          "/assets/react-BSSAjCrg.js",
+          "/assets/router--jK4-Orx.js",
+          "/assets/context-CVYoIjVd-DLzQ7DCa.js",
+          "/assets/ui-BDa5uqcM.js",
+          "/assets/preview-store-DAdxwjEv-CYnyTWli.js",
+          "/assets/route-root-DsVMsdRl.js",
+          "/assets/tooltip-Bt-dyTF0-D5LDexlb.js",
+          "/assets/route-story-B5nEMgw1.js",
+          "/assets/button-8DwPh86M-C5JwIEPb.js",
+          "/assets/route-controls-CKx6n6Us.js",
+          "/assets/jsx-runtime-D0oWIDhm.js"
+        ]
+      },
+      "preview": {
+        "2": [
+          "/preview/example-button--primary"
+        ],
+        "3": [
+          "/assets/Button-C9QAnAgh.css",
+          "/assets/page-CShzblkS.js",
+          "/assets/test-Bfn7sqLw.js",
+          "/assets/Button-frKl67gH.js",
+          "/assets/story-0-BuXKVgYg.js"
+        ]
+      }
+    },
+    "recoverableHydrationErrors": [],
+    "problems": []
+  },
+  "managerJs": {
+    "storybook and addons": {
+      "raw": 31795,
+      "gzip": 13221,
+      "files": 9
+    },
+    "react": {
+      "raw": 222059,
+      "gzip": 68731,
+      "files": 1
+    },
+    "router": {
+      "raw": 95394,
+      "gzip": 31445,
+      "files": 1
+    },
+    "ui library": {
+      "raw": 185401,
+      "gzip": 65027,
+      "files": 1
+    },
+    "total": {
+      "raw": 534649,
+      "gzip": 178424,
+      "files": 12
+    },
+    "list": [
+      {
+        "url": "/assets/entry-BT7_3TZ1.js",
+        "raw": 5740,
+        "gzip": 2446
+      },
+      {
+        "url": "/assets/react-BSSAjCrg.js",
+        "raw": 222059,
+        "gzip": 68731
+      },
+      {
+        "url": "/assets/router--jK4-Orx.js",
+        "raw": 95394,
+        "gzip": 31445
+      },
+      {
+        "url": "/assets/context-CVYoIjVd-DLzQ7DCa.js",
+        "raw": 124,
+        "gzip": 128
+      },
+      {
+        "url": "/assets/ui-BDa5uqcM.js",
+        "raw": 185401,
+        "gzip": 65027
+      },
+      {
+        "url": "/assets/preview-store-DAdxwjEv-CYnyTWli.js",
+        "raw": 531,
+        "gzip": 306
+      },
+      {
+        "url": "/assets/route-root-DsVMsdRl.js",
+        "raw": 3967,
+        "gzip": 2046
+      },
+      {
+        "url": "/assets/tooltip-Bt-dyTF0-D5LDexlb.js",
+        "raw": 1951,
+        "gzip": 713
+      },
+      {
+        "url": "/assets/route-story-B5nEMgw1.js",
+        "raw": 6209,
+        "gzip": 2595
+      },
+      {
+        "url": "/assets/button-8DwPh86M-C5JwIEPb.js",
+        "raw": 4513,
+        "gzip": 1881
+      },
+      {
+        "url": "/assets/route-controls-CKx6n6Us.js",
+        "raw": 4188,
+        "gzip": 1746
+      },
+      {
+        "url": "/assets/jsx-runtime-D0oWIDhm.js",
+        "raw": 4572,
+        "gzip": 1360
+      }
+    ]
+  }
+}

@@ -52,7 +52,15 @@ await page.getByRole('radio', { name: 'large' }).check();
 await frame().locator('.storybook-button--large').waitFor();
 await page.getByRole('button', { name: 'Reset controls' }).click();
 await frame().getByRole('button', { name: 'Button' }).waitFor();
+await page.waitForFunction(() => document.querySelector('[aria-label="Set label"]').value === 'Button');
 out.uiChange.afterReset = { url: page.url().replace(origin, ''), label: await label.inputValue() };
+// A URL with args, opened cold: the story and the control both show them.
+await page.goto(`${origin}/story/example-button--primary/controls?args=${encodeURIComponent(JSON.stringify({ label: 'From the URL' }))}`);
+await frame().getByRole('button', { name: 'From the URL' }).waitFor();
+await page.waitForFunction(() => document.querySelector('[aria-label="Set label"]').value === 'From the URL');
+out.uiChange.argsFromUrl = { control: await label.inputValue(), hydrationErrors: await page.evaluate(() => window.__sbRecoverable) };
+await page.goto(`${origin}/story/example-button--primary/controls`);
+await frame().getByRole('button', { name: 'Button' }).waitFor();
 
 // 3. A change from the preview: the story is clicked, and the call shows up in the Actions panel.
 await page.getByRole('link', { name: 'Actions' }).click();

@@ -1,0 +1,76 @@
+{
+ "label": "after-static",
+ "docsFirstLoad": {
+  "layoutShifts": 0,
+  "shiftSum": 0,
+  "shifts": [],
+  "frameHeightChanges": 0,
+  "heights": [
+   {
+    "at": 42,
+    "heights": [
+     68,
+     68,
+     72,
+     64
+    ]
+   }
+  ]
+ },
+ "docsReload": {
+  "layoutShifts": 0,
+  "shiftSum": 0,
+  "shifts": [],
+  "frameHeightChanges": 0,
+  "heights": [
+   {
+    "at": 15,
+    "heights": [
+     68,
+     68,
+     72,
+     64
+    ]
+   }
+  ]
+ },
+ "docsScroll": {
+  "layoutShifts": 0,
+  "shiftSum": 0,
+  "finalHeights": [
+   68,
+   68,
+   72,
+   64
+  ]
+ },
+ "storySwitch": {
+  "switches": 4,
+  "blankPeriods": 0,
+  "blankMs": [],
+  "timeline": [
+   {
+    "at": 1050,
+    "state": "example-button--primary"
+   },
+   {
+    "at": 1150,
+    "state": "example-button--secondary"
+   },
+   {
+    "at": 1767,
+    "state": "example-button--large"
+   },
+   {
+    "at": 2400,
+    "state": "example-button--small"
+   },
+   {
+    "at": 3033,
+    "state": "example-button--primary"
+   }
+  ],
+  "layoutShifts": 0,
+  "filmFrames": 14
+ }
+}
