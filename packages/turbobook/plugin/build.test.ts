@@ -15,7 +15,7 @@ const fact = (kind: string, value: Json): ServerReport => ({
 });
 const story = (
   facts: ServerReport[],
-  { tags = [] as string[], status = undefined as Status | undefined } = {},
+  { tags = ['dev', 'test'], status = undefined as Status | undefined } = {},
 ) => ({ tags, status, reports: Object.fromEntries(facts.map((each) => [each.kind, each])) });
 const played = fact('core/render', { phase: 'played' });
 

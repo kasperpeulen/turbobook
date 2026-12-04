@@ -1,6 +1,7 @@
 packages:
   - packages/*
   - host
+  - examples/*
   - real
 minimumReleaseAgeExclude:
   - '@shadcn/registry@0.3.0'

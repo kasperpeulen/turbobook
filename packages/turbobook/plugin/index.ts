@@ -103,6 +103,8 @@ export function turbobook({
             entry.type === 'story' && path.join(config.root, entry.importPath) === file,
         );
   const concurrency = typeof run === 'object' ? run.concurrency : undefined;
+  /** Tags every story starts with, after Storybook's own: with `screenshots`, every story is compared with its picture. */
+  const projectTags = screenshots ? ['screenshot'] : [];
   // Under Vitest the story pages are at the root of its server: a page of a story reads its base from its own URL, and so does a story in Vitest's page.
   const basename = () => (underVitest ? '' : building ? config.base : base).replace(/\/$/, '');
   // What is core comes first, in the shape of an addon. A name twice, or a file an addon names
@@ -257,6 +259,7 @@ export function turbobook({
                 outDir,
                 preview: PREVIEW,
                 run: run ? { concurrency } : false,
+                tags: projectTags,
               }),
           },
         }),
@@ -339,6 +342,7 @@ export function turbobook({
       let pending: NodeJS.Timeout | undefined;
       let working: Promise<unknown> = Promise.resolve();
       const state = createServerApi({
+        tags: projectTags,
         root: config.root,
         base: basename(),
         stories,
@@ -456,6 +460,13 @@ export function turbobook({
             .catch((error) => server.config.logger.error(`Turbobook: ${error?.stack ?? error}`));
         }, 30);
       };
+      // Vite watches the project's folder, and a file elsewhere once a page loaded it. A pattern of
+      // stories that reaches outside the folder is watched from where it starts, so a story file
+      // that is added there is found too.
+      for (const pattern of stories) {
+        const start = path.resolve(config.root, pattern.split(/[*?{[]/)[0]);
+        if (path.relative(config.root, start).startsWith('..')) server.watcher.add(start);
+      }
       // With hot updates switched off Vite does not call `hotUpdate`, so the watcher has to say it.
       const TYPES: Record<string, Change['type']> = {
         add: 'create',
@@ -646,9 +657,8 @@ export function turbobook({
         // A story that is not a test (`!test`, or a piece of a docs page) runs only when every story does, and passes whatever it reports.
         const here = (await storiesIn(id)).filter((story) => everyStory || isTest(story));
         if (here.length === 0) return;
-        const shot = (story: StoryEntry) =>
-          !story.tags.includes('!screenshot') &&
-          (Boolean(screenshots) || story.tags.includes('screenshot'));
+        // With `screenshots` every story starts with the tag, so `!screenshot` takes it away.
+        const shot = (story: StoryEntry) => story.tags.includes('screenshot');
         const js = JSON.stringify;
         const tests = here.map(
           (story) =>
