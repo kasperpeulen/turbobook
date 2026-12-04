@@ -8,11 +8,11 @@ import { Tool } from './tool.tsx';
 /** The pink of the mark. It is Storybook's pink: Turbobook is Storybook rebuilt, and should read as its kin. */
 const PINK = '#FF4785';
 
-/** The drawing of the mark, on a square of 40: a book that leans forward, with a bolt on its cover. */
+/** The drawing of the mark, on a square of 40: a book, its spine at the left, with a bolt on its cover. */
 const MARK =
-  `<g transform="translate(5.5 0) skewX(-8)"><rect x="3" y="2" width="31" height="36" rx="6" fill="${PINK}"/>` +
-  `<path d="M3 8a6 6 0 0 1 6-6h1v36H9a6 6 0 0 1-6-6z" fill="#000" opacity=".14"/>` +
-  `<path d="M24 7 13.5 22H20l-2.2 11L29 17.5h-7z" fill="#fff"/></g>`;
+  `<rect x="4" y="2" width="32" height="36" rx="6" fill="${PINK}"/>` +
+  `<path d="M4 8a6 6 0 0 1 6-6h1v36h-1a6 6 0 0 1-6-6z" fill="#000" opacity=".14"/>` +
+  `<path d="M25.1 7 15 21.6h6.3L19.2 33 30 17.6h-6.6z" fill="#fff"/>`;
 
 /** The mark as a file of its own, for the tab's icon. */
 export const MARK_SVG = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 40">${MARK}</svg>`;
