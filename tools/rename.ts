@@ -179,7 +179,8 @@ function follow(main = 'origin/main') {
 try {
   process.chdir(git('rev-parse', '--show-toplevel'));
   const at = process.argv.indexOf('--follow');
-  at < 0 ? rename() : follow(process.argv[at + 1]);
+  if (at < 0) rename();
+  else follow(process.argv[at + 1]);
 } catch (error) {
   console.error((error as Error).message);
   process.exit(1);

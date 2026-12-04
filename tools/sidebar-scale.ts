@@ -32,7 +32,7 @@ const inView = () => {
     route.request().resourceType() === 'script' ? route.abort() : route.continue(),
   );
   const page = await bare.newPage();
-  await page.goto(`${origin}/story/${story}/controls`);
+  await page.goto(`${origin}/story/${story}`);
   // The page can be loaded before its first frame is made, and the tree is placed in that frame.
   await page.evaluate(
     () => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))),
@@ -64,7 +64,7 @@ await page.addInitScript(() => {
     (list) => (window.__firstPaint = Math.round(list.getEntries()[0].startTime)),
   ).observe({ type: 'paint', buffered: true });
 });
-await page.goto(`${origin}/story/${story}/controls`, { waitUntil: 'commit' });
+await page.goto(`${origin}/story/${story}`, { waitUntil: 'commit' });
 await page.waitForFunction(() => window.__firstPaint !== undefined);
 const atFirstPaint = await page.evaluate(inView);
 await page.waitForFunction(
@@ -146,7 +146,7 @@ counted.filtered = await rows();
 // Typing in a control. The story follows every key, and the sidebar has no part in it, however many
 // rows it shows: per key, the time until the frame after it, and the JavaScript the page ran for it.
 {
-  await page.goto(`${origin}/story/${story}/controls`);
+  await page.goto(`${origin}/story/${story}`);
   await page.waitForFunction(
     () => window.__turbobookHydrated && window.__turbobookQueries.getQueryData(['sidebar']),
   );

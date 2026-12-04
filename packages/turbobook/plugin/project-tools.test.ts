@@ -34,6 +34,21 @@ describe('the project’s tools, read from its preview file without running it',
     expect(initialGlobals).toEqual({ theme: 'light', size: -1 });
   });
 
+  test('an item without a title is called by its value: text as it is, anything else as JSON', () => {
+    const { tools } = read(`
+      import { definePreview } from '@turbobook/react';
+      export default definePreview({
+        globalTypes: {
+          viewport: { toolbar: { title: 'Viewport', items: [{ value: { width: 390 } }, 2, { width: 768 }] } },
+        },
+      });`);
+    expect(tools[0].items?.map((item) => item.title)).toEqual([
+      '{"width":390}',
+      '2',
+      '{"width":768}',
+    ]);
+  });
+
   test('what is not a literal is said with its line, and the other tools keep their place', () => {
     const { tools, problems } = read(`import { definePreview } from '@turbobook/react';
 const THEMES = ['light', 'dark'];

@@ -6,6 +6,7 @@ import { existsSync } from 'node:fs';
 import { glob, mkdir, readFile, rename, rm, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
+import { inspect } from 'node:util';
 
 import { normalizePath, type Plugin, type ResolvedConfig } from 'vite';
 
@@ -33,7 +34,6 @@ import { createServerApi } from './server-api.ts';
 import { createSignal } from './signal.ts';
 import type { StoryEntry } from './story-index.ts';
 import { createStoryPages, entryId, loadEntry, storyPageBundle } from './story-page.ts';
-import type { Told } from './vitest/host.ts';
 import { HOST, NAME, NOT_A_TEST_PAGE, storiesProject } from './vitest/project.ts';
 import { createRunner } from './vitest/runner.ts';
 
@@ -168,10 +168,12 @@ export function turbobook({
     async config(userConfig, { command, mode }) {
       building = command === 'build' && mode === 'turbobook';
       const root = path.resolve(userConfig.root ?? process.cwd());
+      // A project may still name its entries the way Vite 7 did (`build.rollupOptions`), which Vite 8 honours.
+      const before = userConfig.build as { rollupOptions?: { input?: unknown } } | undefined;
       const leftToVite =
         !userConfig.optimizeDeps?.entries &&
         !userConfig.build?.rolldownOptions?.input &&
-        !userConfig.build?.rollupOptions?.input;
+        !before?.rollupOptions?.input;
       const storyFiles = building
         ? (await Array.fromAsync(glob(stories, { cwd: root, withFileTypes: true })))
             .filter((entry) => entry.isFile())
@@ -217,16 +219,14 @@ export function turbobook({
             ],
           }),
           include: [
-            ...[
-              '@testing-library/dom',
-              '@testing-library/user-event',
-              '@testing-library/jest-dom/matchers',
-              '@vitest/expect',
-              '@vitest/spy',
-              '@vitest/utils/error',
-              '@jridgewell/trace-mapping',
-            ].map((name) => `turbobook > ${name}`),
-          ],
+            '@testing-library/dom',
+            '@testing-library/user-event',
+            '@testing-library/jest-dom/matchers',
+            '@vitest/expect',
+            '@vitest/spy',
+            '@vitest/utils/error',
+            '@jridgewell/trace-mapping',
+          ].map((name) => `turbobook > ${name}`),
         },
         // The dev server watches the project's folder, and the static build is written into it. Vite
         // leaves out its own `build.outDir`, which in dev is not this one: a build next to a running
@@ -409,7 +409,7 @@ export function turbobook({
             signal.bump('link');
           } catch (error) {
             server.config.logger.error(
-              `Turbobook: the endpoints of the addon "${half.addon}" could not be loaded again. The ones before stay.\n${(error as Error)?.stack ?? error}`,
+              `Turbobook: the endpoints of the addon "${half.addon}" could not be loaded again. The ones before stay.\n${inspect(error)}`,
             );
           }
         }));

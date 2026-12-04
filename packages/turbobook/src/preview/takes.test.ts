@@ -21,7 +21,14 @@ test('what a function takes is read from the parameter it destructures', () => {
       },
       'canvas,mount',
     ],
-    [{ async play({ mount }: any) {} }.play, 'mount'],
+    [
+      {
+        async play({ mount }: any) {
+          return mount;
+        },
+      }.play,
+      'mount',
+    ],
     // Comments, as a dev server leaves them in.
     [async ({ canvas, /* shows the story */ mount }) => [canvas, mount], 'canvas,mount'],
     [

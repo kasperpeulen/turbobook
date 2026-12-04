@@ -153,7 +153,7 @@ function RangeControl({ label, control, value, onChange, disabled }: ControlProp
 
 /** The six-digit hex of a colour written as hex or `rgb()`: the one spelling the browser's picker takes. */
 function toHex(color: unknown) {
-  const text = String(color ?? '').trim();
+  const text = typeof color === 'string' ? color.trim() : '';
   const short = /^#([0-9a-f])([0-9a-f])([0-9a-f])[0-9a-f]?$/i.exec(text);
   if (short)
     return `#${short[1]}${short[1]}${short[2]}${short[2]}${short[3]}${short[3]}`.toLowerCase();

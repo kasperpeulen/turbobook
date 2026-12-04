@@ -82,8 +82,9 @@ export const DOCS_TAG = '_docs';
 export type Filter = { tags: string[]; statuses: Status[] };
 /** The statuses that need someone's attention. The sidebar can be narrowed to them, and a row shows them at all times. */
 export const LOUD: Status[] = ['error', 'warning'];
+/** A list in the URL: `?tags=a,b`. The router reads a value that looks like a number as one. */
 const list = (value: unknown) =>
-  String(value ?? '')
+  (typeof value === 'string' || typeof value === 'number' ? String(value) : '')
     .split(',')
     .filter(Boolean);
 /** The filter of a query, as the router has parsed it. */

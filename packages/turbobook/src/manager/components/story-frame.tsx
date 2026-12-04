@@ -1,4 +1,4 @@
-import { useLocation, useNavigate } from '@tanstack/react-router';
+import { useNavigate } from '@tanstack/react-router';
 import { useEffect, useEffectEvent, useRef, useState } from 'react';
 
 import {
@@ -89,7 +89,8 @@ export function StoryFrame({
   useEffect(() => {
     const element = frame.current!;
     const page = element.contentWindow!;
-    const joined = (heard.current = listen(page, storyId, (message) => {
+    // Joined once for the frame, with the story it was first sent to. A later one it is told (`shows`).
+    const joined = (heard.current = listen(page, sent.current.storyId, (message) => {
       if (message.type === 'show') show(message.to);
     }));
 
@@ -159,7 +160,7 @@ export function StoryFrame({
     // Another state before this fires takes its place.
     else timer = setTimeout(go, wait);
     return () => clearTimeout(timer);
-  }, [url, reruns]);
+  }, [url, reruns, storyId]);
 
   // A story that is running keeps the focus it has. A play function types into whatever has the
   // focus in its page, and a browser has one focus: when the manager's document takes it, the page
@@ -198,7 +199,7 @@ export function StoryFrame({
     // What is on screen does not move. A frame that was never seen (it is below the viewport) can still become right.
     if (frame.current!.getBoundingClientRect().top >= window.innerHeight)
       setSized({ storyId, height: reported });
-  }, [storyId, reported, scale]);
+  }, [storyId, reported, scale, known]);
 
   // Zoomed: the page inside is `scale` times the frame's size, drawn at `1 / scale`. A margin gives back the height the scaling took, or takes what it added.
   // In whole pixels, as a frame's height is: the margin is then exactly what the frame is short of, or over.
@@ -227,20 +228,14 @@ export function StoryFrame({
 
 /**
  * A story page that asks to show another story: a navigation of the manager, with an entry in its
- * history. On a story, the panel that is open stays open. The router is used here and nowhere else
- * in this file.
+ * history, with the panel that is open. The router is used here and nowhere else in this file.
  */
 function useShowStory(storyId: string) {
   const navigate = useNavigate();
-  const pathname = useLocation({ select: (location) => location.pathname });
   const linkSearch = useLinkSearch();
   return (next: StoryId) => {
     if (next === storyId) return;
-    void navigate({
-      to: pathname.startsWith(`/story/${storyId}`)
-        ? pathname.replace(`/story/${storyId}`, `/story/${next}`)
-        : `/story/${next}`,
-      search: linkSearch(next),
-    });
+    // The panel that is open stays open: it is in the query, which a link to a story keeps.
+    void navigate({ to: `/story/${next}`, search: linkSearch(next) });
   };
 }

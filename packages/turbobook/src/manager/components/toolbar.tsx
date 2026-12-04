@@ -40,19 +40,21 @@ import { Tooltip, TooltipContent, TooltipTrigger } from './ui/tooltip.tsx';
 /** A tool as the toolbar draws it, and `own`: what its value is while the session does not hold it. */
 type Props = { tool: ManagerTool; own: unknown };
 
-/** An icon a tool gives: a component of its own, or a name of the manager's icon set. A name it does not know has none. */
-const drawn = (icon: ToolIcon | undefined) =>
-  typeof icon === 'string' || icon === undefined ? iconOf(icon) : icon;
+/** An icon a tool gives, drawn: a component of its own, or a name of the manager's icon set. A name it does not know has none. */
+const drawn = (icon: ToolIcon | undefined) => {
+  const Icon = typeof icon === 'string' || icon === undefined ? iconOf(icon) : icon;
+  return Icon && <Icon />;
+};
 
 /** A tool without items: on or off. */
 function Switch({ tool, own }: Props) {
   const [value, setGlobal] = useGlobal<boolean>(tool.name);
-  const Icon = drawn(tool.icon);
+  const icon = drawn(tool.icon);
   const on = Boolean(value);
   return (
     <Tool
       label={tool.title}
-      className={cn(on && 'bg-accent text-primary', !Icon && 'w-auto px-2 text-[12px] font-bold')}
+      className={cn(on && 'bg-accent text-primary', !icon && 'w-auto px-2 text-[12px] font-bold')}
     >
       {/* The other state. Where that is the project's own, the session lets go of the global instead. */}
       <button
@@ -61,7 +63,7 @@ function Switch({ tool, own }: Props) {
         aria-checked={on}
         onClick={() => setGlobal(on === Boolean(own) ? !on : undefined)}
       >
-        {Icon ? <Icon /> : tool.title}
+        {icon ?? tool.title}
       </button>
     </Tool>
   );
@@ -76,8 +78,8 @@ function Menu({ tool, own }: Props) {
   const changed = !sameArg(value, own);
   // `dynamicTitle`: the toolbar shows what is chosen, with that item's icon if it has one.
   const shown = tool.dynamicTitle ? items[chosen] : undefined;
-  const Icon = drawn(shown?.icon ?? tool.icon);
-  const text = shown?.title ?? (!Icon && tool.title);
+  const icon = drawn(shown?.icon ?? tool.icon);
+  const text = shown?.title ?? (!icon && tool.title);
   return (
     <DropdownMenu>
       <Tooltip>
@@ -99,7 +101,7 @@ function Menu({ tool, own }: Props) {
             />
           }
         >
-          {Icon && <Icon />}
+          {icon}
           {text}
         </TooltipTrigger>
         <TooltipContent side="bottom">{tool.title}</TooltipContent>
@@ -121,10 +123,9 @@ function Menu({ tool, own }: Props) {
           onValueChange={(index: number) => setGlobal(items[index].value)}
         >
           {items.map((item, index) => {
-            const ItemIcon = drawn(item.icon);
             return (
               <DropdownMenuRadioItem key={index} value={index} closeOnClick>
-                {ItemIcon && <ItemIcon />}
+                {drawn(item.icon)}
                 {item.title}
               </DropdownMenuRadioItem>
             );

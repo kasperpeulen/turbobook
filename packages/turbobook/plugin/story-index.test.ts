@@ -31,17 +31,27 @@ const FILES = {
 };
 
 test('the sections come in the order of the patterns; the sections of one pattern, and what is in a section, by name', async () => {
-  const rows = await project(FILES);
+  const rows = project(FILES);
   assert.deepEqual(await rows(['kit/**/*.stories.tsx', 'app/**/*.stories.tsx']), [
-    ...['kit', 'kit-input', 'kit-input--default'],
-    ...['shell', 'shell-brand', 'shell-brand--default', 'shell-toolbar', 'shell-toolbar--default'],
-    ...['animals', 'animals-zebra', 'animals-zebra--default'],
-    ...['example', 'example-button', 'example-button--default'],
+    'kit',
+    'kit-input',
+    'kit-input--default',
+    'shell',
+    'shell-brand',
+    'shell-brand--default',
+    'shell-toolbar',
+    'shell-toolbar--default',
+    'animals',
+    'animals-zebra',
+    'animals-zebra--default',
+    'example',
+    'example-button',
+    'example-button--default',
   ]);
 });
 
 test('a file belongs to the first pattern that names it, so a narrower pattern puts its section first', async () => {
-  const rows = await project(FILES);
+  const rows = project(FILES);
   const ids = await rows(['kit/ui/*.stories.tsx', '**/*.stories.tsx']);
   assert.deepEqual(
     ids.filter((id) => !id.includes('-')),
@@ -51,7 +61,7 @@ test('a file belongs to the first pattern that names it, so a narrower pattern p
 });
 
 test('a section that two patterns have stories of is one section, at the place of the first', async () => {
-  const rows = await project({ ...FILES, 'app/Late.stories.tsx': story('Shell/Late') });
+  const rows = project({ ...FILES, 'app/Late.stories.tsx': story('Shell/Late') });
   const ids = await rows(['kit/**/*.stories.tsx', 'app/**/*.stories.tsx']);
   assert.deepEqual(
     ids.filter((id) => !id.includes('--') && id.startsWith('shell')),
@@ -161,8 +171,13 @@ export const Asks = meta.story({ tags: ['autodocs', '!dev'] });
   assert.deepEqual(
     index.rows.map(([id]) => id),
     [
-      ...['kit', 'kit-button', 'kit-button--docs', 'kit-button--shown'],
-      ...['kit-button--not-on-the-page', 'kit-plain', 'kit-plain--docs'],
+      'kit',
+      'kit-button',
+      'kit-button--docs',
+      'kit-button--shown',
+      'kit-button--not-on-the-page',
+      'kit-plain',
+      'kit-plain--docs',
     ],
   );
   assert.deepEqual(index.previews, [path.join(root, '.turbobook/preview.tsx')]);

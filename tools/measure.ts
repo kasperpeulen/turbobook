@@ -7,7 +7,7 @@ import { gzipSync } from 'node:zlib';
 
 import { chromium } from 'playwright-core';
 
-const [base, label, route = '/story/example-button--primary/controls'] = process.argv.slice(2);
+const [base, label, route = '/story/example-button--primary'] = process.argv.slice(2);
 const origin = new URL(base).origin;
 const deep = `${base}${route}`;
 const browser = await chromium.launch({ channel: 'chrome' });
@@ -107,8 +107,9 @@ page.on('pageerror', (error) => problems.push(`pageerror: ${error.message}`));
 await page.goto(deep);
 await page.waitForFunction(() => window.__turbobookHydrated);
 await page
-  .frameLocator('iframe[data-story-frame]')
+  .locator('iframe[data-story-frame]')
   .first()
+  .contentFrame()
   .locator('#turbobook-root > *')
   .first()
   .waitFor();

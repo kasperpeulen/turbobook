@@ -58,7 +58,7 @@ Things that will bite you otherwise:
 | `examples/react-18/`                                                | A React 18 app: it shows the host's example and fixture story files with React 18, while the manager is on React 19.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
 | `real/`                                                             | The real Storybook over the host's story files: the other side of `pnpm compare`.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
 | `docs/`                                                             | This manual, [how each part works](reference.md), the README's diagrams as data with the program that draws them (`diagrams/`), and two documents kept as history (`history/`).                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
-| `tools/`                                                            | Every story as the server last ran it, and one story page alone: `stories-report.ts`, `story-run.ts`. Measurements: `measure.ts`, `profile.ts`, `shift.ts`, `docs-measure.ts`, `e2e.ts`, `state-checks.ts`, `sidebar-checks.ts`, `shell-checks.ts`, `sidebar-scale.ts`, `outside-addon.ts`, `link-time.ts`, `save-to-seen.ts`, `generate.ts`. The UI comparison: `compare.ts`, `screens.ts`.                                                                                                                                                                                                                                                                                                                                                                |
+| `tools/`                                                            | Every story as the server last ran it, and one story page alone: `stories-report.ts`, `story-run.ts`. Measurements: `measure.ts`, `profile.ts`, `shift.ts`, `docs-measure.ts`, `e2e.ts`, `state-checks.ts`, `sidebar-checks.ts`, `shell-checks.ts`, `sidebar-scale.ts`, `outside-addon.ts`, `link-time.ts`, `save-to-seen.ts`, `generate.ts`, `build-size.ts`, `panel-link.ts`. The UI comparison: `compare.ts`, `screens.ts`.                                                                                                                                                                                                                                                                                                                              |
 
 ## One Turbobook for the repository
 
@@ -93,8 +93,8 @@ const meta = preview.meta({
   title: 'Panels/Controls/Panel',
   component: ControlsPanel,
   parameters: inManager({
-    path: 'story/$storyId/controls', // the route, a panel under a story: `useParams()` has `storyId`
-    url: '/story/example-button--primary/controls', // where the router is; `at(url, { globals: { theme: 'dark' } })` adds a query
+    path: 'story/$storyId', // the route, a panel under a story: `useParams()` has `storyId`
+    url: '/story/example-button--primary', // where the router is; `at(url, { globals: { theme: 'dark' } })` adds a query
     answers: { 'controls/example-button--primary': { rows, args, props: [] } }, // what the server answers, by address; any other address answers 404
     reports: [{ def: reports.render, storyId, value: { phase: 'played', ms: 12 } }], // what a story page reported
   }),
@@ -228,11 +228,13 @@ Known limits: date and file inputs show in the language of your Chrome, on both 
 
 ```sh
 pnpm node tools/measure.ts http://localhost:6701 static  # HTML without JavaScript, request waves, JavaScript bytes
-pnpm node tools/profile.ts http://localhost:6701/story/example-button--primary/controls --label static --net fast4g
+pnpm node tools/profile.ts http://localhost:6701/story/example-button--primary --label static --net fast4g
 pnpm node tools/docs-measure.ts http://localhost:6701    # a docs page with 24 story frames: timing and memory
 pnpm node tools/link-time.ts                             # how long the manager takes to link
 pnpm node tools/save-to-seen.ts http://localhost:6700/__turbobook   # from saving an addon file to seeing it
 pnpm node tools/generate.ts 2000 && (cd generated/large && npx vite build --mode turbobook)
+pnpm node tools/build-size.ts generated/large/turbobook-static   # what a static build weighs: the folder by kind of file, and one page by part
+pnpm node tools/panel-link.ts 'http://localhost:6701/story/example-button--primary?panel=actions' actions   # a link to a panel that is not the first: first paint, that panel on screen, the story painted
 pnpm node tools/switch-compare.ts http://localhost:6701                # a story switch, click to painted, the same way on Turbobook and on the real Storybook
 pnpm node tools/story-switch.ts http://localhost:6700/__turbobook    # a story switch, click to rendered: in place, or --no-navigation for a fresh page each time; --docs for a docs page
 pnpm node tools/heavy-preview.ts 1000 && (cd generated/heavy && npx vite --port 6712 --strictPort)   # a host with 1,000 modules behind its preview file, to measure against

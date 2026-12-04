@@ -13,7 +13,7 @@ declare const window: Window & typeof globalThis & { __shifts: number[] };
 
 const base = process.argv[2];
 const isStatic = process.argv.includes('--static');
-const story = `${base}/story/example-button--primary/controls`;
+const story = `${base}/story/example-button--primary`;
 const browser = await chromium.launch({ channel: 'chrome' });
 const out = { problems: [] as string[] };
 const expect = (name: string, actual: unknown, expected: unknown) => {
@@ -227,7 +227,7 @@ for (const [name, remembered, expected] of layouts) {
   // What is behind a drawer cannot be reached, by the keyboard either: the attribute every browser knows.
   expect('narrow, behind the sidebar drawer', await inert(page), ['bar', 'main']);
   await page.getByTestId('sidebar').getByRole('treeitem', { name: 'Secondary' }).click();
-  await page.waitForURL('**/example-button--secondary/**');
+  await page.waitForURL(/example-button--secondary/);
   // The drawer slides out; then it is gone.
   await page.getByTestId('sidebar').waitFor({ state: 'hidden' });
   await page.getByRole('button', { name: 'Open addon panel' }).click();
@@ -272,7 +272,7 @@ for (const [name, remembered, expected] of layouts) {
   // A drawer belongs to the page it was opened on.
   await page.getByRole('button', { name: 'Open addon panel' }).click();
   await page.goBack();
-  await page.waitForURL('**/example-button--primary/**');
+  await page.waitForURL(/example-button--primary/);
   // The URL is there before the page is: the router shows a page once its answers have arrived.
   await page
     .waitForFunction(() => !document.documentElement.dataset.drawer, null, { timeout: 2000 })
@@ -291,14 +291,28 @@ for (const [name, remembered, expected] of layouts) {
   await page.context().close();
 }
 
-// 5. An error inside the shell. A static build has no page for a story that does not exist.
-if (!isStatic) {
+// 5. An address that is not there keeps the shell. A dev server renders the page for it. A static
+// build has one page for every address it has no file for (`404.html`), which says that there is
+// no such page, and then looks at its address itself.
+{
   const page = await open();
-  await page.goto(`${base}/story/nope--nope/controls`);
+  const response = await page.goto(`${base}/story/nope--nope`);
+  const html = await response!.text();
+  expect('unknown story, the answer is a 404', response!.status(), 404);
   expect(
-    'unknown story, the message',
-    await page.getByRole('alert').innerText(),
-    'There is no story "nope--nope".',
+    'unknown story, the first HTML has the shell around the message',
+    [html.includes('class="turbobook-shell"'), html.includes('role="alert"')],
+    [true, true],
+  );
+  // The dev server's API says what is not there. A file server has no such words: the address is named.
+  const message = isStatic
+    ? 'There is no answer at api/story/nope--nope.json.'
+    : 'There is no story "nope--nope".';
+  await page.getByRole('alert').filter({ hasText: message }).waitFor();
+  expect(
+    'unknown story, the address stays',
+    new URL(page.url()).pathname.endsWith('/story/nope--nope'),
+    true,
   );
   // The app's own Button: the shadcn/ui one is listed before it.
   await page.getByTestId('sidebar').getByRole('treeitem', { name: 'Button' }).last().click();
@@ -310,13 +324,15 @@ if (!isStatic) {
     [],
   );
   // The same when the browser gets there by itself, as after a click on a row whose story is gone.
-  await page.evaluate(() =>
-    window.__turbobookRouter.navigate({ to: '/story/nope--nope/controls' }),
-  );
+  await page.evaluate(() => window.__turbobookRouter.navigate({ to: '/story/nope--nope' }));
+  await page.getByRole('alert').filter({ hasText: message }).waitFor();
+  // An address no route of the manager has: a panel in the path, as it once was.
+  await page.goto(`${base}/story/example-button--primary/controls`);
+  await page.getByRole('alert').filter({ hasText: 'There is no such page.' }).waitFor();
   expect(
-    'unknown story after a navigation, the message',
-    await page.getByRole('alert').innerText(),
-    'There is no story "nope--nope".',
+    'unknown address, the shell is around the message',
+    await page.getByTestId('sidebar').isVisible(),
+    true,
   );
   await page.context().close();
 }

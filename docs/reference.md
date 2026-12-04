@@ -25,7 +25,7 @@ The manager reads the server through a JSON API. Three libraries do the work, ea
 
 - **Hono for the endpoints.** An endpoint is a route of a Hono app, and its path is its address: `<base>/api/story/<id>.json`. The dev server answers it, and a static build writes every `GET` as a file at the same address. So the manager, `curl` and an agent read the same thing in the same way, with a server or without one. An address is a path and never a query: a file server ignores a query.
 - **TanStack Router for the pages.** The server and the browser make the same router from the same route table (`src/manager/router.tsx`). A route's loader is ordinary code that runs on both sides: on the server it asks the API inside the same process, in the browser it fetches.
-- **TanStack Query for the answers.** A loader makes sure an answer is there (`queryClient.fetchQuery(…)`) and a component reads it (`useSuspenseQuery(…)`), both with the same words, so it is fetched once however many ask. The answers a page was rendered from travel inside the page: the browser starts with them and fetches nothing again. An answer is kept until the server says it changed.
+- **TanStack Query for the answers.** A loader makes sure an answer is there (`queryClient.query(…)`) and a component reads it (`useSuspenseQuery(…)`), both with the same words, so it is fetched once however many ask. The answers a page was rendered from travel inside the page: the browser starts with them and fetches nothing again. An answer is kept until the server says it changed.
 
 One function ties them together, `read(endpoint, args)` in `src/manager/read.ts`: a call of the typed client, as query options. The key of a read is its address.
 
@@ -33,7 +33,7 @@ One function ties them together, `read(endpoint, args)` in `src/manager/read.ts`
 const story = (storyId: string) => read(api().story[':storyId'], { param: { storyId } });
 
 export const loader = ({ params, context }: LoaderArgs) =>
-  context.queryClient.fetchQuery(story(params.storyId));
+  context.queryClient.query(story(params.storyId));
 
 export default function StoryRoute() {
   const { storyId } = useParams();
@@ -141,7 +141,7 @@ import type server from './api.ts';
 
 const controls = (storyId: string) => read(api<typeof server>().controls[':storyId'], { param: { storyId } });
 
-export const loader = ({ params, context }: LoaderArgs) => context.queryClient.fetchQuery(controls(params.storyId));
+export const loader = ({ params, context }: LoaderArgs) => context.queryClient.query(controls(params.storyId));
 
 export default function ControlsPanel() {
   const { storyId } = useParams();
@@ -159,7 +159,7 @@ A project lists the addon as an imported call: `turbobook({ addons: [controls()]
 - **`c.var.turbobook`** is Turbobook's own data: the index, a story with what its last run reported, a component's meta.
 - **Chain the routes** (`createApi().get(…).get(…)`): the type of the chain is what the client reads.
 - **A route with a parameter says which ids there are**, so a static build can write its answers: `everyStory` for `:storyId`, `everyDocsPage` for `:docsId`, Hono's `ssgParams` for anything else. A build stops when a page asked for an answer that no file was written for.
-- **A page** is the same with `pages: [{ path: 'docs/$docsId', component, loader }]`.
+- **A panel has a name, a page has a path.** The panels of a story are one route, and the manager's query says which is open: `<base>/story/<id>?panel=accessibility`. The first panel is open when the URL names none (or one the project does not have), and is never written. Its loader runs when that panel is the open one, and only then; a change of args or globals asks for nothing again (the route's `loaderDeps` is the panel alone). A page is a route of its own: `pages: [{ path: 'docs/$docsId', component, loader }]`. Only a path is a file of a static build.
 - **A tab can say how it went** without its panel being open: `fact: reports.test` (an imported report definition) on a panel, and the tab shows that fact's `count` in the colour of its `status`. The story's own answer carries those two for every fact (`facts`), so it is in the first HTML and costs no request; the story page of the tab says the newer one. A panel may show a fact of any addon of the project: a report starts with the name of its addon.
 - **A panel can read the core's answers** with `api()`: the Actions panel reads `story/<id>.json`, which the story's page has asked for already, so it costs no request and has no endpoints.
 - **A loader's return value is not kept.** A component reads the same answers from the cache. An answer a component reads and no loader asked for is fetched after the page has come to life: the dev server warns about such a page, and a static build stops on it.
@@ -179,6 +179,7 @@ Sidebar, toolbar, canvas and addon panel. The toolbar is above every page: a sto
 
 - **What a browser remembers is on `<html>`**, as `data-` attributes and CSS variables, and the stylesheet does the rest. A script in the head puts it there from local storage (`turbobook:layout`) before the first paint. React never renders it: the server's HTML is the same for everyone, and a button that depends on the layout exists once per state, with the stylesheet showing the one that fits (the `nav-hidden:`, `panel-right:` and `full:` variants, and `panel-away:` and `on-canvas:` for a button that depends on what the page has).
 - **Below 600 px the sidebar and the panel are drawers.** They are the same two elements, laid out by the stylesheet as sheets that slide up over a dimmed page; from 600 px up (`wide:`) as part of the page. Which drawer is open is one more attribute on `<html>` (`data-drawer`), not remembered. They are deliberately not native popovers: the UI library's menus and tooltips are portaled to `<body>`, and would open underneath an element in the top layer.
+- **An address that is not there keeps the shell.** The dev server renders the manager with "There is no such page" where a page would be, with a 404. A static build writes the same page as `404.html`, which a static host serves for an address it has no file for (Vercel, Netlify, GitHub Pages and Cloudflare Pages do so without a setting, and `tools/serve.ts` does too). The page then looks at its address itself: a story that is not in the build says so in its own place.
 - **Every route shows its own problem** (`components/error-page.tsx`). A story that does not exist, a panel that throws, a loader that fails: the problem takes the place of the part that has it. What the server says is not there (a 404 of the API) is a headline in its own words; a failure is the error under one. A part that throws while the server renders it is left to the browser, which shows the error in its place once the page has come to life. A static build stops on any of them, and names the page, instead of writing the error into it.
 - **A story file that is broken** shows its error on the story's own page, in the canvas. The index stays as it last was until every story file can be read again, so the sidebar keeps working while a file is being edited.
 - **Shortcuts** are a list of plain data in `shortcuts.ts`. The component that owns the state supplies the action with `useShortcuts`; the root route has the one key listener.
@@ -397,8 +398,8 @@ Not there: a tool's shortcut, a tool that is locked because the story sets its g
 
 - **It lives in the tab's memory**, so a control and the story follow a change at once.
 - **The URL of the page that is open says the same**, 125 ms after the last change (`MANAGER_GAP_MS`): `?args=…&globals=…`, in the contract's encoding (JSON, plus `{"$date": …}` and `{"$undefined": true}` for what JSON cannot say). A browser lets a page write its URL only so often, and a slider changes sixty times a second.
-- **The URL is read when the router arrives somewhere**: a page that was just loaded, a link, back and forward. So a link is the whole state and the server renders the page from it. A URL that says what the last one said (another panel, another tag filter) changes nothing.
-- **A link to a story carries the args that story has**, so going to another story and back keeps them. `useLinkSearch()` gives the query of such a link; the sidebar builds its links with it. Globals travel to every page. Whoever makes links renders along with everything a link can say except the args of the open story: typing in a control does not render the sidebar, and its link to the open story follows with the URL.
+- **The URL is read when the router arrives somewhere**: a page that was just loaded, a link, back and forward. So a link is the whole state and the server renders the page from it. A URL that says what the last one said (another panel, another tag filter) changes nothing. Which panel is open is not the session's: it is the story page's parameter, `?panel=`.
+- **A link to a story carries the args that story has**, so going to another story and back keeps them. `useLinkSearch()` gives the query of such a link; the sidebar builds its links with it. A link to a story keeps the panel that is open; a link to any other page leaves `panel` out, since nothing there reads it. Globals travel to every page. Whoever makes links renders along with everything a link can say except the args of the open story: typing in a control does not render the sidebar, and its link to the open story follows with the URL.
 - **A story frame reads `usePageState(storyId)`**: the globals and that story's args. Its URL is the contract's `storyPageUrl`, and the story page reads it back with `parseStoryPageUrl`. A decorator, `render` and `play` get `globals` in their context; a row or an arg with `if: { global }` follows them.
 
 For an addon: `useArgs(storyId)` is `[args, setArgs(patch), resetArgs(names?)]`, `useGlobal(key)` is `[value, setGlobal]`, `useGlobals()` is every global as a story sees it, `useSession()` is what the session itself holds. `useStoryGlobal(storyId, key)` is a global of one story's own: state of an addon that belongs to that story and is not for sharing, such as the step its debugger stands at. The story in the canvas sees it on top of the session's globals (`usePageState(storyId, { own: true })`, which the canvas's frame asks for and nothing else does). It is in the tab's memory and in the URL of that frame, in no URL of the manager and in no link to the story, and it lasts while the story is the one that is open. `rerun()` runs the story of the canvas again, and `useOpenInEditor()` gives a function that opens a place of the project in the author's editor, or nothing where there is no server to do it. A global's value is the project's own (`initialGlobals`) while the session does not hold it, and setting it to that value, or to `undefined`, takes it out. The toolbar's tools set globals this way. The session is gone when the page is loaded again, except for what the URL holds.

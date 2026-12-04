@@ -108,7 +108,7 @@ let storySwitch: {
   await context.addInitScript(watchLayout);
   const page = await context.newPage();
   const cdp = await context.newCDPSession(page);
-  await page.goto(`${base}/story/example-button--primary/controls`, { waitUntil: 'load' });
+  await page.goto(`${base}/story/example-button--primary`, { waitUntil: 'load' });
   await page.waitForTimeout(1000);
   await page.evaluate(() => {
     window.__canvas = [];

@@ -1,0 +1,560 @@
+{
+ "measured": "2026-12-04",
+ "main": "56818a7",
+ "machine": "Apple M5 Pro, Chrome 158, other agents running browsers at the same time",
+ "method": "Sizes: tools/build-size.ts on the folder of vite build --mode turbobook; build times from build-report.json, one build each. Times: tools/profile.ts --runs 7 and tools/panel-link.ts --runs 7, three rounds with before and after taking turns, served by tools/serve.ts (static) or the dev server; each list has the median of each round, in ms from the start of the navigation.",
+ "host": {
+  "what": "host/, 250 stories and 18 docs pages, pnpm build",
+  "before": {
+   "files": 3509,
+   "bytes": 111425822,
+   "pages": 1270,
+   "redirects": 251,
+   "buildMs": 16847,
+   "renderMs": 4329,
+   "gzipBytes": 18759954,
+   "onDisk": 120799232
+  },
+  "after": {
+   "files": 2260,
+   "onDisk": 42332160,
+   "pages": 270,
+   "redirects": 1,
+   "buildMs": 15874,
+   "renderMs": 1100,
+   "bytes": 35947721,
+   "gzipBytes": 6692161
+  }
+ },
+ "generated2000": {
+  "what": "tools/generate.ts 2000: 2,000 stories, 200 docs pages, 5 panels",
+  "before": {
+   "files": 26829,
+   "bytes": 1221742970,
+   "gzipBytes": 159499200,
+   "onDisk": 1292623872,
+   "kinds": {
+    "page: story": {
+     "files": 12000,
+     "bytes": 1167557648,
+     "gzip": 147405683
+    },
+    "page: docs": {
+     "files": 200,
+     "bytes": 30759640,
+     "gzip": 3689921
+    },
+    "story page: html": {
+     "files": 2000,
+     "bytes": 5844100,
+     "gzip": 2634733
+    },
+    "answer: a11y": {
+     "files": 2000,
+     "bytes": 4455800,
+     "gzip": 1527400
+    },
+    "answer: controls": {
+     "files": 2000,
+     "bytes": 4000600,
+     "gzip": 992336
+    },
+    "manager: js": {
+     "files": 210,
+     "bytes": 2508684,
+     "gzip": 776301
+    },
+    "story page: source maps": {
+     "files": 206,
+     "bytes": 2318145,
+     "gzip": 681158
+    },
+    "answer: docs": {
+     "files": 200,
+     "bytes": 1604600,
+     "gzip": 263496
+    },
+    "answer: story": {
+     "files": 2000,
+     "bytes": 1310600,
+     "gzip": 703747
+    },
+    "story page: scripts and styles": {
+     "files": 2000,
+     "bytes": 385100,
+     "gzip": 315716
+    },
+    "answer: file": {
+     "files": 2000,
+     "bytes": 345400,
+     "gzip": 272421
+    },
+    "page: other": {
+     "files": 3,
+     "bytes": 195074,
+     "gzip": 26220
+    },
+    "answer: sidebar.json, shared by every page": {
+     "files": 1,
+     "bytes": 115627,
+     "gzip": 8443
+    },
+    "manager: css": {
+     "files": 2,
+     "bytes": 113363,
+     "gzip": 18848
+    },
+    "manager: woff2": {
+     "files": 2,
+     "bytes": 94216,
+     "gzip": 94201
+    },
+    "answer: statuses.json, shared by every page": {
+     "files": 1,
+     "bytes": 81601,
+     "gzip": 6026
+    },
+    "answer: interactions": {
+     "files": 2000,
+     "bytes": 52000,
+     "gzip": 82000
+    },
+    "other": {
+     "files": 1,
+     "bytes": 364,
+     "gzip": 215
+    },
+    "answer: tools.json, shared by every page": {
+     "files": 1,
+     "bytes": 253,
+     "gzip": 166
+    },
+    "answer: found.json, shared by every page": {
+     "files": 1,
+     "bytes": 85,
+     "gzip": 96
+    },
+    "answer: tests.json, shared by every page": {
+     "files": 1,
+     "bytes": 70,
+     "gzip": 73
+    }
+   },
+   "onePage": {
+    "file": "story/actions-widget001--default/controls/index.html",
+    "bytes": 133086,
+    "gzip": 16292,
+    "parts": {
+     "head": 1609,
+     "sidebar: brand, search, menus": 5674,
+     "sidebar: the rows": 45982,
+     "sidebar: what follows the rows": 557,
+     "sidebar: the test widget": 3698,
+     "toolbar": 18974,
+     "page: canvas": 281,
+     "page: panel tabs": 7279,
+     "page: the open panel": 22092,
+     "bar of the narrow layout": 1229,
+     "script: what the page was made with (window.__turbobook)": 369,
+     "script: the entry": 64,
+     "script: the answers the page was rendered from": 25278
+    },
+    "answers": {
+     "answer: tools": 598,
+     "answer: tests": 377,
+     "answer: found": 410,
+     "answer: story/actions-widget001--default": 1055,
+     "answer: controls/actions-widget001--default": 4273,
+     "before the first answer: the routes, and what their loaders returned": 18201
+    },
+    "markup": {
+     "bytes": 107375,
+     "classAttributes": 40362,
+     "inlineIcons": 12750,
+     "preloads": 562
+    }
+   },
+   "pages": 10202,
+   "redirects": 2001,
+   "buildMs": 71224,
+   "renderMs": 57176
+  },
+  "after": {
+   "files": 16830,
+   "bytes": 320549173,
+   "gzipBytes": 44726765,
+   "onDisk": 367022080,
+   "kinds": {
+    "page: story": {
+     "files": 2000,
+     "bytes": 266281800,
+     "gzip": 32620075
+    },
+    "page: docs": {
+     "files": 200,
+     "bytes": 30748300,
+     "gzip": 3690821
+    },
+    "story page: html": {
+     "files": 2000,
+     "bytes": 5844100,
+     "gzip": 2634733
+    },
+    "answer: a11y": {
+     "files": 2000,
+     "bytes": 4455800,
+     "gzip": 1527400
+    },
+    "answer: controls": {
+     "files": 2000,
+     "bytes": 4000600,
+     "gzip": 992336
+    },
+    "manager: js": {
+     "files": 210,
+     "bytes": 2508769,
+     "gzip": 776373
+    },
+    "story page: source maps": {
+     "files": 206,
+     "bytes": 2318145,
+     "gzip": 681158
+    },
+    "answer: docs": {
+     "files": 200,
+     "bytes": 1604600,
+     "gzip": 263496
+    },
+    "answer: story": {
+     "files": 2000,
+     "bytes": 1310600,
+     "gzip": 703747
+    },
+    "story page: scripts and styles": {
+     "files": 2000,
+     "bytes": 385100,
+     "gzip": 315716
+    },
+    "answer: file": {
+     "files": 2000,
+     "bytes": 345400,
+     "gzip": 272421
+    },
+    "page: other": {
+     "files": 4,
+     "bytes": 288366,
+     "gzip": 38412
+    },
+    "answer: sidebar.json, shared by every page": {
+     "files": 1,
+     "bytes": 115627,
+     "gzip": 8443
+    },
+    "manager: css": {
+     "files": 2,
+     "bytes": 113363,
+     "gzip": 18848
+    },
+    "manager: woff2": {
+     "files": 2,
+     "bytes": 94216,
+     "gzip": 94201
+    },
+    "answer: statuses.json, shared by every page": {
+     "files": 1,
+     "bytes": 81601,
+     "gzip": 6026
+    },
+    "answer: interactions": {
+     "files": 2000,
+     "bytes": 52000,
+     "gzip": 82000
+    },
+    "other": {
+     "files": 1,
+     "bytes": 378,
+     "gzip": 224
+    },
+    "answer: tools.json, shared by every page": {
+     "files": 1,
+     "bytes": 253,
+     "gzip": 166
+    },
+    "answer: found.json, shared by every page": {
+     "files": 1,
+     "bytes": 85,
+     "gzip": 96
+    },
+    "answer: tests.json, shared by every page": {
+     "files": 1,
+     "bytes": 70,
+     "gzip": 73
+    }
+   },
+   "onePage": {
+    "file": "story/actions-widget001--default/index.html",
+    "bytes": 133055,
+    "gzip": 16289,
+    "parts": {
+     "head": 1609,
+     "sidebar: brand, search, menus": 5674,
+     "sidebar: the rows": 45892,
+     "sidebar: what follows the rows": 557,
+     "sidebar: the test widget": 3704,
+     "toolbar": 18974,
+     "page: canvas": 281,
+     "page: panel tabs": 7294,
+     "page: the open panel": 22092,
+     "bar of the narrow layout": 1229,
+     "script: what the page was made with (window.__turbobook)": 399,
+     "script: the entry": 64,
+     "script: the answers the page was rendered from": 25286
+    },
+    "answers": {
+     "answer: tools": 598,
+     "answer: tests": 377,
+     "answer: found": 410,
+     "answer: story/actions-widget001--default": 1055,
+     "answer: controls/actions-widget001--default": 4273,
+     "before the first answer: the routes, and what their loaders returned": 18209
+    },
+    "markup": {
+     "bytes": 107306,
+     "classAttributes": 40362,
+     "inlineIcons": 12750,
+     "preloads": 562
+    }
+   },
+   "pages": 2202,
+   "redirects": 1,
+   "buildMs": 23408,
+   "renderMs": 9381
+  }
+ },
+ "times": {
+  "open a story": {
+   "static-host-before": {
+    "firstPaint": [
+     40,
+     44,
+     44
+    ],
+    "storyPainted": [
+     90,
+     89,
+     91
+    ]
+   },
+   "static-host-after": {
+    "firstPaint": [
+     44,
+     40,
+     40
+    ],
+    "storyPainted": [
+     91,
+     93,
+     90
+    ]
+   },
+   "cpu4-host-before": {
+    "firstPaint": [
+     124,
+     128,
+     124
+    ],
+    "storyPainted": [
+     403,
+     451,
+     377
+    ]
+   },
+   "cpu4-host-after": {
+    "firstPaint": [
+     120,
+     112,
+     124
+    ],
+    "storyPainted": [
+     401,
+     379,
+     399
+    ]
+   },
+   "static-large-before": {
+    "firstPaint": [
+     40,
+     40,
+     44
+    ],
+    "storyPainted": [
+     93,
+     93,
+     103
+    ]
+   },
+   "static-large-after": {
+    "firstPaint": [
+     40,
+     44,
+     40
+    ],
+    "storyPainted": [
+     92,
+     76,
+     96
+    ]
+   },
+   "dev-host-before": {
+    "firstPaint": [
+     44,
+     56,
+     52
+    ],
+    "storyPainted": [
+     115,
+     128,
+     120
+    ]
+   },
+   "dev-host-after": {
+    "firstPaint": [
+     44,
+     44,
+     48
+    ],
+    "storyPainted": [
+     117,
+     123,
+     128
+    ]
+   }
+  },
+  "a link to a panel that is not the first (Actions)": {
+   "static-before": {
+    "firstPaint": [
+     40,
+     44,
+     44
+    ],
+    "panelShown": [
+     40,
+     44,
+     44
+    ],
+    "storyPainted": [
+     95,
+     93,
+     88
+    ],
+    "panelInFirstHtml": true
+   },
+   "static-after": {
+    "firstPaint": [
+     40,
+     36,
+     40
+    ],
+    "panelShown": [
+     87,
+     85,
+     90
+    ],
+    "storyPainted": [
+     100,
+     99,
+     100
+    ],
+    "panelInFirstHtml": false
+   },
+   "cpu4-before": {
+    "firstPaint": [
+     108,
+     96,
+     108
+    ],
+    "panelShown": [
+     108,
+     96,
+     108
+    ],
+    "storyPainted": [
+     362,
+     365,
+     368
+    ],
+    "panelInFirstHtml": true
+   },
+   "cpu4-after": {
+    "firstPaint": [
+     112,
+     108,
+     108
+    ],
+    "panelShown": [
+     443,
+     418,
+     409
+    ],
+    "storyPainted": [
+     443,
+     413,
+     409
+    ],
+    "panelInFirstHtml": false
+   },
+   "dev-before": {
+    "firstPaint": [
+     44,
+     44,
+     40
+    ],
+    "panelShown": [
+     44,
+     44,
+     40
+    ],
+    "storyPainted": [
+     121,
+     114,
+     114
+    ],
+    "panelInFirstHtml": true
+   },
+   "dev-after": {
+    "firstPaint": [
+     48,
+     48,
+     48
+    ],
+    "panelShown": [
+     48,
+     48,
+     48
+    ],
+    "storyPainted": [
+     127,
+     130,
+     115
+    ],
+    "panelInFirstHtml": true
+   }
+  },
+  "note": "The link times were measured last, after the move to the query waits for the page to come to life; panelShown is when the panel was in the page, and never before the first paint."
+ },
+ "host68": {
+  "what": "host/ as it was at 0670066: 68 stories, 5 docs pages, 4 panels. The README compares its size with Storybook 11.1 over the same story files.",
+  "before": {
+   "files": 815,
+   "bytes": "20.4 MB",
+   "measuredBy": "the review of the design on SB-2634, at 6b5c727"
+  },
+  "after": {
+   "files": 544,
+   "bytes": 9223242,
+   "gzipBytes": 2206054,
+   "onDisk": 10866688,
+   "measuredBy": "tools/build-size.ts, the first version of this change on 0670066 (branch sb-2679-reference, not pushed)"
+  }
+ }
+}

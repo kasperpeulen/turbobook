@@ -201,10 +201,10 @@ export type Screen = {
 // The two sides keep their state in different places, so a screen says where it is on each side.
 // The shape of the prototype's URLs is in `story` and `docs`, and in the state that a screen adds.
 
-/** A story, with a panel open. `real` and `proto` are appended to that side's URL. */
-export const story = (id: string, { panel = 'controls', real = '', proto = '' } = {}) => ({
+/** A story, with its first panel open. `real` and `proto` are appended to that side's URL. */
+export const story = (id: string, { real = '', proto = '' } = {}) => ({
   real: `?path=/story/${id}${real}`,
-  proto: `story/${id}/${panel}${proto}`,
+  proto: `story/${id}${proto}`,
 });
 export const docs = (id: string) => ({ real: `?path=/docs/${id}`, proto: `docs/${id}` });
 const narrow = { width: 390, height: 844 };
@@ -310,12 +310,12 @@ export const screens: Screen[] = [
 
   {
     name: 'actions-empty',
-    ...story(button, { panel: 'actions' }),
+    ...story(button),
     steps: [{ click: 'panel: Actions tab' }],
   },
   {
     name: 'actions-calls',
-    ...story(button, { panel: 'actions' }),
+    ...story(button),
     steps: [{ click: 'panel: Actions tab' }, { click: 'canvas: first button in the story' }],
   },
   {

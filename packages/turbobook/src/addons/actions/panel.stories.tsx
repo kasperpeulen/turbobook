@@ -9,8 +9,8 @@ import ActionsPanel from './panel.tsx';
 const ID = 'example-button--primary';
 const panel = (more: Manager = {}) =>
   inManager({
-    path: 'story/$storyId/actions',
-    url: `/story/${ID}/actions`,
+    path: 'story/$storyId',
+    url: `/story/${ID}?panel=actions`,
     answers: { [`story/${ID}`]: story(ID) },
     ...more,
   });

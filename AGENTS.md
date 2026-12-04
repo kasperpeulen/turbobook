@@ -49,6 +49,16 @@ His taste: simple systems, software that feels obvious, YAGNI.
 
 What keeps Storybook's name, because it is Storybook's: the packages `@storybook/icons`, `@storybook/react` and `storybook`, everything in `real/` (the real Storybook over the same story files, with its own `real/.storybook/`), the names a story file shares with it (`*.stories.tsx`, CSF, `parameters.a11y`), and the example components in `host/src/stories` that come from Storybook's own template. `tools/results/` and `shots/` are records of what was measured and keep the names of their day.
 
+## What a URL carries
+
+**The path says which document. The query is that document's input, and every parameter has exactly one reader.**
+
+- A path comes from a list a build knows: the stories, the docs pages, the pages without a parameter. So a static build writes one file per path, and only those, and `404.html` for every other address.
+- A parameter of the query belongs to whoever acts on it, and a change of it reaches only that reader. In the manager's URL: `panel` is the story's page (which panel is open; the first one when it is not said, and then it is never written), `args` and `globals` the session's, `tags` and `status` the sidebar's. In a story page's URL: `args` and `globals` are the story's.
+- A dev server renders the page for the whole URL. A file server cannot read a query, so a static page is final on its first paint for its path, and applies its query when it has come to life.
+
+So something new that a URL should say is a path only when it is another document, with a list a build can write. Anything else is a parameter of the one that reads it. Make the URLs with `managerHref` and `storyPageUrl` of `contracts.ts`.
+
 ## Commands
 
 ```sh
@@ -63,7 +73,7 @@ pnpm check                       # the type check, then the checks against the d
 pnpm check:static                # and against the static build
 pnpm compare                     # screens of the real Storybook next to Turbobook's
 pnpm fix                         # formats every file, with Oxfmt (oxfmt.config.ts)
-pnpm lint                        # fails on a file that is not formatted
+pnpm lint                        # fails on a file that is not formatted, and on what Oxlint finds (oxlint.config.ts)
 ```
 
 `pnpm node tools/dev.ts` and `pnpm node tools/static.ts` start the same two servers detached from the shell, restart what this checkout already runs, return once the server listens, and refuse a port another process holds.
@@ -101,7 +111,7 @@ Nothing reaches `main` without a pull request and a green `check`. That holds fo
 
 - **The job `check`** of `.github/workflows/ci.yml` is `pnpm typecheck`, `pnpm test`, `pnpm build`, `pnpm test:stories`, on a Linux machine of its own with Chrome, in about two minutes. It runs on every push to a pull request, a draft too, and on `main` after every merge. Run the four yourself before you push (on a Mac `pnpm test:stories` does not look at pictures).
 - **It checks your branch merged with `main`**, not your branch alone, and it runs when you push. So a pull request shows `check` as waiting, without end, when it was opened before 4 December 2026 and has not been pushed to since, or when it conflicts with `main` (GitHub then has nothing to run): merge `main` and push.
-- **`pnpm lint` is the job's first step**: it fails on a file that Oxfmt would write differently, and names it. `pnpm fix` formats it; run it before you push.
+- **`pnpm lint` is the job's first step**: it fails on a file that Oxfmt would write differently, and names it, and on what Oxlint finds (`oxlint.config.ts`: type-aware, on tsrs, a warning fails too). `pnpm fix` formats; a finding of Oxlint is fixed at its cause, or its rule is switched off in the config with the reason, not disabled on a line. Run it before you push.
 - **To merge**: `gh pr ready <number>`, then `gh pr merge <number> --squash --auto`. GitHub merges when `check` is green and deletes the branch. Squash is the only way in: one pull request is one commit on `main`.
 - A pull request need not be up to date with `main` to merge. So `main` can break although every pull request was green, and that is why **the builder that merged stays until the run of CI on `main` that holds its merge is green**: `gh run list --branch main --workflow CI`. Runs on `main` go one after another, and when merges come fast one run can stand for several of them.
 - **A red `main` is the first job of the builder whose merge made it red**: fix it forward or revert, through a pull request like any other. `check` red on your pull request and also red on `main` is `main`'s problem: do not fix it in your branch. Wait until `main` is green, then merge `main` and push: running the old run again checks the old `main` again.

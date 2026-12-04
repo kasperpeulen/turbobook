@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react';
+import { useState, type SubmitEvent } from 'react';
 
 /** Where the form keeps what was typed, so it is still there after a reload. */
 export const DRAFT = 'app:subscribe-draft';
@@ -16,7 +16,7 @@ export const Subscribe = ({ label = 'Subscribe', onSubscribe }: SubscribeProps) 
   const [state, setState] = useState<'open' | 'sending' | 'sent'>('open');
   const [problem, setProblem] = useState('');
 
-  const submit = (event: FormEvent) => {
+  const submit = (event: SubmitEvent<HTMLFormElement>) => {
     event.preventDefault();
     if (!/^\S+@\S+\.\S+$/.test(email)) return setProblem('Enter an email address.');
     setProblem('');

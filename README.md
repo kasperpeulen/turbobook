@@ -44,8 +44,10 @@ Both columns show **the same story files** (68 small example stories and 5 docs 
 |                                      | Storybook 11.1    | Turbobook            |
 | ------------------------------------ | ----------------- | -------------------- |
 | Switch to another story              | 32 ms             | 32 ms                |
-| Static site, these 68 stories        | 7.8 MB, 120 files | 20.4 MB, 815 files   |
-| Static site, 2,000 generated stories | not measured      | 676 MB, 18,826 files |
+| Static site, these 68 stories        | 7.8 MB, 120 files | 9.2 MB, 544 files ²  |
+| Static site, 2,000 generated stories | not measured      | 321 MB, 16,830 files |
+
+² With one page per story, the open panel in the URL's query: the same 68 stories at `0670066`, measured with the first version of that change. With a page per story and panel, at `6b5c727`, it was 20.4 MB in 815 files. At 2,000 stories it was 1.22 GB in 26,829 files on `56818a7` (`tools/results/static-build-size.json`).
 
 A switch is equal because both switch inside a frame that is already there. 32 ms is two screen frames, and this measurement cannot see a smaller difference. The size of a static site is the largest known cost of this design: see [what a static build costs](#10-a-static-build-is-the-server-frozen-as-files).
 
@@ -286,7 +288,7 @@ A renderer adds how a story is shown (`render`, `renderToCanvas`, Storybook's na
 - **The server has to know everything a first paint shows.** That one demand is behind three other choices: toolbar and tabs come from the manager's own build, and a project's toolbar menus are read from source ([7](#7-an-addon-is-three-halves-declared-with-imports)), a static site has a page per URL ([10](#10-a-static-build-is-the-server-frozen-as-files)), and stories are run outside the tab ([two callers of one run](#two-callers-of-one-run)).
 - Every panel has to render on the server too, also an addon's.
 - A page is larger than a shell: the HTML of one story's page is 69 KB, 12 KB gzip.
-- On a static site, a link that carries args or globals paints the story's own values first. A file server ignores the query, so the page applies it once its JavaScript runs.
+- On a static site, a link that carries args, globals or a panel other than the first paints the story's own values and the first panel first. A file server ignores the query, so the page applies it once its JavaScript runs. A dev server renders the whole URL.
 
 ### 4. Page state is a URL, and the manager navigates the frame
 
@@ -493,11 +495,11 @@ The step debugger is state, not a message: a global says after which step the pl
 **Turbobook.** `vite build --mode turbobook` runs every story once in a headless Chrome, then asks the same server as dev for everything and writes each answer as a file at its own address. So there is one code path, a static site paints as complete as dev does, and a plain file server is all it needs:
 
 ```
-# a complete page per story,
-# per panel
-story/<id>/controls/index.html
-story/<id>/actions/index.html
+# a complete page per story and per docs page,
+# and one for every other address
+story/<id>/index.html
 docs/<id>/index.html
+404.html
 
 # an answer per address
 api/story/<id>.json
@@ -512,10 +514,11 @@ assets/…
 
 **It costs. This is the largest known cost of the whole design.**
 
-- **Every story times every panel is a page.** At the commit that was measured, 68 stories times 4 panels, 5 docs pages and 2 settings pages make 279 pages. The site is 20.4 MB where Storybook's is 7.8 MB, and at 2,000 stories it is 676 MB.
+- **Every story and every docs page is a complete page.** At 2,000 generated stories a page is 133 KB, 16 KB gzip, and the site is 321 MB in 16,830 files, built in 23 s. Half of a page is the sidebar: its rows, and the same rows once more as the data the page comes to life with. Until the open panel moved from the path to the query, every story was a page per panel: with five panels that was 1.22 GB in 26,829 files, built in 71 s (`tools/results/static-build-size.json`).
+- **A static site applies its query when the page comes to life**, because a file server cannot read one. A link to a panel that is not the first one shows the first one until then: the panel is shown after 87 ms instead of with the first paint at 44 ms, and the story is painted 7 ms later (100 ms instead of 93 ms; 48 ms later on a CPU 4 times slower), because the panel is drawn while the story's page runs. A dev server renders the panel the URL names. A link without a query, the usual one, is as fast as before.
 - The build runs every story once. At the commit that was measured that was 4.2 s of a build of 5.7 s, in the server's own Chrome. Through Vitest, which took its place, a build of 248 stories runs them in 7.0 s of 11.7 s, where the server's Chrome took 10.1 s of 16.9 s on the same machine and day (`tools/results/vitest-build.json`). Without Vitest or a browser the build fails and says why, unless the project sets `run: false`: then it is built without what stories report.
 
-It is [decided](#where-it-stands), and not built, that the open panel moves from the path to the query. That makes one page per story: 9.2 MB in 543 files here, as a review of the design measured.
+An address that is not there keeps the shell: the build writes `404.html`, the manager with "There is no such page", which a static host serves for any address it has no file for.
 
 ### Left out on purpose
 
@@ -530,10 +533,8 @@ As of 4 December 2026.
 
 **Built, on `main`.** Everything in the ten choices above, except what they mark as not built or not solved. Every run outside the tab is a Vitest test that calls the story's own run, with pictures of every story kept on CI's Linux. An accessibility check runs on the story page, and its panel lists what it found. The sidebar shows how each story's last run went, and its test widget asks for a run of every story, a component or one story, with watch mode. A command line and a Node SDK give agents and programs the same data, with a dev server running or without one.
 
-**Decided, not built.** The first was decided from the start. The other two were decided on 4 December 2026, on reviews of the design, and can still be reversed.
+**Decided, not built.** Decided on 4 December 2026, on a review of the design, and can still be reversed.
 
-- **Controls, Actions, Interactions and Docs move into Turbobook's core.** Today they are Turbobook addon packages that a project lists.
-- **The open panel moves from the URL's path to its query**, so a static site has one page per story. The price: on a static site, a deep link to a panel that is not the first one shows the first one for a moment.
 - **The step debugger's pause becomes a parameter of the story page of its own**, not a global, so a step no longer renders the story again.
 
 **Open.**

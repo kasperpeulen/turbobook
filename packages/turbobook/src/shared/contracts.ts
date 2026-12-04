@@ -267,12 +267,20 @@ export function storyEntryUrl(pageHref: string): string {
 }
 
 /**
- * The manager. The path says what you look at, the query how you look at it.
- *   <base>/story/<storyId>?panel=<id>&args=<json>&globals=<json>
+ * The manager. The path says which document; the query is that document's input, and every
+ * parameter of it has exactly one reader.
+ *   <base>/story/<storyId>?panel=<name>&args=<json>&globals=<json>
  *   <base>/docs/<docsId>?globals=<json>
  *   <base>/<anything else>?globals=<json>     a settings page or an addon's page
- * A static build writes one HTML file per path. A file server cannot read a query, so a static
- * page is rendered for the bare path and applies its query after hydration.
+ * A path comes from a list a build knows: the stories, the docs pages, the pages without a
+ * parameter. So a static build writes one HTML file per path, and only those, and `404.html` for
+ * every other address. A parameter of the query belongs to whoever acts on it, and a change of it
+ * reaches only that reader:
+ *   panel      the story's page: which panel is open. The first one when it is not said.
+ *   args       the session, which gives them to the story
+ *   globals    the session, which gives them to the story and to the toolbar
+ * A dev server renders the page for the whole URL. A file server cannot read a query, so a static
+ * page is rendered for the bare path, and applies its query when it has come to life.
  */
 type StoryPlace = { kind: 'story'; storyId: StoryId; panel?: string };
 /** A page's `path` is a path only. Its other parameters are its own and are not part of a place. */
@@ -734,7 +742,9 @@ export const DEFAULT_TAGS = ['dev', 'test'];
 /** The tags of the levels, from the first to the last: `!tag` takes one away, and a later level gives it back. The last word counts. */
 export const combineTags = (...tags: string[]): string[] => {
   const result = new Set<string>();
-  for (const tag of tags) tag.startsWith('!') ? result.delete(tag.slice(1)) : result.add(tag);
+  for (const tag of tags)
+    if (tag.startsWith('!')) result.delete(tag.slice(1));
+    else result.add(tag);
   return [...result];
 };
 /**

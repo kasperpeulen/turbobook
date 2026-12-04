@@ -7,12 +7,15 @@ import {
   createRoute,
   createRouter,
   notFound,
+  Outlet,
   redirect,
+  stripSearchParams,
   useParams as useRouteParams,
   type AnyRoute,
   type ParsedLocation,
 } from '@tanstack/react-router';
 import { setupRouterSsrQueryIntegration } from '@tanstack/react-router-ssr-query';
+import { useEffect } from 'react';
 
 import { isLeaf, type Row } from '../shared/tree.ts';
 import { linkAddons, type Component, type Linked, type Loader } from './addon.ts';
@@ -21,6 +24,7 @@ import type { Context, DocsComponents, Page } from './context.tsx';
 import { sidebarRows } from './read.ts';
 import * as root from './routes/root.tsx';
 import * as story from './routes/story.tsx';
+import type { Search } from './session.ts';
 
 declare module '@tanstack/react-router' {
   interface HistoryState {
@@ -31,7 +35,7 @@ declare module '@tanstack/react-router' {
 
 /**
  * The parameters in the path of the page that is open: `storyId` on a story's page and in its
- * panels, and whatever a page names in its own path (`docs/$docsId`). The router knows the routes
+ * panel, and whatever a page names in its own path (`docs/$docsId`). The router knows the routes
  * of the addons only when it runs, so it cannot type them. Here they are what they are: text.
  */
 export const useParams = (): Record<string, string> => useRouteParams({ strict: false });
@@ -49,9 +53,24 @@ export type LoaderArgs = {
  */
 export type Routes = Linked & { components: DocsComponents };
 
-/** The manager path of a page: a story opens with a panel, a docs page on its own. */
-export const pathTo = ([id, , type]: Row, panel: string | undefined) =>
-  type === 'd' ? `/docs/${id}` : `/story/${id}${panel ? `/${panel}` : ''}`;
+/**
+ * Which panel a story's page has open: what its query says, `?panel=<name>`. The first panel when
+ * it says none, or names one there is not; and the first one is never written, so a story's path
+ * alone is a URL of its page. The story route has this, and so does a story's test of the manager.
+ */
+export const panelSearch = (panels: { name: string }[]) => {
+  const first = panels[0]?.name;
+  return {
+    validateSearch: ({ panel }: Search): PanelSearch => ({
+      panel: panels.find(({ name }) => name === panel)?.name ?? first,
+    }),
+    search: { middlewares: [stripSearchParams<PanelSearch>({ panel: first })] },
+  };
+};
+type PanelSearch = { panel?: string };
+
+/** The manager path of a page. Which panel is open is not part of it: that is the story page's query. */
+export const pathTo = ([id, , type]: Row) => `/${type === 'd' ? 'docs' : 'story'}/${id}`;
 
 export function createAppRouter({ components, ...linked }: Routes, page: Page) {
   const { panels, pages, tools } = linkAddons(linked);
@@ -81,38 +100,63 @@ export function createAppRouter({ components, ...linked }: Routes, page: Page) {
         component,
       });
 
+  /**
+   * Every page, under the root: it has no path of its own. The router hydrates what is under the
+   * root after the shell, at a lower priority, and this route's effect runs when that part has
+   * come to life (`arrived`). A browser that moves the page to another URL before then hydrates
+   * that part for the other URL, and React keeps the attributes the HTML had.
+   */
+  const arrival = Promise.withResolvers<void>();
+  const pageRoute = createRoute({
+    getParentRoute: () => rootRoute,
+    id: 'page',
+    component: function Page() {
+      useEffect(() => arrival.resolve(), []);
+      return <Outlet />;
+    },
+  });
+
   /** Turbobook's front page is its first page. */
   const home = createRoute({
-    getParentRoute: () => rootRoute,
+    getParentRoute: () => pageRoute,
     path: '/',
     loader: async ({ context }) => {
-      const first = (await context.queryClient.fetchQuery(sidebarRows)).find(isLeaf);
+      const first = (await context.queryClient.query(sidebarRows)).find(isLeaf);
       if (!first) throw notFound({ data: 'No stories found.' });
-      throw redirect({ to: pathTo(first, panels[0]?.name), search: true });
+      throw redirect({ to: pathTo(first), search: true });
     },
   });
   const storyRoute = createRoute({
-    getParentRoute: () => rootRoute,
+    getParentRoute: () => pageRoute,
     path: 'story/$storyId',
+    ...panelSearch(panels),
     loader: async (args) => void (await story.loader(args)),
     component: story.default,
   });
-  /** A story without a panel in its URL opens the first panel, with the args and globals the URL has. */
-  const firstPanel = createRoute({
+  /**
+   * The panel under a story is one route, whichever panel is open. So a panel has what a route
+   * has: its loader runs before it is shown, on the server and in the browser, and its problem
+   * takes its own place and leaves the story where it is. Which panel it is, is all this route
+   * reads of the query (`loaderDeps`), so a change of args or globals asks for nothing again.
+   */
+  const open = (name: string | undefined) => panels.find((panel) => panel.name === name)!;
+  const panelRoute = createRoute({
     getParentRoute: () => storyRoute,
     path: '/',
-    loader: ({ params }) => {
-      throw redirect({ to: `/story/$storyId/${panels[0].name}`, params, search: true });
+    loaderDeps: ({ search }) => ({ panel: search.panel }),
+    loader: async (args) => void (await open(args.deps.panel).loader?.(args)),
+    component: function OpenPanel() {
+      const Panel = open(panelRoute.useLoaderDeps().panel).component;
+      return <Panel />;
     },
   });
 
   const routeTree = rootRoute.addChildren([
-    home,
-    storyRoute.addChildren([
-      ...(panels.length > 0 ? [firstPanel] : []),
-      ...panels.map((panel) => route(storyRoute)({ ...panel, path: panel.name })),
+    pageRoute.addChildren([
+      home,
+      storyRoute.addChildren(panels.length > 0 ? [panelRoute] : []),
+      ...pages.map(route(pageRoute)),
     ]),
-    ...pages.map(route(rootRoute)),
   ]);
   const router = createRouter({
     routeTree,
@@ -131,8 +175,21 @@ export function createAppRouter({ components, ...linked }: Routes, page: Page) {
     // Every route has both, so a problem takes the place of the part that has it.
     defaultErrorComponent: Failed,
     defaultNotFoundComponent: Missing,
+    // An address no route has is the root's to show, in the shell: as a static build's `404.html`
+    // shows it. Not a route that matches the start of it (`/story/<id>/controls`, an old address).
+    notFoundMode: 'root',
   });
   // The answers of a page render travel inside the page, and the browser's cache starts with them.
   setupRouterSsrQueryIntegration({ router, queryClient });
-  return { router, queryClient };
+  /**
+   * The page the server made has come to life: the shell, and the page under the root when there
+   * is one. An address no route has shows its problem in the shell, which comes to life first.
+   */
+  const arrived = () =>
+    router.state.matches.some(
+      (match) => match.routeId === pageRoute.id && match.status === 'success',
+    )
+      ? arrival.promise
+      : Promise.resolve();
+  return { router, queryClient, arrived };
 }

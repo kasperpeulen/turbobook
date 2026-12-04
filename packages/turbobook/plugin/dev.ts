@@ -66,7 +66,7 @@ export function createDevMiddleware(
           return response;
         },
         // The global `Request` and `Response` of the user's dev server are theirs: nothing here replaces them.
-        { overrideGlobalObjects: false, errorHandler: (error) => void next(error) },
+        { overrideGlobalObjects: false, errorHandler: (error) => next(error) },
       )(req, res);
     } catch (error) {
       next(error);

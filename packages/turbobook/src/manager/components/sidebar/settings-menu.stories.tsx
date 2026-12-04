@@ -8,7 +8,7 @@ const meta = preview.meta({
   decorators: [(Story) => <div className="min-h-80">{Story()}</div>],
   args: {
     settings: (page) => ({ to: `/settings/${page}`, search: {} }),
-    from: '/story/example-button--primary/controls',
+    from: '/story/example-button--primary',
   },
 });
 
@@ -19,7 +19,7 @@ export const Default = meta.story({
     await userEvent.click(await screen.findByRole('menuitem', { name: /Keyboard shortcuts/ }));
     const { location } = loaded.manager.router.history;
     expect(location.pathname).toBe('/settings/shortcuts');
-    expect(location.state.from).toBe('/story/example-button--primary/controls');
+    expect(location.state.from).toBe('/story/example-button--primary');
   },
 });
 

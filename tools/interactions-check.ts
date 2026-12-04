@@ -8,6 +8,7 @@ import path from 'node:path';
 import { chromium, webkit, type Locator } from 'playwright-core';
 
 import {
+  managerHref,
   parseManagerHref,
   parseStoryPageUrl,
   reports,
@@ -135,7 +136,9 @@ async function expect(name: string, read: () => unknown, expected: unknown) {
 }
 
 const SUBSCRIBES = 'fixture-subscribe--subscribes';
-const at = (storyId: string, panel = 'interactions') => `${base}/story/${storyId}/${panel}`;
+const at = (storyId: string, panel = 'interactions') =>
+  new URL(managerHref(basename, { kind: 'story', storyId, panel, args: {}, globals: {} }), base)
+    .href;
 /** Opens a story, and waits until the page is alive and the story's run in the tab is over. */
 const go = async (storyId: string, panel?: string) => {
   await page.goto(at(storyId, panel), { waitUntil: 'load' });
@@ -261,18 +264,34 @@ const CALLS = [
   const first = {
     rows: await rows(loaded),
     boxes: await boxes(loaded),
-    badge: await badge(loaded),
+    badge: live ? await badge(loaded) : null,
     tab: await tabSays(loaded),
+    open: await loaded
+      .locator('.turbobook-tab[aria-current=page]')
+      .evaluateAll((tabs) => tabs.map((tab) => tab.firstChild?.textContent)),
   };
+  // A dev server renders the panel the URL names. A file server cannot read `?panel=`: the first
+  // HTML of a static page has the first panel, and this one is there once the page has come to life.
+  if (live) {
+    await expect(
+      'the first HTML has every step of the last run, each as it reads',
+      () => first.rows.map(([id, , call]) => [id, call]),
+      CALLS,
+    );
+    await expect(
+      'all of them passed, and the panel says so',
+      () => [counts(first.rows.map(([, status]) => status)), first.badge],
+      [{ passed: 16 }, 'PASS'],
+    );
+  } else {
+    await expect('the first HTML of a static page has the first panel', () => first.open, [
+      'Controls',
+    ]);
+  }
   await expect(
-    'the first HTML has every step of the last run, each as it reads',
-    () => first.rows.map(([id, , call]) => [id, call]),
-    CALLS,
-  );
-  await expect(
-    'all of them passed, and the panel and its tab say so',
-    () => [counts(first.rows.map(([, status]) => status)), first.badge, first.tab],
-    [{ passed: 16 }, 'PASS', ['16', 'success']],
+    'the tab says how the test went in the first HTML, whichever panel is open',
+    () => first.tab,
+    ['16', 'success'],
   );
   await loaded.unroute(scripts);
   await loaded.reload({ waitUntil: 'load' });
@@ -287,11 +306,16 @@ const CALLS = [
     ],
     [CALLS, { passed: 16 }, 'PASS', ['16', 'success']],
   );
-  await expect('and no row moved', () => boxes(loaded), first.boxes);
+  if (live) await expect('and no row moved', () => boxes(loaded), first.boxes);
   // The run a page starts with confirms what the page came with: the panel never said that it runs, and no step was put back to waiting.
   await expect(
     'while that run went on, the panel said nothing it had not said in the first HTML, but which step was running',
-    () => loaded.evaluate(() => [...window.__said].filter((status) => status !== 'running').sort()),
+    () =>
+      loaded.evaluate(() =>
+        [...window.__said]
+          .filter((status) => status !== 'running')
+          .sort((a, b) => String(a).localeCompare(String(b))),
+      ),
     ['pass', 'passed'],
   );
   await expect('the browser saw no layout shift', () => loaded.evaluate(() => window.__shifts), []);
@@ -464,11 +488,13 @@ const OUTSIDE = 'fixture-deep-deeper-deepest-counter--play-fails';
 const html = async (storyId: string) => (await page.request.get(at(storyId))).text();
 // A story tagged `!test` is not in a run of every test: this one is asked for by itself.
 await runOf([OUTSIDE]);
-await expect(
-  'a play function that throws outside every step: the first HTML says that it failed',
-  async () => /data-testid="interactions" data-status="fail"/.test(await html(OUTSIDE)),
-  true,
-);
+// A dev server renders the panel the URL names; a static page has the first panel in its HTML.
+if (live)
+  await expect(
+    'a play function that throws outside every step: the first HTML says that it failed',
+    async () => /data-testid="interactions" data-status="fail"/.test(await html(OUTSIDE)),
+    true,
+  );
 await go(OUTSIDE);
 // The column of a `throw` differs between dev and a build, so the place is compared up to its line.
 await expect(
@@ -770,7 +796,7 @@ await expect(
 );
 await expect(
   'that run was shown as a run, since there was nothing else to show',
-  () => page.evaluate(() => [...window.__said].sort()),
+  () => page.evaluate(() => [...window.__said].sort((a, b) => String(a).localeCompare(String(b)))),
   ['pass', 'runs'],
 );
 await expect(

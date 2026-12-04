@@ -143,7 +143,9 @@ export async function link<Exported, Server>({
       // It leaves what is in a `node_modules` folder alone: the manager is compiled because this package is
       // linked from the workspace. Installed from a registry, its folder would have to be included by name.
       plugins: [
-        react({ compiler: { logDiagnostics: process.env.DEBUG?.includes('turbobook') ?? false } }),
+        react({
+          compiler: { reportDiagnostics: process.env.DEBUG?.includes('turbobook') ?? false },
+        }),
         tailwindcss(),
       ],
       build: {
@@ -155,8 +157,9 @@ export async function link<Exported, Server>({
         watch: onRelink ? {} : null,
         // "use client" means nothing here: each environment is one graph that runs in one place.
         rolldownOptions: {
-          onwarn: (warning, warn) =>
-            void (warning.code !== 'MODULE_LEVEL_DIRECTIVE' && warn(warning)),
+          onLog: (level, log, handler) => {
+            if (log.code !== 'MODULE_LEVEL_DIRECTIVE') handler(level, log);
+          },
         },
       },
       environments: {

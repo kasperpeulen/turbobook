@@ -115,7 +115,9 @@ await page.addInitScript(() => {
       Object.defineProperty(value, 'run', {
         configurable: true,
         get: () => run && marked,
-        set: (next: AxeRun) => (run = next),
+        set: (next: AxeRun) => {
+          run = next;
+        },
       });
     },
   });
@@ -319,9 +321,9 @@ await page.evaluate(() => {
     );
   window.__heard.length = 0;
   // A fresh page would not have the buttons, so the story runs again in this one.
-  window.navigation
-    ? window.navigation.reload({ info: { turbobook: 2 } }).finished?.catch(() => {})
-    : (window.__noNavigation = true);
+  if (window.navigation)
+    window.navigation.reload({ info: { turbobook: 2 } }).finished?.catch(() => {});
+  else window.__noNavigation = true;
 });
 if (!(await page.evaluate(() => window.__noNavigation))) {
   await page.waitForFunction(ended);
