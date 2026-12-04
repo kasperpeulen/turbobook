@@ -35,6 +35,8 @@ test('a manager URL parses back to the location it was made from', () => {
   assert.deepEqual(c.parseManagerHref('/__storybook', c.managerHref('/__storybook', story)), story);
   const docs: c.ManagerLocation = { kind: 'docs', docsId: 'a--docs', globals: {} };
   assert.deepEqual(c.parseManagerHref('', c.managerHref('', docs)), docs);
+  const themed: c.ManagerLocation = { kind: 'docs', docsId: 'a--docs', globals: { theme: 'dark' } };
+  assert.deepEqual(c.parseManagerHref('/sb', c.managerHref('/sb', themed)), themed);
 });
 
 test('any other manager path is a page', () => {
@@ -65,15 +67,17 @@ const envelope = { sb: 2, doc: 'd', run: 1, storyId: 'a--b', url: '/preview/a--b
 test('a message up has this version, a whole envelope and a known type', () => {
   assert.ok(c.isUp({ ...envelope, type: 'report', kind: 'core/render', scope: 'story', mode: 'fact', value: { phase: 'loading' } }));
   assert.ok(c.isUp({ ...envelope, type: 'propose', state: { args: {} }, history: 'replace' }));
+  assert.ok(c.isUp({ ...envelope, type: 'key', key: { key: 'f', code: 'KeyF', alt: false, ctrl: false, meta: false, shift: false } }));
   assert.ok(!c.isUp({ ...envelope, sb: 1, type: 'report' }));
   assert.ok(!c.isUp({ sb: 2, type: 'report' }), 'no envelope');
-  assert.ok(!c.isUp({ ...envelope, url: undefined, type: 'report' }), 'no url');
+  for (const field of ['doc', 'run', 'storyId', 'url']) assert.ok(!c.isUp({ ...envelope, [field]: undefined, type: 'report' }), `no ${field}`);
+  assert.ok(!c.isUp({ ...envelope, run: NaN, type: 'report' }), 'a run that is not a count');
   assert.ok(!c.isUp({ ...envelope, type: 'later' }), 'a type this file does not know');
   assert.ok(!c.isUp(null));
   assert.ok(!c.isUp('sb'));
 });
 
-test('a cycle is encoded as a marker, in no time', () => {
+test('a cycle is encoded as a marker', () => {
   // Four keys that point back made 156 million nodes; five ran Node out of memory.
   const self: Record<string, unknown> = { name: 'self' };
   for (const key of ['a', 'b', 'c', 'd', 'e']) self[key] = self;
@@ -95,6 +99,35 @@ test('a cycle is encoded as a marker, in no time', () => {
   const list: unknown[] = [1];
   list.push(list);
   assert.deepEqual(c.encodeValue(list), [1, circular]);
+});
+
+test('objects that point at each other are cut off by size', () => {
+  // Twelve users who are each other's friends: no path is endless, but there is no end of paths.
+  // With the cycle check alone this encoded to 51 MB.
+  const users = Array.from({ length: 12 }, (_, n) => ({ name: `user ${n}`, friends: [] as unknown[] }));
+  for (const user of users) user.friends = users.filter((other) => other !== user);
+  const encoded = JSON.stringify(c.encodeValue(users[0]));
+  assert.match(encoded, /too large/);
+  assert.ok(encoded.length < 1_000_000, `${encoded.length} characters`);
+  // Size is not what a long, flat list is cut off by.
+  const rows = Array.from({ length: 5000 }, (_, n) => ({ n }));
+  assert.deepEqual(c.encodeValue(rows), rows);
+});
+
+test('a key or a name that JavaScript treats specially is data', () => {
+  // Assigned as a key, `__proto__` set the prototype of the result and the key was gone.
+  assert.equal(JSON.stringify(c.encodeValue(JSON.parse('{"__proto__":1,"a":2}'))), '{"__proto__":1,"a":2}');
+  const unnamed = Object.defineProperty(() => {}, 'name', { value: 7 });
+  assert.deepEqual(c.encodeValue(unnamed), { $fn: 'anonymous' });
+});
+
+test('args or globals that are one tagged value, not a record, read as empty', () => {
+  const page = (args: string) => c.parseStoryPageUrl('', '/preview/a--b/?args=' + encodeURIComponent(args));
+  assert.deepEqual(page('{"$date":"2020-01-01T00:00:00.000Z"}')?.args, {});
+  assert.deepEqual(page('{"$fn":"onClick"}')?.args, {});
+  assert.deepEqual(page('[1]')?.args, {});
+  // An arg that is itself named like a tag is a record, and is written wrapped.
+  assert.deepEqual(page(JSON.stringify(c.encodeValue({ $fn: 1 })))?.args, { $fn: 1 });
 });
 
 test('an object that is used twice is not a cycle', () => {

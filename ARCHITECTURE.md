@@ -4,7 +4,7 @@ This replaces the final advice and its addendum. The contracts are in [`packages
 
 > **In the repository since 4 December 2026.** This is where the prototype is going, not where it is: the code on `main` is moved to it piece by piece, and the [README](README.md) describes what runs today. The text is the architect's own. Only this note, the path of the contracts above and the list of files in section 8 were changed when it was put here. It refers to documents of earlier rounds that are not in the repository (the final advice and its addendum, the reviewer's table and numbers, the other architect's project, the delete list): read those references as where a decision came from, not as something to look up.
 >
-> **Corrected on 4 December 2026, after two reviews.** One review ran the navigation rule in Chrome 158 and WebKit 27.2, the other read the contracts as code. Where they found the rule wrong or the file silent, the text below now says what the contracts say. [Section 9](#9-corrected-after-two-reviews) lists every decision. **[review ran]** marks what those reviews measured.
+> **Corrected on 4 December 2026, after two reviews.** One review ran the navigation rule in Chrome 158 and WebKit 27.2, the other read the contracts as code. Where they found the rule wrong or the file silent, the text below now says what the contracts say. [Section 9](#9-corrected-after-two-reviews) lists every decision. **[review ran]** marks what those reviews measured, **[ran, 4 December]** what was measured while correcting.
 
 Evidence tags: **[ran]** I ran it this round, **[reviewer ran]** the reviewer's number, **[docs]** current docs, **[reasoned]**.
 
@@ -15,7 +15,7 @@ Evidence tags: **[ran]** I ran it this round, **[reviewer ran]** the reviewer's 
 - **The manager is an app of its own.** One clean build links its browser side and its server render, in about 0.2 s. No manager code passes through the user's Vite config. [ran]
 - **Docs are MDX. Blocks render in the manager; the author's own JSX is an inline story in a story frame.** The default `Configure.mdx` becomes one frame. [ran]
 - **One rule decides where a declaration goes:** what the manager shows without running a story is declared in Node.
-- **The contracts file compiles and its checks pass.** Sections 1 to 8 are settled. Section 9 (views and how they read) waits for the two spikes.
+- **The contracts file compiles and its checks pass.** Sections 1 to 8 are settled, except how a read is answered and a write is called. That, and section 9 (views and how they read), waits for the spikes.
 
 ## 1. The whole
 
@@ -49,7 +49,7 @@ A static build is the server frozen as files. The collector, a test run and a vi
 
 - The path says what you look at. The query says how: panel, args, globals.
 - One tagged JSON encoding is used for URLs, reports, proposals and answers.
-- Nobody writes a URL once per input event. A browser limits navigations per window, so a writer sends at most one per gap and always the last one.
+- Nobody writes a URL once per input event. A browser limits navigations per window, so each window has one place that writes its URL, at most once per gap and always the last value.
 - What the manager shows without running a story is declared in Node.
 - No user code runs in the manager page.
 - Only runs the server started write shared reports. A tab's reports stay in the tab.
@@ -60,17 +60,20 @@ A static build is the server frozen as files. The collector, a test run and a vi
 
 **Down is a navigation that the host marks, and there is no message.**
 - The manager navigates the frame to the next story page URL with the Navigation API, and puts a mark in the navigation's `info`: `{ sb: 2 }`.
-- The story page listens to its own `navigate` event and intercepts a navigation that carries the mark, and no other.
-  - The page state it already has: nothing. Sending a URL twice is not a rerun.
-  - Same story with new args or globals: it renders again. That is not a new run.
+- The story page listens to its own `navigate` event and intercepts a navigation that carries the mark, and no other. What it then does, in this order:
+  - A reload: it runs the story again with the state it has. That is "rerun", which the manager sends as `navigation.reload({ info: { sb: 2 } })`.
   - Another story: it imports that story's entry module and runs it.
-  - "Rerun" is its own navigation: `navigation.reload({ info: { sb: 2 } })`. The page runs the story again with the state it has.
+  - The run it has had failed: it runs again. A failed run has nothing to render again.
+  - Same story with new args or globals: it renders again. That is not a new run.
+  - The page state it already has: nothing. Sending a URL twice is not a rerun.
+- A new run aborts the one it replaces with a signal of the page's own. `event.signal` is the navigation's: the story's own `history.pushState` aborts it too. [review ran]
+- The manager catches the two promises that `navigation.navigate` returns. They reject when a later navigation overtakes this one, and an uncaught rejection is reported in the story page's window, where it would look like an error of the story. [review ran]
 - It intercepts with `focusReset: 'manual', scroll: 'manual'`. With the defaults, one args change moved a scrolled story from 1200 px to the top and took the focus from an input to `body`. [review ran]
 - A navigation without the mark is the story's own and stays the browser's: `history.pushState`, a link to `#section`, a form, `location.reload()`. Under the first rule, which intercepted everything, each of those reran the story with its args gone, and `location.reload()`, which is Vite's full reload, did nothing. [review ran]
 - If the page does not intercept, the browser loads a fresh document. That happens when the page is broken, and always across origins or without the Navigation API, where the manager falls back to `location.replace(url)`.
 - A story with `parameters.isolate` reloads itself with `location.reload()`. That has no mark, so it is a fresh document.
 - The story's module is found from its URL: `<story page>/entry.js`. So nobody has to tell a page where the next story's code is.
-- **The manager sends at most 15 navigations a second to a frame, and always the last one.** A browser allows a window 200 navigations in 10 seconds and drops the rest without an error. So a control that is dragged updates the story 15 times a second, not 60. [review ran]
+- **The manager sends at most 15 navigations a second to a frame, and always the last one.** A browser allows a window 200 navigations in 10 seconds and drops the rest. So a control that is dragged updates the story 15 times a second, not 60. Every frame has a limit of its own: four frames at 15 a second each all arrived. [review ran]
 
 What I ran, in Chrome:
 
@@ -92,17 +95,23 @@ What the review ran, in Chrome 158 and WebKit 27.2, with the browser's limit on:
 | The story's own `replaceState`, `pushState`, hash link, GET form, `location.reload()` | Left alone under the marked rule. Under the first rule each one reran the story. |
 | 250 navigations at slider-drag speed | 200 handled, no exception, the story stuck on value 200. One more a second later: dropped too. |
 | 260 navigations at 17 a second, over 15 s | All arrived, in both engines |
-| The top page's own URL, `history.replaceState` 250 times | Chrome: 200 applied, the rest dropped silently. WebKit: 100, then a `SecurityError` on every call for 10 s. |
-| The same at 15 a second | Chrome: all applied. WebKit: throws from the 101st, because its limit is 10 a second. |
 
-The last two rows are why the manager's own URL has a slower gap than a frame: 8 writes a second (`MANAGER_GAP_MS`). What has to move faster, such as the text in a control while it is typed, is state in the tab, and the URL follows it.
+What was measured while correcting, for the top page's own URL, which the session writes [ran, 4 December]:
+
+| Case | Result |
+|---|---|
+| `history.replaceState` 250 times, as fast as it goes | Chrome: 200 applied, the rest dropped silently. WebKit: 100, then a `SecurityError` on every call for 10 s. |
+| The same at 15 a second | Chrome: all applied. WebKit: throws from the 101st, because its limit is 10 a second. |
+| Two writers that each keep 8 a second | WebKit throws at the 101st write, after 6.4 s. The limit is the window's, not the writer's. |
+
+So the manager's own URL has a slower gap than a frame: 8 writes a second (`MANAGER_GAP_MS`), through one place, the session. A control writes through it, and so does a shortcut that repeats while its key is held. React Router turns a push that throws into a full page load, and does not catch a replace that throws [read]. What has to move faster than a gap, such as the text in a control while it is typed, is the session's state in the tab. Controls and frames read that state, and both URLs follow it.
 
 The Navigation API has been Baseline since January 2026 [docs]. Chrome and WebKit ran; Firefox did not. Where a browser does not fire the event for a navigation started by the parent, the result is a fresh page each time: slower, not broken.
 
 **Up is `window.parent.postMessage`.**
 - Every message carries the document id, a run number, the story id and the page's own URL at the moment it is sent. So a message says which args and globals the page had, and a host sees a story that rewrote its own URL.
-- After a render in place the page reports `core/render` once more, unchanged. A host that waits for a page state to be on screen waits for a `core/render` with that URL.
-- A proposal names a story, args or globals. Args are all the overrides of that story, whole: `undefined` is a real arg value, so leaving a key out is the only way to drop it, and `{}` resets. Globals are a change by key to the session's globals, where `undefined` takes a key out.
+- A render in place reports nothing of its own, unless it throws. A host that has to know what is on screen loads a fresh page for that state, as the collector does.
+- A proposal names a story, args or globals. Args are all the overrides of that story, whole: `undefined` is a real arg value, so leaving a key out is the only way to drop it, and `{}` resets. Globals are a change by key to the session-wide globals, where `undefined` takes a key out.
 - A host keeps only the newest run of a frame. Late messages of an earlier story in the same document are dropped by run number.
 - Opened alone, `window.parent` is the page's own window. A host that is not the manager adds a listener before load and hears the same messages. [ran] That is the contract for the collector, a test runner and a visual test service.
 
@@ -132,7 +141,7 @@ The Navigation API has been Baseline since January 2026 [docs]. Chrome and WebKi
 
 **Status.** Any fact may carry `status` and `count`. A story's status is the worst among its valid facts, read from `status` and nothing else: a failed render says `status: 'error'` itself. So a failure from old code disappears when the code changes, and returns only if the new run fails.
 
-**The sidebar's statuses** are one read of their own, `Statuses`: the status of every story that has one. They are not in the index, because the index changes with the source and a status with every run. The change key `statuses` says that one changed.
+**The sidebar's statuses** are one value of their own, `Statuses`, which the server gives with `Sb.statuses()`: the status of every story that has one. They are not in the index, because the index changes with the source and a status with every run. The change key `statuses` says that one changed.
 
 **Without Chrome on the machine** the server has no reports. Values and heights come from the tab after first paint, every time. The UI therefore keeps a "not here yet" state. It is not dead code.
 
@@ -156,7 +165,7 @@ The Navigation API has been Baseline since January 2026 [docs]. Chrome and WebKi
 | `import` and `export` lines | Module code, shared by the file's inline stories |
 
 - Neighbouring pieces of the author's JSX are one inline story, so one frame.
-- An inline story is a story. It has an id (`<docs id>--inline-1`), a story page, an entry module, a height report, and the tag `inline` that keeps it out of the sidebar. Nothing new is needed for it.
+- An inline story is a story. It has an id (`<docs id>-inline-1`), a story page, an entry module, a height report, and the tag `inline` that keeps it out of the sidebar. Nothing new is needed for it.
 - The split is one plugin over `@mdx-js/mdx`. It writes the article as data for the manager, and a CSF4 module with one story per piece.
 
 **The default `Configure.mdx` under this rule** [ran]:
@@ -305,8 +314,7 @@ So "the docs components" can include ones users write, as addon blocks. The app'
 | Uncertain | Test |
 |---|---|
 | The parent's navigation reaching the page's handler in Firefox and in Safari itself | It works in Chrome 158 and in Playwright's WebKit 27.2 [review ran]. Run the navigation script in the other two. The fallback is a fresh page. |
-| The navigation limit with several frames on one page | Measured for one frame. A docs page has many; whether they share one budget is not measured. |
-| A story that pushed its own path, then a full reload | The frame loads the app's page at that path, not the story page [review ran]. The host sees no message and shows it as failed. |
+| A story's own controlled input, typed in fast | Each key press is a proposal, and the answer comes down at most 15 times a second. Type fast in such a story and look for lost characters. |
 | A kept Chrome on a heavy project | Memory, and time to collect 2,000 stories at a real preview weight. |
 | Leaks when stories share a document | Switch through stories with CSS-in-JS, portals and global listeners; compare with a fresh page. |
 | The server render from the linked bundle | Render a page with it; check hydration against the browser bundle. |
@@ -320,13 +328,13 @@ So "the docs components" can include ones users write, as addon blocks. The app'
 | File | What |
 |---|---|
 | [`packages/sb/src/shared/contracts.ts`](packages/sb/src/shared/contracts.ts) | The contracts. It type-checks under the repository's own settings (`pnpm typecheck`, TypeScript 6.0.3, `strict`). |
-| [`packages/sb/src/shared/contracts.test.ts`](packages/sb/src/shared/contracts.test.ts) | The 15 round-trip checks of the URL formats and the encoding, and one test per fault the reviews found in the code: 19 tests. `pnpm test` runs them. |
+| [`packages/sb/src/shared/contracts.test.ts`](packages/sb/src/shared/contracts.test.ts) | The 15 round-trip checks of the URL formats and the encoding, and one test per fault the reviews found in the code: 22 tests. `pnpm test` runs them. |
 
 The four spikes behind the **[ran]** tags are not in the repository: the navigation spike (`nav.mjs`), the browser and server bundles with `createBuilder` (`link-both.mjs`), revisions from the module graph (`graph.mjs`) and the default `Configure.mdx` under the split rule (`split.mjs`). They are one-off scripts with paths of the architect's machine in them, and they changed nothing in either repository.
 
 ## 9. Corrected after two reviews
 
-The contracts were corrected on 4 December 2026. The first review ran the navigation rule in two browsers. The second read the contracts as code. Every decision is here, with its reason in one line.
+The contracts were corrected on 4 December 2026. The first review ran the navigation rule in two browsers. The second read the contracts as code. A third reviewed the corrections and ran them again. Every decision is here, with its reason in one line.
 
 **The way down**
 
@@ -335,18 +343,24 @@ The contracts were corrected on 4 December 2026. The first review ran the naviga
 | The page intercepts only a navigation whose `info` is `{ sb: 2 }` | The story's own navigations and Vite's reload must stay the browser's |
 | `focusReset: 'manual', scroll: 'manual'` | The defaults scroll to the top and drop the focus on every args change |
 | Rerun is `navigation.reload({ info: { sb: 2 } })`. The state a page already has does nothing. | Otherwise every repeated send, such as the last one of a throttle, runs play again |
-| A frame gets at most one navigation every 66 ms, the manager's own URL at most one write every 125 ms, and always the last one | The browser's limits: 200 in 10 s for a frame; for the top page 200 in Chrome and 100 in WebKit, which throws |
+| A marked navigation to a page whose run failed starts a new run | A failed run has nothing to render again |
+| A frame gets at most one navigation every 66 ms, and always the last one. Its frame component keeps the gap. | The browser's limit: 200 in 10 s, per frame |
+| The manager's own URL gets at most one write every 125 ms, and always the last one. The session keeps the gap, for everything that can repeat. | The limit is the window's, not the writer's: 200 in 10 s in Chrome, and 100 in WebKit, which throws |
+| The session's state is in the tab. Controls and frames read it, and both URLs follow it. | A URL cannot be written per key press, and a frame fed from the manager's URL would get 8 updates a second |
+| The host catches the two promises of `navigation.navigate` | Their rejection would be reported in the story page as the story's error |
+| The page aborts a run with its own signal, not `event.signal` | The story's own `pushState` aborts `event.signal` |
+| A host that hears nothing two seconds after `load` sends its URL once more with `location.replace`, and only then calls the page failed | A story that pushed its own path and was then reloaded sits on the app's page at that path |
 
 **The way up**
 
 | Decision | Why |
 |---|---|
 | `url` in a message is the page's own URL when the message is sent | The URL the run started with is stale after the first args change |
-| After a render in place the page reports `core/render` again, unchanged | It is the only way a host can know that a page state is on screen, and it adds no shape |
-| A proposal's `args` are all the overrides of the story, whole | `undefined` is a real arg value, so a patch could never drop an override. `{}` is reset. |
-| A proposal's `globals` are a change by key to the session's globals; `undefined` takes a key out | Globals are separate settings of separate tools. A page cannot set a global the session keeps for one story. |
+| A render in place reports nothing of its own, unless it throws | A report with the new URL can be overtaken by one of the old render, so it would not prove what is on screen. A host that must know loads a fresh page. |
+| A proposal's `args` are all the overrides of the story, whole | `undefined` is a real arg value, so a patch could never drop an override. `{}` is reset. The cost: built from the page's state, it can overwrite a control's newer value of another arg within one gap. |
+| A proposal's `globals` are a change by key to the session-wide globals, always; `undefined` takes a key out | Globals are separate settings of separate tools. What the session keeps for one story is not touched and stays on top. |
 | A proposal's values are encoded, like everything else that crosses | A function or an `undefined` does not survive every way a host reads a message |
-| `isUp` checks the whole envelope and the type | A host can then use a message without checking it again |
+| `isUp` checks the version, the whole envelope and the type, and not what the message carries | It tells a story page's message from anyone else's. A page of this version sends the rest right. |
 | The caller of `report()` encodes the fields that hold a user's value | Only a report's definition knows which fields those are. `Encoded` names the type. |
 | A failed render carries `status: 'error'`; a render that worked carries no status | A status is read from `status` alone, and a story that merely rendered has nothing to show in the sidebar |
 
@@ -354,11 +368,12 @@ The contracts were corrected on 4 December 2026. The first review ran the naviga
 
 | Decision | Why |
 |---|---|
-| The sidebar's statuses are `Statuses`, read with `Sb.statuses()`, change key `statuses` | The index stays what the source says; a status changes with every run |
+| The sidebar's statuses are `Statuses`, from `Sb.statuses()`, change key `statuses` | The index stays what the source says; a status changes with every run |
 | `Sb.story(id)` answers `undefined` for an id that does not exist | `Sb.component()` does the same, and a story can be gone between the list and the call |
 | Every manager location has `globals`, a settings or addon page too | They are the session's, and the toolbar is on every page |
+| `CommandContext.go` takes a `Place`: a location without args and globals | A command cannot know the session's part. The session fills it in. |
 | `parseManagerHref` answers `null` for a URL outside the base; neither parser throws | `parseStoryPageUrl` did so already. A broken id is a page the router does not find. |
-| A cycle encodes as `{ $instance: 'circular' }`. An object used twice is encoded twice. | Only a cycle is endless |
+| `encodeValue` ends a walk at a cycle, past 12 levels, and past 10,000 arrays and objects, each with a marker. An object used twice is encoded twice. | A cycle is endless. Objects that point at each other have no end of paths: twelve mutual friends encoded to 51 MB. |
 | An invalid date encodes as `{ $date: 'Invalid Date' }` and decodes to an invalid date | It stays a date, so a date control can show it as empty |
 | An inline story's id is `<docs id>-inline-<n>`, with one `--` | It is then made like any story id: the title before `--`, the name after |
 | A control for an arg that no prop describes is inferred from the story's own value of it | No new field on a declared argType |
@@ -371,11 +386,9 @@ The contracts were corrected on 4 December 2026. The first review ran the naviga
 
 | Point | Why |
 |---|---|
-| How a view reads: `View`, `Read`, `Write`, `ServerPart`, `Answer`, `ManagerHooks`, the `read:` key, the address of a read's answer and of a write | A spike checks whether plain React Router loaders and actions replace them. The file now marks them provisional. |
+| How a view reads: `View`, `Read`, `Write`, `ServerPart`, `WriteResult`, `Answer`, `ManagerHooks`, the `read:` key, the address of a read's answer and of a write | A spike checks whether plain React Router loaders and actions replace them. The file now marks them provisional. |
 | Toolbar menus: `scope: 'project'`, `ProjectFacts`, `Project.facts`, `storyId: null` | Question 1 of section 6 is the product owner's. If the menus move to the plugin options, all four go. |
 | A proposal cannot link to a docs page | Nothing needs it yet |
 | The type of the docs article the server sends the manager | The docs piece has not started, and it would be the only writer and the only reader |
 | A page's own query parameters are not in a `ManagerLocation` | No page has one yet, and a page changes its own parameter on the URL in place |
-| An object used many times, many levels deep, can still encode large | It is not a cycle, and real state of that shape is made of class instances, which encode as a marker |
 | Args in the URL have a size limit, about 16 KB on a fresh page | Stated in the file. A switch in place does not ask the server. |
-
