@@ -1,7 +1,7 @@
 // Storybook as a Vite plugin. The user adds `storybook()` to their own `vite.config.ts`; the
 // manager is then served by their dev server under `/__storybook/`, and built by their `vite build`.
 import { existsSync } from 'node:fs';
-import { readFile } from 'node:fs/promises';
+import { glob, readFile } from 'node:fs/promises';
 import { createRequire } from 'node:module';
 import path from 'node:path';
 import { transformWithOxc, type DevEnvironment, type Plugin, type ResolvedConfig, type RunnableDevEnvironment } from 'vite';
@@ -17,10 +17,8 @@ export type StorybookOptions = {
   stories?: string[];
   /** Packages (or local files) that export an addon definition. */
   addons?: string[];
-  /** Where the dev server serves Storybook. */
+  /** Where the dev server serves Storybook. The static build is served from Vite's own `base`. */
   base?: string;
-  /** Where the static build will be served, e.g. `/storybook`. Defaults to the root of its host. */
-  buildBase?: string;
   outDir?: string;
 };
 
@@ -38,18 +36,24 @@ const NODE_REACT = 'sb:node:';
 const SOURCE = /\.(m?ts|[jt]sx)$/;
 const COMPILED = /(\.(?:m?ts|[jt]sx))\.mjs$/;
 
+/**
+ * The static build renders its pages with a second Vite server, which loads the user's config
+ * again and so gets its own instance of this plugin. This is how that instance learns its base path.
+ */
+let renderingFor: string | undefined;
+
 const flatten = async (plugins: unknown): Promise<Plugin[]> => {
   const resolved = await plugins;
   return Array.isArray(resolved) ? (await Promise.all(resolved.map(flatten))).flat() : resolved ? [resolved as Plugin] : [];
 };
 
-export function storybook({ stories = ['src/**/*.stories.tsx'], addons = [], base = '/__storybook', buildBase = '', outDir = 'storybook-static' }: StorybookOptions = {}): Plugin {
+export function storybook({ stories = ['src/**/*.stories.tsx'], addons = [], base = '/__storybook', outDir = 'storybook-static' }: StorybookOptions = {}): Plugin {
   let config: ResolvedConfig;
   let routes: Promise<Route[]> | undefined;
   let building = false;
   /** The plugins the user's config lists, as opposed to Vite's own. */
   let hostPlugins = new Set<Plugin>();
-  const basename = () => (building ? buildBase : base).replace(/\/$/, '');
+  const basename = () => (renderingFor ?? (building ? config.base : base)).replace(/\/$/, '');
   const getRoutes = () => (routes ??= collectRoutes(config.root, addons));
   const addonPackages = addons.filter((addon) => !addon.startsWith('.'));
 
@@ -60,13 +64,39 @@ export function storybook({ stories = ['src/**/*.stories.tsx'], addons = [], bas
     async config(userConfig, { command, mode }) {
       building = command === 'build' && mode === 'storybook';
       hostPlugins = new Set((await flatten(userConfig.plugins ?? [])).filter((plugin) => plugin && plugin.name !== 'sb'));
+      const root = path.resolve(userConfig.root ?? process.cwd());
+      const storyFiles = building ? (await Array.fromAsync(glob(stories, { cwd: root }))).filter((file) => !file.endsWith('.md')).sort() : [];
+      const componentRoutes = building ? (await collectRoutes(root, addons)).filter((route) => route.component) : [];
       return {
         environments: {
           [MANAGER]: {
             consumer: 'client',
             // Everything the manager imports is prebuilt ESM or an addon's source. There are no dependencies to optimize.
             optimizeDeps: { noDiscovery: true, include: [] },
+            build: {
+              outDir,
+              emptyOutDir: true,
+              copyPublicDir: false,
+              modulePreload: false,
+              rolldownOptions: {
+                // The pages import these chunks by name, so their exports have to survive.
+                preserveEntrySignatures: 'exports-only',
+                input: { entry: `${VIRTUAL}entry`, ...Object.fromEntries(componentRoutes.map((route) => [`route-${route.id}`, route.component!])) },
+              },
+            },
           },
+          // The story pages are the user's code and get the user's plugins: this is their client build under another name.
+          ...(building && {
+            [PREVIEW]: {
+              consumer: 'client',
+              build: {
+                outDir,
+                emptyOutDir: false,
+                modulePreload: false,
+                rolldownOptions: { input: Object.fromEntries(storyFiles.map((file, i) => [`story-${i}`, `${VIRTUAL}story:/${file}`])) },
+              },
+            },
+          }),
           [SERVER]: {
             consumer: 'server',
             // Addon code passes through Vite on the server too, and so do its imports of React. Left
@@ -76,7 +106,21 @@ export function storybook({ stories = ['src/**/*.stories.tsx'], addons = [], bas
         },
         // The story page imports these before Vite's scanner could have seen it.
         optimizeDeps: { include: ['react', 'react/jsx-runtime', 'react/jsx-dev-runtime', 'react-dom', 'react-dom/client'] },
-        ...(building && { builder: { buildApp: (builder) => buildStorybook(builder, { config, routes: getRoutes, stories, basename: basename(), outDir, pkgDir }) } }),
+        ...(building && {
+          builder: {
+            buildApp: (builder) =>
+              buildStorybook(builder, {
+                config,
+                routes: getRoutes,
+                stories,
+                basename: basename(),
+                outDir,
+                pkgDir,
+                environments: { manager: MANAGER, server: SERVER, preview: PREVIEW },
+                renderFor: (value) => void (renderingFor = value),
+              }),
+          },
+        }),
       };
     },
 
@@ -97,7 +141,14 @@ export function storybook({ stories = ['src/**/*.stories.tsx'], addons = [], bas
     async resolveId(source, importer, options) {
       if (source.startsWith(VIRTUAL)) return `\0${source}`;
       const environment = this.environment.name;
-      if (environment !== MANAGER && environment !== SERVER) return;
+      if (environment !== MANAGER && environment !== SERVER) {
+        // The story page's runtime lives in this package, but it renders the user's components:
+        // its React is the host app's React, not the one this package depends on for the manager.
+        if (importer?.startsWith(path.join(pkgDir, 'src/preview')) && /^react(-dom)?(\/|$)/.test(source)) {
+          return this.resolve(source, path.join(config.root, 'index.html'), { ...options, skipSelf: true });
+        }
+        return;
+      }
       const onServer = environment === SERVER;
       // The dev server hands the browser's copy of the core out as files (see `modules.ts`).
       const prebuilt = (name: string) => (onServer || building ? path.join(pkgDir, 'dist', onServer ? 'server' : 'client', `${name}.mjs`) : `${CORE_SCHEME}${name}.mjs`);
@@ -138,6 +189,8 @@ export const { ${names.join(', ')} } = m;`;
       if (!id.startsWith(`\0${VIRTUAL}`)) return;
       const name = id.slice(VIRTUAL.length + 1);
       if (name === 'routes') return clientRoutesModule(await getRoutes());
+      // The static build's entry. Each page imports it, and the modules of its own routes next to it.
+      if (name === 'entry') return `export { hydrate } from 'sb/internal/client';\nexport { routes } from '${VIRTUAL}routes';\n`;
       if (name.startsWith('boot/')) return bootModule(await getRoutes(), name.slice('boot/'.length).split('+'));
       if (name === 'server') return serverEntryModule(await getRoutes(), basename());
       // The script of a story page: the story file, and the few lines that show one of its stories.
@@ -153,22 +206,31 @@ export const { ${names.join(', ')} } = m;`;
         routes: getRoutes,
         resolve: async (source, importer) => (await resolver.resolveId(source, importer))?.id,
       });
-      const { middleware, broadcast } = createDevMiddleware(server, {
-        base: basename(),
-        clientDist: path.join(pkgDir, 'dist/client'),
-        api: state.api,
-        manager,
-        serverEnvironment: server.environments[SERVER] as RunnableDevEnvironment,
-      });
+      const serverEnvironment = server.environments[SERVER] as RunnableDevEnvironment;
+      const { middleware, broadcast } = createDevMiddleware(server, { base: basename(), clientDist: path.join(pkgDir, 'dist/client'), api: state.api, manager, serverEnvironment });
 
       // A change from the server: a file was added, removed or edited. Loaders read it again when
       // asked, and every open manager is told to ask.
       let pending: NodeJS.Timeout | undefined;
+      let reload = false;
       server.watcher.on('all', (_event, file) => {
         if (file.includes('/node_modules/') || file.startsWith(path.join(config.root, outDir))) return;
         state.invalidate(file);
+        // An addon's source changed. Its compiled module has another name (see `resolveId`), so Vite
+        // does not connect the two. The server runs the new code on the next request; a browser
+        // has to load the manager again, because the manager has no hot module replacement.
+        if (serverEnvironment.moduleGraph.getModuleById(`${file}.mjs`)) {
+          serverEnvironment.moduleGraph.invalidateAll();
+          serverEnvironment.runner.clearCache();
+        }
+        const compiled = manager.moduleGraph.getModuleById(`${file}.mjs`);
+        if (compiled) manager.moduleGraph.invalidateModule(compiled);
+        reload ||= Boolean(compiled) || file.startsWith(path.join(pkgDir, 'dist'));
         clearTimeout(pending);
-        pending = setTimeout(() => broadcast(file.startsWith(path.join(pkgDir, 'dist')) ? 'reload' : 'invalidate'), 30);
+        pending = setTimeout(() => {
+          broadcast(reload ? 'reload' : 'invalidate');
+          reload = false;
+        }, 30);
       });
 
       // Registered directly, so it runs before Vite's own middlewares and before whatever the host adds.

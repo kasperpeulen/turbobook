@@ -93,9 +93,20 @@ const Cell = ({ children, className = '' }: { children: ReactNode; className?: s
 export default function ControlsPanel() {
   const { rows } = useLoaderData() as ControlsData;
   const { storyId } = useParams();
-  const { args, setArg, resetArgs } = useArgs();
-  // Resetting gives every control a fresh start.
+  const { resetArgs } = useArgs();
+  // Resetting gives every control a fresh start, and so does another story.
   const [resets, setResets] = useState(0);
+  const reset = () => {
+    resetArgs();
+    setResets((count) => count + 1);
+  };
+  return <ControlsTable key={`${storyId}:${resets}`} rows={rows} wasReset={resets > 0} onReset={reset} />;
+}
+
+function ControlsTable({ rows, wasReset, onReset }: { rows: Row[]; wasReset: boolean; onReset: () => void }) {
+  const { args, setArg } = useArgs();
+  // The values the controls start from. After a reset the URL still holds the old args for a moment.
+  const [initial] = useState(() => (wasReset ? {} : args));
 
   return (
     <table className="w-full border-collapse text-[13px]" data-testid="controls">
@@ -108,19 +119,7 @@ export default function ControlsPanel() {
             <div className="flex items-center justify-between">
               Control
               <Tooltip>
-                <TooltipTrigger
-                  render={
-                    <Button
-                      variant="ghost"
-                      size="icon-xs"
-                      aria-label="Reset controls"
-                      onClick={() => {
-                        resetArgs();
-                        setResets((count) => count + 1);
-                      }}
-                    />
-                  }
-                >
+                <TooltipTrigger render={<Button variant="ghost" size="icon-xs" aria-label="Reset controls" onClick={onReset} />}>
                   <RotateCcw />
                 </TooltipTrigger>
                 <TooltipContent side="left">Reset controls</TooltipContent>
@@ -129,7 +128,7 @@ export default function ControlsPanel() {
           </th>
         </tr>
       </thead>
-      <tbody key={`${storyId}:${resets}`}>
+      <tbody>
         {rows.map((row) => (
           <tr key={row.name}>
             <Cell className="font-bold">
@@ -146,7 +145,7 @@ export default function ControlsPanel() {
             </Cell>
             <Cell>{row.defaultValue ? <code className="border-border bg-muted text-muted-foreground rounded-sm border px-1 py-0.5 text-[12px]">{row.defaultValue}</code> : '-'}</Cell>
             <Cell>
-              <Control row={row} initial={row.name in args ? args[row.name] : row.value} onChange={(value) => setArg(row.name, value)} />
+              <Control row={row} initial={row.name in initial ? initial[row.name] : row.value} onChange={(value) => setArg(row.name, value)} />
             </Cell>
           </tr>
         ))}

@@ -1,0 +1,102 @@
+// The three ways state changes, checked in system Chrome against the dev server.
+// Usage: node tools/e2e.mjs [origin] [--static]   (static: only the paths that need no server)
+import { rmSync, writeFileSync } from 'node:fs';
+import path from 'node:path';
+import { chromium } from 'playwright-core';
+
+const origin = process.argv[2] ?? 'http://localhost:6700/__storybook';
+const isStatic = process.argv.includes('--static');
+const host = path.join(import.meta.dirname, '../host');
+const browser = await chromium.launch({ channel: 'chrome' });
+const page = await (await browser.newContext({ viewport: { width: 1440, height: 900 } })).newPage();
+const problems = [];
+page.on('pageerror', (e) => problems.push(`pageerror: ${e.message}`));
+page.on('console', (m) => m.type() === 'error' && problems.push(`console: ${m.text()}`));
+const out = {};
+const frame = () => page.frameLocator('iframe[data-story-frame]');
+const median = (values) => values.toSorted((a, b) => a - b)[Math.floor(values.length / 2)];
+
+// 1. A change from the UI: typing in a control changes the story, without reloading its page.
+await page.goto(`${origin}/story/example-button--primary/controls`);
+await frame().getByRole('button', { name: 'Button' }).waitFor();
+await page.evaluate(() => (window.__marker = 'same document'));
+await frame().locator('body').evaluate(() => (window.__marker = 'same story page'));
+const label = page.getByLabel('Set label');
+await label.fill('');
+// Per keystroke: from the key event in the manager until the story page has painted the new label.
+await frame().locator('body').evaluate(() => {
+  window.__paints = [];
+  new MutationObserver(() => requestAnimationFrame(() => window.__paints.push({ text: document.querySelector('button').textContent, at: performance.timeOrigin + performance.now() }))).observe(document.getElementById('storybook-root'), { subtree: true, characterData: true, childList: true });
+});
+await page.evaluate(() => {
+  window.__keys = [];
+  document.addEventListener('keydown', () => window.__keys.push(performance.timeOrigin + performance.now()), true);
+});
+const text = 'Hello from the controls';
+await label.pressSequentially(text, { delay: 60 });
+await frame().getByRole('button', { name: text }).waitFor();
+await page.waitForTimeout(100);
+const keys = await page.evaluate(() => window.__keys);
+const paints = await frame().locator('body').evaluate(() => window.__paints);
+const latencies = keys.map((at, i) => paints.find((paint) => paint.text === text.slice(0, i + 1))?.at - at).filter((ms) => !Number.isNaN(ms));
+out.uiChange = {
+  storyShows: await frame().getByRole('button').innerText(),
+  url: decodeURIComponent(page.url().replace(origin, '')),
+  frameUrl: decodeURIComponent(await frame().locator('body').evaluate(() => location.pathname + location.search)),
+  storyPageReloaded: (await frame().locator('body').evaluate(() => window.__marker)) !== 'same story page',
+  keystrokes: latencies.length,
+  keyToStoryPaintMs: { median: Math.round(median(latencies) * 10) / 10, max: Math.round(Math.max(...latencies) * 10) / 10 },
+  inputKeptUp: (await label.inputValue()) === text,
+};
+await page.getByRole('radio', { name: 'large' }).check();
+await frame().locator('.storybook-button--large').waitFor();
+await page.getByRole('button', { name: 'Reset controls' }).click();
+await frame().getByRole('button', { name: 'Button' }).waitFor();
+out.uiChange.afterReset = { url: page.url().replace(origin, ''), label: await label.inputValue() };
+
+// 3. A change from the preview: the story is clicked, and the call shows up in the Actions panel.
+await page.getByRole('link', { name: 'Actions' }).click();
+await page.getByTestId('actions').getByText('No calls yet').waitFor();
+out.previewChange = { before: await page.getByTestId('actions').innerText() };
+await frame().getByRole('button', { name: 'Button' }).click();
+await frame().getByRole('button', { name: 'Button' }).click();
+await page.getByTestId('actions').locator('li').nth(1).waitFor();
+out.previewChange.afterTwoClicks = await page.getByTestId('actions').locator('li').allInnerTexts();
+out.previewChange.status = await page.getByTestId('story-status').innerText();
+// A story that acts on its own: its play function clicks "Log in", which the page then shows.
+await page.goto(`${origin}/story/example-page--logged-in/actions`);
+await frame().getByRole('button', { name: 'Log out' }).waitFor();
+out.previewChange.playFunctionRan = true;
+
+// 2. A change from the server: a story file appears, is renamed, and goes away. No reload.
+if (!isStatic) {
+  await page.goto(`${origin}/story/example-button--primary/controls`);
+  await page.evaluate(() => (window.__marker = 'same document'));
+  const file = path.join(host, 'src/stories/Extra.stories.tsx');
+  const story = (title) => `import preview from '../../.storybook/preview';\nimport { Button } from './Button';\nconst meta = preview.meta({ title: '${title}', component: Button });\nexport const Fresh = meta.story({ args: { label: 'Fresh' } });\n`;
+  try {
+    let started = Date.now();
+    writeFileSync(file, story('Example/Extra'));
+    await page.getByTestId('sidebar').getByRole('button', { name: 'Extra' }).waitFor();
+    out.serverChange = { addedShowsAfterMs: Date.now() - started };
+    started = Date.now();
+    writeFileSync(file, story('Example/Renamed'));
+    await page.getByTestId('sidebar').getByRole('button', { name: 'Renamed' }).waitFor();
+    out.serverChange.renamedShowsAfterMs = Date.now() - started;
+    out.serverChange.oldNameGone = (await page.getByTestId('sidebar').getByRole('button', { name: 'Extra' }).count()) === 0;
+    // The new story is a real page: navigate to it without a reload.
+    await page.getByTestId('sidebar').getByRole('button', { name: 'Renamed' }).click();
+    await page.getByTestId('sidebar').getByRole('link', { name: 'Fresh' }).click();
+    await frame().getByRole('button', { name: 'Fresh' }).waitFor();
+    out.serverChange.newStoryRenders = true;
+  } finally {
+    rmSync(file, { force: true });
+  }
+  await page.getByTestId('sidebar').getByRole('button', { name: 'Renamed' }).waitFor({ state: 'detached' });
+  out.serverChange.removedAgain = true;
+  out.serverChange.documentReloaded = (await page.evaluate(() => window.__marker)) !== 'same document';
+}
+
+out.problems = problems;
+console.log(JSON.stringify(out, null, 2));
+await browser.close();
