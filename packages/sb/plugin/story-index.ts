@@ -155,7 +155,8 @@ export async function parseStoryFile(file: string, root: string, resolve: Resolv
     args: object(property(metaInput, 'args'), code),
     argTypes: object(property(metaInput, 'argTypes'), code),
     parameters: object(property(metaInput, 'parameters'), code),
-    tags: (value(metaInput, 'tags', code) as string[] | undefined) ?? [],
+    // A story that plays says so with a tag, as in Storybook. A play function on the meta is every story's.
+    tags: [...((value(metaInput, 'tags', code) as string[] | undefined) ?? []), ...(property(metaInput, 'play') ? ['play-fn'] : [])],
   };
 
   const byExport = new Map<string, StoryEntry>();
@@ -170,7 +171,8 @@ export async function parseStoryFile(file: string, root: string, resolve: Resolv
       exportName: story.exportName,
       importPath,
       componentId: toId(title),
-      tags: [...base.tags, ...((value(story.input, 'tags', code) as string[] | undefined) ?? [])],
+      // An extended story inherits the tag with the play function.
+      tags: [...new Set([...base.tags, ...((value(story.input, 'tags', code) as string[] | undefined) ?? []), ...(property(story.input, 'play') ? ['play-fn'] : [])])],
       args: { ...base.args, ...object(property(story.input, 'args'), code) },
       argTypes: { ...base.argTypes, ...object(property(story.input, 'argTypes'), code) },
       parameters: { ...base.parameters, ...object(property(story.input, 'parameters'), code) },
@@ -231,7 +233,11 @@ export async function buildIndex(root: string, patterns: string[], resolve: Reso
     open = branches;
     for (const page of pages) {
       entries.set(page.id, page);
-      rows.push([page.id, branches === parts ? page.name : parts.at(-1)!, page.type === 'docs' ? 'd' : 's', branches.length]);
+      const row: Row = [page.id, branches === parts ? page.name : parts.at(-1)!, page.type === 'docs' ? 'd' : 's', branches.length];
+      // What the tag filter offers: the tags someone wrote, and `play-fn`. `autodocs` asks for a page, it says nothing about the story.
+      const tags = page.type === 'story' ? page.tags.filter((tag) => tag !== 'autodocs') : [];
+      if (tags.length > 0) row.push(tags);
+      rows.push(row);
     }
   }
   return { entries, rows };

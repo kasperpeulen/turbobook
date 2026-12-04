@@ -34,6 +34,7 @@ Things that will bite you otherwise:
 - **After a change in `packages/sb/plugin`, restart the dev server.** Vite does not watch the plugin.
 - **After a static build, restart the file server** (`tools/static.sh`). It reads the list of files once.
 - Only one dev server per checkout: Vite refuses a second one for the same project.
+- If the dev server answers 500 for a chunk after `pnpm core` (the build renamed it), restart the dev server.
 
 ## What is where
 
@@ -42,20 +43,23 @@ Things that will bite you otherwise:
 | `host/` | The user's app: Vite 8, React 18.3.1, `@vitejs/plugin-react`. `storybook()` is one line in its `vite.config.ts`. Stories are CSF4. |
 | `packages/sb/plugin/` | The Vite plugin: environments, dev middleware, story index, static build. Runs on the user's machine. |
 | `packages/sb/src/manager/` | The manager core: React 19, React Router 8.5 as a library, shadcn/ui on Base UI. Prebuilt by `scripts/prebuild.ts`. |
+| `packages/sb/src/manager/components/sidebar/` | The sidebar's parts: the tree, the search, the tag filter, the settings menu. `shared/tree.ts` holds what the server and the browser both do with the rows. |
+| `packages/sb/src/manager/shortcuts.ts` | The keyboard shortcuts: one table, one key listener. A component supplies what its shortcuts do. |
 | `packages/sb/src/preview/` | The story page: CSF4 for React (`definePreview`, `preview.meta`, `meta.story`), `fn()`, and the page script. |
 | `packages/addon-controls`, `addon-actions`, `addon-docs` | Addons. Each is an `addon.ts` that declares routes, a server loader and a component. They are compiled on the user's machine. |
 | `packages/component-meta/` | The seam around Storybook's own React component meta extractor. |
-| `tools/` | Measurements: `measure.mjs`, `profile.mjs`, `shift.mjs`, `docs-measure.mjs`, `e2e.mjs`, `state-checks.mjs`, `generate.mjs`. |
+| `tools/` | Measurements: `measure.mjs`, `profile.mjs`, `shift.mjs`, `docs-measure.mjs`, `e2e.mjs`, `state-checks.mjs`, `sidebar-checks.mjs`, `sidebar-scale.mjs`, `generate.mjs`. |
 
 ## Check it
 
 ```sh
 pnpm typecheck
 pnpm test                                            # the contracts: URL formats and the encoding, no server needed
-pnpm check                                           # against the dev server: the three ways state changes, and the state checks
+pnpm check                                           # against the dev server: the three ways state changes, the state checks, the sidebar checks
 node tools/e2e.mjs http://localhost:6701 --static    # the same without a server
 node tools/state-checks.mjs http://localhost:6701 --static
 node tools/shift.mjs http://localhost:6701 static    # layout shifts on a docs page, blank frames on a story switch
+node tools/sidebar-checks.mjs http://localhost:6700/__storybook   # search, tree keys, shortcuts (also from inside a story), tag filter, settings pages
 ```
 
 `pnpm test` is Node's own runner over `packages/**/*.test.ts`. Node strips the types and knows no JSX, so it can test what has no `.tsx` in its imports (`src/shared`, most of `plugin`): a test that imports a `.tsx` module fails, and a `*.test.tsx` is not found at all. Tests of components need a runner that is not here yet.
@@ -69,6 +73,7 @@ node tools/measure.mjs http://localhost:6701 static  # HTML without JavaScript, 
 node tools/profile.mjs http://localhost:6701/story/example-button--primary/controls --label static --net fast4g
 node tools/docs-measure.mjs http://localhost:6701    # a docs page with 24 story frames: timing and memory
 node tools/generate.mjs 2000 && (cd generated/large && npx vite build --mode storybook)
+node tools/serve.mjs generated/large/storybook-static 6701 & node tools/sidebar-scale.mjs http://localhost:6701   # the sidebar with 2,000 stories
 ```
 
 Results of the runs in the report are in `tools/results/`.

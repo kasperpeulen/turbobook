@@ -20,7 +20,13 @@ export type ServerApi = {
   href(id: string): Promise<string>;
 };
 
-export type LoaderArgs = { params: Record<string, string | undefined>; request: Request; context: ServerApi };
+export type LoaderArgs = {
+  params: Record<string, string | undefined>;
+  request: Request;
+  /** The route pattern the request matched, as written: `/story/:storyId/controls`. */
+  pattern: string;
+  context: ServerApi;
+};
 
 /** A route as an addon declares it: a component module and, optionally, a server data module. */
 export type RouteDefinition = {

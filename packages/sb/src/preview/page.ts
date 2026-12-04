@@ -38,6 +38,14 @@ export function show(stories: Record<string, unknown>) {
     mounted.update(readArgs());
   });
 
+  // A key the story did not use goes to the manager, so its shortcuts work while focus is in the story.
+  window.addEventListener('keydown', (event) => {
+    const { target } = event;
+    if (event.defaultPrevented || (target instanceof HTMLElement && (target.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName)))) return;
+    const { key, code, altKey, ctrlKey, metaKey, shiftKey } = event;
+    emit({ type: 'key', key, code, altKey, ctrlKey, metaKey, shiftKey });
+  });
+
   // Painted: one frame after the render was committed.
   requestAnimationFrame(() =>
     setTimeout(async () => {

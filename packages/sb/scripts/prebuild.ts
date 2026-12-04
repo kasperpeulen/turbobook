@@ -23,7 +23,7 @@ for (const [name, specifier] of Object.entries({ react: 'react', 'react-dom': 'r
   facades[specifier] = path.join(facadeDir, `${name}.js`);
   writeFileSync(facades[specifier], `import m from '${specifier}';\nexport default m;\nexport const { ${names.join(', ')} } = m;\n`);
 }
-const routes = ['root', 'story'];
+const routes = ['root', 'story', 'about', 'shortcuts'];
 // `.mjs`, so that no transform of the host app treats these files as its own source (see the plugin).
 const output = { entryFileNames: '[name].mjs', chunkFileNames: 'chunks/[name]-[hash].mjs', assetFileNames: 'assets/[name][extname]' };
 // One chunk per kind of dependency. It keeps React, the router and the UI library cacheable on their own,
@@ -103,7 +103,7 @@ await build({
         server: src('server.tsx'),
         manager: src('api.ts'),
         ...Object.fromEntries(
-          ['root', 'root.loader', 'home.loader', 'story', 'story.loader', 'story-index.loader'].map((name) => [`routes/${name}`, src(`routes/${name}${name.includes('.') ? '.ts' : '.tsx'}`)]),
+          ['root', 'root.loader', 'home.loader', 'story', 'story.loader', 'story-index.loader', 'about', 'shortcuts'].map((name) => [`routes/${name}`, src(`routes/${name}${name.includes('.') ? '.ts' : '.tsx'}`)]),
         ),
       },
       output,

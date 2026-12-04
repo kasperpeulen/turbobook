@@ -6,7 +6,8 @@ export type PreviewMessage =
   | { type: 'rendered'; ms: number }
   | { type: 'height'; height: number }
   | { type: 'action'; name: string; args: unknown[] }
-  | { type: 'error'; message: string };
+  | { type: 'error'; message: string }
+  | ({ type: 'key' } & KeyboardEventInit);
 
 const frames = new Map<string, FrameState>();
 let revalidate = () => {};
