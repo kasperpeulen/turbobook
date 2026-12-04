@@ -9,10 +9,17 @@ const meta = preview.meta({
   tags: ['stable'],
 });
 
-/** Clicks the button and reads what it then says. Plain DOM, so both Storybooks can run it. */
-const clickAndExpect = (expected: string) => async ({ canvasElement }: { canvasElement: HTMLElement }) => {
+type PlayContext = { canvasElement: HTMLElement; userEvent?: { click(element: Element): Promise<void> } };
+
+/**
+ * Clicks the button and reads what it then says. Plain DOM and `throw`, because that is what both
+ * Storybooks have. Where the context brings `userEvent`, the click goes through it, so that it
+ * shows as a step.
+ */
+const clickAndExpect = (expected: string) => async ({ canvasElement, userEvent }: PlayContext) => {
   const button = canvasElement.querySelector('button')!;
-  button.click();
+  if (userEvent) await userEvent.click(button);
+  else button.click();
   await new Promise((resolve) => setTimeout(resolve));
   if (button.textContent !== expected) throw new Error(`Expected the button to say "${expected}", but it says "${button.textContent}".`);
 };

@@ -1,8 +1,11 @@
 // What `pnpm compare` looks at: the screens it captures on both sides, and the landmarks it measures
 // on each of them. This is the file to edit when you add a screen or build a part of the UI.
 
-/** The frame the story is in, on each side. */
-export const frame = { real: '#storybook-preview-iframe', proto: 'iframe[data-story-frame]' };
+/** The real Storybook draws stories and docs pages in this frame. */
+export const realFrame = '#storybook-preview-iframe';
+
+/** The row of one arg in the Controls panel. */
+const controlsRow = (arg) => (panel) => panel.getByRole('row', { name: new RegExp(`^${arg}\\b`) });
 
 /**
  * Named parts of the UI, and how to find each with a Playwright locator. One function when it finds
@@ -10,10 +13,9 @@ export const frame = { real: '#storybook-preview-iframe', proto: 'iframe[data-st
  * prototype gives a part the name the real one has, one function is enough.
  *
  * A name without a colon is an area, found from the page. Its box gets its own pixel score, and
- * `--area` crops to it. "area: part" is a part of that area, found from the area. Both also get the
- * story's frame as a second argument.
+ * `--area` crops to it. "area: part" is a part of that area, found from the area.
  *
- * A part that is on one side only is reported as missing. A part that is on neither is skipped.
+ * A part that is found on one side only is reported. A part that is found on neither is skipped.
  */
 export const landmarks = {
   sidebar: [(page) => page.getByRole('banner', { name: 'Storybook' }), (page) => page.getByRole('navigation', { name: 'Stories' })],
@@ -38,23 +40,23 @@ export const landmarks = {
   'toolbar: vision': (toolbar) => toolbar.getByRole('button', { name: 'Vision filter' }),
   'toolbar: open alone': [(toolbar) => toolbar.getByRole('button', { name: 'Open in isolation mode' }), (toolbar) => toolbar.getByRole('button', { name: 'Open the story page in a new tab' })],
   'toolbar: zoom': (toolbar) => toolbar.getByRole('switch', { name: 'Change zoom level' }),
-  'toolbar: full screen': [(toolbar) => toolbar.getByRole('button', { name: 'Enter full screen' }), (toolbar) => toolbar.getByRole('button', { name: 'Full screen' })],
+  'toolbar: full screen': (toolbar) => toolbar.getByRole('button', { name: /full screen/i }),
 
   // What a step opened: a menu, a dialog, or a list of options (but not a control that is a list).
   popup: (page) => page.getByRole('menu').or(page.getByRole('dialog')).or(page.locator('[role=listbox]')),
 
   canvas: [(page) => page.getByRole('main', { name: 'Main preview area' }), (page) => page.getByTestId('canvas')],
   'canvas: story frame': (canvas) => canvas.locator('iframe'),
-  'canvas: story': (canvas, story) => story.locator('#storybook-root'),
-  'canvas: first button in the story': (canvas, story) => story.locator('#storybook-root').getByRole('button'),
+  'canvas: first button in the story': (canvas) => canvas.frameLocator('iframe').locator('#storybook-root').getByRole('button'),
 
   panel: [(page) => page.getByRole('region', { name: 'Addon panel' }), (page) => page.getByRole('region', { name: 'Addons' })],
   'panel: tabs': [(panel) => panel.getByRole('tablist'), (panel) => panel.getByRole('navigation', { name: 'Addon panels' })],
-  'panel: Controls tab': [(panel) => panel.getByRole('tab', { name: 'Controls' }), (panel) => panel.getByRole('link', { name: 'Controls' })],
-  'panel: Actions tab': [(panel) => panel.getByRole('tab', { name: 'Actions' }), (panel) => panel.getByRole('link', { name: 'Actions' })],
-  'panel: Interactions tab': (panel) => panel.getByRole('tab', { name: 'Interactions' }),
-  'panel: Code tab': (panel) => panel.getByRole('tab', { name: 'Code' }),
-  'panel: Accessibility tab': (panel) => panel.getByRole('tab', { name: 'Accessibility' }),
+  // A tab's name can end in a count: "Controls 4".
+  'panel: Controls tab': [(panel) => panel.getByRole('tab', { name: /^Controls/ }), (panel) => panel.getByRole('link', { name: /^Controls/ })],
+  'panel: Actions tab': [(panel) => panel.getByRole('tab', { name: /^Actions/ }), (panel) => panel.getByRole('link', { name: /^Actions/ })],
+  'panel: Interactions tab': (panel) => panel.getByRole('tab', { name: /^Interactions/ }),
+  'panel: Code tab': (panel) => panel.getByRole('tab', { name: /^Code/ }),
+  'panel: Accessibility tab': (panel) => panel.getByRole('tab', { name: /^Accessibility/ }),
   'panel: move button': (panel) => panel.getByRole('button', { name: 'Move addon panel' }),
   'panel: hide button': (panel) => panel.getByRole('button', { name: 'Hide addon panel' }),
   'panel: controls table': (panel) => panel.getByRole('table'),
@@ -65,9 +67,15 @@ export const landmarks = {
   'panel: text control': (panel) => panel.getByPlaceholder('Edit string...'),
   'panel: color control': (panel) => panel.getByPlaceholder('Choose color...'),
   'panel: first action': [(panel) => panel.getByRole('tree'), (panel) => panel.getByTestId('action')],
+  // The rows of the "Every control" stories that a screen scrolls to.
+  'panel: row "date"': controlsRow('date'),
+  'panel: row "file"': controlsRow('file'),
+  'panel: row "inlineRadio"': controlsRow('inlineRadio'),
+  'panel: row "inlineCheck"': controlsRow('inlineCheck'),
+  'panel: row "multiSelect"': controlsRow('multiSelect'),
 
-  // The real Storybook draws a docs page inside the story's frame, the prototype draws it itself.
-  docs: [(page, story) => story.locator('.sbdocs-content'), (page) => page.getByTestId('docs')],
+  // The real Storybook draws a docs page inside its frame, the prototype draws it itself.
+  docs: [(page) => page.frameLocator(realFrame).locator('.sbdocs-content'), (page) => page.getByTestId('docs')],
   'docs: title': (docs) => docs.getByRole('heading', { level: 1 }),
   'docs: first paragraph': (docs) => docs.getByRole('paragraph'),
   'docs: first story': [(docs) => docs.locator('.sbdocs-preview'), (docs) => docs.getByTestId('docs-story')],
@@ -76,31 +84,36 @@ export const landmarks = {
 };
 
 // The two sides keep their state in different places, so a screen says where it is on each side.
-// When the prototype's URLs change shape, these three functions are what changes.
+// The shape of the prototype's URLs is in `story` and `docs`, and in the state that a screen adds.
 
 /** A story, with a panel open. `real` and `proto` are appended to that side's URL. */
-const story = (id, { panel = 'controls', real = '', proto = '' } = {}) => ({
+export const story = (id, { panel = 'controls', real = '', proto = '' } = {}) => ({
   real: `?path=/story/${id}${real}`,
   proto: `story/${id}/${panel}${proto}`,
 });
-const docs = (id) => ({ real: `?path=/docs/${id}`, proto: `docs/${id}` });
+export const docs = (id) => ({ real: `?path=/docs/${id}`, proto: `docs/${id}` });
 const narrow = { width: 390, height: 844 };
 
 const button = 'example-button--primary';
 const counter = 'fixture-deep-deeper-deepest-counter';
+const everyControl = 'fixture-every-control';
+// The panel shows four rows of controls at a time. These are the rows to scroll to, to have seen all fourteen.
+const laterRows = ['date', 'file', 'inlineRadio', 'inlineCheck', 'multiSelect'];
 
 /**
  * A screen: `name`, where it is on each side, and optionally `width`, `height` and `steps`.
  * The name starts with the part of the UI it is about, so that `pnpm compare sidebar` runs the
- * sidebar's screens. Steps run on both sides and name a landmark:
- * { click }, { hover }, { fill, with }, or { press: 'Escape' }.
+ * sidebar's screens.
+ *
+ * A step runs on both sides, on a landmark: { click }, { hover }, { scrollIntoViewIfNeeded } or any
+ * other action of a Playwright locator, { fill, with }, or { press: 'Escape' } for a key.
  *
  * A side can also be { url, storage }: `storage` is put in local storage before the page loads.
+ * No screen needs that yet. It is there for layout state, which is moving out of the URL.
  */
 export const screens = [
   { name: 'shell-story', ...story(button) },
   { name: 'shell-full-screen', ...story(button, { real: '&full=1', proto: '?full=1' }) },
-  { name: 'shell-panel-right', ...story(button, { real: '&panel=right' }) },
   { name: 'shell-not-found', ...story('nope--nope') },
   { name: 'shell-tablet', ...story(button), width: 768, height: 1024 },
   { name: 'shell-narrow', ...story(button), ...narrow },
@@ -121,10 +134,12 @@ export const screens = [
   { name: 'toolbar-dark-background-grid', ...story(button, { real: '&globals=backgrounds.value:dark;backgrounds.grid:!true', proto: '?bg=dark&grid=1' }) },
 
   { name: 'controls-button', ...story(button) },
-  { name: 'controls-every-type', ...story('fixture-every-control--filled') },
-  { name: 'controls-unset', ...story('fixture-every-control--unset') },
   { name: 'controls-edited', ...story(button, { real: '&args=label:Hello;size:large', proto: `?args=${encodeURIComponent('{"label":"Hello","size":"large"}')}` }) },
   { name: 'controls-none', ...story('example-page--logged-out') },
+  { name: 'controls-every-type', ...story(`${everyControl}--filled`) },
+  ...laterRows.map((row) => ({ name: `controls-every-type-${row}`, ...story(`${everyControl}--filled`), steps: [{ scrollIntoViewIfNeeded: `panel: row "${row}"` }] })),
+  { name: 'controls-unset', ...story(`${everyControl}--unset`) },
+  ...laterRows.map((row) => ({ name: `controls-unset-${row}`, ...story(`${everyControl}--unset`), steps: [{ scrollIntoViewIfNeeded: `panel: row "${row}"` }] })),
 
   { name: 'actions-empty', ...story(button, { panel: 'actions' }), steps: [{ click: 'panel: Actions tab' }] },
   { name: 'actions-calls', ...story(button, { panel: 'actions' }), steps: [{ click: 'panel: Actions tab' }, { click: 'canvas: first button in the story' }] },
@@ -136,7 +151,7 @@ export const screens = [
   { name: 'story-layout-padded', ...story(`${counter}--default`) },
 
   { name: 'docs-generated', ...docs('example-button--docs') },
-  { name: 'docs-every-control', ...docs('fixture-every-control--docs') },
+  { name: 'docs-every-control', ...docs(`${everyControl}--docs`) },
   { name: 'docs-many-stories', ...docs('example-swatch--docs') },
   { name: 'docs-written', ...docs('introduction--docs') },
 ];
