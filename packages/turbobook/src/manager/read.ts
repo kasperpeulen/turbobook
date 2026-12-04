@@ -29,7 +29,10 @@ export const api = <App extends Hono<any, any, any> = Core>() =>
     fetch: (input: RequestInfo | URL, init?: RequestInit) => {
       const { pathname, search } = new URL(input instanceof Request ? input.url : input);
       // A file server ignores a query, and so does the key an answer is kept under.
-      if (search) throw new Error(`An address of the API is a path: "${pathname}${search}" has a query. Put what it says in the path.`);
+      if (search)
+        throw new Error(
+          `An address of the API is a path: "${pathname}${search}" has a query. Put what it says in the path.`,
+        );
       return send(`${pathname}.json`, init);
     },
   });
@@ -40,7 +43,11 @@ type Endpoint = { $get: (args: any) => Promise<Response>; $url: (args?: any) => 
  * Hono types an answer as it is after JSON, and where a field can hold any JSON it says so in its
  * own words. This says it in the contracts' words (`Json`), so an answer fits the types it came from.
  */
-type Answer<T> = [JSONValue] extends [T] ? Json : T extends object ? { [K in keyof T]: Answer<T[K]> } : T;
+type Answer<T> = [JSONValue] extends [T]
+  ? Json
+  : T extends object
+    ? { [K in keyof T]: Answer<T[K]> }
+    : T;
 
 /**
  * The answer of a `GET` endpoint, as TanStack Query options: for `queryClient.fetchQuery(…)` in a
@@ -57,11 +64,17 @@ export const read = <E extends Endpoint>(endpoint: E, ...args: Parameters<E['$ge
  * Asks an endpoint, past the cache. An answer that is not there or failed says why, in `message`.
  * A file server has no such words, so a file that is not there is named by its address.
  */
-export async function ask<E extends Endpoint>(endpoint: E, ...args: Parameters<E['$get']>): Promise<Answer<InferResponseType<E['$get'], 200>>> {
+export async function ask<E extends Endpoint>(
+  endpoint: E,
+  ...args: Parameters<E['$get']>
+): Promise<Answer<InferResponseType<E['$get'], 200>>> {
   const response = await endpoint.$get(args[0]);
   if (response.ok) return response.json();
   const address = `${endpoint.$url(args[0]).pathname.slice(1)}.json`;
-  const fallback = response.status === 404 ? `There is no answer at ${address}.` : `The server answered ${response.status} at ${address}.`;
+  const fallback =
+    response.status === 404
+      ? `There is no answer at ${address}.`
+      : `The server answered ${response.status} at ${address}.`;
   const { message = fallback } = await response.json().catch(() => ({}));
   // Nothing at this address is not a failure: the route shows the server's words where its page would be.
   throw response.status === 404 ? notFound({ data: message }) : new Error(message);

@@ -2,6 +2,7 @@
 // Usage: node tools/save-to-seen.ts [origin] [runs]   against the dev server.
 import { readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
+
 import { chromium } from 'playwright-core';
 
 const origin = process.argv[2] ?? 'http://localhost:6700/__turbobook';
@@ -32,5 +33,15 @@ try {
 }
 await page.getByTestId('actions').getByText('(edit').waitFor({ state: 'detached' });
 times.sort((a, b) => a - b);
-console.log(JSON.stringify({ saveToSeenMs: { median: times[Math.floor(times.length / 2)], min: times[0], max: times.at(-1), runs: times }, problems }));
+console.log(
+  JSON.stringify({
+    saveToSeenMs: {
+      median: times[Math.floor(times.length / 2)],
+      min: times[0],
+      max: times.at(-1),
+      runs: times,
+    },
+    problems,
+  }),
+);
 await browser.close();

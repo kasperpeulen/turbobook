@@ -3,11 +3,13 @@ import assert from 'node:assert/strict';
 import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
+
 import { onTestFinished, test } from 'vitest';
 
 import { buildIndex, parseStoryFile } from './story-index.ts';
 
-const story = (title: string) => `import preview from './preview';\nconst meta = preview.meta({ title: '${title}' });\nexport const Default = meta.story();\n`;
+const story = (title: string) =>
+  `import preview from './preview';\nconst meta = preview.meta({ title: '${title}' });\nexport const Default = meta.story();\n`;
 
 function project(files: Record<string, string>) {
   const root = realpathSync(mkdtempSync(path.join(tmpdir(), 'turbobook-index-')));
@@ -16,7 +18,8 @@ function project(files: Record<string, string>) {
     mkdirSync(path.dirname(path.join(root, file)), { recursive: true });
     writeFileSync(path.join(root, file), content);
   }
-  return async (patterns: string[]) => (await buildIndex(root, patterns, async () => undefined)).rows.map(([id]) => id);
+  return async (patterns: string[]) =>
+    (await buildIndex(root, patterns, async () => undefined)).rows.map(([id]) => id);
 }
 
 const FILES = {
@@ -40,14 +43,20 @@ test('the sections come in the order of the patterns; the sections of one patter
 test('a file belongs to the first pattern that names it, so a narrower pattern puts its section first', async () => {
   const rows = await project(FILES);
   const ids = await rows(['kit/ui/*.stories.tsx', '**/*.stories.tsx']);
-  assert.deepEqual(ids.filter((id) => !id.includes('-')), ['kit', 'animals', 'example', 'shell']);
+  assert.deepEqual(
+    ids.filter((id) => !id.includes('-')),
+    ['kit', 'animals', 'example', 'shell'],
+  );
   assert.equal(ids.filter((id) => id === 'kit-input--default').length, 1);
 });
 
 test('a section that two patterns have stories of is one section, at the place of the first', async () => {
   const rows = await project({ ...FILES, 'app/Late.stories.tsx': story('Shell/Late') });
   const ids = await rows(['kit/**/*.stories.tsx', 'app/**/*.stories.tsx']);
-  assert.deepEqual(ids.filter((id) => !id.includes('--') && id.startsWith('shell')), ['shell', 'shell-brand', 'shell-late', 'shell-toolbar']);
+  assert.deepEqual(
+    ids.filter((id) => !id.includes('--') && id.startsWith('shell')),
+    ['shell', 'shell-brand', 'shell-late', 'shell-toolbar'],
+  );
 });
 
 /** One story file, read as the index reads it. A module it imports resolves to the path it names. */
@@ -55,7 +64,9 @@ async function read(name: string, code: string) {
   const root = realpathSync(mkdtempSync(path.join(tmpdir(), 'turbobook-index-')));
   onTestFinished(() => rmSync(root, { recursive: true, force: true }));
   writeFileSync(path.join(root, name), code);
-  return parseStoryFile(path.join(root, name), root, async (source, importer) => path.resolve(path.dirname(importer), source));
+  return parseStoryFile(path.join(root, name), root, async (source, importer) =>
+    path.resolve(path.dirname(importer), source),
+  );
 }
 
 test('a story file is read without running it, brackets and TypeScript around its parts too: ids, names, tags, the component and what a story extends', async () => {
@@ -76,16 +87,40 @@ export const NotAStory = other({});
   assert.deepEqual(
     stories.map(({ id, name, tags, line, description }) => ({ id, name, tags, line, description })),
     [
-      { id: 'kit-button--primary', name: 'Primary', tags: ['autodocs', 'kit'], line: 7, description: 'The first one.' },
-      { id: 'kit-button--with-name', name: 'Named', tags: ['autodocs', 'kit', 'a', 'play-fn'], line: 8, description: undefined },
-      { id: 'kit-button--extended', name: 'Extended', tags: ['autodocs', 'kit', 'a', 'play-fn', 'b'], line: 9, description: undefined },
+      {
+        id: 'kit-button--primary',
+        name: 'Primary',
+        tags: ['autodocs', 'kit'],
+        line: 7,
+        description: 'The first one.',
+      },
+      {
+        id: 'kit-button--with-name',
+        name: 'Named',
+        tags: ['autodocs', 'kit', 'a', 'play-fn'],
+        line: 8,
+        description: undefined,
+      },
+      {
+        id: 'kit-button--extended',
+        name: 'Extended',
+        tags: ['autodocs', 'kit', 'a', 'play-fn', 'b'],
+        line: 9,
+        description: undefined,
+      },
     ],
   );
   const { file, ...component } = stories[0].component!;
-  assert.deepEqual([path.basename(file), component], ['Button', { exportName: 'Button', name: 'Component' }]);
+  assert.deepEqual(
+    [path.basename(file), component],
+    ['Button', { exportName: 'Button', name: 'Component' }],
+  );
   assert.equal(stories[0].importPath, '/Button.stories.tsx');
 });
 
 test('a file that does not parse is an error that names the file, not a file without stories', async () => {
-  await assert.rejects(read('Broken.stories.tsx', 'export const A = meta.story({\n'), /^Error: Broken\.stories\.tsx could not be parsed\.\n[^]*Expected `}`/);
+  await assert.rejects(
+    read('Broken.stories.tsx', 'export const A = meta.story({\n'),
+    /^Error: Broken\.stories\.tsx could not be parsed\.\n[^]*Expected `}`/,
+  );
 });

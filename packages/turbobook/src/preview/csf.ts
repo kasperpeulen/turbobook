@@ -38,8 +38,13 @@ export type StoryContext<TArgs = Args> = {
   abortSignal: AbortSignal;
 };
 
-type Canvas = import('@testing-library/dom').BoundFunctions<typeof import('@testing-library/dom').queries>;
-export type Step<TArgs = Args> = (label: string, body: (context: PlayContext<TArgs>) => unknown) => Promise<void>;
+type Canvas = import('@testing-library/dom').BoundFunctions<
+  typeof import('@testing-library/dom').queries
+>;
+export type Step<TArgs = Args> = (
+  label: string,
+  body: (context: PlayContext<TArgs>) => unknown,
+) => Promise<void>;
 /**
  * What a play function and an `afterEach` get on top of the story's context. Everything here
  * belongs to one run and reports what it is asked to do as a step of that run (`play.ts`).
@@ -69,7 +74,16 @@ export type PlayContext<TArgs = Args> = StoryContext<TArgs> & {
 };
 
 /** The tools: what the play context has on top of the story's. Each loads a library, and each reports steps. */
-const TOOLS: Record<Exclude<keyof PlayContext, keyof StoryContext>, true> = { canvas: true, screen: true, userEvent: true, expect: true, step: true, mount: true, waitFor: true, spyOn: true };
+const TOOLS: Record<Exclude<keyof PlayContext, keyof StoryContext>, true> = {
+  canvas: true,
+  screen: true,
+  userEvent: true,
+  expect: true,
+  step: true,
+  mount: true,
+  waitFor: true,
+  spyOn: true,
+};
 /** Whether a hook takes a tool in its parameter: `({ canvas, expect }) => …`. One that takes its context whole may use them all. */
 const takesTools = (hook: (...args: never[]) => unknown) => {
   const names = taken(hook);
@@ -90,7 +104,9 @@ export type Annotations<TArgs = Args, TTypes extends AddonTypes = {}> = {
   tags?: string[];
   loaders?: OneOrMore<(context: StoryContext<TArgs>) => unknown>;
   /** Runs before the story is shown. What it returns runs when the story goes away. */
-  beforeEach?: OneOrMore<(context: StoryContext<TArgs>) => void | Cleanup | Promise<void | Cleanup>>;
+  beforeEach?: OneOrMore<
+    (context: StoryContext<TArgs>) => void | Cleanup | Promise<void | Cleanup>
+  >;
   play?: (context: PlayContext<TArgs>) => unknown;
   /**
    * Runs after the play function, with the story still on the page, also when the play function
@@ -108,7 +124,10 @@ type AfterEach<TArgs = Args> = (context: PlayContext<TArgs>) => unknown;
  * A preview file's own annotations. `globalTypes` and `initialGlobals` are the project's tools: the
  * server reads them from the file's text (`plugin/project-tools.ts`), so they are written as literals.
  */
-export type ProjectAnnotations = Annotations & { globalTypes?: Record<string, GlobalType>; initialGlobals?: Globals };
+export type ProjectAnnotations = Annotations & {
+  globalTypes?: Record<string, GlobalType>;
+  initialGlobals?: Globals;
+};
 /**
  * An addon's preview entry: annotations like those of a preview file, which a preview file lists
  * in `addons`. They are the outermost level: the preview file's own go over them. Its tools are not
@@ -116,7 +135,9 @@ export type ProjectAnnotations = Annotations & { globalTypes?: Record<string, Gl
  * `globalTypes` and no `initialGlobals`. `TTypes` is what the addon adds to the project's types; it
  * is for the type checker only, and nothing sets `types`.
  */
-export type PreviewAddon<TTypes extends AddonTypes = AddonTypes> = Annotations & { readonly types?: TTypes };
+export type PreviewAddon<TTypes extends AddonTypes = AddonTypes> = Annotations & {
+  readonly types?: TTypes;
+};
 
 /**
  * How an addon makes its preview entry, with the types it brings. The name and the shape are
@@ -128,19 +149,32 @@ export type PreviewAddon<TTypes extends AddonTypes = AddonTypes> = Annotations &
  * is checked there, in every `preview.meta()` and in every `meta.story()`. This one needs no
  * renderer; a preview entry with a decorator uses the one of its renderer (`@turbobook/react`).
  */
-export const definePreviewAddon = <TTypes extends AddonTypes = {}>(annotations: Annotations): PreviewAddon<TTypes> => annotations;
+export const definePreviewAddon = <TTypes extends AddonTypes = {}>(
+  annotations: Annotations,
+): PreviewAddon<TTypes> => annotations;
 
-type Intersect<U> = (U extends unknown ? (value: U) => void : never) extends (value: infer I) => void ? I : never;
+type Intersect<U> = (U extends unknown ? (value: U) => void : never) extends (
+  value: infer I,
+) => void
+  ? I
+  : never;
 /** The types the addons of a list add, as one. */
-export type TypesOf<TAddons extends readonly PreviewAddon<any>[]> = Intersect<TAddons[number] extends PreviewAddon<infer TTypes> ? TTypes : never> extends infer TTypes extends AddonTypes ? TTypes : {};
+export type TypesOf<TAddons extends readonly PreviewAddon<any>[]> =
+  Intersect<
+    TAddons[number] extends PreviewAddon<infer TTypes> ? TTypes : never
+  > extends infer TTypes extends AddonTypes
+    ? TTypes
+    : {};
 
-const isPlain = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && Object.getPrototypeOf(value) === Object.prototype;
+const isPlain = (value: unknown): value is Record<string, unknown> =>
+  typeof value === 'object' && value !== null && Object.getPrototypeOf(value) === Object.prototype;
 
 /** Plain objects are merged key by key, all the way down. Anything else is replaced, and `undefined` changes nothing. */
 const deepMerge = (target: Record<string, any>, source: Record<string, any> = {}) => {
   const out = { ...target };
   for (const [key, value] of Object.entries(source)) {
-    if (value !== undefined) out[key] = isPlain(value) && isPlain(out[key]) ? deepMerge(out[key], value) : value;
+    if (value !== undefined)
+      out[key] = isPlain(value) && isPlain(out[key]) ? deepMerge(out[key], value) : value;
   }
   return out;
 };
@@ -164,17 +198,31 @@ export async function runAfterEach(hooks: AfterEach[], context: StoryContext) {
  */
 export function compose(levels: ProjectAnnotations[], projectLevels = 1) {
   const project = levels.slice(0, projectLevels);
-  const initialGlobals: Globals = Object.assign({}, ...project.map((level) => level.initialGlobals));
-  const all = <T>(pick: (level: Annotations) => OneOrMore<T> | undefined) => levels.flatMap((level) => [pick(level) ?? []].flat() as T[]);
+  const initialGlobals: Globals = Object.assign(
+    {},
+    ...project.map((level) => level.initialGlobals),
+  );
+  const all = <T>(pick: (level: Annotations) => OneOrMore<T> | undefined) =>
+    levels.flatMap((level) => [pick(level) ?? []].flat() as T[]);
   // A tag is taken away with `!tag`, and given back by a level after that: the last word counts.
   const tags = new Set<string>();
-  for (const tag of all((level) => level.tags)) tag.startsWith('!') ? tags.delete(tag.slice(1)) : tags.add(tag);
+  for (const tag of all((level) => level.tags))
+    tag.startsWith('!') ? tags.delete(tag.slice(1)) : tags.add(tag);
   const composed = {
     args: Object.assign({}, ...levels.map((level) => level.args)) as Args,
-    argTypes: levels.reduce((merged, level) => deepMerge(merged, level.argTypes), {}) as Record<string, ArgType>,
-    parameters: levels.reduce((merged, level) => deepMerge(merged, level.parameters), {}) as Parameters,
+    argTypes: levels.reduce((merged, level) => deepMerge(merged, level.argTypes), {}) as Record<
+      string,
+      ArgType
+    >,
+    parameters: levels.reduce(
+      (merged, level) => deepMerge(merged, level.parameters),
+      {},
+    ) as Parameters,
     tags: [...tags],
-    globals: Object.assign({}, ...levels.slice(projectLevels).map((level) => level.globals)) as Globals,
+    globals: Object.assign(
+      {},
+      ...levels.slice(projectLevels).map((level) => level.globals),
+    ) as Globals,
   };
   // A spy (`fn()` of `turbobook/test`) is named after the arg it is passed as.
   const spies = Object.entries(composed.args).filter(([, value]) => value?._isMockFunction);
@@ -196,7 +244,10 @@ export function compose(levels: ProjectAnnotations[], projectLevels = 1) {
      * The hooks that run after the play function. `test`: those that take a tool, which are part
      * of the story's test, as only they can have steps. `rest`: the others, which run after it.
      */
-    afterEach: { test: afterEach.filter(takesTools), rest: afterEach.filter((hook) => !takesTools(hook)) },
+    afterEach: {
+      test: afterEach.filter(takesTools),
+      rest: afterEach.filter((hook) => !takesTools(hook)),
+    },
     /** The story has a test: a play function, or an `afterEach` that takes a tool. Only then are the tools loaded. */
     tested: Boolean(play) || afterEach.some(takesTools),
 
@@ -206,22 +257,36 @@ export function compose(levels: ProjectAnnotations[], projectLevels = 1) {
      */
     args(overrides: Args, globals: Globals): Args {
       const all = { ...composed.args };
-      for (const [name, value] of Object.entries(overrides)) if (!isOpaque(value)) all[name] = value;
-      const args = Object.fromEntries(Object.entries(all).filter(([name]) => meets(composed.argTypes[name]?.if, all, globals)));
-      const mapped = (mapping: Record<string, unknown>, value: unknown) => (String(value) in mapping ? mapping[String(value)] : value);
+      for (const [name, value] of Object.entries(overrides))
+        if (!isOpaque(value)) all[name] = value;
+      const args = Object.fromEntries(
+        Object.entries(all).filter(([name]) => meets(composed.argTypes[name]?.if, all, globals)),
+      );
+      const mapped = (mapping: Record<string, unknown>, value: unknown) =>
+        String(value) in mapping ? mapping[String(value)] : value;
       for (const [name, { mapping }] of Object.entries(composed.argTypes)) {
         // Of a list, every item is mapped.
-        if (mapping && name in args) args[name] = Array.isArray(args[name]) ? args[name].map((item: unknown) => mapped(mapping, item)) : mapped(mapping, args[name]);
+        if (mapping && name in args)
+          args[name] = Array.isArray(args[name])
+            ? args[name].map((item: unknown) => mapped(mapping, item))
+            : mapped(mapping, args[name]);
       }
       return args;
     },
-    globals: (fromUrl: Globals): Globals => ({ ...initialGlobals, ...fromUrl, ...composed.globals }),
+    globals: (fromUrl: Globals): Globals => ({
+      ...initialGlobals,
+      ...fromUrl,
+      ...composed.globals,
+    }),
 
     /** The preview's loaders, then the meta's, then the story's. Those of one level run together. */
     async load(context: StoryContext) {
       for (const level of loaders) {
         if (context.abortSignal.aborted) return;
-        Object.assign(context.loaded, ...(await Promise.all(level.map((loader) => loader(context)))));
+        Object.assign(
+          context.loaded,
+          ...(await Promise.all(level.map((loader) => loader(context)))),
+        );
       }
     },
     /** One after the other, outermost first. Every cleanup is handed over as soon as it exists, so a hook that throws leaves none behind. */

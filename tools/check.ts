@@ -9,5 +9,8 @@ page.on('console', (m) => console.log(m.type(), m.text().slice(0, 300)));
 page.on('pageerror', (e) => console.log('pageerror', e.message));
 await page.goto(process.argv[2], { waitUntil: 'networkidle' });
 console.log('recoverable', await page.evaluate(() => window.__turbobookRecoverable));
-console.log('rows', await page.evaluate(() => window.__turbobookQueries.getQueryData<Row[]>(['sidebar'])?.length));
+console.log(
+  'rows',
+  await page.evaluate(() => window.__turbobookQueries.getQueryData<Row[]>(['sidebar'])?.length),
+);
 await browser.close();

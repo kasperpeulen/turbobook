@@ -5,6 +5,7 @@
 import { execFileSync, spawn } from 'node:child_process';
 import { readFileSync, rmSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
+
 import { chromium } from 'playwright-core';
 
 import { createCollector } from '../packages/turbobook/plugin/collector.ts';
@@ -22,30 +23,64 @@ const origin = `http://localhost:${port}/__turbobook`;
 const cache = path.join(project, 'node_modules/.cache/turbobook/reports.json');
 const out: Section = { project: path.basename(project) };
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
-const median = (values: number[]) => values.toSorted((a, b) => a - b)[Math.floor(values.length / 2)];
+const median = (values: number[]) =>
+  values.toSorted((a, b) => a - b)[Math.floor(values.length / 2)];
 
 /** Every process below `pid`, with its memory in MB and whether it is the browser. */
 function processes(pid: number | undefined) {
-  const rows = execFileSync('ps', ['-axo', 'pid=,ppid=,rss=,time=,command=']).toString().trim().split('\n').map((line) => /^\s*(\d+)\s+(\d+)\s+(\d+)\s+(\S+)\s+(.*)$/.exec(line)).filter((row) => row !== null);
+  const rows = execFileSync('ps', ['-axo', 'pid=,ppid=,rss=,time=,command='])
+    .toString()
+    .trim()
+    .split('\n')
+    .map((line) => /^\s*(\d+)\s+(\d+)\s+(\d+)\s+(\S+)\s+(.*)$/.exec(line))
+    .filter((row) => row !== null);
   const below = new Set<number | undefined>([pid]);
-  for (let grew = true; grew; ) {
+  for (let grew = true; grew;) {
     grew = false;
-    for (const [, child, parent] of rows) if (below.has(Number(parent)) && !below.has(Number(child))) grew = Boolean(below.add(Number(child)));
+    for (const [, child, parent] of rows)
+      if (below.has(Number(parent)) && !below.has(Number(child)))
+        grew = Boolean(below.add(Number(child)));
   }
-  return rows.filter(([, child]) => below.has(Number(child))).map(([, , , rss, time, command]) => ({ mb: Number(rss) / 1024, cpu: time, chrome: /Chrome|chrome/.test(command) }));
+  return rows
+    .filter(([, child]) => below.has(Number(child)))
+    .map(([, , , rss, time, command]) => ({
+      mb: Number(rss) / 1024,
+      cpu: time,
+      chrome: /Chrome|chrome/.test(command),
+    }));
 }
 const memory = (pid: number | undefined) => {
   const all = processes(pid);
   const sum = (list: typeof all) => Math.round(list.reduce((total, { mb }) => total + mb, 0));
-  return { serverMb: sum(all.filter((p) => !p.chrome)), browserMb: sum(all.filter((p) => p.chrome)), browserProcesses: all.filter((p) => p.chrome).length };
+  return {
+    serverMb: sum(all.filter((p) => !p.chrome)),
+    browserMb: sum(all.filter((p) => p.chrome)),
+    browserProcesses: all.filter((p) => p.chrome).length,
+  };
 };
 const cpuSeconds = (pid: number | undefined) =>
-  Math.round(processes(pid).filter((p) => !p.chrome).reduce((total, { cpu }) => total + cpu.split(/[:.]/).map(Number).reduce((sum, part, i, parts) => sum + part * [60, 1, 0.01][i + 3 - parts.length], 0), 0) * 10) / 10;
+  Math.round(
+    processes(pid)
+      .filter((p) => !p.chrome)
+      .reduce(
+        (total, { cpu }) =>
+          total +
+          cpu
+            .split(/[:.]/)
+            .map(Number)
+            .reduce((sum, part, i, parts) => sum + part * [60, 1, 0.01][i + 3 - parts.length], 0),
+        0,
+      ) * 10,
+  ) / 10;
 
 /** Starts the dev server. */
 function start(config: string[] = []) {
   const started = performance.now();
-  const child = spawn(process.execPath, ['node_modules/vite/bin/vite.js', '--port', String(port), '--strictPort', ...config], { cwd: project, env: { ...process.env, DEBUG: 'turbobook' } });
+  const child = spawn(
+    process.execPath,
+    ['node_modules/vite/bin/vite.js', '--port', String(port), '--strictPort', ...config],
+    { cwd: project, env: { ...process.env, DEBUG: 'turbobook' } },
+  );
   let log = '';
   const seen = (pattern: RegExp) =>
     new Promise<{ match: RegExpExecArray; ms: number }>((resolve) => {
@@ -54,7 +89,10 @@ function start(config: string[] = []) {
         if (match) resolve({ match, ms: Math.round(performance.now() - started) });
         return Boolean(match);
       };
-      if (!look()) child.stdout.on('data', function listener() { if (look()) child.stdout.off('data', listener); });
+      if (!look())
+        child.stdout.on('data', function listener() {
+          if (look()) child.stdout.off('data', listener);
+        });
     });
   child.stdout.on('data', (chunk) => (log += chunk));
   child.stderr.on('data', (chunk) => (log += chunk));
@@ -67,7 +105,12 @@ function start(config: string[] = []) {
 }
 
 /** A write of the API, as the test widget sends it. */
-const post = (address: string, body: object = {}) => fetch(`${origin}/api/${address}.json`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
+const post = (address: string, body: object = {}) =>
+  fetch(`${origin}/api/${address}.json`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify(body),
+  });
 /** The run someone asked for, once it is over. */
 async function ran(): Promise<TestRun> {
   for (;;) {
@@ -96,7 +139,8 @@ async function listen() {
   return { events, close: () => abort.abort() };
 }
 const until = async (test: () => boolean, ms = 300_000) => {
-  for (const started = Date.now(); Date.now() - started < ms; await sleep(25)) if (test()) return true;
+  for (const started = Date.now(); Date.now() - started < ms; await sleep(25))
+    if (test()) return true;
   return false;
 };
 const save = (file: string, change: (source: string) => string) => {
@@ -140,7 +184,9 @@ const cold: Section = (out.coldStart = { viteReadyMs: Number((await server.ready
   const run = await ran();
   clearInterval(sampling);
   cold.stories = run.done;
-  cold.failed = Object.values((await (await fetch(`${origin}/api/statuses.json`)).json()) as Record<string, string>).filter((status) => status === 'error').length;
+  cold.failed = Object.values(
+    (await (await fetch(`${origin}/api/statuses.json`)).json()) as Record<string, string>,
+  ).filter((status) => status === 'error').length;
   cold.allStoriesRunAfterAskedMs = Math.round(performance.now() - asked);
   cold.msPerStoryWallClock = Number((run.ms! / run.done).toFixed(1));
   cold.peakWhileRunning = peak;
@@ -152,7 +198,10 @@ const cold: Section = (out.coldStart = { viteReadyMs: Number((await server.ready
 // 3. One story at a time against the warm dev server: what a page waits for when it asks.
 {
   const rows: Row[] = await (await fetch(`${origin}/api/sidebar.json`)).json();
-  const ids = rows.filter((row) => row[2] === 's').slice(0, 60).map((row) => row[0]);
+  const ids = rows
+    .filter((row) => row[2] === 's')
+    .slice(0, 60)
+    .map((row) => row[0]);
   const collector = createCollector({ url: (id) => `${origin}/preview/${id}/`, concurrency: 1 });
   await collector.run(ids[0]);
   const times: number[] = [];
@@ -162,7 +211,11 @@ const cold: Section = (out.coldStart = { viteReadyMs: Number((await server.ready
     times.push(performance.now() - started);
   }
   await collector.close();
-  out.oneStoryMs = { median: Number(median(times).toFixed(1)), p95: Number(times.toSorted((a, b) => a - b)[Math.floor(times.length * 0.95)].toFixed(1)), samples: times.length };
+  out.oneStoryMs = {
+    median: Number(median(times).toFixed(1)),
+    p95: Number(times.toSorted((a, b) => a - b)[Math.floor(times.length * 0.95)].toFixed(1)),
+    samples: times.length,
+  };
 }
 
 // 4. Saves in watch mode. A file one component uses, then the preview file, which every story uses.
@@ -171,10 +224,35 @@ const cold: Section = (out.coldStart = { viteReadyMs: Number((await server.ready
   const signal = await listen();
   await sleep(500);
   const stories = (events: Signal[]) => events.filter((event) => event.key.startsWith('story:'));
-  const leaf = execFileSync('find', [path.join(project, 'src'), '-name', '*.tsx', '-not', '-name', '*.stories.tsx', '-not', '-name', 'main.tsx']).toString().trim().split('\n').sort()[0];
+  const leaf = execFileSync('find', [
+    path.join(project, 'src'),
+    '-name',
+    '*.tsx',
+    '-not',
+    '-name',
+    '*.stories.tsx',
+    '-not',
+    '-name',
+    'main.tsx',
+  ])
+    .toString()
+    .trim()
+    .split('\n')
+    .sort()[0];
   const saves: [string, string, (source: string) => string][] = [
-    ['oneComponent', leaf, (source) => source.replace('borderRadius: 999', 'borderRadius: 998').replace('border-radius: 3em', 'border-radius: 2.9em')],
-    ['previewFile', path.join(project, '.turbobook/preview.tsx'), (source) => source.replace("layout: 'padded'", "layout: 'padded', measured: true")],
+    [
+      'oneComponent',
+      leaf,
+      (source) =>
+        source
+          .replace('borderRadius: 999', 'borderRadius: 998')
+          .replace('border-radius: 3em', 'border-radius: 2.9em'),
+    ],
+    [
+      'previewFile',
+      path.join(project, '.turbobook/preview.tsx'),
+      (source) => source.replace("layout: 'padded'", "layout: 'padded', measured: true"),
+    ],
   ];
   for (const [name, file, change] of saves) {
     const mark = signal.events.length;
@@ -200,7 +278,11 @@ const cold: Section = (out.coldStart = { viteReadyMs: Number((await server.ready
     };
     const restored = signal.events.length;
     restore();
-    await until(() => stories(signal.events.slice(restored)).length >= 2 * new Set(all.map((event) => event.key)).size);
+    await until(
+      () =>
+        stories(signal.events.slice(restored)).length >=
+        2 * new Set(all.map((event) => event.key)).size,
+    );
   }
   signal.close();
 }
@@ -225,9 +307,17 @@ await server.stop();
 
 // 6. The same start without the server's browser, to compare.
 const without = path.join(project, 'vite.without-collector.config.ts');
-writeFileSync(without, readFileSync(path.join(project, 'vite.config.ts'), 'utf8').replace('turbobook({', 'turbobook({\n      collector: false,'));
+writeFileSync(
+  without,
+  readFileSync(path.join(project, 'vite.config.ts'), 'utf8').replace(
+    'turbobook({',
+    'turbobook({\n      collector: false,',
+  ),
+);
 server = start(['--config', without]);
-const bare: Section = (out.withoutCollector = { viteReadyMs: Number((await server.ready).match[1]) });
+const bare: Section = (out.withoutCollector = {
+  viteReadyMs: Number((await server.ready).match[1]),
+});
 {
   const started = performance.now();
   await (await fetch(`${origin}/`, { redirect: 'follow' })).text();

@@ -16,13 +16,21 @@ import type { Heard } from './heard.ts';
 type LayoutShift = PerformanceEntry & { hadRecentInput: boolean };
 type Said = { story: string; phase: RenderFact['phase']; at: number };
 /** What this script keeps on the manager's page: what its story pages said and when, the long tasks, and how many layout shifts there were. */
-declare const window: Window & typeof globalThis & { __said: Said[]; __long: { start: number; duration: number }[]; __shifts: number };
+declare const window: Window &
+  typeof globalThis & {
+    __said: Said[];
+    __long: { start: number; duration: number }[];
+    __shifts: number;
+  };
 
 const args = process.argv.slice(2);
-const [base, route = '/docs/introduction--docs'] = args.filter((arg) => !arg.startsWith('--') && !/^\d+$/.test(arg));
+const [base, route = '/docs/introduction--docs'] = args.filter(
+  (arg) => !arg.startsWith('--') && !/^\d+$/.test(arg),
+);
 const runs = Number(args.includes('--runs') ? args[args.indexOf('--runs') + 1] : 9);
 const viewport = { width: 1440, height: args.includes('--tall') ? 6000 : 900 };
-const median = (values: number[]) => values.toSorted((a, b) => a - b)[Math.floor(values.length / 2)];
+const median = (values: number[]) =>
+  values.toSorted((a, b) => a - b)[Math.floor(values.length / 2)];
 const kb = (bytes: number) => Math.round(bytes / 102.4) / 10;
 
 const browser = await chromium.launch({ channel: 'chrome' });
@@ -34,39 +42,93 @@ for (let i = 0; i < runs; i++) {
     // What the story pages of the frames say, and when: `rendered` is a story on the page, `played` or `failed` the end of its run.
     window.__said = [];
     window.addEventListener('message', ({ data }: MessageEvent<Heard | null>) => {
-      if (data?.turbobook === 2 && data.kind === 'core/render' && data.value?.phase) window.__said.push({ story: data.storyId, phase: data.value.phase, at: performance.now() });
+      if (data?.turbobook === 2 && data.kind === 'core/render' && data.value?.phase)
+        window.__said.push({ story: data.storyId, phase: data.value.phase, at: performance.now() });
     });
     window.__long = [];
     window.__shifts = 0;
-    new PerformanceObserver((list) => window.__long.push(...list.getEntries().map((entry) => ({ start: entry.startTime, duration: entry.duration })))).observe({ type: 'longtask', buffered: true });
-    new PerformanceObserver((list) => void (window.__shifts += (list.getEntries() as LayoutShift[]).filter((entry) => !entry.hadRecentInput).length)).observe({ type: 'layout-shift', buffered: true });
+    new PerformanceObserver((list) =>
+      window.__long.push(
+        ...list.getEntries().map((entry) => ({ start: entry.startTime, duration: entry.duration })),
+      ),
+    ).observe({ type: 'longtask', buffered: true });
+    new PerformanceObserver(
+      (list) =>
+        void (window.__shifts += (list.getEntries() as LayoutShift[]).filter(
+          (entry) => !entry.hadRecentInput,
+        ).length),
+    ).observe({ type: 'layout-shift', buffered: true });
   });
   const page = await context.newPage();
   const requests: { url: string; type: string; top: boolean; bytes: number }[] = [];
   page.on('requestfinished', async (request) => {
     const sizes = await request.sizes().catch(() => undefined);
-    if (sizes) requests.push({ url: request.url(), type: request.resourceType(), top: request.frame() === page.mainFrame(), bytes: sizes.responseBodySize + sizes.responseHeadersSize });
+    if (sizes)
+      requests.push({
+        url: request.url(),
+        type: request.resourceType(),
+        top: request.frame() === page.mainFrame(),
+        bytes: sizes.responseBodySize + sizes.responseHeadersSize,
+      });
   });
   await page.goto(`${base}${route}`, { waitUntil: 'load' });
   // Until every frame in view has said how its run ended, and nothing was said for a moment.
   await page.waitForFunction(
     () => {
-      const inView = [...document.querySelectorAll<HTMLIFrameElement>('iframe[data-story-frame]')].filter((frame) => frame.getBoundingClientRect().top < innerHeight && frame.getBoundingClientRect().bottom > 0).map((frame) => frame.dataset.storyFrame!);
-      const over = new Set(window.__said.filter((said) => said.phase === 'played' || said.phase === 'failed').map((said) => said.story));
-      return inView.every((story) => over.has(story)) && performance.now() - (window.__said.at(-1)?.at ?? 0) > 500;
+      const inView = [...document.querySelectorAll<HTMLIFrameElement>('iframe[data-story-frame]')]
+        .filter(
+          (frame) =>
+            frame.getBoundingClientRect().top < innerHeight &&
+            frame.getBoundingClientRect().bottom > 0,
+        )
+        .map((frame) => frame.dataset.storyFrame!);
+      const over = new Set(
+        window.__said
+          .filter((said) => said.phase === 'played' || said.phase === 'failed')
+          .map((said) => said.story),
+      );
+      return (
+        inView.every((story) => over.has(story)) &&
+        performance.now() - (window.__said.at(-1)?.at ?? 0) > 500
+      );
     },
     undefined,
     { timeout: 20_000 },
   );
   const read = await page.evaluate(() => {
     const frames = [...document.querySelectorAll<HTMLIFrameElement>('iframe[data-story-frame]')];
-    const inView = new Set(frames.filter((frame) => frame.getBoundingClientRect().top < innerHeight && frame.getBoundingClientRect().bottom > 0).map((frame) => frame.dataset.storyFrame));
-    const last = (...phases: Said['phase'][]) => Math.max(0, ...window.__said.filter((said) => inView.has(said.story) && phases.includes(said.phase)).map((said) => said.at));
+    const inView = new Set(
+      frames
+        .filter(
+          (frame) =>
+            frame.getBoundingClientRect().top < innerHeight &&
+            frame.getBoundingClientRect().bottom > 0,
+        )
+        .map((frame) => frame.dataset.storyFrame),
+    );
+    const last = (...phases: Said['phase'][]) =>
+      Math.max(
+        0,
+        ...window.__said
+          .filter((said) => inView.has(said.story) && phases.includes(said.phase))
+          .map((said) => said.at),
+      );
     return {
       frames: frames.length,
-      framesInView: frames.filter((frame) => inView.has(frame.dataset.storyFrame) && frame.getBoundingClientRect().top < innerHeight && frame.getBoundingClientRect().bottom > 0).length,
-      framesLoaded: frames.filter((frame) => (frame.contentDocument?.getElementById('turbobook-root')?.childElementCount ?? 0) > 0).length,
-      textPaintedMs: performance.getEntriesByType('paint').find((paint) => paint.name === 'first-contentful-paint')?.startTime ?? 0,
+      framesInView: frames.filter(
+        (frame) =>
+          inView.has(frame.dataset.storyFrame) &&
+          frame.getBoundingClientRect().top < innerHeight &&
+          frame.getBoundingClientRect().bottom > 0,
+      ).length,
+      framesLoaded: frames.filter(
+        (frame) =>
+          (frame.contentDocument?.getElementById('turbobook-root')?.childElementCount ?? 0) > 0,
+      ).length,
+      textPaintedMs:
+        performance
+          .getEntriesByType('paint')
+          .find((paint) => paint.name === 'first-contentful-paint')?.startTime ?? 0,
       storiesShownMs: last('rendered'),
       runsOverMs: last('played', 'failed'),
       busyMs: window.__long.reduce((sum, task) => sum + task.duration, 0),
@@ -97,4 +159,10 @@ const medians = Object.keys(results[0]).map((key) => {
   const value = median(results.map((result) => result[key]));
   return [key, key.endsWith('KB') ? kb(value) : Math.round(value)];
 });
-console.log(JSON.stringify({ url: `${base}${route}`, runs, viewport, ...Object.fromEntries(medians) }, null, 2));
+console.log(
+  JSON.stringify(
+    { url: `${base}${route}`, runs, viewport, ...Object.fromEntries(medians) },
+    null,
+    2,
+  ),
+);

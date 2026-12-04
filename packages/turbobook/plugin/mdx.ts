@@ -17,9 +17,10 @@
 // readers that each keep one half: the index keeps the parts, and Vite's transform keeps the module.
 import { existsSync, realpathSync } from 'node:fs';
 import path from 'node:path';
+
 import { compile } from '@mdx-js/mdx';
-import { toEstree } from 'hast-util-to-estree';
 import { defaultSchema, sanitize } from 'hast-util-sanitize';
+import { toEstree } from 'hast-util-to-estree';
 import { toHtml } from 'hast-util-to-html';
 import { h } from 'hastscript';
 import rehypeAutolinkHeadings from 'rehype-autolink-headings';
@@ -30,7 +31,12 @@ import type { Plugin } from 'vite';
 import { INLINE_TAG, type BlockProp, type DocsPart, type Json } from '../src/shared/contracts.ts';
 
 /** A node of MDX's tree: Markdown as HTML elements (hast), and MDX's own nodes among them. */
-type Node = { type: string; position?: { start: { line: number } }; children?: Node[]; [key: string]: any };
+type Node = {
+  type: string;
+  position?: { start: { line: number } };
+  children?: Node[];
+  [key: string]: any;
+};
 type Resolve = (source: string, importer: string) => Promise<string | undefined>;
 /**
  * The modules whose elements the manager draws. `blocks` is the core's (`turbobook/blocks`), as a
@@ -40,13 +46,18 @@ type Resolve = (source: string, importer: string) => Promise<string | undefined>
 export type Modules = { blocks: string; components: Record<string, string> };
 
 /** The project's manager file, if it has one: `.turbobook/manager.tsx`. */
-export const managerFileOf = (root: string) => ['ts', 'tsx', 'js', 'jsx'].map((extension) => path.join(root, `.turbobook/manager.${extension}`)).find(existsSync);
+export const managerFileOf = (root: string) =>
+  ['ts', 'tsx', 'js', 'jsx']
+    .map((extension) => path.join(root, `.turbobook/manager.${extension}`))
+    .find(existsSync);
 /** The modules of a project whose elements the manager draws. Asked again for every file, so a manager file that was just made counts. */
 export function docsModules(root: string): Modules {
   const manager = managerFileOf(root);
   return {
     blocks: realpathSync(path.join(import.meta.dirname, '../src/addons/docs/blocks.ts')),
-    components: manager ? { [realpathSync(manager)]: path.relative(root, manager).split(path.sep).join('/') } : {},
+    components: manager
+      ? { [realpathSync(manager)]: path.relative(root, manager).split(path.sep).join('/') }
+      : {},
   };
 }
 
@@ -71,15 +82,42 @@ const PIECE = 'turbobook-inline';
  * The colours of code: Shiki, with GitHub's light and dark themes, made once on the server. The
  * manager gets coloured HTML and runs no highlighter itself.
  */
-const LANGS = ['tsx', 'ts', 'jsx', 'js', 'json', 'css', 'html', 'mdx', 'md', 'bash', 'yaml'] as const;
-const highlighter = createHighlighter({ themes: ['github-light', 'github-dark'], langs: [...LANGS] });
+const LANGS = [
+  'tsx',
+  'ts',
+  'jsx',
+  'js',
+  'json',
+  'css',
+  'html',
+  'mdx',
+  'md',
+  'bash',
+  'yaml',
+] as const;
+const highlighter = createHighlighter({
+  themes: ['github-light', 'github-dark'],
+  langs: [...LANGS],
+});
 type Highlighter = Awaited<typeof highlighter>;
-const ALIASES: Record<string, (typeof LANGS)[number]> = { typescript: 'ts', javascript: 'js', sh: 'bash', shell: 'bash', zsh: 'bash', markdown: 'md', yml: 'yaml' };
+const ALIASES: Record<string, (typeof LANGS)[number]> = {
+  typescript: 'ts',
+  javascript: 'js',
+  sh: 'bash',
+  shell: 'bash',
+  zsh: 'bash',
+  markdown: 'md',
+  yml: 'yaml',
+};
 const hastOf = (shiki: Highlighter, code: string, lang = 'tsx'): Node => {
   const name = ALIASES[lang] ?? lang;
   const known = (LANGS as readonly string[]).includes(name) ? name : 'text';
   // Each colour is `light-dark(light, dark)`: the `color-scheme` where the code stands picks one, as it does for the manager's own colours.
-  return shiki.codeToHast(code.replace(/\n$/, ''), { lang: known as BundledLanguage, themes: { light: 'github-light', dark: 'github-dark' }, defaultColor: 'light-dark()' }) as Node;
+  return shiki.codeToHast(code.replace(/\n$/, ''), {
+    lang: known as BundledLanguage,
+    themes: { light: 'github-light', dark: 'github-dark' },
+    defaultColor: 'light-dark()',
+  }) as Node;
 };
 /** Code as coloured HTML, the way a docs page shows it. */
 export async function highlight(code: string, lang?: string): Promise<string> {
@@ -87,8 +125,15 @@ export async function highlight(code: string, lang?: string): Promise<string> {
 }
 
 /** An `id` is a heading's anchor: kept as it is, which is what the anchors and the table of contents link to. */
-const SCHEMA = { ...defaultSchema, clobber: defaultSchema.clobber?.filter((name) => name !== 'id') };
-const anchors = rehypeAutolinkHeadings({ behavior: 'prepend', properties: { className: ['turbobook-anchor'], ariaHidden: 'true', tabIndex: -1 }, content: [] });
+const SCHEMA = {
+  ...defaultSchema,
+  clobber: defaultSchema.clobber?.filter((name) => name !== 'id'),
+};
+const anchors = rehypeAutolinkHeadings({
+  behavior: 'prepend',
+  properties: { className: ['turbobook-anchor'], ariaHidden: 'true', tabIndex: -1 },
+  content: [],
+});
 
 /**
  * A part of the tree as HTML for the manager. Only what Markdown can say gets through: a link to
@@ -98,9 +143,17 @@ const anchors = rehypeAutolinkHeadings({ behavior: 'prepend', properties: { clas
 const html = (node: Node, shiki: Highlighter): string => {
   const clean = sanitize(node as never, SCHEMA) as unknown as Node;
   const coloured = (node: Node): Node => {
-    const code = node.type === 'element' && node.tagName === 'pre' && node.children?.length === 1 && node.children[0].tagName === 'code' ? node.children[0] : undefined;
+    const code =
+      node.type === 'element' &&
+      node.tagName === 'pre' &&
+      node.children?.length === 1 &&
+      node.children[0].tagName === 'code'
+        ? node.children[0]
+        : undefined;
     if (code) {
-      const lang = (code.properties?.className as string[] | undefined)?.find((name) => name.startsWith('language-'))?.slice('language-'.length);
+      const lang = (code.properties?.className as string[] | undefined)
+        ?.find((name) => name.startsWith('language-'))
+        ?.slice('language-'.length);
       const text = (code.children ?? []).map((child: Node) => child.value ?? '').join('');
       return (hastOf(shiki, text, lang).children as Node[])[0];
     }
@@ -111,18 +164,39 @@ const html = (node: Node, shiki: Highlighter): string => {
   return toHtml(tree as never);
 };
 
-const AUTHORED = new Set(['mdxJsxFlowElement', 'mdxJsxTextElement', 'mdxFlowExpression', 'mdxTextExpression']);
-const some = (node: Node, test: (node: Node) => boolean): boolean => test(node) || (node.children ?? []).some((child) => some(child, test));
-const each = (node: Node, visit: (node: Node) => void): void => (visit(node), node.children?.forEach((child) => each(child, visit)));
+const AUTHORED = new Set([
+  'mdxJsxFlowElement',
+  'mdxJsxTextElement',
+  'mdxFlowExpression',
+  'mdxTextExpression',
+]);
+const some = (node: Node, test: (node: Node) => boolean): boolean =>
+  test(node) || (node.children ?? []).some((child) => some(child, test));
+const each = (node: Node, visit: (node: Node) => void): void => (
+  visit(node),
+  node.children?.forEach((child) => each(child, visit))
+);
 /** A comment, `{/* … *\/}`: an expression with nothing in it. */
-const isComment = (node: Node) => (node.type === 'mdxFlowExpression' || node.type === 'mdxTextExpression') && node.data?.estree?.body.length === 0;
+const isComment = (node: Node) =>
+  (node.type === 'mdxFlowExpression' || node.type === 'mdxTextExpression') &&
+  node.data?.estree?.body.length === 0;
 /** Where a name in JavaScript refers to nothing: it is the name of a property, of a prop, or what an import or export is called on the other side. */
-const NOT_A_REFERENCE: Record<string, string> = { MemberExpression: 'property', JSXMemberExpression: 'property', Property: 'key', MethodDefinition: 'key', PropertyDefinition: 'key', JSXAttribute: 'name', ImportSpecifier: 'imported', ExportSpecifier: 'exported' };
+const NOT_A_REFERENCE: Record<string, string> = {
+  MemberExpression: 'property',
+  JSXMemberExpression: 'property',
+  Property: 'key',
+  MethodDefinition: 'key',
+  PropertyDefinition: 'key',
+  JSXAttribute: 'name',
+  ImportSpecifier: 'imported',
+  ExportSpecifier: 'exported',
+};
 /** The first name a piece of JavaScript refers to for which `test` holds, as an identifier or as an element. */
 const named = (code: unknown, test: (name: string) => boolean): string | undefined => {
   if (typeof code !== 'object' || code === null) return;
   const { type, name, computed } = code as { type?: string; name?: unknown; computed?: boolean };
-  if ((type === 'Identifier' || type === 'JSXIdentifier') && typeof name === 'string' && test(name)) return name;
+  if ((type === 'Identifier' || type === 'JSXIdentifier') && typeof name === 'string' && test(name))
+    return name;
   for (const [key, value] of Object.entries(code)) {
     if (!computed && type !== undefined && NOT_A_REFERENCE[type] === key) continue;
     const found = named(value, test);
@@ -140,14 +214,25 @@ const named = (code: unknown, test: (name: string) => boolean): string | undefin
 const asHtml = (node: Node): Node | undefined => {
   if (node.type === 'text') return node;
   // `constructor="x"` is a name every object has, which the table of HTML's attributes is not made for.
-  const written = (attribute: Node) => attribute.type === 'mdxJsxAttribute' && (attribute.value == null || typeof attribute.value === 'string') && !(attribute.name.toLowerCase() in {});
-  const isHtml = (node.type === 'mdxJsxFlowElement' || node.type === 'mdxJsxTextElement') && /^[a-z][a-z0-9]*$/.test(node.name ?? '') && (node.attributes as Node[]).every(written);
+  const written = (attribute: Node) =>
+    attribute.type === 'mdxJsxAttribute' &&
+    (attribute.value == null || typeof attribute.value === 'string') &&
+    !(attribute.name.toLowerCase() in {});
+  const isHtml =
+    (node.type === 'mdxJsxFlowElement' || node.type === 'mdxJsxTextElement') &&
+    /^[a-z][a-z0-9]*$/.test(node.name ?? '') &&
+    (node.attributes as Node[]).every(written);
   if (node.type !== 'element' && !isHtml) return;
   const children = (node.children ?? []).map(asHtml);
   if (!children.every((child) => child !== undefined)) return;
   if (node.type === 'element') return { ...node, children };
   // The element as HTML's own tools make it of a name and attributes: a class is a list of names, `colspan` a number.
-  const element = h(node.name, Object.fromEntries((node.attributes as Node[]).map((attribute) => [attribute.name, attribute.value ?? true])));
+  const element = h(
+    node.name,
+    Object.fromEntries(
+      (node.attributes as Node[]).map((attribute) => [attribute.name, attribute.value ?? true]),
+    ),
+  );
   return { ...element, children, position: node.position };
 };
 /** A tree with its written-out HTML as the elements it stands for, where that is all it is. */
@@ -155,7 +240,9 @@ const withHtml = (node: Node): Node => {
   if (node.type !== 'element' && node.type !== 'root') {
     const element = node.type.startsWith('mdxJsx') ? asHtml(node) : undefined;
     // With the sanitiser's own rules, under which an `id` of the author's is not kept as it is: only a heading gets one, from its text.
-    return element && toHtml(element as never) === toHtml(sanitize(element as never)) ? element : node;
+    return element && toHtml(element as never) === toHtml(sanitize(element as never))
+      ? element
+      : node;
   }
   return { ...node, children: node.children?.map(withHtml) };
 };
@@ -164,27 +251,67 @@ class NotData extends Error {}
 
 /** `const <name> = () => <div class="turbobook-inline">…nodes…</div>`, as a node of the tree, for the compiler to write. */
 const component = (name: string, nodes: Node[]): Node => {
-  const piece = { type: 'element', tagName: 'div', properties: { className: [PIECE] }, children: nodes };
-  const { expression } = toEstree({ type: 'root', children: [piece] } as never).body.at(-1) as unknown as { expression: unknown };
-  const arrow = { type: 'ArrowFunctionExpression', params: [], expression: true, async: false, generator: false, body: expression };
-  const declaration = { type: 'VariableDeclaration', kind: 'const', declarations: [{ type: 'VariableDeclarator', id: { type: 'Identifier', name }, init: arrow }] };
-  return { type: 'mdxjsEsm', value: '', data: { estree: { type: 'Program', sourceType: 'module', body: [declaration] } } };
+  const piece = {
+    type: 'element',
+    tagName: 'div',
+    properties: { className: [PIECE] },
+    children: nodes,
+  };
+  const { expression } = toEstree({ type: 'root', children: [piece] } as never).body.at(
+    -1,
+  ) as unknown as { expression: unknown };
+  const arrow = {
+    type: 'ArrowFunctionExpression',
+    params: [],
+    expression: true,
+    async: false,
+    generator: false,
+    body: expression,
+  };
+  const declaration = {
+    type: 'VariableDeclaration',
+    kind: 'const',
+    declarations: [{ type: 'VariableDeclarator', id: { type: 'Identifier', name }, init: arrow }],
+  };
+  return {
+    type: 'mdxjsEsm',
+    value: '',
+    data: { estree: { type: 'Program', sourceType: 'module', body: [declaration] } },
+  };
 };
 
 /** The text a block holds: `<Subtitle>Some words</Subtitle>`. */
-const textOf = (node: Node): string => (node.type === 'text' ? node.value : (node.children ?? []).map(textOf).join(''));
+const textOf = (node: Node): string =>
+  node.type === 'text' ? node.value : (node.children ?? []).map(textOf).join('');
 
 /** The one plugin. */
-function split({ file, modules, resolve, out }: { file: string; modules: Modules; resolve: Resolve; out: Omit<Split, 'code'> }) {
+function split({
+  file,
+  modules,
+  resolve,
+  out,
+}: {
+  file: string;
+  modules: Modules;
+  resolve: Resolve;
+  out: Omit<Split, 'code'>;
+}) {
   return async (tree: Node) => {
     const shiki = await highlighter;
     // A comment is no part of the page, wherever it stands.
-    each(tree, (node) => void (node.children &&= node.children.filter((child) => !isComment(child))));
+    each(
+      tree,
+      (node) => void (node.children &&= node.children.filter((child) => !isComment(child))),
+    );
     tree.children = withHtml(tree).children;
 
     // What the file imports, and where its elements are drawn. An import of a module the manager
     // draws from is not for a story page: it goes.
-    type Imported = { file: string; name: string; drawn?: { kind: 'block' } | { kind: 'component'; module: string } };
+    type Imported = {
+      file: string;
+      name: string;
+      drawn?: { kind: 'block' } | { kind: 'component'; module: string };
+    };
     const imported = new Map<string, Imported>();
     const esm = tree.children!.filter((node) => node.type === 'mdxjsEsm');
     for (const { data } of esm) {
@@ -196,10 +323,23 @@ function split({ file, modules, resolve, out }: { file: string; modules: Modules
         }
         const source: string = statement.source.value;
         // An import that leads nowhere still names a file, for whoever has to say so (`<Meta of>`).
-        const from = ((await resolve(source, file)) ?? (source.startsWith('.') ? path.resolve(path.dirname(file), source) : source)).replace(/\?.*$/, '');
-        const drawn = from === modules.blocks ? ({ kind: 'block' } as const) : Object.hasOwn(modules.components, from) ? ({ kind: 'component', module: modules.components[from] } as const) : undefined;
+        const from = (
+          (await resolve(source, file)) ??
+          (source.startsWith('.') ? path.resolve(path.dirname(file), source) : source)
+        ).replace(/\?.*$/, '');
+        const drawn =
+          from === modules.blocks
+            ? ({ kind: 'block' } as const)
+            : Object.hasOwn(modules.components, from)
+              ? ({ kind: 'component', module: modules.components[from] } as const)
+              : undefined;
         for (const specifier of statement.specifiers as Node[]) {
-          const name = specifier.type === 'ImportDefaultSpecifier' ? 'default' : specifier.type === 'ImportNamespaceSpecifier' ? '*' : (specifier.imported.name ?? specifier.imported.value);
+          const name =
+            specifier.type === 'ImportDefaultSpecifier'
+              ? 'default'
+              : specifier.type === 'ImportNamespaceSpecifier'
+                ? '*'
+                : (specifier.imported.name ?? specifier.imported.value);
           imported.set(specifier.local.name, { file: from, name, drawn });
         }
         if (!drawn) kept.push(statement);
@@ -211,27 +351,51 @@ function split({ file, modules, resolve, out }: { file: string; modules: Modules
      * Where an element is drawn, if the manager draws it: `<Canvas>`, `<Blocks.Canvas>` of a module
      * imported whole, `<Callout>`, `<Tabs.Tab>`. The name is the export, or a path into it.
      */
-    const drawnOf = (node: Node): { kind: 'block'; name: string } | { kind: 'component'; module: string; name: string } | undefined => {
-      if ((node.type !== 'mdxJsxFlowElement' && node.type !== 'mdxJsxTextElement') || !node.name) return;
+    const drawnOf = (
+      node: Node,
+    ):
+      | { kind: 'block'; name: string }
+      | { kind: 'component'; module: string; name: string }
+      | undefined => {
+      if ((node.type !== 'mdxJsxFlowElement' && node.type !== 'mdxJsxTextElement') || !node.name)
+        return;
       const [head, ...rest] = (node.name as string).split('.');
       const from = imported.get(head);
       if (!from?.drawn) return;
       const name = (from.name === '*' ? rest : [from.name, ...rest]).join('.');
-      return from.drawn.kind === 'block' ? { kind: 'block', name } : { kind: 'component', module: from.drawn.module, name };
+      return from.drawn.kind === 'block'
+        ? { kind: 'block', name }
+        : { kind: 'component', module: from.drawn.module, name };
     };
     /**
      * An element of a module that only looks like the manager's: a file in `.turbobook/` that is not
      * the manager file. Imported that way, a docs component would quietly be the app's code in a frame.
      */
     const astray = (node: Node): string | undefined => {
-      if ((node.type !== 'mdxJsxFlowElement' && node.type !== 'mdxJsxTextElement') || !node.name) return;
+      if ((node.type !== 'mdxJsxFlowElement' && node.type !== 'mdxJsxTextElement') || !node.name)
+        return;
       const from = imported.get((node.name as string).split('.')[0]);
-      if (from && !from.drawn && /[/\\]\.turbobook[/\\]/.test(from.file) && !/[/\\]\.turbobook[/\\]preview(\.[jt]sx?)?$/.test(from.file)) return path.basename(from.file);
+      if (
+        from &&
+        !from.drawn &&
+        /[/\\]\.turbobook[/\\]/.test(from.file) &&
+        !/[/\\]\.turbobook[/\\]preview(\.[jt]sx?)?$/.test(from.file)
+      )
+        return path.basename(from.file);
     };
     /** Something the manager draws, somewhere in a piece that is not one itself: as an element, or in the JavaScript of an expression or a prop. */
     const drawnIn = (node: Node): { name: string; line?: number } | undefined => {
       const isDrawn = (name: string) => imported.get(name)?.drawn !== undefined;
-      const name = drawnOf(node) !== undefined ? (node.name as string) : (named(node.data?.estree, isDrawn) ?? named((node.attributes as Node[] | undefined)?.map((attribute) => attribute.value?.data?.estree ?? attribute.data?.estree), isDrawn));
+      const name =
+        drawnOf(node) !== undefined
+          ? (node.name as string)
+          : (named(node.data?.estree, isDrawn) ??
+            named(
+              (node.attributes as Node[] | undefined)?.map(
+                (attribute) => attribute.value?.data?.estree ?? attribute.data?.estree,
+              ),
+              isDrawn,
+            ));
       if (name) return { name, line: node.position?.start.line };
       for (const child of node.children ?? []) {
         const found = drawnIn(child);
@@ -247,16 +411,24 @@ function split({ file, modules, resolve, out }: { file: string; modules: Modules
     const data = (node: Node, refs: boolean): BlockProp => {
       switch (node.type) {
         case 'Literal':
-          if (node.value === null || ['string', 'number', 'boolean'].includes(typeof node.value)) return node.value;
+          if (node.value === null || ['string', 'number', 'boolean'].includes(typeof node.value))
+            return node.value;
           break;
         case 'TemplateLiteral':
           if (node.expressions.length === 0) return node.quasis[0].value.cooked;
           break;
         case 'UnaryExpression':
-          if (node.operator === '-' && node.argument.type === 'Literal' && typeof node.argument.value === 'number') return -node.argument.value;
+          if (
+            node.operator === '-' &&
+            node.argument.type === 'Literal' &&
+            typeof node.argument.value === 'number'
+          )
+            return -node.argument.value;
           break;
         case 'ArrayExpression':
-          return node.elements.map((element: Node | null) => data(element ?? { type: 'Hole' }, refs));
+          return node.elements.map((element: Node | null) =>
+            data(element ?? { type: 'Hole' }, refs),
+          );
         case 'ObjectExpression':
           return Object.fromEntries(
             node.properties.map((property: Node) => {
@@ -270,8 +442,10 @@ function split({ file, modules, resolve, out }: { file: string; modules: Modules
           break;
         }
         case 'MemberExpression': {
-          const from = node.object.type === 'Identifier' && !node.computed && imported.get(node.object.name);
-          if (refs && from && from.name === '*' && !from.drawn) return { $import: { file: from.file, name: node.property.name } };
+          const from =
+            node.object.type === 'Identifier' && !node.computed && imported.get(node.object.name);
+          if (refs && from && from.name === '*' && !from.drawn)
+            return { $import: { file: from.file, name: node.property.name } };
           break;
         }
       }
@@ -284,7 +458,12 @@ function split({ file, modules, resolve, out }: { file: string; modules: Modules
       for (const attribute of node.attributes as Node[]) {
         if (attribute.type !== 'mdxJsxAttribute') return 'its props are spread.';
         try {
-          props[attribute.name] = attribute.value == null ? true : typeof attribute.value === 'string' ? attribute.value : data(attribute.value.data.estree.body[0].expression, refs);
+          props[attribute.name] =
+            attribute.value == null
+              ? true
+              : typeof attribute.value === 'string'
+                ? attribute.value
+                : data(attribute.value.data.estree.body[0].expression, refs);
         } catch (error) {
           if (!(error instanceof NotData)) throw error;
           return `its prop \`${attribute.name}\` is \`${attribute.value.value}\`, which is ${refs ? 'neither a literal nor something this file imports.' : 'not a literal. A docs component is given data: a story goes inside it, as a <Canvas>.'}`;
@@ -292,23 +471,35 @@ function split({ file, modules, resolve, out }: { file: string; modules: Modules
       }
       return props;
     };
-    const problemOf = (node: Node, what: string): DocsPart => ({ type: 'problem', message: `<${node.name}> on line ${node.position?.start.line ?? 0}: ${what} It is drawn by the manager, from data, and none of this file runs there.` });
+    const problemOf = (node: Node, what: string): DocsPart => ({
+      type: 'problem',
+      message: `<${node.name}> on line ${node.position?.start.line ?? 0}: ${what} It is drawn by the manager, from data, and none of this file runs there.`,
+    });
 
     const block = (node: Node, name: string): DocsPart => {
       const props = propsOf(node, true);
       if (typeof props === 'string') return problemOf(node, props);
-      const children = (node.children as Node[]).filter((child) => !(child.type === 'text' && !child.value.trim()));
+      const children = (node.children as Node[]).filter(
+        (child) => !(child.type === 'text' && !child.value.trim()),
+      );
       if (children.length > 0) {
         // What a block holds is text: `<Subtitle>Some words</Subtitle>`, or `<Markdown>{readme}</Markdown>` of a string or of a file the page imports.
         const [only] = children;
-        if (children.length === 1 && (only.type === 'mdxFlowExpression' || only.type === 'mdxTextExpression')) {
+        if (
+          children.length === 1 &&
+          (only.type === 'mdxFlowExpression' || only.type === 'mdxTextExpression')
+        ) {
           try {
             props.children = data(only.data.estree.body[0].expression, true);
           } catch (error) {
             if (!(error instanceof NotData)) throw error;
-            return problemOf(node, `what it holds, \`{${only.value}}\`, is neither a string nor something this file imports.`);
+            return problemOf(
+              node,
+              `what it holds, \`{${only.value}}\`, is neither a string nor something this file imports.`,
+            );
           }
-        } else if (some({ type: 'root', children }, (child) => AUTHORED.has(child.type))) return problemOf(node, 'it has something inside it.');
+        } else if (some({ type: 'root', children }, (child) => AUTHORED.has(child.type)))
+          return problemOf(node, 'it has something inside it.');
         else props.children = textOf(node).trim();
       }
       return { type: 'block', name, props, line: node.position?.start.line ?? 0 };
@@ -342,14 +533,28 @@ function split({ file, modules, resolve, out }: { file: string; modules: Modules
         const wrong = drawn ? undefined : astray(node);
         const inside = drawn === undefined || !standsAlone ? drawnIn(node) : undefined;
         if (wrong) {
-          parts.push({ type: 'problem', message: `<${node.name}> on line ${line} comes from .turbobook/${wrong}, which the manager does not draw from. A docs component of your own is exported by the project's manager file, and a page imports it from there.` });
+          parts.push({
+            type: 'problem',
+            message: `<${node.name}> on line ${line} comes from .turbobook/${wrong}, which the manager does not draw from. A docs component of your own is exported by the project's manager file, and a page imports it from there.`,
+          });
           last = undefined;
         } else if (drawn?.kind === 'block' && standsAlone) {
           parts.push(block(node, drawn.name));
           last = undefined;
         } else if (drawn?.kind === 'component' && standsAlone) {
           const props = propsOf(node, false);
-          parts.push(typeof props === 'string' ? problemOf(node, props) : { type: 'component', module: drawn.module, name: drawn.name, props: props as Record<string, Json>, children: walk(node.children ?? [], true), line });
+          parts.push(
+            typeof props === 'string'
+              ? problemOf(node, props)
+              : {
+                  type: 'component',
+                  module: drawn.module,
+                  name: drawn.name,
+                  props: props as Record<string, Json>,
+                  children: walk(node.children ?? [], true),
+                  line,
+                },
+          );
           last = undefined;
         } else if (inside) {
           parts.push(misplaced(inside));
@@ -357,9 +562,16 @@ function split({ file, modules, resolve, out }: { file: string; modules: Modules
         } else if (some(node, (inner) => AUTHORED.has(inner.type))) {
           // The author's app code. Markdown around it (the sentence it is in) goes with it, and
           // neighbouring pieces are one story, so one frame.
-          if (node.type === 'element') out.warnings.push(`line ${line}: there is JSX inside Markdown here, so the whole ${node.tagName === 'p' ? 'paragraph' : `<${node.tagName}>`} is the author's own code: it is shown in a frame, which costs a story page.`);
+          if (node.type === 'element')
+            out.warnings.push(
+              `line ${line}: there is JSX inside Markdown here, so the whole ${node.tagName === 'p' ? 'paragraph' : `<${node.tagName}>`} is the author's own code: it is shown in a frame, which costs a story page.`,
+            );
           each(node, (child) => {
-            if (child.type === 'element') child.properties = { ...child.properties, className: [...(child.properties?.className ?? []), MADE] };
+            if (child.type === 'element')
+              child.properties = {
+                ...child.properties,
+                className: [...(child.properties?.className ?? []), MADE],
+              };
           });
           if (last === 'inline') pieces.at(-1)!.push(node);
           else {
@@ -376,7 +588,13 @@ function split({ file, modules, resolve, out }: { file: string; modules: Modules
         }
       }
       // A line end at either end of a list is no part of it.
-      return parts.flatMap((part): DocsPart[] => (part.type !== 'prose' ? [part] : part.html.trim() ? [{ ...part, html: part.html.trim() }] : []));
+      return parts.flatMap((part): DocsPart[] =>
+        part.type !== 'prose'
+          ? [part]
+          : part.html.trim()
+            ? [{ ...part, html: part.html.trim() }]
+            : [],
+      );
     };
     out.parts.push(...walk(tree.children!, false));
     tree.children = [...esm, ...pieces.map((nodes, i) => component(`__inline${i + 1}`, nodes))];
@@ -387,10 +605,21 @@ function split({ file, modules, resolve, out }: { file: string; modules: Modules
  * Splits an MDX file. `file` is where it is (its imports are resolved from there), `modules` the
  * modules whose elements the manager draws.
  */
-export async function splitMdx(source: string, file: string, { modules, resolve, jsxImportSource }: { modules: Modules; resolve: Resolve; jsxImportSource?: string }): Promise<Split> {
+export async function splitMdx(
+  source: string,
+  file: string,
+  {
+    modules,
+    resolve,
+    jsxImportSource,
+  }: { modules: Modules; resolve: Resolve; jsxImportSource?: string },
+): Promise<Split> {
   const out: Omit<Split, 'code'> = { parts: [], inline: [], warnings: [] };
   // Every heading gets an id from its text, once for the whole file, so no two are the same.
-  const compiled = await compile({ value: source, path: file }, { jsxImportSource, rehypePlugins: [rehypeSlug, [split, { file, modules, resolve, out }]] });
+  const compiled = await compile(
+    { value: source, path: file },
+    { jsxImportSource, rehypePlugins: [rehypeSlug, [split, { file, modules, resolve, out }]] },
+  );
   return { ...out, code: String(compiled) };
 }
 
@@ -398,7 +627,13 @@ export async function splitMdx(source: string, file: string, { modules, resolve,
 export async function markdown(text: string): Promise<string> {
   const shiki = await highlighter;
   let made = '';
-  await compile(text, { format: 'md', rehypePlugins: [rehypeSlug, () => (tree: Node) => void ((made = html(tree, shiki)), (tree.children = []))] });
+  await compile(text, {
+    format: 'md',
+    rehypePlugins: [
+      rehypeSlug,
+      () => (tree: Node) => void ((made = html(tree, shiki)), (tree.children = [])),
+    ],
+  });
   return made;
 }
 
@@ -409,7 +644,14 @@ export async function markdown(text: string): Promise<string> {
  * story page. The JSX is the renderer's: it is compiled against the renderer's package
  * (`@turbobook/vue/jsx-runtime`). `Inline<n>` is the export the index names (`contracts.ts`).
  */
-export function mdxStories(options: () => Promise<{ modules: Modules; preview?: string; jsxImportSource?: string; isDocsPage: (file: string) => boolean }>): Plugin {
+export function mdxStories(
+  options: () => Promise<{
+    modules: Modules;
+    preview?: string;
+    jsxImportSource?: string;
+    isDocsPage: (file: string) => boolean;
+  }>,
+): Plugin {
   return {
     name: 'turbobook:mdx',
     enforce: 'pre',
@@ -419,9 +661,16 @@ export function mdxStories(options: () => Promise<{ modules: Modules; preview?: 
         const { modules, preview, jsxImportSource, isDocsPage } = await options();
         // An MDX file that is no docs page is the app's own, for whatever the app reads MDX with.
         if (!isDocsPage(id)) return;
-        const { code, inline } = await splitMdx(source, id, { modules, jsxImportSource, resolve: async (specifier, importer) => (await this.resolve(specifier, importer))?.id });
+        const { code, inline } = await splitMdx(source, id, {
+          modules,
+          jsxImportSource,
+          resolve: async (specifier, importer) => (await this.resolve(specifier, importer))?.id,
+        });
         if (inline.length === 0) return { code, map: null };
-        if (!preview) this.error(`${id} has JSX of its own, which is shown as a story, and a story is made with the project's preview file. There is no .turbobook/preview file.`);
+        if (!preview)
+          this.error(
+            `${id} has JSX of its own, which is shown as a story, and a story is made with the project's preview file. There is no .turbobook/preview file.`,
+          );
         const js = JSON.stringify;
         // No padding of a story's: the piece stands in the text of the page, where it was written.
         return {

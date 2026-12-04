@@ -13,7 +13,11 @@ type Props = {
 };
 
 /** The arrow keys that shrink and grow the parent, per edge. */
-const KEYS: Record<Edge, [shrink: string, grow: string]> = { left: ['ArrowRight', 'ArrowLeft'], right: ['ArrowLeft', 'ArrowRight'], top: ['ArrowDown', 'ArrowUp'] };
+const KEYS: Record<Edge, [shrink: string, grow: string]> = {
+  left: ['ArrowRight', 'ArrowLeft'],
+  right: ['ArrowLeft', 'ArrowRight'],
+  top: ['ArrowDown', 'ArrowUp'],
+};
 
 /**
  * A handle on the edge of a part of the shell. Dragging it writes a CSS variable on the root
@@ -24,7 +28,8 @@ export function Resizer({ size, edge, min, label }: Props) {
   const start = useRef({ pointer: 0, extent: 0 });
   const along = (event: PointerEvent) => (edge === 'top' ? event.clientY : event.clientX);
   // The stylesheet keeps a part inside the window, so what is remembered is what was on screen.
-  const extent = (handle: HTMLElement) => Math.round(handle.parentElement!.getBoundingClientRect()[edge === 'top' ? 'height' : 'width']);
+  const extent = (handle: HTMLElement) =>
+    Math.round(handle.parentElement!.getBoundingClientRect()[edge === 'top' ? 'height' : 'width']);
   const remember = (handle: HTMLElement, wanted = extent(handle)) => {
     set(size, `${Math.max(min, wanted)}px`);
     handle.setAttribute('aria-valuenow', String(extent(handle)));
@@ -33,7 +38,10 @@ export function Resizer({ size, edge, min, label }: Props) {
   // A handle that can be focused says how large its part is. Only the browser knows: the size is
   // the stylesheet's, so the server's HTML has none, and it is said once the page has come to life.
   const handle = useRef<HTMLDivElement>(null);
-  useEffect(() => handle.current!.setAttribute('aria-valuenow', String(extent(handle.current!))), []);
+  useEffect(
+    () => handle.current!.setAttribute('aria-valuenow', String(extent(handle.current!))),
+    [],
+  );
 
   const onPointerMove = (event: PointerEvent<HTMLDivElement>) => {
     if (!event.currentTarget.hasPointerCapture(event.pointerId)) return;
@@ -70,7 +78,9 @@ export function Resizer({ size, edge, min, label }: Props) {
         // A click on the handle is not a drag: nothing changed, so nothing is remembered.
         if (extent(event.currentTarget) !== start.current.extent) remember(event.currentTarget);
       }}
-      onFocus={(event) => event.currentTarget.setAttribute('aria-valuenow', String(extent(event.currentTarget)))}
+      onFocus={(event) =>
+        event.currentTarget.setAttribute('aria-valuenow', String(extent(event.currentTarget)))
+      }
       onKeyDown={onKeyDown}
     />
   );

@@ -6,7 +6,13 @@ body:has(.theme-dark) {
   background: #1b1c1d;
   color-scheme: dark;
 }
-.theme-dark :is(.storybook-button--secondary, .storybook-header, .storybook-header .welcome, .storybook-page) {
+.theme-dark
+  :is(
+    .storybook-button--secondary,
+    .storybook-header,
+    .storybook-header .welcome,
+    .storybook-page
+  ) {
   color: #e8eaed;
 }
 .theme-dark .storybook-button--secondary {

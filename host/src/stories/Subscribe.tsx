@@ -29,7 +29,12 @@ export const Subscribe = ({ label = 'Subscribe', onSubscribe }: SubscribeProps) 
   };
 
   return (
-    <form aria-label="Newsletter" noValidate onSubmit={submit} style={{ font: '14px system-ui', display: 'grid', gap: 12, justifyItems: 'start' }}>
+    <form
+      aria-label="Newsletter"
+      noValidate
+      onSubmit={submit}
+      style={{ font: '14px system-ui', display: 'grid', gap: 12, justifyItems: 'start' }}
+    >
       <label>
         Email{' '}
         <input

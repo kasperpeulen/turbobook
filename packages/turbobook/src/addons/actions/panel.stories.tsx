@@ -7,10 +7,20 @@ import preview from '../../../.turbobook/preview.tsx';
 import ActionsPanel from './panel.tsx';
 
 const ID = 'example-button--primary';
-const panel = (more: Manager = {}) => inManager({ path: 'story/$storyId/actions', url: `/story/${ID}/actions`, answers: { [`story/${ID}`]: story(ID) }, ...more });
+const panel = (more: Manager = {}) =>
+  inManager({
+    path: 'story/$storyId/actions',
+    url: `/story/${ID}/actions`,
+    answers: { [`story/${ID}`]: story(ID) },
+    ...more,
+  });
 
 /** What the story page of the tab reported: a call of an action, at a moment of a fixed day. */
-const call = (name: string, args: unknown[], second: number) => ({ def: actionCalls, storyId: ID, value: { name, args, at: Date.UTC(2026, 0, 15, 9, 30, second) } });
+const call = (name: string, args: unknown[], second: number) => ({
+  def: actionCalls,
+  storyId: ID,
+  value: { name, args, at: Date.UTC(2026, 0, 15, 9, 30, second) },
+});
 
 const meta = preview.meta({
   title: 'Panels/Actions',
@@ -46,7 +56,9 @@ export const WithCalls = meta.story({
   }),
   play: async ({ canvas, userEvent, expect }) => {
     expect(canvas.getAllByTestId('action')).toHaveLength(3);
-    expect(canvas.getAllByTestId('action')[1]).toHaveTextContent('onSubscribe(ada@example.com, {"remember":true})09:30:04');
+    expect(canvas.getAllByTestId('action')[1]).toHaveTextContent(
+      'onSubscribe(ada@example.com, {"remember":true})09:30:04',
+    );
     await userEvent.click(canvas.getByRole('button', { name: 'Clear' }));
     expect(canvas.queryAllByTestId('action')).toHaveLength(0);
     expect(canvas.queryByRole('button', { name: 'Clear' })).toBeNull();
@@ -54,7 +66,21 @@ export const WithCalls = meta.story({
 });
 
 export const NoActionArgs = meta.story({
-  parameters: panel({ answers: { [`story/${ID}`]: story(ID, { prepared: { name: 'Primary', args: { label: 'Button' }, argTypes: {}, parameters: {}, tags: [], globals: {}, tested: false } }) } }),
+  parameters: panel({
+    answers: {
+      [`story/${ID}`]: story(ID, {
+        prepared: {
+          name: 'Primary',
+          args: { label: 'Button' },
+          argTypes: {},
+          parameters: {},
+          tags: [],
+          globals: {},
+          tested: false,
+        },
+      }),
+    },
+  }),
   play: ({ canvas, expect }) => {
     expect(canvas.getByText('This story has no action args.')).toBeVisible();
   },

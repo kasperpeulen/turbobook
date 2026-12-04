@@ -26,7 +26,8 @@ export function createSignal() {
   const listeners = new Set<ServerResponse>();
   let count = 0;
 
-  const event = (key: ChangeKey, at: number) => `id: ${epoch}:${at}\ndata: ${JSON.stringify({ epoch, key, paths: [...(answers.get(key) ?? [])] } satisfies ChangeSignal)}\n\n`;
+  const event = (key: ChangeKey, at: number) =>
+    `id: ${epoch}:${at}\ndata: ${JSON.stringify({ epoch, key, paths: [...(answers.get(key) ?? [])] } satisfies ChangeSignal)}\n\n`;
 
   return {
     epoch,
@@ -49,10 +50,18 @@ export function createSignal() {
 
     /** `GET <base>/_events?after=<epoch>:<place>`. */
     connect(request: IncomingMessage, response: ServerResponse) {
-      response.writeHead(200, { 'content-type': 'text/event-stream', 'cache-control': 'no-cache', connection: 'keep-alive' });
+      response.writeHead(200, {
+        'content-type': 'text/event-stream',
+        'cache-control': 'no-cache',
+        connection: 'keep-alive',
+      });
       response.write('retry: 1000\n\n');
       // What this manager has seen: the browser says it after a drop, the page when it first connects.
-      const seen = String(request.headers['last-event-id'] ?? new URL(request.url ?? '', 'http://localhost').searchParams.get('after') ?? '');
+      const seen = String(
+        request.headers['last-event-id'] ??
+          new URL(request.url ?? '', 'http://localhost').searchParams.get('after') ??
+          '',
+      );
       const [seenEpoch, seenAt] = seen.split(':');
       // A manager of another server holds nothing of this one: it is told to start again.
       if (seenEpoch !== epoch) response.write(event('link', count));

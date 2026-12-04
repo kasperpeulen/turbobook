@@ -31,7 +31,22 @@ export interface EveryControlProps {
   multiSelect?: Size[];
 }
 
-const names = ['boolean', 'number', 'range', 'text', 'color', 'date', 'object', 'file', 'radio', 'inlineRadio', 'check', 'inlineCheck', 'select', 'multiSelect'] as const;
+const names = [
+  'boolean',
+  'number',
+  'range',
+  'text',
+  'color',
+  'date',
+  'object',
+  'file',
+  'radio',
+  'inlineRadio',
+  'check',
+  'inlineCheck',
+  'select',
+  'multiSelect',
+] as const;
 
 /** Prints the value of each of its props: one prop for every type of control. */
 export const EveryControl = (props: EveryControlProps) => (
@@ -41,7 +56,11 @@ export const EveryControl = (props: EveryControlProps) => (
         <tr key={name}>
           <th style={{ textAlign: 'left', padding: '2px 16px 2px 0', fontWeight: 600 }}>{name}</th>
           <td style={{ padding: '2px 0' }}>
-            <code>{name === 'date' && props.date !== undefined ? new Date(props.date).toISOString() : (JSON.stringify(props[name]) ?? 'undefined')}</code>
+            <code>
+              {name === 'date' && props.date !== undefined
+                ? new Date(props.date).toISOString()
+                : (JSON.stringify(props[name]) ?? 'undefined')}
+            </code>
           </td>
         </tr>
       ))}

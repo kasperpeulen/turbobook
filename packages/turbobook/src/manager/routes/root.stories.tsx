@@ -1,7 +1,13 @@
-import preview from '../../../.turbobook/preview.tsx';
-
-import { PANELS, PROJECT_TOOLS, ROWS, STATUSES, story, TOOLS } from '../../../.turbobook/fixtures.ts';
+import {
+  PANELS,
+  PROJECT_TOOLS,
+  ROWS,
+  STATUSES,
+  story,
+  TOOLS,
+} from '../../../.turbobook/fixtures.ts';
 import { inManager, isWide, NOT_IN_FRAMES } from '../../../.turbobook/in-manager.tsx';
+import preview from '../../../.turbobook/preview.tsx';
 import Root from './root.tsx';
 import StoryRoute from './story.tsx';
 
@@ -21,7 +27,13 @@ const meta = preview.meta({
       page: StoryRoute,
       panels: PANELS,
       tools: TOOLS,
-      answers: { sidebar: ROWS, statuses: STATUSES, tools: PROJECT_TOOLS, [`story/${SHOWN}`]: story(SHOWN), [`story/${NEXT}`]: story(NEXT, { name: 'Secondary' }) },
+      answers: {
+        sidebar: ROWS,
+        statuses: STATUSES,
+        tools: PROJECT_TOOLS,
+        [`story/${SHOWN}`]: story(SHOWN),
+        [`story/${NEXT}`]: story(NEXT, { name: 'Secondary' }),
+      },
     }),
   },
 });
@@ -41,7 +53,10 @@ export const Default = meta.story({
       expect(document.documentElement.dataset.drawer).toBe('nav');
     }
     // A drawer slides in: its rows are there a moment later.
-    expect(await canvas.findByRole('treeitem', { name: 'Primary' })).toHaveAttribute('aria-selected', 'true');
+    expect(await canvas.findByRole('treeitem', { name: 'Primary' })).toHaveAttribute(
+      'aria-selected',
+      'true',
+    );
     await userEvent.click(canvas.getByRole('treeitem', { name: 'Secondary' }));
     expect(loaded.manager.router.history.location.pathname).toBe(`/story/${NEXT}/controls`);
     // A drawer has done its work once a page was chosen.

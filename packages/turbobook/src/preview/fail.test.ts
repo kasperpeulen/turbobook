@@ -2,8 +2,9 @@
 // This runs that text in a context that holds only what a browser gives a page, and reads what it
 // tells the host: a message of the contract.
 import assert from 'node:assert/strict';
-import { test } from 'vitest';
 import vm from 'node:vm';
+
+import { test } from 'vitest';
 
 import { isUp, type RenderFact } from '../shared/contracts.ts';
 import { EARLY_FAILURES } from './fail.ts';
@@ -22,7 +23,8 @@ function page(pathname: string) {
     location: { pathname, search: '?args=%7B%7D' },
     document: { getElementById: (id: string) => (id === 'turbobook-error' ? shown : null) },
     parent: { postMessage: (message: unknown) => posted.push(message) },
-    addEventListener: (type: string, listener: (event: object) => void) => void (listeners[type] = listener),
+    addEventListener: (type: string, listener: (event: object) => void) =>
+      void (listeners[type] = listener),
     HTMLScriptElement,
   });
   return { window, listeners, posted, shown, script: new HTMLScriptElement() };
@@ -34,17 +36,40 @@ test('the first script gives the document its id', () => {
 });
 
 test('an error nobody caught, before the page’s own script: the run failed, said as the contract says it, and shown', () => {
-  const { window, listeners, posted, shown } = page('/__turbobook/preview/example-button--primary/');
-  listeners.error({ target: window, error: new SyntaxError('Unexpected token'), message: 'Uncaught SyntaxError: Unexpected token' });
+  const { window, listeners, posted, shown } = page(
+    '/__turbobook/preview/example-button--primary/',
+  );
+  listeners.error({
+    target: window,
+    error: new SyntaxError('Unexpected token'),
+    message: 'Uncaught SyntaxError: Unexpected token',
+  });
   assert.equal(posted.length, 1);
   const [message] = posted;
   assert.ok(isUp(message) && message.type === 'report');
   assert.deepEqual(
-    { run: message.run, storyId: message.storyId, url: message.url, kind: message.kind, scope: message.scope, mode: message.mode },
-    { run: 1, storyId: 'example-button--primary', url: '/__turbobook/preview/example-button--primary/?args=%7B%7D', kind: 'core/render', scope: 'story', mode: 'fact' },
+    {
+      run: message.run,
+      storyId: message.storyId,
+      url: message.url,
+      kind: message.kind,
+      scope: message.scope,
+      mode: message.mode,
+    },
+    {
+      run: 1,
+      storyId: 'example-button--primary',
+      url: '/__turbobook/preview/example-button--primary/?args=%7B%7D',
+      kind: 'core/render',
+      scope: 'story',
+      mode: 'fact',
+    },
   );
   const fact = message.value as RenderFact;
-  assert.deepEqual([fact.phase, fact.status, fact.error?.message], ['failed', 'error', 'Unexpected token']);
+  assert.deepEqual(
+    [fact.phase, fact.status, fact.error?.message],
+    ['failed', 'error', 'Unexpected token'],
+  );
   assert.equal(shown.hidden, false);
   assert.match(shown.textContent, /Unexpected token/);
 });

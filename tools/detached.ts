@@ -8,7 +8,8 @@ import { setTimeout as delay } from 'node:timers/promises';
 const root = path.join(import.meta.dirname, '..');
 
 /** What a process runs, as `ps` shows it. */
-const commandOf = (pid: number) => execFileSync('ps', ['-o', 'command=', '-p', String(pid)], { encoding: 'utf8' });
+const commandOf = (pid: number) =>
+  execFileSync('ps', ['-o', 'command=', '-p', String(pid)], { encoding: 'utf8' });
 
 const running = (pid: number) => {
   try {
@@ -24,7 +25,17 @@ const running = (pid: number) => {
  * server's process id, which is also in a file in this checkout: so a second worktree on the same
  * port fails to start, and does not stop this one's server.
  */
-export async function startDetached({ name, port, cwd, args }: { name: string; port: string; cwd: string; args: string[] }): Promise<number> {
+export async function startDetached({
+  name,
+  port,
+  cwd,
+  args,
+}: {
+  name: string;
+  port: string;
+  cwd: string;
+  args: string[];
+}): Promise<number> {
   const pidFile = path.join(root, 'node_modules/.cache', `${name}-${port}.pid`);
   mkdirSync(path.dirname(pidFile), { recursive: true });
 
@@ -35,13 +46,20 @@ export async function startDetached({ name, port, cwd, args }: { name: string; p
   if (before > 0 && running(before) && commandOf(before).includes(args[0])) {
     process.kill(before);
     for (let waited = 0; running(before) && waited < 5000; waited += 50) await delay(50);
-    if (running(before)) throw new Error(`The ${name} server on port ${port} (process ${before}) did not stop within five seconds. Stop it, and run this again.`);
+    if (running(before))
+      throw new Error(
+        `The ${name} server on port ${port} (process ${before}) did not stop within five seconds. Stop it, and run this again.`,
+      );
   }
 
   const log = openSync(`/tmp/turbobook-${name}-${port}.log`, 'w');
   // `detached` makes the server the leader of a session of its own, so nothing that ends the shell reaches it.
   // The repository's own Node, which pnpm installs from devEngines.runtime in package.json: not the shell's.
-  const server = spawn(path.join(root, 'node_modules/.bin/node'), args, { cwd, detached: true, stdio: ['ignore', log, log] });
+  const server = spawn(path.join(root, 'node_modules/.bin/node'), args, {
+    cwd,
+    detached: true,
+    stdio: ['ignore', log, log],
+  });
   // This script does not wait for it.
   server.unref();
   writeFileSync(pidFile, String(server.pid));

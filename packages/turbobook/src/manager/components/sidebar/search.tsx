@@ -1,8 +1,8 @@
 import { Autocomplete } from '@base-ui/react/autocomplete';
 import { CloseIcon, SearchIcon, TrashIcon } from '@storybook/icons';
+import { Link } from '@tanstack/react-router';
 import Fuse, { type FuseResultMatch } from 'fuse.js/basic';
 import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react';
-import { Link } from '@tanstack/react-router';
 
 import { isLeaf, type Row } from '../../../shared/tree.ts';
 import { keyCaps, useShortcuts } from '../../shortcuts.ts';
@@ -22,7 +22,12 @@ function toItems(rows: Row[]): Item[] {
   const above: Row[] = [];
   rows.forEach((row, index) => {
     above.length = row[3];
-    const shared = { row, name: row[1], path: above.map((branch) => branch[1]).join(' / '), parent: above.at(-1) };
+    const shared = {
+      row,
+      name: row[1],
+      path: above.map((branch) => branch[1]).join(' / '),
+      parent: above.at(-1),
+    };
     above.push(row);
     const next = rows[index + 1];
     if (isLeaf(row)) items.push({ ...shared, target: row });
@@ -36,7 +41,8 @@ function rangesIn(text: string, words: string[], fuzzy: readonly Range[] = []): 
   const lower = text.toLowerCase();
   const literal = words.flatMap((word) => {
     const found: Range[] = [];
-    for (let at = lower.indexOf(word); at >= 0; at = lower.indexOf(word, at + word.length)) found.push([at, at + word.length - 1]);
+    for (let at = lower.indexOf(word); at >= 0; at = lower.indexOf(word, at + word.length))
+      found.push([at, at + word.length - 1]);
     return found;
   });
   return (literal.length > 0 ? literal : [...fuzzy]).sort((a, b) => a[0] - b[0]);
@@ -53,19 +59,32 @@ function search(fuse: Fuse<Item>, query: string): Item[] {
     const next: typeof found = new Map();
     for (const { item, score = 0, matches = [] } of fuse.search(word)) {
       const earlier = found.get(item);
-      if (index === 0 || earlier) next.set(item, { score: score + (earlier?.score ?? 0), matches: [...(earlier?.matches ?? []), ...matches] });
+      if (index === 0 || earlier)
+        next.set(item, {
+          score: score + (earlier?.score ?? 0),
+          matches: [...(earlier?.matches ?? []), ...matches],
+        });
     }
     found = next;
   });
   const listed = new Set<Row>();
-  return [...found]
-    .sort(([, a], [, b]) => a.score - b.score)
-    // A component that is listed stands for its pages: they would only repeat it.
-    .filter(([item]) => !(item.parent && listed.has(item.parent)) && listed.add(item.row))
-    .map(([item, { matches }]) => {
-      const fuzzy = (key: string) => matches.filter((match) => match.key === key).flatMap((match) => match.indices);
-      return { ...item, ranges: { name: rangesIn(item.name, words, fuzzy('name')), path: rangesIn(item.path, words, fuzzy('path')) } };
-    });
+  return (
+    [...found]
+      .sort(([, a], [, b]) => a.score - b.score)
+      // A component that is listed stands for its pages: they would only repeat it.
+      .filter(([item]) => !(item.parent && listed.has(item.parent)) && listed.add(item.row))
+      .map(([item, { matches }]) => {
+        const fuzzy = (key: string) =>
+          matches.filter((match) => match.key === key).flatMap((match) => match.indices);
+        return {
+          ...item,
+          ranges: {
+            name: rangesIn(item.name, words, fuzzy('name')),
+            path: rangesIn(item.path, words, fuzzy('path')),
+          },
+        };
+      })
+  );
 }
 
 function Marked({ text, ranges = [] }: { text: string; ranges?: Range[] }) {
@@ -129,7 +148,13 @@ export function Search({ rows, current, link, tools, children }: Props) {
     [items, searching],
   );
   const found = useMemo(() => (fuse ? search(fuse, query) : []), [fuse, query]);
-  const opened = useMemo(() => recent.filter((id) => id !== current).flatMap((id) => items.find((item) => item.row[0] === id) ?? []), [recent, current, items]);
+  const opened = useMemo(
+    () =>
+      recent
+        .filter((id) => id !== current)
+        .flatMap((id) => items.find((item) => item.row[0] === id) ?? []),
+    [recent, current, items],
+  );
   // With the field in focus and nothing typed, the pages opened last stand in for the tree.
   const listed = searching ? found.slice(0, MAX_RESULTS) : focused ? opened : [];
   const showList = searching || listed.length > 0;
@@ -183,15 +208,32 @@ export function Search({ rows, current, link, tools, children }: Props) {
             <div className="text-muted-foreground mb-1 flex h-7 items-center justify-between text-[11px] font-bold tracking-[0.16em] uppercase">
               Recently opened
               {/* Not a tab stop, and no blur on a press: the list would be gone before the click. */}
-              <button type="button" aria-label="Clear recently opened" className="turbobook-icon-button" tabIndex={-1} onMouseDown={(event) => event.preventDefault()} onClick={clearRecent}>
+              <button
+                type="button"
+                aria-label="Clear recently opened"
+                className="turbobook-icon-button"
+                tabIndex={-1}
+                onMouseDown={(event) => event.preventDefault()}
+                onClick={clearRecent}
+              >
                 <TrashIcon />
               </button>
             </div>
           )}
-          <Autocomplete.List id={list} aria-label={searching ? 'Search results' : 'Recently opened'}>
+          <Autocomplete.List
+            id={list}
+            aria-label={searching ? 'Search results' : 'Recently opened'}
+          >
             {(item: Item) => (
               // The arrow keys choose a result, from the field. So a result is not a stop for the Tab key.
-              <Autocomplete.Item key={item.row[0]} value={item} className="turbobook-result" data-type={item.row[2]} render={<Link {...link(item.target)} tabIndex={-1} />} onClick={leave}>
+              <Autocomplete.Item
+                key={item.row[0]}
+                value={item}
+                className="turbobook-result"
+                data-type={item.row[2]}
+                render={<Link {...link(item.target)} tabIndex={-1} />}
+                onClick={leave}
+              >
                 <span className="truncate">
                   <Marked text={item.name} ranges={item.ranges?.name} />
                 </span>
@@ -205,9 +247,15 @@ export function Search({ rows, current, link, tools, children }: Props) {
           </Autocomplete.List>
           <Autocomplete.Empty className="px-2 pt-2 text-center empty:hidden">
             <strong className="block text-[14px]">No components found</strong>
-            <span className="text-muted-foreground text-[12px]">Find components by name or path.</span>
+            <span className="text-muted-foreground text-[12px]">
+              Find components by name or path.
+            </span>
           </Autocomplete.Empty>
-          {found.length > MAX_RESULTS && <p className="text-muted-foreground px-2 py-2 text-[12px]">{found.length - MAX_RESULTS} more. Type more to narrow it down.</p>}
+          {found.length > MAX_RESULTS && (
+            <p className="text-muted-foreground px-2 py-2 text-[12px]">
+              {found.length - MAX_RESULTS} more. Type more to narrow it down.
+            </p>
+          )}
         </div>
       )}
       {/* The tree stays on the page while a list stands in for it, so it is where it was afterwards. */}

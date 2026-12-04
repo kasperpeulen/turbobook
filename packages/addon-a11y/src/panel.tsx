@@ -1,17 +1,47 @@
 import { ChevronSmallDownIcon, EyeCloseIcon, EyeIcon, ShareAltIcon } from '@storybook/icons';
 import { useState, type ReactNode } from 'react';
 import { reports } from 'turbobook/contracts';
-import { api, cn, read, rerun, Tabs, TabsContent, TabsList, TabsTrigger, Tool, usePageState, useParams, useReport, useStoryGlobal, useSuspenseQuery, type LoaderArgs } from 'turbobook/manager';
+import {
+  api,
+  cn,
+  read,
+  rerun,
+  Tabs,
+  TabsContent,
+  TabsList,
+  TabsTrigger,
+  Tool,
+  usePageState,
+  useParams,
+  useReport,
+  useStoryGlobal,
+  useSuspenseQuery,
+  type LoaderArgs,
+} from 'turbobook/manager';
 
 import type server from './api.ts';
-import { a11yResult, HIGHLIGHT, type A11yHighlight, type A11yList, type A11yNode, type A11yParameters, type A11yResult, type A11yRule } from './report.ts';
+import {
+  a11yResult,
+  HIGHLIGHT,
+  type A11yHighlight,
+  type A11yList,
+  type A11yNode,
+  type A11yParameters,
+  type A11yResult,
+  type A11yRule,
+} from './report.ts';
 
 /** What the check found in a story in the server's last run. The loader and the panel ask for it with these words. */
-const a11y = (storyId: string) => read(api<typeof server>().a11y[':storyId'], { param: { storyId } });
+const a11y = (storyId: string) =>
+  read(api<typeof server>().a11y[':storyId'], { param: { storyId } });
 /** The story itself: the core's answer, which the story's page has asked for already. */
 const story = (storyId: string) => read(api().story[':storyId'], { param: { storyId } });
 
-export const loader = ({ params, context }: LoaderArgs) => Promise.all([context.queryClient.fetchQuery(a11y(params.storyId)), context.queryClient.fetchQuery(story(params.storyId))]);
+export const loader = ({ params, context }: LoaderArgs) =>
+  Promise.all([
+    context.queryClient.fetchQuery(a11y(params.storyId)),
+    context.queryClient.fetchQuery(story(params.storyId)),
+  ]);
 
 const LISTS: [list: A11yList, title: string, none: string][] = [
   ['violations', 'Violations', 'No rule failed.'],
@@ -55,9 +85,12 @@ export default function A11yPanel() {
   // there is none yet, and what the panel keeps is of the run before: nothing would be drawn.
   const drawn = !changed && (live !== undefined || own === undefined);
 
-  const parameters = (useReport(reports.prepared, storyId) ?? entry.prepared)?.parameters.a11y as A11yParameters | undefined;
+  const parameters = (useReport(reports.prepared, storyId) ?? entry.prepared)?.parameters.a11y as
+    | A11yParameters
+    | undefined;
   const lit = (rule?: string) => drawn && highlight?.list === list && highlight.rule === rule;
-  const light = (rule?: string) => setHighlight(lit(rule) ? undefined : { list, ...(rule !== undefined && { rule }) });
+  const light = (rule?: string) =>
+    setHighlight(lit(rule) ? undefined : { list, ...(rule !== undefined && { rule }) });
   const choose = (next: A11yList) => {
     setList(next);
     // Every finding of the list was highlighted: now every finding of this one is. One rule was: its line goes with its list.
@@ -67,7 +100,9 @@ export default function A11yPanel() {
   const instead = result?.error ? (
     <div className="px-[15px] py-3" data-testid="a11y-error">
       <p className="text-destructive mb-1 text-[13px] font-bold">The check itself failed</p>
-      <pre className="font-mono text-[12px] leading-5 whitespace-pre-wrap">{result.error.message}</pre>
+      <pre className="font-mono text-[12px] leading-5 whitespace-pre-wrap">
+        {result.error.message}
+      </pre>
     </div>
   ) : parameters?.test === 'off' && !result ? (
     <Note title="This story is not checked">
@@ -76,39 +111,73 @@ export default function A11yPanel() {
   ) : undefined;
 
   return (
-    <Tabs value={list} onValueChange={choose} className="gap-0" data-testid="a11y" data-status={result?.status}>
+    <Tabs
+      value={list}
+      onValueChange={choose}
+      className="gap-0"
+      data-testid="a11y"
+      data-status={result?.status}
+    >
       <div className="border-border bg-muted sticky top-0 z-10 flex h-10 items-center border-b pr-2.5">
-        <TabsList variant="line" aria-label="Findings" className="gap-0 p-0 group-data-horizontal/tabs:h-full">
+        <TabsList
+          variant="line"
+          aria-label="Findings"
+          className="gap-0 p-0 group-data-horizontal/tabs:h-full"
+        >
           {LISTS.map(([each, title]) => (
             <TabsTrigger key={each} value={each} className={TAB}>
               {title}
               {/* Its place is there while nothing is known, so a result that arrives moves no tab. */}
-              <span className="bg-secondary inline-flex h-4 min-w-[26px] items-center justify-center rounded-full px-1.5 text-[11px] leading-none empty:invisible" data-testid={`a11y-count-${each}`}>
+              <span
+                className="bg-secondary inline-flex h-4 min-w-[26px] items-center justify-center rounded-full px-1.5 text-[11px] leading-none empty:invisible"
+                data-testid={`a11y-count-${each}`}
+              >
                 {result?.[each].length}
               </span>
             </TabsTrigger>
           ))}
         </TabsList>
         <span className="flex-1" />
-        <Tool label={`Highlight ${LISTS.find(([each]) => each === list)![1].toLowerCase()} in the story`} active={lit()}>
+        <Tool
+          label={`Highlight ${LISTS.find(([each]) => each === list)![1].toLowerCase()} in the story`}
+          active={lit()}
+        >
           {/* What is on can be switched off, also in a list that has nothing to highlight. */}
-          <button type="button" disabled={!drawn || (!lit() && !result?.[list].length)} onClick={() => light()}>
+          <button
+            type="button"
+            disabled={!drawn || (!lit() && !result?.[list].length)}
+            onClick={() => light()}
+          >
             {lit() ? <EyeCloseIcon /> : <EyeIcon />}
           </button>
         </Tool>
       </div>
       {changed ? (
-        <p className="border-border bg-warning/10 flex items-center gap-3 border-b px-[15px] py-2 text-[13px]" data-testid="a11y-changed" role="status">
-          <span className="min-w-0 flex-1">The story changed after it was checked. These are the findings of before.</span>
-          <button type="button" className="text-primary shrink-0 cursor-pointer font-bold hover:underline" onClick={rerun}>
+        <p
+          className="border-border bg-warning/10 flex items-center gap-3 border-b px-[15px] py-2 text-[13px]"
+          data-testid="a11y-changed"
+          role="status"
+        >
+          <span className="min-w-0 flex-1">
+            The story changed after it was checked. These are the findings of before.
+          </span>
+          <button
+            type="button"
+            className="text-primary shrink-0 cursor-pointer font-bold hover:underline"
+            onClick={rerun}
+          >
             Run it again
           </button>
         </p>
       ) : (
         result &&
         !written && (
-          <p className="border-border text-muted-foreground border-b px-[15px] py-2 text-[13px]" data-testid="a11y-of-this-page">
-            These are the findings of the story as this page shows it, with other args or globals. The sidebar says how the story went as it is written.
+          <p
+            className="border-border text-muted-foreground border-b px-[15px] py-2 text-[13px]"
+            data-testid="a11y-of-this-page"
+          >
+            These are the findings of the story as this page shows it, with other args or globals.
+            The sidebar says how the story went as it is written.
           </p>
         )
       )}
@@ -118,11 +187,25 @@ export default function A11yPanel() {
             <>
               <ul aria-label={title}>
                 {result?.[each].map((rule) => (
-                  <Rule key={rule.id} rule={rule} open={open[`${each}/${rule.id}`] === true} onToggle={() => setOpen((open) => ({ ...open, [`${each}/${rule.id}`]: !open[`${each}/${rule.id}`] }))} lit={lit(rule.id)} onLight={drawn ? () => light(rule.id) : undefined} />
+                  <Rule
+                    key={rule.id}
+                    rule={rule}
+                    open={open[`${each}/${rule.id}`] === true}
+                    onToggle={() =>
+                      setOpen((open) => ({
+                        ...open,
+                        [`${each}/${rule.id}`]: !open[`${each}/${rule.id}`],
+                      }))
+                    }
+                    lit={lit(rule.id)}
+                    onLight={drawn ? () => light(rule.id) : undefined}
+                  />
                 ))}
               </ul>
               {/* Nothing is said about a story before its check has been heard from. */}
-              {result?.[each].length === 0 && <p className="text-muted-foreground px-[15px] py-4">{none}</p>}
+              {result?.[each].length === 0 && (
+                <p className="text-muted-foreground px-[15px] py-4">{none}</p>
+              )}
             </>
           )}
         </TabsContent>
@@ -135,7 +218,11 @@ export default function A11yPanel() {
 const TAB =
   'text-muted-foreground hover:text-foreground data-active:text-primary dark:data-active:text-primary h-full flex-none cursor-pointer rounded-none border-0 px-[15px] py-0 text-[13px] font-bold after:bg-primary group-data-horizontal/tabs:after:bottom-0 group-data-horizontal/tabs:after:h-[3px]';
 
-const Code = ({ children }: { children: string }) => <code className="border-border bg-muted rounded-sm border px-1 py-0.5 text-[12px]">{children}</code>;
+const Code = ({ children }: { children: string }) => (
+  <code className="border-border bg-muted rounded-sm border px-1 py-0.5 text-[12px]">
+    {children}
+  </code>
+);
 
 function Note({ title, children }: { title: string; children: ReactNode }) {
   return (
@@ -146,24 +233,64 @@ function Note({ title, children }: { title: string; children: ReactNode }) {
   );
 }
 
-const IMPACT = { minor: 'bg-secondary text-muted-foreground', moderate: 'bg-warning/20 text-warning-foreground', serious: 'bg-destructive/15 text-destructive', critical: 'bg-destructive/15 text-destructive' };
+const IMPACT = {
+  minor: 'bg-secondary text-muted-foreground',
+  moderate: 'bg-warning/20 text-warning-foreground',
+  serious: 'bg-destructive/15 text-destructive',
+  critical: 'bg-destructive/15 text-destructive',
+};
 
 /**
  * A rule and the elements it has in this list. Closed it is a line: what the rule asks for, how
  * bad it is when it fails, and how many elements. Open it says what to do about it, and lists the
  * elements.
  */
-function Rule({ rule, open, onToggle, lit, onLight }: { rule: A11yRule; open: boolean; onToggle: () => void; lit: boolean; onLight?: () => void }) {
+function Rule({
+  rule,
+  open,
+  onToggle,
+  lit,
+  onLight,
+}: {
+  rule: A11yRule;
+  open: boolean;
+  onToggle: () => void;
+  lit: boolean;
+  onLight?: () => void;
+}) {
   return (
     <li className="border-border border-b" data-testid="a11y-rule" data-rule={rule.id}>
       <div className="flex items-center pr-2.5">
-        <button type="button" aria-expanded={open} className="hover:bg-hover/50 flex min-h-10 min-w-0 flex-1 cursor-pointer items-center gap-2.5 py-2 pr-2.5 pl-[15px] text-left text-[13px] outline-none focus-visible:shadow-[inset_3px_0_0_0_var(--ring)]" onClick={onToggle}>
-          <ChevronSmallDownIcon className={cn('text-muted-foreground shrink-0 transition-transform', !open && '-rotate-90')} />
+        <button
+          type="button"
+          aria-expanded={open}
+          className="hover:bg-hover/50 flex min-h-10 min-w-0 flex-1 cursor-pointer items-center gap-2.5 py-2 pr-2.5 pl-[15px] text-left text-[13px] outline-none focus-visible:shadow-[inset_3px_0_0_0_var(--ring)]"
+          onClick={onToggle}
+        >
+          <ChevronSmallDownIcon
+            className={cn(
+              'text-muted-foreground shrink-0 transition-transform',
+              !open && '-rotate-90',
+            )}
+          />
           <span className="min-w-0 flex-1">
-            <span className="font-bold">{rule.help}</span> <code className="text-muted-foreground font-mono text-[12px]">{rule.id}</code>
+            <span className="font-bold">{rule.help}</span>{' '}
+            <code className="text-muted-foreground font-mono text-[12px]">{rule.id}</code>
           </span>
-          {rule.impact && <span className={cn('shrink-0 rounded-full px-2 py-0.5 text-[11px] leading-none font-bold capitalize', IMPACT[rule.impact])}>{rule.impact}</span>}
-          <span className="text-muted-foreground w-6 shrink-0 text-right tabular-nums" data-testid="a11y-total">
+          {rule.impact && (
+            <span
+              className={cn(
+                'shrink-0 rounded-full px-2 py-0.5 text-[11px] leading-none font-bold capitalize',
+                IMPACT[rule.impact],
+              )}
+            >
+              {rule.impact}
+            </span>
+          )}
+          <span
+            className="text-muted-foreground w-6 shrink-0 text-right tabular-nums"
+            data-testid="a11y-total"
+          >
             {rule.total}
             <span className="sr-only"> {rule.total === 1 ? 'element' : 'elements'}</span>
           </span>
@@ -178,7 +305,12 @@ function Rule({ rule, open, onToggle, lit, onLight }: { rule: A11yRule; open: bo
         <div className="pr-[15px] pb-3 pl-[39px] text-[13px]">
           <p>
             {rule.description}.{' '}
-            <a href={rule.helpUrl} target="_blank" rel="noreferrer" className="text-primary inline-flex items-center gap-1 no-underline hover:underline">
+            <a
+              href={rule.helpUrl}
+              target="_blank"
+              rel="noreferrer"
+              className="text-primary inline-flex items-center gap-1 no-underline hover:underline"
+            >
               How to fix it
               <ShareAltIcon className="size-2.5" />
             </a>
@@ -188,7 +320,9 @@ function Rule({ rule, open, onToggle, lit, onLight }: { rule: A11yRule; open: bo
               <Element key={index} node={node} />
             ))}
           </ol>
-          {rule.total > rule.nodes.length && <p className="text-muted-foreground mt-2">And {rule.total - rule.nodes.length} more.</p>}
+          {rule.total > rule.nodes.length && (
+            <p className="text-muted-foreground mt-2">And {rule.total - rule.nodes.length} more.</p>
+          )}
         </div>
       )}
     </li>
@@ -198,9 +332,16 @@ function Rule({ rule, open, onToggle, lit, onLight }: { rule: A11yRule; open: bo
 /** An element: where it is, and for a finding the element as it is written and what is wrong with it, in axe's words. */
 function Element({ node }: { node: A11yNode }) {
   return (
-    <li className="border-border bg-muted/50 rounded-md border px-2.5 py-2" data-testid="a11y-element">
+    <li
+      className="border-border bg-muted/50 rounded-md border px-2.5 py-2"
+      data-testid="a11y-element"
+    >
       <code className="font-mono text-[12px] break-words">{node.target.join(' » ')}</code>
-      {node.html && <pre className="text-muted-foreground mt-1 font-mono text-[12px] leading-5 break-words whitespace-pre-wrap">{node.html}</pre>}
+      {node.html && (
+        <pre className="text-muted-foreground mt-1 font-mono text-[12px] leading-5 break-words whitespace-pre-wrap">
+          {node.html}
+        </pre>
+      )}
       {node.summary && <p className="mt-1 leading-5 whitespace-pre-wrap">{node.summary}</p>}
     </li>
   );
