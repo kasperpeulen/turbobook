@@ -194,7 +194,7 @@ export async function buildTurbobook(
       let ran = 0;
       for (const storyIds of [others, undefined]) {
         if (storyIds?.length === 0) continue;
-        await api.run(storyIds);
+        await api.run(storyIds && { storyIds });
         await idle();
         const { done, error } = await api.tests();
         ran += done;

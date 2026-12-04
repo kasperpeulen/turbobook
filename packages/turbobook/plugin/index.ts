@@ -1,9 +1,11 @@
 /// <reference types="vitest/config" />
 // Turbobook as a Vite plugin. The user adds `turbobook()` to their own `vite.config.ts`; the
 // manager is then served by their dev server under `/__turbobook/`, and built by their `vite build`.
+import { randomUUID } from 'node:crypto';
 import { existsSync } from 'node:fs';
-import { glob } from 'node:fs/promises';
+import { glob, mkdir, readFile, rename, rm, writeFile } from 'node:fs/promises';
 import path from 'node:path';
+import { setTimeout as delay } from 'node:timers/promises';
 
 import { normalizePath, type Plugin, type ResolvedConfig } from 'vite';
 
@@ -38,6 +40,9 @@ import { createRunner } from './vitest/runner.ts';
 export type { Addon, Tool, TurbobookOptions } from '../src/shared/contracts.ts';
 export type { Renderer } from './renderer.ts';
 
+/** Where a dev server that listens says where it is, from the project's root: `{ url, pid }`. */
+export const RECORD = 'node_modules/.cache/turbobook/server.json';
+
 /** The environment that builds the story pages. It is the user's client environment under another name. */
 export const PREVIEW = 'turbobook_preview';
 
@@ -70,6 +75,8 @@ export function turbobook({
   let closeReports: (() => Promise<void>) | undefined;
   /** The dev server's reads, for the modules of the story pages. */
   let api: ServerApi | undefined;
+  /** The API of the dev server, in this process: for a program that started the server itself (`turbobook/node`). */
+  let app: App | undefined;
   /**
    * Under Vitest, a run of every story: the runner of the dev server and the static build
    * (`vitest/runner-process.ts`). It needs what every story reports, also of a story that is not a
@@ -321,6 +328,10 @@ export function turbobook({
             })
           : undefined;
 
+      /** The files that changed and are not worked out yet, and the work under way. */
+      let files: string[] = [];
+      let pending: NodeJS.Timeout | undefined;
+      let working: Promise<unknown> = Promise.resolve();
       const state = createServerApi({
         root: config.root,
         base: basename(),
@@ -338,6 +349,17 @@ export function turbobook({
         rev,
         signal,
         run: runner?.run,
+        // A file that was just written, and that the watcher has not told of yet: told now, and
+        // worked out before the run that names it is asked for.
+        async refresh(paths) {
+          for (const file of paths.filter((file) => existsSync(file))) {
+            const modules = client.moduleGraph.getModulesByFile(file);
+            for (const module of modules ?? []) client.moduleGraph.invalidateModule(module);
+            onChange?.({ type: modules ? 'update' : 'create', file });
+          }
+          while (files.length > 0) await delay(10);
+          await working;
+        },
         reportsFile: path.join(config.root, 'node_modules/.cache/turbobook/reports.json'),
         live: true,
       });
@@ -363,7 +385,7 @@ export function turbobook({
       const loaded = new Map(
         (await loadApis(getAddons().apis, config.root)).map((api) => [api.name, api]),
       );
-      let app: App = createApp([...loaded.values()], state.answering);
+      app = createApp([...loaded.values()], state.answering);
       let reloading = Promise.resolve();
       const reload = (half: Half) =>
         (reloading = reloading.then(async () => {
@@ -385,29 +407,27 @@ export function turbobook({
         const half = getAddons().apis.find((half) => loaded.get(half.addon)?.files.includes(file));
         if (half) void reload(half);
       });
-      // Linked once now, and again whenever a file of the manager's graph changes. The manager has no
-      // hot module replacement, so a browser loads the new files by loading the page again.
+      // Linked when it is first needed, and again whenever a file of the manager's graph changes. The
+      // manager has no hot module replacement, so a browser loads the new files by loading the page again.
       const managerDir = path.join(config.root, 'node_modules/.cache/turbobook/dev/client');
-      manager = linkManager({
-        outDir: managerDir,
-        request: (path, init) => app.request(path, init),
-        live: { epoch: signal.epoch, at: signal.at },
-        onRelink: () => signal.bump('link'),
-      });
+      const linking = () =>
+        (manager ??= linkManager({
+          outDir: managerDir,
+          request: (path, init) => app!.request(path, init),
+          live: { epoch: signal.epoch, at: signal.at },
+          onRelink: () => signal.bump('link'),
+        }));
       const middleware = createDevMiddleware(server, {
         base: basename(),
         api: state.api,
-        app: () => app,
+        app: () => app!,
         signal,
-        manager,
+        manager: linking,
         managerDir,
       });
 
       // A change to a file. Which revisions are other ones now, and who has to hear, is worked out
       // for a batch at a time, a moment later.
-      let files: string[] = [];
-      let pending: NodeJS.Timeout | undefined;
-      let working: Promise<unknown> = Promise.resolve();
       onChange = (change) => {
         if (
           change.file.includes('/node_modules/') ||
@@ -448,13 +468,55 @@ export function turbobook({
       };
       // Registered directly, so it runs before Vite's own middlewares and before whatever the host adds.
       server.middlewares.use(middleware);
-      if (!server.config.isProduction) server.config.logger.info(`  Turbobook: ${basename()}/`);
-      // The link is set up before the server goes on (see the note on NODE_ENV in `link.ts`), and
-      // the server does not start without it: a link that fails says why, and so does one whose
-      // addons want the same panel, page or tool, which is checked when its server is loaded.
-      // A later link that fails keeps the one before.
-      const first = await manager;
-      await first.server();
+      // A server that listens is one to attach to: it says where it is, for a command line or a
+      // program of this project (`turbobook/node`), as long as it listens and watches the files.
+      // One that does not watch answers with what the files were when it started.
+      const http = server.httpServer;
+      if (http && server.config.server.watch !== null) {
+        const record = path.join(config.root, RECORD);
+        // This server's own mark: a server that Vite starts again in the same process is another one.
+        const mark = randomUUID();
+        const own = () =>
+          readFile(record, 'utf8')
+            .then((text) => (JSON.parse(text) as { mark?: string }).mark === mark)
+            .catch(() => false);
+        const said = (error: unknown) =>
+          server.config.logger.warn(
+            `Turbobook: ${RECORD} could not be written or removed. ${(error as Error)?.message ?? error}`,
+          );
+        http.once('listening', () => {
+          const local = server.resolvedUrls?.local[0];
+          if (!local) return;
+          const url = new URL(`${basename()}/`, local).href.replace(/\/$/, '');
+          const written = `${record}.${mark}`;
+          // Whole or not at all: a command line that reads it while it is written finds the one before.
+          mkdir(path.dirname(record), { recursive: true })
+            .then(() => writeFile(written, JSON.stringify({ url, pid: process.pid, mark })))
+            .then(() => rename(written, record))
+            .catch(said);
+        });
+        http.once('close', () =>
+          own()
+            .then((mine) => (mine ? rm(record, { force: true }) : undefined))
+            .catch(said),
+        );
+      }
+      if (!server.config.isProduction && http)
+        server.config.logger.info(`  Turbobook: ${basename()}/`);
+      // A server that listens serves pages: its manager is linked before it goes on (see the note on
+      // NODE_ENV in `link.ts`), and it does not start without one: a link that fails says why, and so
+      // does one whose addons want the same panel, page or tool, which is checked when its server is
+      // loaded. A later link that fails keeps the one before. A server that neither listens nor
+      // watches is a program that asks its API (`turbobook/node`): it links one only if a page is asked for.
+      if (http || server.config.server.watch !== null) await (await linking()).server();
+    },
+
+    /** For a program that started this server itself: the API, in this process, without a request over the network. */
+    api: {
+      request: (path: string, init?: RequestInit) => {
+        if (!app) throw new Error('The API is there once the server has been created.');
+        return app.request(path, init);
+      },
     },
 
     // Vite calls this after it has told its module graph about the file. A listener on the watcher
