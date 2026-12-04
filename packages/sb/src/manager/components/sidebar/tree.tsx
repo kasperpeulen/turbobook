@@ -1,34 +1,47 @@
-import { memo, useEffect, useMemo, useRef, type CSSProperties, type KeyboardEvent } from 'react';
+import { memo, useEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent, type MouseEvent } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
 
 import type { Status, Statuses } from '../../../shared/contracts.ts';
 import { isLeaf, type Row } from '../../../shared/tree.ts';
+import { story } from '../../read.ts';
 import type { Search } from '../../session.ts';
+import { useShortcuts } from '../../shortcuts.ts';
 import type { To } from '../sidebar.tsx';
+import { StoryMenu } from './story-menu.tsx';
 
-type RowProps = { row: Row; to?: string; search?: Search; status?: Status; open?: boolean; current: boolean; place: number; of: number; line: boolean; tabbable: boolean; onToggle: (row: Row) => void };
+type RowProps = { row: Row; to?: string; search?: Search; status?: Status; menu: boolean; open?: boolean; current: boolean; place: number; of: number; line: boolean; tabbable: boolean; onToggle: (row: Row) => void };
+
+/** The statuses that need someone's attention. A row shows these at all times, and a branch shows no other. */
+const LOUD: (Status | undefined)[] = ['error', 'warning'];
 
 /**
- * One element per row. Its icon, its chevron and its guide lines are CSS (see `.sb-row`). To a
- * screen reader it is an item of a tree: it has a level and a place among the rows under the same
- * branch ("2 of 5"), and it is open or closed (a branch) or selected or not (a page). It stays a
- * link or a button underneath, so a page opens in a new tab like any link. A story that failed, or
- * that something warns about, says so: an attribute the stylesheet draws a mark for.
+ * A row is a link or a button. Its icon, its chevron and its guide lines are CSS (see `.sb-row`).
+ * To a screen reader it is an item of a tree: it has a level and a place among the rows under the
+ * same branch ("2 of 5"), and it is open or closed (a branch) or selected or not (a page). It stays
+ * a link or a button underneath, so a page opens in a new tab like any link.
+ *
+ * At its end a row has a mark (`.sb-mark`): how the story's last run went, and on a component or a
+ * group the worst of what is below. A story's mark is also where its menu opens, so every story has
+ * one, and the stylesheet decides when it shows.
  */
-const TreeRow = memo(function TreeRow({ row, to, search, status, open, current, place, of, line, tabbable, onToggle }: RowProps) {
+const TreeRow = memo(function TreeRow({ row, to, search, status, menu, open, current, place, of, line, tabbable, onToggle }: RowProps) {
   const [, name, type, depth] = row;
   const said = { role: 'treeitem', 'aria-level': depth + 1, 'aria-posinset': place, 'aria-setsize': of };
   const shared = { ...said, className: 'sb-row', style: { '--depth': depth } as CSSProperties, 'data-type': type, 'data-line': line || undefined, tabIndex: tabbable ? 0 : -1 };
   if (to === undefined) {
+    const below = LOUD.includes(status) ? status : undefined;
     return (
-      <button type="button" aria-expanded={open} onClick={() => onToggle(row)} {...shared}>
+      <button type="button" aria-expanded={open} aria-description={below && `Worst status below: ${below}`} onClick={() => onToggle(row)} {...shared}>
         {name}
+        {below && <span className="sb-mark" data-status={below} aria-hidden="true" />}
       </button>
     );
   }
   return (
-    <Link to={to} search={search} aria-selected={current} data-story-status={status} aria-description={status && `Status: ${status}`} {...shared}>
+    <Link to={to} search={search} aria-selected={current} aria-description={status && `Status: ${status}`} {...shared}>
       {name}
+      {type === 's' && <span className="sb-mark" data-status={status} data-open={menu || undefined} aria-hidden="true" />}
     </Link>
   );
 });
@@ -95,15 +108,34 @@ type Props = {
   isOpen: (row: Row) => boolean;
   onToggle: (row: Row) => void;
   link: (row: Row) => To;
-  /** The status of every story that has one. */
+  /** The status each row shows, for every row that has one (`rowStatuses`). */
   statuses: Statuses;
 };
 
-/** The statuses a row shows. A story that passed has nothing to say here. */
-const SHOWN: Status[] = ['error', 'warning'];
+const storyRow = (target: EventTarget | null) => (target as Element | null)?.closest?.<HTMLElement>('.sb-row[data-type=s]') ?? undefined;
+/** The id of the story a row leads to: the link says it. */
+const storyOf = (row: HTMLElement) => /\/story\/([^/?#]+)/.exec(row.getAttribute('href') ?? '')?.[1];
 
 export function Tree({ rows, statuses, current, isOpen, onToggle, link }: Props) {
   const tree = useRef<HTMLDivElement>(null);
+  const queryClient = useQueryClient();
+
+  // One menu for the whole tree: it belongs to the story whose mark was pressed, and stands at that mark.
+  const [menu, setMenu] = useState<{ storyId: string; row: HTMLElement }>();
+  const openMenu = (row: HTMLElement | undefined) => {
+    const storyId = row && storyOf(row);
+    // The menu says what the server knows of the story, so it opens once that is here. The pointer
+    // was on the row first, and a link asks for its answers then: as a rule there is nothing to wait for.
+    if (storyId) void queryClient.ensureQueryData(story(storyId)).then(() => setMenu({ storyId, row }), () => {});
+  };
+  // A press on a story's mark is not a press on its link.
+  const onMark = (event: MouseEvent) => {
+    if (!(event.target as Element).matches('.sb-mark') || !storyRow(event.target)) return;
+    event.preventDefault();
+    event.stopPropagation();
+    openMenu(storyRow(event.target));
+  };
+  useShortcuts({ storyMenu: () => openMenu(storyRow(document.activeElement) ?? tree.current?.querySelector<HTMLElement>(`.sb-row[data-type=s]${SELECTED}`) ?? undefined) });
 
   // A selection that moves out of sight (a shortcut, a search result) is brought back in.
   useEffect(() => {
@@ -123,13 +155,14 @@ export function Tree({ rows, statuses, current, isOpen, onToggle, link }: Props)
 
   return (
     <>
-      <div ref={tree} id="storybook-explorer-tree" role="tree" aria-label="Stories" className="sb-tree" style={{ '--line-depth': depth } as CSSProperties} onKeyDown={onKeyDown}>
+      <div ref={tree} id="storybook-explorer-tree" role="tree" aria-label="Stories" className="sb-tree" style={{ '--line-depth': depth } as CSSProperties} onKeyDown={onKeyDown} onClickCapture={onMark}>
         {rows.map((row, index) => (
           <TreeRow
             key={row[0]}
             row={row}
             {...(isLeaf(row) && link(row))}
-            status={SHOWN.find((status) => status === statuses[row[0]])}
+            status={statuses[row[0]]}
+            menu={menu?.storyId === row[0]}
             open={isLeaf(row) ? undefined : isOpen(row)}
             current={index === at}
             place={sets[index][0]}
@@ -142,6 +175,7 @@ export function Tree({ rows, statuses, current, isOpen, onToggle, link }: Props)
         ))}
       </div>
       <script id={PLACED} dangerouslySetInnerHTML={{ __html: PLACE }} />
+      {menu && <StoryMenu storyId={menu.storyId} anchor={menu.row.querySelector('.sb-mark')} onClose={() => (setMenu(undefined), menu.row.focus())} />}
     </>
   );
 }

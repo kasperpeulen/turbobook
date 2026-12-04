@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { ALL, ancestors, countTags, DOCS_TAG, filterByTags, isOpenIn, leadingTo, neighbour, visibleRows, type Row } from './tree.ts';
+import { ALL, ancestors, countTags, DOCS_TAG, filterRows, isOpenIn, leadingTo, neighbour, readFilter, rowStatuses, visibleRows, type Row } from './tree.ts';
 
 const rows: Row[] = [
   ['lib', 'Lib', 'r', 0],
@@ -43,10 +43,38 @@ test('expand all is one entry, and a branch can still be closed under it', () =>
   assert.deepEqual(names(visibleRows(rows, isOpenIn({ [ALL]: true, 'lib-forms': false }))), ['Lib', 'Button', 'Docs', 'Primary', 'Small', 'Forms', 'Intro']);
 });
 
+const statuses = { 'lib-button--primary': 'success', 'lib-button--small': 'warning', 'lib-forms-input--filled': 'error' } as const;
+const tagged = (...tags: string[]) => ({ tags, statuses: [] });
+
 test('the tag filter keeps the pages with one of the tags, and the branches that lead to them', () => {
-  assert.deepEqual(names(filterByTags(rows, ['new'])), ['Lib', 'Forms', 'Input', 'Empty', 'Filled']);
-  assert.deepEqual(names(filterByTags(rows, ['play-fn', DOCS_TAG])), ['Lib', 'Button', 'Docs', 'Primary', 'Forms', 'Input', 'Filled', 'Intro']);
-  assert.equal(filterByTags(rows, []), rows);
+  assert.deepEqual(names(filterRows(rows, tagged('new'), {})), ['Lib', 'Forms', 'Input', 'Empty', 'Filled']);
+  assert.deepEqual(names(filterRows(rows, tagged('play-fn', DOCS_TAG), {})), ['Lib', 'Button', 'Docs', 'Primary', 'Forms', 'Input', 'Filled', 'Intro']);
+  assert.equal(filterRows(rows, tagged(), statuses), rows);
+});
+
+test('the status filter keeps the stories with one of the statuses, and no page without a status', () => {
+  assert.deepEqual(names(filterRows(rows, { tags: [], statuses: ['error', 'warning'] }, statuses)), ['Lib', 'Button', 'Small', 'Forms', 'Input', 'Filled']);
+  assert.deepEqual(names(filterRows(rows, { tags: [], statuses: ['error'] }, statuses)), ['Lib', 'Forms', 'Input', 'Filled']);
+  assert.deepEqual(filterRows(rows, { tags: [], statuses: ['error'] }, {}), []);
+});
+
+test('a tag and a status together: a page has to have both', () => {
+  assert.deepEqual(names(filterRows(rows, { tags: ['play-fn'], statuses: ['error', 'warning'] }, statuses)), ['Lib', 'Forms', 'Input', 'Filled']);
+});
+
+test('the filter is read from the query, and a status nobody can choose is not one', () => {
+  assert.deepEqual(readFilter({ tags: 'new,play-fn', status: 'warning,success,error' }), { tags: ['new', 'play-fn'], statuses: ['error', 'warning'] });
+  assert.deepEqual(readFilter({}), { tags: [], statuses: [] });
+});
+
+test('a story shows its own status, a component and a group the worst below, a section nothing', () => {
+  assert.deepEqual(rowStatuses(rows, statuses), { 'lib-button--primary': 'success', 'lib-button--small': 'warning', 'lib-button': 'warning', 'lib-forms-input--filled': 'error', 'lib-forms-input': 'error', 'lib-forms': 'error' });
+});
+
+test('a branch says what is below it in the rows it is given: a filtered tree says less', () => {
+  const filtered = filterRows(rows, tagged('play-fn'), statuses);
+  assert.deepEqual(rowStatuses(filtered, statuses), { 'lib-button--primary': 'success', 'lib-button': 'success', 'lib-forms-input--filled': 'error', 'lib-forms-input': 'error', 'lib-forms': 'error' });
+  assert.deepEqual(rowStatuses(rows, {}), {});
 });
 
 test('tags are counted per page, and a docs page counts as one', () => {

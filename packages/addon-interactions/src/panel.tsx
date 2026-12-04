@@ -1,5 +1,5 @@
 import { CheckIcon, FastForwardIcon, PlayBackIcon, PlayIcon, PlayNextIcon, RewindIcon, StopAltIcon, SyncIcon } from '@storybook/icons';
-import { useEffect, useMemo, useRef, useState, type MouseEvent, type ReactElement } from 'react';
+import { useEffect, useMemo, useRef, useState, type ReactElement } from 'react';
 import { foldSteps, PAUSE_AFTER, reports, type ErrorInfo, type SourceLocation, type Step } from 'sb/contracts';
 import { api, cn, read, rerun, Tool, useOpenInEditor, useParams, useReport, useStoryGlobal, useStream, useSuspenseQuery, type LoaderArgs } from 'sb/manager';
 
@@ -129,19 +129,11 @@ export default function InteractionsPanel() {
 
 const BADGE = { pass: 'bg-positive', fail: 'bg-destructive', runs: 'bg-warning', paused: 'bg-warning' };
 
-/**
- * A click here must not take the focus: the story is in a frame, and a play function types into
- * whatever has the focus in it. When the manager takes the focus in the middle of a
- * `userEvent.type`, the rest of the keys go nowhere and the test fails for no reason of its own.
- * So the debugger's buttons are pressed without being focused; the Tab key still reaches them.
- */
-const keepFocus = (event: MouseEvent) => event.preventDefault();
-
 /** A button of the debugger. It is disabled when there is nothing for it to do. */
 function Control({ label, move, onMove, children }: { label: string; move: Move | undefined; onMove: (move: Move) => void; children: ReactElement }) {
   return (
     <Tool label={label}>
-      <button type="button" disabled={!move} onMouseDown={keepFocus} onClick={() => move && onMove(move)}>
+      <button type="button" disabled={!move} onClick={() => move && onMove(move)}>
         {children}
       </button>
     </Tool>
@@ -189,7 +181,7 @@ function Step({ row, held, onGoTo }: { row: Row; held: boolean; onGoTo?: () => v
     <li className={cn('border-border relative border-b', row.status === 'failed' && 'bg-destructive/5')} data-testid="step" data-status={row.status} data-step={row.id}>
       {held && <Held />}
       {onGoTo ? (
-        <button type="button" className={cn(line, 'hover:bg-hover/50 cursor-pointer outline-none focus-visible:shadow-[inset_3px_0_0_0_var(--ring)]')} style={indent} onMouseDown={keepFocus} onClick={onGoTo} title="Hold the story before this step">
+        <button type="button" className={cn(line, 'hover:bg-hover/50 cursor-pointer outline-none focus-visible:shadow-[inset_3px_0_0_0_var(--ring)]')} style={indent} onClick={onGoTo} title="Hold the story before this step">
           {call}
         </button>
       ) : (

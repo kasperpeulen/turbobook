@@ -93,7 +93,9 @@ document.adoptedStyleSheets.push(sheet);
 function highlight() {
   const { storyId, globals } = channel.state();
   const { list, rule } = (globals[HIGHLIGHT] ?? {}) as Partial<A11yHighlight>;
-  const nodes = (list && found?.storyId === storyId && found.result[list]?.find(({ id }) => id === rule)?.nodes) || [];
+  const rules = (list && found?.storyId === storyId && found.result[list]) || [];
+  // Without a rule: every rule of the list.
+  const nodes = rules.filter(({ id }) => rule === undefined || id === rule).flatMap(({ nodes }) => nodes);
   // An element inside a shadow tree or a frame has a selector per tree, and a style sheet of the page reaches the first tree only.
   const selectors = nodes.flatMap(({ target }) => (target.length === 1 ? target : []));
   // A rule per element: a selector the page cannot read then leaves the others their line.

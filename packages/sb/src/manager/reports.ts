@@ -3,7 +3,7 @@
 // about its story, newest run only. For every other story a view has what the server answered.
 import { useSyncExternalStore } from 'react';
 
-import { isUp, type Json, type ReportDef, type StoryId, type Up } from '../shared/contracts.ts';
+import { isUp, reports, worstStatus, type FactFields, type Json, type RenderFact, type ReportDef, type Status, type StoryId, type Up } from '../shared/contracts.ts';
 import { onKeyDown } from './shortcuts.ts';
 
 declare global {
@@ -119,6 +119,40 @@ export function useReport<T>(def: ReportDef<T>, storyId?: StoryId): T | undefine
     () => (def.scope === 'project' ? project[def.kind] : stories.get(storyId ?? '')?.facts[def.kind]) as T | undefined,
     () => undefined,
   );
+}
+
+/** Every fact the newest run of a story in this tab has stated so far, by kind. */
+const useFacts = (storyId?: StoryId) =>
+  useSyncExternalStore(
+    subscribe,
+    () => stories.get(storyId ?? '')?.facts,
+    () => undefined,
+  );
+
+const fieldsOf = (fact: Json | undefined): FactFields | undefined => {
+  const { status, count } = (typeof fact === 'object' && fact !== null ? fact : {}) as FactFields;
+  return status !== undefined || count !== undefined ? { status, count } : undefined;
+};
+
+/**
+ * What the facts of a story say of themselves without their panels: how many, and how it went
+ * (`FactFields`), by kind. The story page of this tab says it when its run has; until then it is
+ * what the server's run said (`known`, the `facts` of the story's answer).
+ */
+export function useFactFields(storyId: StoryId, known: Record<string, FactFields>): (kind: string) => FactFields | undefined {
+  const facts = useFacts(storyId);
+  return (kind) => fieldsOf(facts?.[kind]) ?? known[kind];
+}
+
+/**
+ * How the newest run of a story in this tab went: the worst status among its facts, as the server
+ * works out a story's status from its own run. Nothing while that run is under way: its facts
+ * arrive one by one, and the worst of half of them is not how it went.
+ */
+export function useRunStatus(storyId?: StoryId): Status | undefined {
+  const facts = useFacts(storyId);
+  const phase = (facts?.[reports.render.kind] as RenderFact | undefined)?.phase;
+  return facts && (phase === 'played' || phase === 'failed') ? worstStatus(Object.values(facts)) : undefined;
 }
 
 /** A stream: every entry of the newest run. */

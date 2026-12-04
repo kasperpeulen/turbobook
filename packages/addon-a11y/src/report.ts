@@ -66,7 +66,8 @@ export type A11yParameters = {
 /**
  * Highlighting is state, not a message: this global, set for one story. The page draws a line
  * around the elements that the rule has in that list (`nodes`), in what its own last check found.
- * Without it nothing is highlighted. An element inside a shadow tree or a frame gets no line.
+ * Without a rule: around the elements of every rule of the list. Without the global nothing is
+ * highlighted. An element inside a shadow tree or a frame gets no line.
  */
 export const HIGHLIGHT = 'a11yHighlight';
-export type A11yHighlight = { list: A11yList; rule: string };
+export type A11yHighlight = { list: A11yList; rule?: string };

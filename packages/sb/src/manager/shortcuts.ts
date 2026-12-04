@@ -24,6 +24,7 @@ export const shortcuts = {
   aboutPage: { label: 'Go to about page', keys: ['mod', 'Comma'] },
   collapseAll: { label: 'Collapse all', keys: ['mod', 'shift', 'ArrowUp'] },
   expandAll: { label: 'Expand all', keys: ['mod', 'shift', 'ArrowDown'] },
+  storyMenu: { label: 'Open the menu of a story', keys: ['mod', 'shift', 'U'] },
 } as const satisfies Record<string, Definition>;
 
 export type ShortcutId = keyof typeof shortcuts;
@@ -47,12 +48,14 @@ export function useShortcuts(supplied: Actions) {
 
 export const run = (id: ShortcutId) => actions[id]?.();
 
+/** Whether an element is a field that takes what is typed. A checkbox or a radio button takes no characters. */
+export const isField = (target: EventTarget | null) =>
+  target instanceof HTMLInputElement ? !['checkbox', 'radio'].includes(target.type) : target instanceof HTMLElement && (target.isContentEditable || ['TEXTAREA', 'SELECT'].includes(target.tagName));
+
 /** The shortcut a key press stands for, if any. */
 export function match(event: KeyboardEvent): ShortcutId | undefined {
-  // Someone who is typing means the character. A checkbox or a radio button takes no characters.
-  const { target } = event;
-  const typing = target instanceof HTMLInputElement ? !['checkbox', 'radio'].includes(target.type) : target instanceof HTMLElement && (target.isContentEditable || ['TEXTAREA', 'SELECT'].includes(target.tagName));
-  if (typing) return;
+  // Someone who is typing means the character.
+  if (isField(event.target)) return;
   const held: Record<string, boolean> = { alt: event.altKey, shift: event.shiftKey, mod: event.metaKey || event.ctrlKey };
   return (Object.keys(shortcuts) as ShortcutId[]).find((id) => {
     const keys: readonly string[] = shortcuts[id].keys;

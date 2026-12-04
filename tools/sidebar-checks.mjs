@@ -13,7 +13,10 @@ import http from 'node:http';
 import path from 'node:path';
 import * as playwright from 'playwright-core';
 
-import { ALL, countTags, DOCS_TAG, filterByTags, isLeaf, isOpenIn, leadingTo, neighbour, visibleRows } from '../packages/sb/src/shared/tree.ts';
+import { ALL, countTags, DOCS_TAG, filterRows, isLeaf, isOpenIn, leadingTo, neighbour, rowStatuses, visibleRows } from '../packages/sb/src/shared/tree.ts';
+
+/** What the tag filter leaves of some rows. */
+const filterByTags = (rows, tags) => filterRows(rows, { tags, statuses: [] }, {});
 
 const option = (name) => (process.argv.includes(name) ? process.argv[process.argv.indexOf(name) + 1] : undefined);
 const origin = process.argv[2]?.startsWith('http') ? process.argv[2] : 'http://localhost:6700/__storybook';

@@ -1,9 +1,9 @@
 import { BottomBarToggleIcon, MenuIcon } from '@storybook/icons';
 import { useQuery, useSuspenseQuery } from '@tanstack/react-query';
 import { Outlet, rootRouteId, Scripts, useLoaderData, useLocation, useMatch } from '@tanstack/react-router';
-import { useEffect, type ReactNode } from 'react';
+import { useEffect, useMemo, type ReactNode } from 'react';
 
-import { ancestors, filterByTags, isOpenIn, leadingTo, readTags, visibleRows, type Sidebar as SidebarData } from '../../shared/tree.ts';
+import { ancestors, filterRows, isOpenIn, leadingTo, readFilter, rowStatuses, visibleRows, type Sidebar as SidebarData } from '../../shared/tree.ts';
 import { Resizer } from '../components/resizer.tsx';
 import { Sidebar } from '../components/sidebar.tsx';
 import { PLACED } from '../components/sidebar/tree.tsx';
@@ -19,22 +19,25 @@ import { onKeyDown, useShortcuts } from '../shortcuts.ts';
  * What every page shows: the sidebar, with the status of every story that has one, and the
  * toolbar, which is declared in Node.
  *
- * The sidebar's rows are the one answer a page does not carry whole. A page from the server has
- * the rows it shows: what its tag filter leaves, and of that what is open. So a page does not grow
- * with the number of stories. The browser asks for every row, once: the page tells it to before
- * its scripts run, and the list replaces what the page came with without a visible change.
+ * The sidebar's rows and their statuses are the two answers a page does not carry whole: both grow
+ * with the number of stories. A page from the server has the rows it shows (what its filter
+ * leaves, and of that what is open) and the status each of those rows shows. The browser asks for
+ * every row and every status, once: the page tells it to before its scripts run, and the two
+ * lists replace what the page came with without a visible change.
  */
 export async function loader({ context: { queryClient }, location }: LoaderArgs): Promise<SidebarData> {
-  const rest = Promise.all([queryClient.fetchQuery(statuses), queryClient.fetchQuery(declared)]);
+  const rest = queryClient.fetchQuery(declared);
   if (!import.meta.env.SSR) {
-    const [rows] = await Promise.all([queryClient.fetchQuery(sidebarRows), rest]);
-    return { rows, partial: false };
+    const [rows, all] = await Promise.all([queryClient.fetchQuery(sidebarRows), queryClient.fetchQuery(statuses), rest]);
+    return { rows, statuses: all, partial: false };
   }
   // Asked without the cache: what is in the cache is in the page.
-  const [rows] = await Promise.all([ask(api().sidebar), rest]);
-  const filtered = filterByTags(rows, readTags(location.search));
+  const [rows, all] = await Promise.all([ask(api().sidebar), ask(api().statuses), rest]);
+  const filtered = filterRows(rows, readFilter(location.search), all);
   // A page is named by the second part of its path: `/story/<id>/…`, `/docs/<id>`.
-  return { rows: visibleRows(filtered, isOpenIn(leadingTo(filtered, location.pathname.split('/')[2]))), partial: true };
+  const shown = visibleRows(filtered, isOpenIn(leadingTo(filtered, location.pathname.split('/')[2])));
+  const marks = rowStatuses(filtered, all);
+  return { rows: shown, statuses: Object.fromEntries(shown.flatMap(([id]) => (marks[id] ? [[id, marks[id]]] : []))), partial: true };
 }
 
 const FAVICON = `data:image/svg+xml,${encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><rect width="24" height="24" rx="5" fill="#FF4785"/><path fill="#fff" d="M13.6 9.6c0 .4 2.6.2 3-.1 0-2.6-1.4-4-4-4s-4.1 1.400-4.100 3.500c0 3.700 5 3.700 5 5.700 0 .6-.3.9-.9.9-.8 0-1.100-.4-1.100-1.800 0-.3-3-.4-3.100 0-.2 3.300 1.800 4.300 4.200 4.300 2.300 0 4.100-1.200 4.100-3.400 0-3.900-5-3.800-5-5.800 0-.8.600-.9.900-.9.400 0 1 .1 1 1.500z"/></svg>')}`;
@@ -73,8 +76,9 @@ export function Document({ children }: { children: ReactNode }) {
         {fonts.map((href) => (
           <link key={href} rel="preload" as="font" type="font/woff2" crossOrigin="" href={href} />
         ))}
-        {/* Every row of the sidebar is not in this page. It is fetched next to the scripts, not after them. */}
+        {/* Every row of the sidebar and every status are not in this page. They are fetched next to the scripts, not after them. */}
         {partial && <link rel="preload" as="fetch" crossOrigin="" href={`${page.basename}/api/sidebar.json`} />}
+        {partial && <link rel="preload" as="fetch" crossOrigin="" href={`${page.basename}/api/statuses.json`} />}
         {modules.map((href) => (
           <link key={href} rel="modulepreload" href={href} />
         ))}
@@ -98,12 +102,12 @@ export function Document({ children }: { children: ReactNode }) {
  */
 export default function Root() {
   const rendered: SidebarData = useLoaderData({ from: rootRouteId });
-  // Every row, once it is there. It is also what hears that the list changed.
-  const { data: all } = useQuery(sidebarRows);
-  const data = all ? { rows: all, partial: false } : rendered;
+  // Every row and every status, once both are there. They are also what hears that either changed.
+  const { data: rows } = useQuery(sidebarRows);
+  const { data: all } = useQuery(statuses);
+  const data = useMemo(() => (rows && all ? { rows, statuses: all, partial: false } : rendered), [rows, all, rendered]);
   const { panels } = useManager();
   const params = useParams();
-  const status = useSuspenseQuery(statuses).data;
   const tools = useSuspenseQuery(declared).data;
   const pathname = useLocation({ select: (location) => location.pathname });
   // Links to a story keep the panel that is open.
@@ -129,7 +133,7 @@ export default function Root() {
     <TooltipProvider delay={400}>
       <div className="sb-shell">
         <div className="sb-nav">
-          <Sidebar data={data} statuses={status} current={current} panel={panel?.path} />
+          <Sidebar data={data} current={current} panel={panel?.path} />
           <Resizer size="--nav-width" edge="right" min={240} label="Resize the sidebar" />
         </div>
         <main className="sb-main">

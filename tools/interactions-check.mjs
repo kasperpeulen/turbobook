@@ -258,6 +258,37 @@ await page.getByRole('treeitem', { name: 'Subscribes' }).click();
 await page.waitForURL(/fixture-subscribe--subscribes/);
 await expect('another story and back: the hold is gone, and the story plays', async () => [await sent(), await form()], [null, ['ada@example.com', 1]]);
 
+// ───────────── A press in the manager while the play function types ─────────────
+
+// A play function types into whatever has the focus in its page, and a browser has one focus. A
+// press in the manager used to take it: the rest of the keys went nowhere, and the test failed for
+// no reason of its own. The frame keeps the focus of a story that is running.
+for (const [where, find] of [
+  ['an empty place of the panel’s bar', () => page.getByRole('navigation', { name: 'Addon panels' })],
+  ['a tab of the panel', () => page.getByRole('link', { name: 'Actions', exact: true })],
+  ['a button of the panel’s bar', () => page.getByRole('button', { name: 'Move addon panel to the right' })],
+]) {
+  await go('fixture-subscribe--default', 'controls');
+  const box = await find().boundingBox();
+  // The empty place is at the end of the bar, past its last tab.
+  const [x, y] = where.startsWith('an empty') ? [box.x + box.width - 10, box.y + box.height / 2] : [box.x + box.width / 2, box.y + box.height / 2];
+  const typing = page.evaluate(
+    () =>
+      new Promise((resolve) => {
+        addEventListener('message', function hear({ data }) {
+          if (data?.sb !== 2 || data.kind !== 'core/steps' || data.value?.name !== 'userEvent.type' || data.value.status !== 'running') return;
+          removeEventListener('message', hear);
+          resolve();
+        });
+      }),
+  );
+  await page.getByRole('treeitem', { name: 'Subscribes', exact: true }).click();
+  await typing;
+  await page.mouse.click(x, y);
+  await page.waitForFunction((id) => window.__ended.includes(id), SUBSCRIBES);
+  await expect(`a press on ${where} while the play function types: every key arrived, and the form was sent`, form, ['ada@example.com', 1]);
+}
+
 // ───────────── A server that knows nothing of a story's run ─────────────
 
 // What dev has before a run was remembered, and any machine without Chrome: no steps, no summary,

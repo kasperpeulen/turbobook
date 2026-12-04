@@ -45,32 +45,59 @@
   .sb-tree:focus-within .sb-row::after {
     opacity: 1;
   }
-  /*
-   * Two things a row can carry in its background, each a layer of its own. The line the open page
-   * shares with its siblings is always there, so the selection has a place. And a story that has
-   * something to say about itself (it failed, something warns) has a mark at the end of its row.
-   */
+  /* The line the open page shares with its siblings is always there, so the selection has a place. */
   .sb-row[data-line]:not([aria-selected='true']) {
-    --line: linear-gradient(var(--border), var(--border));
+    background: linear-gradient(var(--border), var(--border)) calc(var(--line-depth) * 20px - 7px) 0 / 1px 100% no-repeat;
   }
-  .sb-row[data-story-status] {
-    --mark: radial-gradient(circle, var(--status) 3.5px, transparent 4px);
-    padding-right: 24px;
+  .sb-row[data-line]:not([aria-selected='true']):hover {
+    background-color: var(--hover);
   }
-  .sb-row[data-story-status='error'] {
+
+  /*
+   * The mark at the end of a row: how the story's last run went, and on a component or a group
+   * the worst of what is below. Its place is kept on every row that can have one, so a name is cut
+   * off at the same place before and after a result arrives.
+   *
+   * An error and a warning show at all times. A story that passed is quiet: its check shows while
+   * the pointer or the keyboard is on the row, and so does the menu's sign on a story nothing is
+   * known of. A story's mark opens its menu.
+   */
+  .sb-row:is([data-type='s'], [data-type='c'], [data-type='g']) {
+    padding-right: 28px;
+  }
+  .sb-mark {
+    @apply absolute top-1 right-1 size-5 rounded-sm;
+    /* The menu's sign, three dots: what a story's mark is while nothing is known of its run. */
+    --mark: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 14 14'%3E%3Cpath d='M4 7a1.5 1.5 0 11-3 0 1.5 1.5 0 013 0zM13 7a1.5 1.5 0 11-3 0 1.5 1.5 0 013 0zM7 8.5a1.5 1.5 0 100-3 1.5 1.5 0 000 3z'/%3E%3C/svg%3E");
+    opacity: 0;
+  }
+  .sb-mark::before {
+    content: '';
+    @apply absolute inset-[3px];
+    background-color: var(--status, currentColor);
+    mask: var(--mark) center / 14px no-repeat;
+  }
+  .sb-mark[data-status='error'] {
     --status: var(--destructive);
+    --mark: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 14 14'%3E%3Cpath d='M7 1a6 6 0 100 12A6 6 0 007 1zm2.15 3.15a.5.5 0 11.7.7L7.71 7l2.14 2.15a.5.5 0 11-.7.7L7 7.71 4.85 9.85a.5.5 0 01-.7-.7L6.29 7 4.15 4.85a.5.5 0 11.7-.7L7 6.29l2.15-2.14z' fill-rule='evenodd'/%3E%3C/svg%3E");
   }
-  .sb-row[data-story-status='warning'] {
-    --status: var(--warning, #e69d00);
+  .sb-mark[data-status='warning'] {
+    --status: var(--warning);
+    --mark: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 14 14'%3E%3Cpath d='M7.87 1.5a1 1 0 00-1.74 0L.63 11a1 1 0 00.87 1.5h11a1 1 0 00.87-1.5l-5.5-9.5zM7 4.5a.6.6 0 01.6.6v3.3a.6.6 0 01-1.2 0V5.1a.6.6 0 01.6-.6zm0 6.6a.75.75 0 100-1.5.75.75 0 000 1.5z' fill-rule='evenodd'/%3E%3C/svg%3E");
   }
-  .sb-row[data-story-status][aria-selected='true'] {
+  .sb-mark[data-status='success'] {
+    --status: var(--positive);
+    --mark: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 14 14'%3E%3Cpath d='M7 1a6 6 0 100 12A6 6 0 007 1zm3.85 3.65a.5.5 0 010 .7l-4.5 4.5a.5.5 0 01-.7 0l-2-2a.5.5 0 11.7-.7L6 8.79l4.15-4.14a.5.5 0 01.7 0z' fill-rule='evenodd'/%3E%3C/svg%3E");
+  }
+  .sb-mark:is([data-status='error'], [data-status='warning'], [data-open]),
+  .sb-row:is(:hover, :focus-visible) > .sb-mark {
+    opacity: 1;
+  }
+  [data-type='s'] > .sb-mark:is(:hover, [data-open]) {
+    background-color: color-mix(in srgb, currentColor 14%, transparent);
+  }
+  .sb-row[aria-selected='true'] > .sb-mark {
     --status: currentColor;
-  }
-  .sb-row:is([data-line], [data-story-status]) {
-    background-image: var(--mark, none), var(--line, none);
-    background-size: 8px 8px, 1px 100%;
-    background-position: right 9px center, calc(var(--line-depth) * 20px - 7px) 0;
-    background-repeat: no-repeat;
   }
   .sb-row[aria-selected='true']::after {
     display: none;
