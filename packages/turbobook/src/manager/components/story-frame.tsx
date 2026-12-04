@@ -6,7 +6,6 @@ import { rerunPage, showPage } from '../../shared/navigate.ts';
 import { useManager } from '../context.tsx';
 import { listen, record, useReport } from '../reports.ts';
 import { useArgs, useLinkSearch, usePageState, useSetGlobals } from '../session.ts';
-import { isField } from '../shortcuts.ts';
 
 type Props = {
   storyId: string;
@@ -131,14 +130,15 @@ export function StoryFrame({ storyId, title, reruns = 0, own, height: known, cla
   // focus in its page, and a browser has one focus: when the manager's document takes it, the page
   // in the frame has no focused element any more, the rest of the keys go nowhere, and the test
   // fails for no reason of its own. So while a run is under way and the focus is in this frame, a
-  // press of the pointer in the manager takes no focus: the click still happens. A field is the
-  // exception, since someone who clicks in one means to type there.
+  // press on a button or a link of the manager takes no focus: the click still happens. A run can
+  // last (the debugger holds it, a play function waits), so every other press is left as it is:
+  // text can be selected, and someone who clicks in a field means to type there.
   const phase = useReport(reports.render, storyId)?.phase;
   const running = phase === 'loading' || phase === 'rendered';
   useEffect(() => {
     if (!running) return;
     const keep = (event: MouseEvent) => {
-      if (document.activeElement === frame.current && !isField(event.target)) event.preventDefault();
+      if (document.activeElement === frame.current && (event.target as Element).closest('a, button')) event.preventDefault();
     };
     document.addEventListener('mousedown', keep, true);
     return () => document.removeEventListener('mousedown', keep, true);

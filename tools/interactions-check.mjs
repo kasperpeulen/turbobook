@@ -262,16 +262,14 @@ await expect('another story and back: the hold is gone, and the story plays', as
 
 // A play function types into whatever has the focus in its page, and a browser has one focus. A
 // press in the manager used to take it: the rest of the keys went nowhere, and the test failed for
-// no reason of its own. The frame keeps the focus of a story that is running.
+// no reason of its own. A press on a button or a link takes no focus from a story that is running.
 for (const [where, find] of [
-  ['an empty place of the panel’s bar', () => page.getByRole('navigation', { name: 'Addon panels' })],
   ['a tab of the panel', () => page.getByRole('link', { name: 'Actions', exact: true })],
   ['a button of the panel’s bar', () => page.getByRole('button', { name: 'Move addon panel to the right' })],
 ]) {
   await go('fixture-subscribe--default', 'controls');
   const box = await find().boundingBox();
-  // The empty place is at the end of the bar, past its last tab.
-  const [x, y] = where.startsWith('an empty') ? [box.x + box.width - 10, box.y + box.height / 2] : [box.x + box.width / 2, box.y + box.height / 2];
+  const [x, y] = [box.x + box.width / 2, box.y + box.height / 2];
   const typing = page.evaluate(
     () =>
       new Promise((resolve) => {

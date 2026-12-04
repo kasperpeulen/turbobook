@@ -28,6 +28,7 @@ export { Input } from './components/ui/input.tsx';
 export { NativeSelect, NativeSelectOption } from './components/ui/native-select.tsx';
 export { RadioGroup, RadioGroupItem } from './components/ui/radio-group.tsx';
 export { Slider } from './components/ui/slider.tsx';
+export { Tabs, TabsContent, TabsList, TabsTrigger } from './components/ui/tabs.tsx';
 export { Textarea } from './components/ui/textarea.tsx';
 export { ToggleGroup, ToggleGroupItem } from './components/ui/toggle-group.tsx';
 export { Tooltip, TooltipContent, TooltipTrigger } from './components/ui/tooltip.tsx';

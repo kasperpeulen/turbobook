@@ -1,8 +1,7 @@
 import { ChevronSmallDownIcon, EyeCloseIcon, EyeIcon, ShareAltIcon } from '@storybook/icons';
-import { Tabs } from '@base-ui/react/tabs';
 import { useState, type ReactNode } from 'react';
 import { reports } from 'turbobook/contracts';
-import { api, cn, read, rerun, Tool, usePageState, useParams, useReport, useStoryGlobal, useSuspenseQuery, type LoaderArgs } from 'turbobook/manager';
+import { api, cn, read, rerun, Tabs, TabsContent, TabsList, TabsTrigger, Tool, usePageState, useParams, useReport, useStoryGlobal, useSuspenseQuery, type LoaderArgs } from 'turbobook/manager';
 
 import type server from './api.ts';
 import { a11yResult, HIGHLIGHT, type A11yHighlight, type A11yList, type A11yNode, type A11yParameters, type A11yResult, type A11yRule } from './report.ts';
@@ -38,11 +37,14 @@ export default function A11yPanel() {
   const [highlight, setHighlight] = useStoryGlobal<A11yHighlight>(storyId, HIGHLIGHT);
 
   // A run that starts takes the facts of the one before away, so the panel keeps what the tab's last
-  // check found until the next has ended.
+  // check found while the next run is under way. A run that is over without a check has none: it
+  // failed before it got that far, or the story is not checked any more.
   const live = useReport(a11yResult, storyId);
+  const phase = useReport(reports.render, storyId)?.phase;
+  const over = phase === 'played' || phase === 'failed';
   const [kept, keep] = useState<{ storyId: string; result: A11yResult }>();
   if (live && kept?.result !== live) keep({ storyId, result: live });
-  const own = live ?? (kept?.storyId === storyId ? kept.result : undefined);
+  const own = live ?? (!over && kept?.storyId === storyId ? kept.result : undefined);
   const { args, globals } = usePageState(storyId);
   const written = Object.keys(args).length + Object.keys(globals).length === 0;
   const result: A11yResult | undefined = own ?? (written ? data.result : null) ?? undefined;
@@ -55,31 +57,39 @@ export default function A11yPanel() {
   const light = (rule?: string) => setHighlight(lit(rule) ? undefined : { list, ...(rule !== undefined && { rule }) });
   const choose = (next: A11yList) => {
     setList(next);
-    // Every finding of the list was highlighted: now every finding of this one is.
-    if (highlight && highlight.rule === undefined) setHighlight({ list: next });
+    // Every finding of the list was highlighted: now every finding of this one is. One rule was: its line goes with its list.
+    if (highlight) setHighlight(highlight.rule === undefined ? { list: next } : undefined);
   };
+  // What a list shows in place of its rules: the check that failed, or that the story is not checked.
+  const instead = result?.error ? (
+    <div className="px-[15px] py-3" data-testid="a11y-error">
+      <p className="text-destructive mb-1 text-[13px] font-bold">The check itself failed</p>
+      <pre className="font-mono text-[12px] leading-5 whitespace-pre-wrap">{result.error.message}</pre>
+    </div>
+  ) : parameters?.test === 'off' && !result ? (
+    <Note title="This story is not checked">
+      Its <Code>parameters.a11y.test</Code> is <Code>'off'</Code>.
+    </Note>
+  ) : undefined;
 
   return (
-    <Tabs.Root value={list} onValueChange={choose} data-testid="a11y" data-status={result?.status}>
+    <Tabs value={list} onValueChange={choose} className="gap-0" data-testid="a11y" data-status={result?.status}>
       <div className="border-border bg-muted sticky top-0 z-10 flex h-10 items-center border-b pr-2.5">
-        <Tabs.List className="flex h-full" aria-label="Findings">
+        <TabsList variant="line" aria-label="Findings" className="gap-0 p-0 group-data-horizontal/tabs:h-full">
           {LISTS.map(([each, title]) => (
-            <Tabs.Tab
-              key={each}
-              value={each}
-              className="text-muted-foreground hover:text-foreground data-active:border-primary data-active:text-primary focus-visible:ring-ring flex h-full cursor-pointer items-center gap-1.5 border-b-[3px] border-transparent px-[15px] text-[13px] font-bold outline-none focus-visible:ring-2 focus-visible:ring-inset"
-            >
+            <TabsTrigger key={each} value={each} className={TAB}>
               {title}
               {/* Its place is there while nothing is known, so a result that arrives moves no tab. */}
               <span className="bg-secondary inline-flex h-4 min-w-[26px] items-center justify-center rounded-full px-1.5 text-[11px] leading-none empty:invisible" data-testid={`a11y-count-${each}`}>
                 {result?.[each].length}
               </span>
-            </Tabs.Tab>
+            </TabsTrigger>
           ))}
-        </Tabs.List>
+        </TabsList>
         <span className="flex-1" />
         <Tool label={`Highlight ${LISTS.find(([each]) => each === list)![1].toLowerCase()} in the story`} active={lit()}>
-          <button type="button" disabled={changed || !result?.[list].length} onClick={() => light()}>
+          {/* What is on can be switched off, also in a list that has nothing to highlight. */}
+          <button type="button" disabled={changed || (!lit() && !result?.[list].length)} onClick={() => light()}>
             {lit() ? <EyeCloseIcon /> : <EyeIcon />}
           </button>
         </Tool>
@@ -99,31 +109,28 @@ export default function A11yPanel() {
           </p>
         )
       )}
-      {result?.error ? (
-        <div className="px-[15px] py-3" data-testid="a11y-error">
-          <p className="text-destructive mb-1 text-[13px] font-bold">The check itself failed</p>
-          <pre className="font-mono text-[12px] leading-5 whitespace-pre-wrap">{result.error.message}</pre>
-        </div>
-      ) : parameters?.test === 'off' && !result ? (
-        <Note title="This story is not checked">
-          Its <Code>parameters.a11y.test</Code> is <Code>'off'</Code>.
-        </Note>
-      ) : (
-        LISTS.map(([each, title, none]) => (
-          <Tabs.Panel key={each} value={each} className="outline-none">
-            <ul aria-label={title}>
-              {result?.[each].map((rule) => (
-                <Rule key={rule.id} rule={rule} open={open[`${each}/${rule.id}`] === true} onToggle={() => setOpen((open) => ({ ...open, [`${each}/${rule.id}`]: !open[`${each}/${rule.id}`] }))} lit={lit(rule.id)} onLight={changed ? undefined : () => light(rule.id)} />
-            ))}
-            </ul>
-            {/* Nothing is said about a story before its check has been heard from. */}
-            {result?.[each].length === 0 && <p className="text-muted-foreground px-[15px] py-4 text-[13px]">{none}</p>}
-          </Tabs.Panel>
-        ))
-      )}
-    </Tabs.Root>
+      {LISTS.map(([each, title, none]) => (
+        <TabsContent key={each} value={each} className="text-[13px]">
+          {instead ?? (
+            <>
+              <ul aria-label={title}>
+                {result?.[each].map((rule) => (
+                  <Rule key={rule.id} rule={rule} open={open[`${each}/${rule.id}`] === true} onToggle={() => setOpen((open) => ({ ...open, [`${each}/${rule.id}`]: !open[`${each}/${rule.id}`] }))} lit={lit(rule.id)} onLight={changed ? undefined : () => light(rule.id)} />
+                ))}
+              </ul>
+              {/* Nothing is said about a story before its check has been heard from. */}
+              {result?.[each].length === 0 && <p className="text-muted-foreground px-[15px] py-4">{none}</p>}
+            </>
+          )}
+        </TabsContent>
+      ))}
+    </Tabs>
   );
 }
+
+/** The tabs of the three lists as Storybook has them: a line under the one that is open. The rest is the core's `Tabs`. */
+const TAB =
+  'text-muted-foreground hover:text-foreground data-active:text-primary dark:data-active:text-primary h-full flex-none cursor-pointer rounded-none border-0 px-[15px] py-0 text-[13px] font-bold after:bg-primary group-data-horizontal/tabs:after:bottom-0 group-data-horizontal/tabs:after:h-[3px]';
 
 const Code = ({ children }: { children: string }) => <code className="border-border bg-muted rounded-sm border px-1 py-0.5 text-[12px]">{children}</code>;
 
@@ -158,7 +165,7 @@ function Rule({ rule, open, onToggle, lit, onLight }: { rule: A11yRule; open: bo
             <span className="sr-only"> {rule.total === 1 ? 'element' : 'elements'}</span>
           </span>
         </button>
-        <Tool label="Highlight in the story" active={lit}>
+        <Tool label={`Highlight ${rule.id} in the story`} active={lit}>
           <button type="button" disabled={!onLight} onClick={onLight}>
             {lit ? <EyeCloseIcon /> : <EyeIcon />}
           </button>
@@ -178,7 +185,7 @@ function Rule({ rule, open, onToggle, lit, onLight }: { rule: A11yRule; open: bo
               <Element key={index} node={node} />
             ))}
           </ol>
-          {rule.total > rule.nodes.length && <p className="text-muted-foreground mt-2">And {rule.total - rule.nodes.length} more elements.</p>}
+          {rule.total > rule.nodes.length && <p className="text-muted-foreground mt-2">And {rule.total - rule.nodes.length} more.</p>}
         </div>
       )}
     </li>

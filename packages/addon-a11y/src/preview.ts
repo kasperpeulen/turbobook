@@ -69,17 +69,20 @@ const resultOf = ({ violations, incomplete, passes }: AxeResults, test: A11yPara
 /** The check itself did not work: axe did not load, or it was given something it cannot read. */
 const failed = (error: unknown): A11yResult => ({ status: 'error', count: 0, violations: [], incomplete: [], passes: [], error: { message: String((error as Error)?.message ?? error) } });
 
-/** What a check is of: the args and globals the page had. The highlight is not part of it: it changes nothing in the story. */
-const stateOf = ({ args, globals: { [HIGHLIGHT]: _, ...globals } }: PageState) => JSON.stringify([args, globals]);
+/**
+ * What a check is of: the args and globals the page had, in an order of their own, so that the same
+ * ones set in another order are the same. The highlight is not part of it: it changes nothing in the story.
+ */
+const stateOf = ({ args, globals: { [HIGHLIGHT]: _, ...globals } }: PageState) => JSON.stringify([args, globals].map((values) => Object.entries(values).sort(([a], [b]) => a.localeCompare(b))));
 
 /**
- * What the last check found, in which story and which state of it. `changed`: what the page has
- * said about whether the story is still in that state, and nothing yet for a check that was not
- * reported.
+ * What the last check found, in which run and which state of the story. `changed`: what the page
+ * has said about whether the story is still in that state, and nothing yet for a check that was
+ * not reported.
  */
-let found: { storyId: string; state: string; result: A11yResult; changed?: boolean } | undefined;
+let found: { run: number; state: string; result: A11yResult; changed?: boolean } | undefined;
 
-async function afterEach({ storyId, parameters, abortSignal }: StoryContext) {
+async function afterEach({ parameters, abortSignal }: StoryContext) {
   const a11y: A11yParameters = parameters.a11y ?? {};
   if (a11y.test === 'off') return;
   await painted(abortSignal);
@@ -93,7 +96,7 @@ async function afterEach({ storyId, parameters, abortSignal }: StoryContext) {
   // A story that is replaced does not wait for its check, and what that finds is nobody's.
   const last = await Promise.race([checked, new Promise<void>((resolve) => abortSignal.addEventListener('abort', () => resolve(), { once: true }))]);
   if (!last || abortSignal.aborted) return;
-  found = { storyId, ...last };
+  found = { run: channel.run(), ...last };
   show();
 }
 
@@ -110,7 +113,8 @@ document.adoptedStyleSheets.push(sheet);
  */
 function show() {
   const state = channel.state();
-  const last = found?.storyId === state.storyId ? found : undefined;
+  // A run that starts says nothing of the one before, and gets no line from what that found.
+  const last = found?.run === channel.run() ? found : undefined;
   const changed = last !== undefined && last.state !== stateOf(state);
   if (last && last.changed !== changed) {
     last.changed = changed;

@@ -9,7 +9,7 @@ import { story as storyOf } from '../../read.ts';
 import { useLinkSearch } from '../../session.ts';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator } from '../ui/dropdown-menu.tsx';
 
-type Props = { storyId: string; anchor: Element | null; onClose: () => void };
+type Props = { storyId: string; /** The mark the menu was opened from: it stands there, and its row gets the focus back. */ mark: HTMLElement; onClose: () => void };
 
 /**
  * The menu of a story in the sidebar: what its last run found, one line per panel that shows it,
@@ -17,7 +17,7 @@ type Props = { storyId: string; anchor: Element | null; onClose: () => void };
  * story as it is written (the `facts` of the story's answer). It is rendered when it is open, and
  * its answer is in the cache by then.
  */
-export function StoryMenu({ storyId, anchor, onClose }: Props) {
+export function StoryMenu({ storyId, mark, onClose }: Props) {
   const { data: story } = useSuspenseQuery(storyOf(storyId));
   const { panels } = useManager();
   const linkSearch = useLinkSearch();
@@ -27,7 +27,7 @@ export function StoryMenu({ storyId, anchor, onClose }: Props) {
 
   return (
     <DropdownMenu open onOpenChange={(open) => !open && onClose()}>
-      <DropdownMenuContent anchor={anchor} align="start" side="bottom" sideOffset={6} className="w-56" aria-label={`${story.name}: what its last run found`} data-testid="story-menu">
+      <DropdownMenuContent anchor={mark} finalFocus={() => mark.parentElement} align="start" side="bottom" sideOffset={6} className="w-56" aria-label={`${story.name}: what its last run found`} data-testid="story-menu">
         {failed && (
           <DropdownMenuItem render={<Link to="/story/$storyId" params={{ storyId }} search={linkSearch(storyId)} />}>
             The story failed
@@ -42,7 +42,7 @@ export function StoryMenu({ storyId, anchor, onClose }: Props) {
             </span>
           </DropdownMenuItem>
         ))}
-        {!failed && found.length === 0 && <p className="text-muted-foreground px-1.5 py-1 text-[13px]">Nothing is known of a run of this story.</p>}
+        {!failed && found.length === 0 && <DropdownMenuItem disabled>Nothing is known of a run of this story.</DropdownMenuItem>}
         {open && (
           <>
             <DropdownMenuSeparator />

@@ -1,4 +1,4 @@
-import { memo, useEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent, type MouseEvent } from 'react';
+import { memo, useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
 
@@ -10,7 +10,10 @@ import { useShortcuts } from '../../shortcuts.ts';
 import type { To } from '../sidebar.tsx';
 import { StoryMenu } from './story-menu.tsx';
 
-type RowProps = { row: Row; to?: string; search?: Search; status?: Status; menu: boolean; open?: boolean; current: boolean; place: number; of: number; line: boolean; tabbable: boolean; onToggle: (row: Row) => void };
+type RowProps = { row: Row; to?: string; search?: Search; status?: Status; menu: boolean; open?: boolean; current: boolean; place: number; of: number; line: boolean; tabbable: boolean; onToggle: (row: Row) => void; onMenu: (storyId: string, mark: HTMLElement) => void };
+
+/** The keys that open a story's menu, as a row says them to a screen reader. */
+const MENU_KEYS = 'Meta+Shift+U Control+Shift+U';
 
 /**
  * A row is a link or a button. Its icon, its chevron and its guide lines are CSS (see `.turbobook-row`).
@@ -22,7 +25,7 @@ type RowProps = { row: Row; to?: string; search?: Search; status?: Status; menu:
  * group the worst of what is below. A story's mark is also where its menu opens, so every story has
  * one, and the stylesheet decides when it shows.
  */
-const TreeRow = memo(function TreeRow({ row, to, search, status, menu, open, current, place, of, line, tabbable, onToggle }: RowProps) {
+const TreeRow = memo(function TreeRow({ row, to, search, status, menu, open, current, place, of, line, tabbable, onToggle, onMenu }: RowProps) {
   const [, name, type, depth] = row;
   const said = { role: 'treeitem', 'aria-level': depth + 1, 'aria-posinset': place, 'aria-setsize': of };
   const shared = { ...said, className: 'turbobook-row', style: { '--depth': depth } as CSSProperties, 'data-type': type, 'data-line': line || undefined, tabIndex: tabbable ? 0 : -1 };
@@ -37,9 +40,10 @@ const TreeRow = memo(function TreeRow({ row, to, search, status, menu, open, cur
     );
   }
   return (
-    <Link to={to} search={search} aria-selected={current} aria-description={status && `Status: ${status}`} {...shared}>
+    <Link to={to} search={search} aria-selected={current} aria-description={status && `Status: ${status}`} aria-keyshortcuts={type === 's' ? MENU_KEYS : undefined} {...shared}>
       {name}
-      {type === 's' && <span className="turbobook-mark" data-status={status} data-open={menu || undefined} aria-hidden="true" />}
+      {/* A press on a story's mark is not a press on its link: the link leaves a click alone that something has taken. */}
+      {type === 's' && <span className="turbobook-mark" data-status={status} data-open={menu || undefined} aria-hidden="true" onClick={(event) => (event.preventDefault(), onMenu(row[0], event.currentTarget))} />}
     </Link>
   );
 });
@@ -110,30 +114,27 @@ type Props = {
   statuses: Statuses;
 };
 
-const storyRow = (target: EventTarget | null) => (target as Element | null)?.closest?.<HTMLElement>('.turbobook-row[data-type=s]') ?? undefined;
-/** The id of the story a row leads to: the link says it. */
-const storyOf = (row: HTMLElement) => /\/story\/([^/?#]+)/.exec(row.getAttribute('href') ?? '')?.[1];
-
 export function Tree({ rows, statuses, current, isOpen, onToggle, link }: Props) {
   const tree = useRef<HTMLDivElement>(null);
   const queryClient = useQueryClient();
 
   // One menu for the whole tree: it belongs to the story whose mark was pressed, and stands at that mark.
-  const [menu, setMenu] = useState<{ storyId: string; row: HTMLElement }>();
-  const openMenu = (row: HTMLElement | undefined) => {
-    const storyId = row && storyOf(row);
-    // The menu says what the server knows of the story, so it opens once that is here. The pointer
-    // was on the row first, and a link asks for its answers then: as a rule there is nothing to wait for.
-    if (storyId) void queryClient.ensureQueryData(story(storyId)).then(() => setMenu({ storyId, row }), () => {});
+  const [menu, setMenu] = useState<{ storyId: string; mark: HTMLElement }>();
+  /** The story whose menu was asked for last: an answer that comes late opens nothing. */
+  const asked = useRef<string>(undefined);
+  const openMenu = useCallback(
+    (storyId: string, mark: HTMLElement) => {
+      asked.current = storyId;
+      // The menu says what the server knows of the story, so it opens once that is here. The pointer
+      // was on the row first, and a link asks for its answers then: as a rule there is nothing to wait for.
+      void queryClient.ensureQueryData(story(storyId)).then(() => asked.current === storyId && setMenu({ storyId, mark }), () => {});
+    },
+    [queryClient],
+  );
+  const closeMenu = () => {
+    asked.current = undefined;
+    setMenu(undefined);
   };
-  // A press on a story's mark is not a press on its link.
-  const onMark = (event: MouseEvent) => {
-    if (!(event.target as Element).matches('.turbobook-mark') || !storyRow(event.target)) return;
-    event.preventDefault();
-    event.stopPropagation();
-    openMenu(storyRow(event.target));
-  };
-  useShortcuts({ storyMenu: () => openMenu(storyRow(document.activeElement) ?? tree.current?.querySelector<HTMLElement>(`.turbobook-row[data-type=s]${SELECTED}`) ?? undefined) });
 
   // A selection that moves out of sight (a shortcut, a search result) is brought back in.
   useEffect(() => {
@@ -151,9 +152,19 @@ export function Tree({ rows, statuses, current, isOpen, onToggle, link }: Props)
     while (to < rows.length - 1 && rows[to + 1][3] >= depth) to++;
   }
 
+  useShortcuts({
+    // Of the row that has the focus, or else of the page that is open. The rows are the tree's children, in order.
+    storyMenu: () => {
+      const focused = [...tree.current!.children].indexOf(document.activeElement!);
+      const index = focused < 0 ? at : focused;
+      const mark = tree.current!.children[index]?.querySelector<HTMLElement>('.turbobook-mark');
+      if (rows[index]?.[2] === 's' && mark) openMenu(rows[index][0], mark);
+    },
+  });
+
   return (
     <>
-      <div ref={tree} id="turbobook-explorer-tree" role="tree" aria-label="Stories" className="turbobook-tree" style={{ '--line-depth': depth } as CSSProperties} onKeyDown={onKeyDown} onClickCapture={onMark}>
+      <div ref={tree} id="turbobook-explorer-tree" role="tree" aria-label="Stories" className="turbobook-tree" style={{ '--line-depth': depth } as CSSProperties} onKeyDown={onKeyDown}>
         {rows.map((row, index) => (
           <TreeRow
             key={row[0]}
@@ -169,11 +180,12 @@ export function Tree({ rows, statuses, current, isOpen, onToggle, link }: Props)
             // One stop for the Tab key: the selected row, or the first one when the selection is not on screen.
             tabbable={index === Math.max(at, 0)}
             onToggle={onToggle}
+            onMenu={openMenu}
           />
         ))}
       </div>
       <script id={PLACED} dangerouslySetInnerHTML={{ __html: PLACE }} />
-      {menu && <StoryMenu storyId={menu.storyId} anchor={menu.row.querySelector('.turbobook-mark')} onClose={() => (setMenu(undefined), menu.row.focus())} />}
+      {menu && <StoryMenu {...menu} onClose={closeMenu} />}
     </>
   );
 }

@@ -38,13 +38,11 @@ export const Sidebar = memo(function Sidebar({ rendered, rows: all, statuses: kn
   const tags = useLocation({ select: (location) => String(location.search.tags ?? '') });
   const status = useLocation({ select: (location) => String(location.search.status ?? '') });
   const [rows, statuses] = useMemo(() => {
-    const filter = readFilter({ tags, status });
-    // What the page came with is filtered already. The lists take its place once they can say the
-    // same by the same rules: that takes every row, and for a filter by status every status.
-    if (!all || (!known && filter.statuses.length > 0)) return [rendered.rows, rendered.statuses];
-    const rows = filterRows(all, filter, known ?? {});
-    // Rows without the statuses: the rows the page came with keep the status they came with.
-    return [rows, known ? rowStatuses(rows, known) : rendered.statuses];
+    // What the page came with is filtered already, and has the status each row shows. The two lists
+    // take its place once both are here, by the same rules.
+    if (!all || !known) return [rendered.rows, rendered.statuses];
+    const rows = filterRows(all, readFilter({ tags, status }), known);
+    return [rows, rowStatuses(rows, known)];
   }, [rendered, all, known, tags, status]);
 
   // What is open is derived from the page, by the same rule as on the server, so the two agree

@@ -107,6 +107,7 @@ export const channel: PreviewChannel = {
   report,
   propose,
   state: () => state,
+  run: () => run,
   onState(listener) {
     listeners.add(listener);
     return () => listeners.delete(listener);

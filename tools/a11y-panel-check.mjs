@@ -86,7 +86,7 @@ const tabSays = () => page.locator('a.turbobook-tab', { hasText: 'Accessibility'
 const highlight = () => page.locator('iframe[data-story-frame]').evaluate((element) => element.contentWindow.location.href).then((href) => parseStoryPageUrl(basename, href)?.globals.a11yHighlight ?? null);
 /** How many elements of the story have a line around them. */
 /** Whether the button that highlights is pressed: of a rule, or of the list that is open. */
-const pressed = (within, name = 'Highlight in the story') => within.getByRole('button', { name }).getAttribute('aria-pressed');
+const pressed = (within, name = 'Highlight color-contrast in the story') => within.getByRole('button', { name }).getAttribute('aria-pressed');
 const lined = (selector = '*') => story().locator(`#turbobook-root ${selector}`).evaluateAll((elements) => elements.filter((element) => getComputedStyle(element).outlineStyle === 'solid').length);
 const scripts = /\.m?js(\?|$)|\/@m\/|\/@id\/|\/@fs\/|\.tsx?(\?|$)/;
 
@@ -122,11 +122,11 @@ const of = (result) => (list) => result[list].map(({ id, impact, total }) => [id
 
   // ───────────── The highlight ─────────────
   await expect('nothing is highlighted before anyone asks', async () => [await highlight(), await lined()], [null, 0]);
-  await rule('color-contrast').getByRole('button', { name: 'Highlight in the story' }).click();
+  await rule('color-contrast').getByRole('button', { name: 'Highlight color-contrast in the story' }).click();
   await expect('one finding: the story page is given its list and its rule, and draws a line around its element', async () => [await highlight(), await lined('p'), await lined()], [{ list: 'violations', rule: 'color-contrast' }, 1, 1]);
   await expect('the manager’s own URL does not say it: a highlight is not for sharing', () => JSON.stringify(parseManagerHref(basename, page.url())).includes('a11yHighlight'), false);
   await expect('its button says that it is on', () => pressed(rule('color-contrast')), 'true');
-  await rule('color-contrast').getByRole('button', { name: 'Highlight in the story' }).click();
+  await rule('color-contrast').getByRole('button', { name: 'Highlight color-contrast in the story' }).click();
   await expect('and off again', async () => [await highlight(), await lined(), await pressed(rule('color-contrast'))], [null, 0, 'false']);
 
   // Every finding of a list, and the list that is open follows.
@@ -136,9 +136,16 @@ const of = (result) => (list) => result[list].map(({ id, impact, total }) => [id
   const passes = (await json(`a11y/${HARD}`)).result.passes;
   if (browserName === 'chrome') await expect('the other list: the rules that passed, each with its elements', async () => (await rules()).map(([id, , total]) => [id, total]), passes.map(({ id, total }) => [id, total]));
   await expect('and the highlight follows to that list', async () => [await highlight(), (await lined()) > 1], [{ list: 'passes' }, true]);
-  await panel().getByRole('button', { name: 'Highlight passes in the story' }).click();
-  await expect('off', async () => [await highlight(), await lined()], [null, 0]);
   await panel().getByRole('tab', { name: /Inconclusive/ }).click();
+  await expect('a list with nothing in it: the highlight is of that list, and its button can still switch it off', async () => [await highlight(), await lined(), await pressed(panel(), 'Highlight inconclusive in the story'), await panel().getByRole('button', { name: 'Highlight inconclusive in the story' }).isDisabled()], [{ list: 'incomplete' }, 0, 'true', false]);
+  await panel().getByRole('button', { name: 'Highlight inconclusive in the story' }).click();
+  await expect('off', async () => [await highlight(), await lined()], [null, 0]);
+  // One rule that is highlighted goes with its list.
+  await panel().getByRole('tab', { name: /Violations/ }).click();
+  await rule('color-contrast').getByRole('button', { name: 'Highlight color-contrast in the story' }).click();
+  await expect('one finding is highlighted', lined, 1);
+  await panel().getByRole('tab', { name: /Inconclusive/ }).click();
+  await expect('another list: the highlight of one rule goes with its list', async () => [await highlight(), await lined()], [null, 0]);
   await expect('a list with nothing in it says so', () => panel().getByRole('tabpanel').locator('> p').innerText(), 'Every rule could be decided.');
 }
 
@@ -162,12 +169,12 @@ const of = (result) => (list) => result[list].map(({ id, impact, total }) => [id
 // story page says so, and draws no line from them.
 {
   await go(HARD);
-  await rule('color-contrast').getByRole('button', { name: 'Highlight in the story' }).click();
+  await rule('color-contrast').getByRole('button', { name: 'Highlight color-contrast in the story' }).click();
   await expect('a finding is highlighted', lined, 1);
   await page.getByRole('button', { name: /Theme/ }).click();
   await page.getByRole('menuitemradio', { name: 'Dark' }).click();
   await expect('another global: the panel says its findings are those of before', () => page.getByTestId('a11y-changed').innerText(), 'The story changed after it was checked. These are the findings of before.\nRun it again');
-  await expect('and the story draws no line: one of before could be around anything now', async () => [await lined(), await rule('color-contrast').getByRole('button', { name: 'Highlight in the story' }).isDisabled()], [0, true]);
+  await expect('and the story draws no line: one of before could be around anything now', async () => [await lined(), await rule('color-contrast').getByRole('button', { name: 'Highlight color-contrast in the story' }).isDisabled()], [0, true]);
   await page.evaluate(() => (window.__ended.length = 0));
   await page.getByTestId('a11y-changed').getByRole('button', { name: 'Run it again' }).click();
   await page.waitForFunction((id) => window.__ended.includes(id), HARD);
