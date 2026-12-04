@@ -81,6 +81,20 @@ check(
 );
 
 const run = turbobook('tests/run', 'storyIds=example-button--primary');
+if (live) {
+  const unknown = turbobook('tests/run', 'storyIds=no--such-story');
+  check(
+    'a run of a story that is not there says so, and runs nothing',
+    unknown.status === 1 && unknown.stderr.includes('There is no story "no--such-story"'),
+    unknown,
+  );
+}
+const sidebar = turbobook('sidebar');
+check(
+  'an address that is not a tool still answers, as its JSON',
+  sidebar.status === 0 && sidebar.stdout.startsWith('```json'),
+  sidebar.stdout.slice(0, 200),
+);
 if (live)
   check(
     'a run answers when it is over, with how the story came out',
@@ -96,10 +110,14 @@ else
 
 // The SDK, from the project's folder: attached to this checkout's dev server, or the project in this process.
 await using sdk = await connect({ cwd: host });
+// The dev server this check is given is this checkout's: the SDK finds it from the project's folder.
+// Next to a static build it may or may not run, so either way is right there.
 check(
-  'the SDK says how it reached the project',
-  sdk.mode === 'attached' || sdk.mode === 'local',
-  sdk.mode,
+  'the SDK attaches to the dev server that runs, found from the project',
+  live
+    ? sdk.mode === 'attached' && sdk.url === base
+    : sdk.mode === 'attached' || sdk.mode === 'local',
+  { mode: sdk.mode, url: sdk.url },
 );
 const typed = await parseResponse(
   sdk.api().story[':storyId'].$get({ param: { storyId: 'example-button--primary' } }),

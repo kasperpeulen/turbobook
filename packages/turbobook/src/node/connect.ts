@@ -18,6 +18,7 @@ import type { Hono } from 'hono';
 import type { Plugin, ViteDevServer } from 'vite';
 
 import type { Core } from '../server/api.ts';
+import { jsonAsText } from '../server/text.ts';
 import { client } from '../shared/client.ts';
 
 /** The data of a typed call's answer, or the server's error thrown (`DetailedError`): Hono's own. */
@@ -109,18 +110,31 @@ const noWrites = (address: string) =>
     { status: 405 },
   );
 
-/** A static build, over HTTP: a file server has no words of its own for what it does not have. */
-const staticOver = (url: string) => async (address: string, init?: RequestInit) => {
-  if (init?.method && init.method !== 'GET') return noWrites(address);
-  const response = await over(url)(address, init);
-  return response.status === 404
-    ? Response.json({ message: `A static build has no answer at ${address}.` }, { status: 404 })
-    : response;
-};
+/**
+ * A static build, read through `get`. It has no writes. It has the text of a tool, and of anything
+ * else only the JSON, which is then read as its text is on a server. A file server has no words of
+ * its own for what it does not have: they are said here.
+ */
+const frozen =
+  (get: (address: string) => Promise<Response>) => async (address: string, init?: RequestInit) => {
+    if (init?.method && init.method !== 'GET') return noWrites(address);
+    const response = await get(address);
+    if (response.status !== 404) return response;
+    if (address.endsWith('.md')) {
+      const json = await get(address.replace(/\.md$/, '.json'));
+      if (json.ok)
+        return new Response(`${jsonAsText(await json.json())}\n`, {
+          headers: { 'content-type': 'text/markdown; charset=utf-8' },
+        });
+    }
+    return Response.json(
+      { message: `A static build has no answer at ${address.replace(/\.(json|md)$/, '')}.` },
+      { status: 404 },
+    );
+  };
 
-/** A static build's files. A write has no file: it says so, as a server without writes would. */
-const files = (dir: string) => async (address: string, init?: RequestInit) => {
-  if (init?.method && init.method !== 'GET') return noWrites(address);
+/** A static build's files, by their address. */
+const files = (dir: string) => async (address: string) => {
   const file = path.join(dir, 'api', address);
   if (path.relative(path.join(dir, 'api'), file).startsWith('..'))
     return Response.json({ message: `${address} is not an address.` }, { status: 400 });
@@ -133,10 +147,7 @@ const files = (dir: string) => async (address: string, init?: RequestInit) => {
         : 'application/octet-stream';
     return new Response(body, { headers: { 'content-type': type } });
   } catch {
-    return Response.json(
-      { message: `A static build has no answer at ${address}.` },
-      { status: 404 },
-    );
+    return new Response(null, { status: 404 });
   }
 };
 
@@ -186,14 +197,14 @@ export async function connect({
   let close = async () => {};
   if (dir) {
     mode = 'static';
-    send = files(path.resolve(cwd, dir));
+    send = frozen(files(path.resolve(cwd, dir)));
     if (!existsSync(path.resolve(cwd, dir, 'api/openapi.json')))
       throw new Error(
         `${path.resolve(cwd, dir)} is not a static build of Turbobook: it has no api/openapi.json.`,
       );
   } else if (url) {
     mode = (await isLive(over(url))) ? 'attached' : 'static';
-    send = mode === 'static' ? staticOver(url) : over(url);
+    send = mode === 'static' ? frozen(over(url)) : over(url);
   } else {
     root = projectOf(cwd);
     url = await recorded(root);

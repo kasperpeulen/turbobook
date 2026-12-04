@@ -257,7 +257,14 @@ const text = await (await turbobook.fetch('component/example-button.md')).text()
 
 Its public names: `connect`, the `Turbobook` it returns (`mode`, `url`, `root`, `fetch`, `api`, `close`), `ConnectOptions`, `Mode`, and Hono's own `parseResponse` and `DetailedError`. `api()` is the typed client the manager uses (`src/shared/client.ts`), so a program is typed from the endpoint as a panel is; `api<typeof app>()` reads an addon's.
 
-`tools/cli-check.ts` checks both against the dev server and with `--static`.
+**What is fragile.**
+
+- A run that is waited for is one HTTP request. Node's `fetch` gives up on an answer after five minutes, so a run longer than that is asked for with `wait=false` and followed with `tests`.
+- Two command lines that run stories at the same moment, without a dev server, each write the stories they ran into the report file as it is then; when both write within the same instant, the later one can leave out what the earlier one just wrote. Those stories then read as not run.
+- There is no token. Vite's host check and CORS stand in front of the API, and `hono/csrf` refuses a form of another site. Vite's CORS lets a page of another port on `localhost` through, so such a page can ask for a run and read the answers, as it can read the dev server's source files.
+- A Vite plugin's own warnings (an MDX file's) are printed on stderr by every command that starts the project.
+
+`tools/cli-check.ts` checks both against the dev server and with `--static`. Local mode is not in a check: `pnpm check` runs next to this checkout's dev server, which the SDK then attaches to.
 
 ## The test widget
 

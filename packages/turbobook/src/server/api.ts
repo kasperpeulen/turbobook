@@ -1,5 +1,3 @@
-import path from 'node:path';
-
 // The server's side of the manager's data: a JSON API. An endpoint is a route of a Hono app, and
 // its path is its address: `<base>/api/story/<id>.json`, for the manager, for curl and for an
 // agent, from the dev server and as a file of a static build. Every address also answers as text
@@ -9,6 +7,8 @@ import path from 'node:path';
 // An addon's endpoints are a module of its own that imports this as `turbobook/server` and exports
 // its app; its Node half names that module as `api`. Every app runs in Node (`app.ts`). The core's
 // own endpoints are at the end.
+import path from 'node:path';
+
 import { Hono, type Context } from 'hono';
 import { describeRoute, validator } from 'hono-openapi';
 import { disableSSG, isSSGContext, ssgParams } from 'hono/ssg';
@@ -23,9 +23,11 @@ import {
   type StoryId,
 } from '../shared/contracts.ts';
 import type { ServerApi, StoryEntry } from '../shared/server-api.ts';
-import { blocks, errorLine, errorText, next, said, short, table } from './text.ts';
+import { blocks, errorText, next, said, short, table } from './text.ts';
 
 export { ssgParams } from 'hono/ssg';
+/** For the text of an answer (`c.set('text', …)`): blocks of Markdown, a table, what to ask next, a status and an error as they read. */
+export { blocks, errorText, next, said, short, table } from './text.ts';
 export { describeRoute } from 'hono-openapi';
 export type { ServerApi };
 export type {
@@ -169,9 +171,16 @@ export const core = createApi()
       const tests = await c.var.turbobook.tests();
       c.set('text', async () => {
         const statuses = await c.var.turbobook.statuses();
-        const failing = Object.keys(statuses).filter((id) => statuses[id] === 'error');
-        const warning = Object.keys(statuses).filter((id) => statuses[id] === 'warning');
         const { entries } = await c.var.turbobook.index();
+        // Of the stories that are tests: one tagged `!test` may fail on purpose.
+        const test = (id: string) => {
+          const entry = entries.get(id);
+          return entry?.type === 'story' && isTest(entry);
+        };
+        const failing = Object.keys(statuses).filter((id) => test(id) && statuses[id] === 'error');
+        const warning = Object.keys(statuses).filter(
+          (id) => test(id) && statuses[id] === 'warning',
+        );
         const stories = [...entries.values()].filter(
           (entry) => entry.type === 'story' && isTest(entry),
         ).length;
@@ -180,7 +189,7 @@ export const core = createApi()
         const run = tests.running
           ? `A run is under way: ${tests.done} of ${tests.total} stories.`
           : tests.total > 0
-            ? `The last run was of ${tests.total} stories${tests.ms !== undefined ? `, in ${(tests.ms / 1000).toFixed(1)} s` : ''}.`
+            ? `The last run was of ${tests.total} ${tests.total === 1 ? 'story' : 'stories'}${tests.ms !== undefined ? `, in ${(tests.ms / 1000).toFixed(1)} s` : ''}.`
             : 'No run since the server started.';
         return blocks(
           '# Tests',
@@ -234,6 +243,15 @@ export const core = createApi()
     ),
     async (c) => {
       const { wait = true, ...ask } = c.req.valid('json');
+      const { entries } = await c.var.turbobook.index();
+      const unknown = (ask.storyIds ?? []).filter((id) => entries.get(id)?.type !== 'story');
+      if (unknown.length > 0)
+        return c.json(
+          missing(
+            `There is no story ${unknown.map((id) => `"${id}"`).join(', ')}. \`components\` lists them, and \`component/<id>\` their ids.`,
+          ),
+          404,
+        );
       const asked = await c.var.turbobook.run(ask);
       if (ask.files?.length && asked.storyIds.length === 0)
         return c.json(
@@ -261,13 +279,20 @@ export const core = createApi()
     },
   )
   /** Stops the run. It answers when the run is over. */
-  .post('/tests/stop', async (c) => {
-    await c.var.turbobook.stop();
-    return c.json(await c.var.turbobook.tests());
-  })
+  .post(
+    '/tests/stop',
+    describeRoute({ summary: 'Stop the run: it answers when the run is over' }),
+    async (c) => {
+      await c.var.turbobook.stop();
+      return c.json(await c.var.turbobook.tests());
+    },
+  )
   /** Watch mode, on or off: while it is on, a change to the source asks for a run of the stories it reached. */
   .post(
     '/tests/watch',
+    describeRoute({
+      summary: 'Watch mode on or off: while it is on, a change runs the stories it reached',
+    }),
     validator('json', z.object({ watching: z.boolean({ error: 'true or false' }) }), invalid),
     async (c) => {
       c.var.turbobook.watch(c.req.valid('json').watching);
@@ -376,9 +401,17 @@ export const core = createApi()
         );
       const [first] = stories;
       const meta = first.component && (await turbobook.component(first.component));
-      const statuses = await turbobook.statuses();
-      const { stories: stale, never } = await turbobook.changed();
-      const notRun = new Set([...never, ...stale.map((story) => story.id)]);
+      // How each story last ran, of its source as it is now: the facts that are valid for it, as `story/<id>` says.
+      const ran = new Map(
+        await Promise.all(
+          stories.map(async (story) => {
+            const read = await turbobook.story(story.id);
+            const status =
+              read && Object.keys(read.reports).length > 0 ? (read.status ?? 'success') : undefined;
+            return [story.id, status] as const;
+          }),
+        ),
+      );
       const file = first.importPath.replace(/^\//, '');
       const source = (await turbobook.story(first.id))?.source?.file;
       const code = source ? await turbobook.text(source).catch(() => '') : '';
@@ -409,7 +442,7 @@ export const core = createApi()
           name: story.name,
           description: story.description,
           code: story.code,
-          status: notRun.has(story.id) ? undefined : (statuses[story.id] ?? 'success'),
+          status: ran.get(story.id),
         })),
       };
       c.set('text', () =>

@@ -1,7 +1,7 @@
 // Runs on the server. What the accessibility check found in a story, in its last run there. A page
 // for a story's URL is made from this, so the findings are in the first HTML, and a static build
 // has them as a file.
-import { createApi, describeRoute, everyStory, missing } from 'turbobook/server';
+import { blocks, createApi, describeRoute, everyStory, missing } from 'turbobook/server';
 
 import { a11yResult, type A11yResult } from './report.ts';
 
@@ -22,15 +22,13 @@ export default createApi().get(
     c.set('text', () =>
       !result
         ? `# Accessibility of \`${story.id}\`: not checked in a run of its source as it is now.`
-        : [
+        : blocks(
             `# Accessibility of \`${story.id}\`: ${result.violations.length} ${result.violations.length === 1 ? 'rule fails' : 'rules fail'}${result.error ? `. The check failed: ${result.error.message}` : ''}`,
             result.violations.map(rule).join('\n'),
             result.incomplete.length > 0 &&
               `Could not decide: ${result.incomplete.map((rule) => rule.id).join(', ')}`,
             `${result.passes.length} rules pass.`,
-          ]
-            .filter(Boolean)
-            .join('\n\n'),
+          ),
     );
     /** `null`: the story is not checked, or no run of this revision has been checked yet. */
     return c.json({ result: result ?? null });

@@ -1,6 +1,7 @@
 /// <reference types="vitest/config" />
 // Turbobook as a Vite plugin. The user adds `turbobook()` to their own `vite.config.ts`; the
 // manager is then served by their dev server under `/__turbobook/`, and built by their `vite build`.
+import { randomUUID } from 'node:crypto';
 import { existsSync } from 'node:fs';
 import { glob, mkdir, readFile, rename, rm, writeFile } from 'node:fs/promises';
 import path from 'node:path';
@@ -351,7 +352,7 @@ export function turbobook({
         // A file that was just written, and that the watcher has not told of yet: told now, and
         // worked out before the run that names it is asked for.
         async refresh(paths) {
-          for (const file of paths) {
+          for (const file of paths.filter((file) => existsSync(file))) {
             const modules = client.moduleGraph.getModulesByFile(file);
             for (const module of modules ?? []) client.moduleGraph.invalidateModule(module);
             onChange?.({ type: modules ? 'update' : 'create', file });
@@ -473,21 +474,32 @@ export function turbobook({
       const http = server.httpServer;
       if (http && server.config.server.watch !== null) {
         const record = path.join(config.root, RECORD);
+        // This server's own mark: a server that Vite starts again in the same process is another one.
+        const mark = randomUUID();
         const own = () =>
-          readFile(record, 'utf8').then(
-            (text) => JSON.parse(text).pid === process.pid,
-            () => false,
+          readFile(record, 'utf8')
+            .then((text) => (JSON.parse(text) as { mark?: string }).mark === mark)
+            .catch(() => false);
+        const said = (error: unknown) =>
+          server.config.logger.warn(
+            `Turbobook: ${RECORD} could not be written or removed. ${(error as Error)?.message ?? error}`,
           );
-        http.once('listening', async () => {
+        http.once('listening', () => {
           const local = server.resolvedUrls?.local[0];
           if (!local) return;
           const url = new URL(`${basename()}/`, local).href.replace(/\/$/, '');
-          await mkdir(path.dirname(record), { recursive: true });
+          const written = `${record}.${mark}`;
           // Whole or not at all: a command line that reads it while it is written finds the one before.
-          await writeFile(`${record}.${process.pid}`, JSON.stringify({ url, pid: process.pid }));
-          await rename(`${record}.${process.pid}`, record);
+          mkdir(path.dirname(record), { recursive: true })
+            .then(() => writeFile(written, JSON.stringify({ url, pid: process.pid, mark })))
+            .then(() => rename(written, record))
+            .catch(said);
         });
-        http.once('close', async () => void ((await own()) && (await rm(record, { force: true }))));
+        http.once('close', () =>
+          own()
+            .then((mine) => (mine ? rm(record, { force: true }) : undefined))
+            .catch(said),
+        );
       }
       if (!server.config.isProduction && http)
         server.config.logger.info(`  Turbobook: ${basename()}/`);

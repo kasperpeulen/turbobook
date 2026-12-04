@@ -2,9 +2,16 @@
 // ended, and what the run failed with. A page for a story's URL is made from this, so the list is
 // in the first HTML, and a static build has it as a file.
 import { reports, type ErrorInfo, type RenderFact, type TestFact } from 'turbobook/contracts';
-import { createApi, describeRoute, everyStory, missing } from 'turbobook/server';
-
-import { blocks, errorText, said, short } from '../../server/text.ts';
+import {
+  blocks,
+  createApi,
+  describeRoute,
+  errorText,
+  everyStory,
+  missing,
+  said,
+  short,
+} from 'turbobook/server';
 
 /** What the panel shows of an error. Not its stack: that names files as they are on this machine, and an answer is for anyone to read. */
 const shown = ({ message, at }: ErrorInfo) => ({ message, at });
