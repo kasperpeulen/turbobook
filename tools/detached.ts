@@ -2,7 +2,6 @@
 // checkout started on the same port before. `tools/dev.ts` and `tools/static.ts` are the two servers.
 import { execFileSync, spawn } from 'node:child_process';
 import { mkdirSync, openSync, readFileSync, writeFileSync } from 'node:fs';
-import { connect } from 'node:net';
 import path from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
 
@@ -11,6 +10,25 @@ const root = path.join(import.meta.dirname, '..');
 /** What a process runs, as `ps` shows it. */
 const commandOf = (pid: number) =>
   execFileSync('ps', ['-o', 'command=', '-p', String(pid)], { encoding: 'utf8' });
+
+/**
+ * The processes that listen on `port`, as the system says: one on either IP family, and of any
+ * checkout. `lsof` says nothing, and exits with 1, when nobody does.
+ */
+const listeners = (port: string) => {
+  try {
+    return execFileSync('lsof', ['-t', `-iTCP:${port}`, '-sTCP:LISTEN'], {
+      encoding: 'utf8',
+      stdio: ['ignore', 'pipe', 'ignore'],
+    })
+      .split('\n')
+      .filter(Boolean)
+      .map(Number);
+  } catch (error) {
+    if ((error as { status?: number }).status === 1) return [];
+    throw error;
+  }
+};
 
 const running = (pid: number) => {
   try {
@@ -55,18 +73,19 @@ export async function startDetached({
 
   // A server this checkout did not start (another worktree's, or one started by hand) may hold the
   // port. A new one would then fail to start, and a check would ask the old one: what old code does.
-  // Who listens on it, as the system says: a probe that binds would miss one on the other IP family.
-  let holder = '';
-  try {
-    holder = execFileSync('lsof', ['-t', `-iTCP:${port}`, '-sTCP:LISTEN'], { encoding: 'utf8' });
-  } catch {
-    // `lsof` finds nobody: the port is free.
-  }
-  const [pid] = holder.trim().split('\n').filter(Boolean).map(Number);
-  if (pid)
+  const [holder] = listeners(port);
+  if (holder) {
+    const command = (() => {
+      try {
+        return `: ${commandOf(holder).trim()}`;
+      } catch {
+        return '';
+      }
+    })();
     throw new Error(
-      `Port ${port} is held by process ${pid}, which is not the ${name} server this checkout started: ${commandOf(pid).trim()}\nStop it, or start this ${name} server on another port.`,
+      `Port ${port} is held by process ${holder}, which is not the ${name} server this checkout started${command}\nStop it, or start this ${name} server on another port.`,
     );
+  }
 
   const log = openSync(`/tmp/turbobook-${name}-${port}.log`, 'w');
   // `detached` makes the server the leader of a session of its own, so nothing that ends the shell reaches it.
@@ -77,19 +96,16 @@ export async function startDetached({
     stdio: ['ignore', log, log],
   });
   writeFileSync(pidFile, String(server.pid));
-  // It is up when its port answers, and it failed when it is gone before that: Vite stops a second
-  // dev server of the same project, for one. Then this says why, from its log.
-  const listening = () =>
-    new Promise<boolean>((resolve) => {
-      const socket = connect(Number(port), 'localhost')
-        .once('connect', () => (socket.end(), resolve(true)))
-        .once('error', () => resolve(false));
-    });
-  for (const started = Date.now(); !(await listening()); await delay(100)) {
-    if (server.exitCode !== null || Date.now() - started > 60_000)
+  // It is up when it listens on its port, and it failed when it is gone before that: Vite stops a
+  // second dev server of the same project, for one. Then this says why, from its log.
+  for (const started = Date.now(); !listeners(port).includes(server.pid!); await delay(100)) {
+    const gone = server.exitCode !== null || server.signalCode !== null;
+    if (gone || Date.now() - started > 60_000) {
+      if (!gone) server.kill();
       throw new Error(
-        `The ${name} server on port ${port} did not start. Its log, /tmp/turbobook-${name}-${port}.log:\n${readFileSync(`/tmp/turbobook-${name}-${port}.log`, 'utf8').slice(-2000)}`,
+        `The ${name} server on port ${port} did not start${gone ? '' : ' within a minute, and was stopped'}. Its log, /tmp/turbobook-${name}-${port}.log:\n${readFileSync(`/tmp/turbobook-${name}-${port}.log`, 'utf8').slice(-2000)}`,
       );
+    }
   }
   // This script does not wait for it any longer.
   server.unref();
