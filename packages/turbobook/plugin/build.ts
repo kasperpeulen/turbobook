@@ -111,9 +111,10 @@ export async function buildTurbobook(builder: ViteBuilder, { config, link, addon
   const wrong: string[] = [];
   if (runner) {
     await time('run stories', async () => {
-      // The build is someone who asks for a run of every story. What that run was is frozen with the
-      // rest: the test widget of a static build shows it.
-      await api.run();
+      // The build is someone who asks for a run of every story: the tests, and also what is no test (a
+      // story tagged \`!test\`, the inline story of a docs page), whose values and height its pages
+      // need too. What that run was is frozen with the rest: the test widget of a static build shows it.
+      await api.run([...entries.values()].flatMap((entry) => (entry.type === 'story' ? [entry.id] : [])));
       await idle();
       await runner.close();
       const { done, error } = await api.tests();

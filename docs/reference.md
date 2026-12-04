@@ -56,6 +56,8 @@ useSuspenseQuery(controls(storyId)).data.rowz
 | -- | -- | -- |
 | `sidebar.json` | Every row of the sidebar, in reading order: `[id, name, type, depth, tags?]` | `index` |
 | `statuses.json` | The status of every story that has one: the worst among what its last run reported | `statuses`, `index` |
+| `found.json` | What the kept runs found, by kind of fact: the worst status among the stories, how many stories have an error or a warning there, and the first of them | `statuses`, `index` |
+| `tests.json` | The run of stories someone asked for: `{ total, done, running, ms?, watching, error? }` | `tests` |
 | `declared.json` | What is declared in Node: the toolbar's tools and the initial globals | nothing, until the server starts again |
 | `story/<story id>.json` | A story: its entry in the index, its revision, and what its last run reported about it (`prepared`, `status`, and the status and count of every fact that has one, `facts`) | `story:<id>`, `index` |
 | `interactions/<story id>.json` | Interactions: the steps of the story's test as its last run left them, and what that run failed with | `story:<id>`, `index` |
@@ -70,7 +72,15 @@ What is not there answers `404` with `{ "message": "There is no story …" }`, a
 
 **When something changes** in dev, the server's change signal names the answers that were computed from it, by their addresses (see [Reports](#reports-what-a-story-says-once-it-has-run)). The manager asks again for the ones it holds and for nothing else: a story file that is saved asks again for that story and its panel, a status that changes for `statuses.json`. The loaders of the open page run again with it, so a story that was removed becomes its page's message, and a page that had nothing to show (a story file did not parse when the server started) shows itself once the file is right, without a reload.
 
-**Not there:** a write. Nothing in the manager changes the server yet. It would be a `.post()` route of the same app, called through the same client, and a static build leaves it out.
+**Three writes**, each a `POST` with JSON that answers with what `tests.json` is after it. They need a server that stays, so a static build has none and its UI offers none. See [The test widget](#the-test-widget).
+
+| Address | Body | What it asks for |
+| -- | -- | -- |
+| `tests/run.json` | `{ "storyIds"?: string[] }` | A run of these stories, or of every story |
+| `tests/stop.json` | `{}` | The run stops. It answers when the run is over |
+| `tests/watch.json` | `{ "watching": boolean }` | Watch mode, on or off |
+
+A write is for a page of this server, and for a command line: `hono/csrf` refuses a form of another site, which is what a `POST` without a JSON content type is.
 
 ### What an addon author writes
 
@@ -152,19 +162,58 @@ Sidebar, toolbar, canvas and addon panel. The toolbar is above every page: a sto
 
 A story's status is the worst `status` among the facts of its last run on the server: a failed render, a test that failed, an accessibility finding. The server works it out (`statuses.json`), and the sidebar shows it in three places.
 
-**The sidebar says what the server knows of the project**: every story as it is written, run by the server's own browser. A panel shows the story that is on the page, as this tab ran it. With other args or globals the two are not the same story, and can say different things: the row keeps its status, and the panel says that its findings are of the page (see [The Accessibility panel](#the-accessibility-panel)). Nothing a tab runs changes a row.
+**The sidebar says what the server knows of the project**: every story as it is written, as the server's own browser ran it when someone asked for a run ([The test widget](#the-test-widget)) or opened the story. A panel shows the story that is on the page, as this tab ran it. With other args or globals the two are not the same story, and can say different things: the row keeps its status, and the panel says that its findings are of the page (see [The Accessibility panel](#the-accessibility-panel)). Nothing a tab runs changes a row.
 
-**A status is of the story's current source, or it is not there.** The server keeps a run with the revision of what the story's page loads. When a file the story is made of changes, that run no longer counts: the row loses its mark until the server has run the story again, which in dev it does by itself, and the change key `statuses` then tells every tab to ask again. A static build has the statuses of the runs the build made, and they stay what they were.
+**A status is of the story's current source, or it is not there.** The server keeps a run with the revision of what the story's page loads. When a file the story is made of changes, that run no longer counts: the row loses its mark until the story has run again, and the change key `statuses` then tells every tab to ask again. It runs again when someone asks for a run or opens it, and in watch mode by itself. A static build has the statuses of the runs the build made, and they stay what they were.
 
 - **The mark at the end of a row** (`.turbobook-mark` in `sidebar.css`). `rowStatuses` of `shared/tree.ts` says what each row shows: a story its own status, a component and a group the worst below, in the tree as it is filtered. The server renders the marks of the rows a page shows; the browser fetches every status next to its scripts and works out the same.
 - **The filter**, in the menu next to the search field: "Errors" and "Warnings", above the tags, each with how many stories have it. What is chosen is in the URL (`?status=error,warning`), like the tags, so the server renders the narrowed tree and a link keeps it. A page is left when it has one of the chosen statuses and one of the chosen tags. A static build paints the whole tree first, as for the tags: a file server cannot read a query.
-- **The menu of a story**: a press on its mark, or `⌘ ⇧ U` with the focus on its row. It says what the last run found, one line per panel that shows it (`Interactions 16`, `Accessibility 1`, in the colour of the status), and a line leads to that panel. With a dev server it also opens the story's file in the editor. It is one menu for the whole tree, and like the mark it says what the server knows: the `facts` of the story's own answer (`story/<id>.json`, which a link asks for when the pointer comes to it). Nothing in it starts a run.
+- **The menu of a story**: a press on its mark, or `⌘ ⇧ U` with the focus on its row. It says what the last run found, one line per panel that shows it (`Interactions 16`, `Accessibility 1`, in the colour of the status), and a line leads to that panel. With a dev server it also asks for a run of the story ("Run tests") and opens the story's file in the editor. It is one menu for the whole tree, and like the mark it says what the server knows: the `facts` of the story's own answer (`story/<id>.json`, which a link asks for when the pointer comes to it). With a dev server a component and a group have a menu too, at their mark: "Run 5 tests", a run of the stories below them.
 
-**What is known is shown, and nothing moves when more arrives.** The server may not have run a story yet, and a machine without Chrome never has. A row then has no mark, and gets one when its status is in. The place of a mark is kept on every row that can have one, so no row moves and no name is cut off at another place.
+**What is known is shown, and nothing moves when more arrives.** Nobody may have asked for a run of a story yet, and a machine without Chrome never runs one. A row then has no mark, and gets one when its status is in. The place of a mark is kept on every row that can have one, so no row moves and no name is cut off at another place.
 
-Not there: anything that starts a run from the sidebar, a status on a docs page, the status of a search result, and `pending` (nothing reports it).
+Not there: a status on a docs page, the status of a search result, and `pending` (a story that waits for its run shows what it showed before).
 
 `tools/statuses-check.ts` checks all of it, in dev and with `--static`, in Chrome and with `--browser webkit`. The rules themselves are in `shared/tree.test.ts`.
+
+## The test widget
+
+At the foot of the sidebar, as in Storybook (`components/sidebar/test-widget.tsx`): **Run tests** asks for a run of every story that is a test: as in Storybook, not one tagged `!test`, and not the inline story of a docs page. The bar opens what is above it: how far the run is (`Testing... 12/68`, with a ring around the stop button that fills), how it ended (`Ran 68 tests in 4.8 s`), the eye that switches watch mode, and a line per panel that shows a fact of a run (`Interactions`, `Accessibility`): a dot in the colour of the worst status among the stories, how many stories have an error or a warning there, and a press opens the first of them on that panel. Next to the button are two counts, the stories with an error and those with a warning: a press narrows the sidebar to them, through the filter that is there (`?status=`). The menu of a row asks for a run of one story, or of the stories below a component or a group.
+
+**A test of a story is a run of its story page**: it renders, its play function runs, then the checks of the addons. That is the one way a story runs, so there is nothing to choose in the widget, and what it found is what every other part of the manager shows of that run: the marks in the tree, the tabs, the panels.
+
+**Nothing runs until someone asks.** Someone is a person at the widget or at the menu of a row, a command line or an agent at the same three addresses, the static build, and watch mode for whoever switched it on: a save then runs the stories it reached, one second after the saving stops. A run someone asked for runs its stories again, whatever is kept of them, and what a story reports replaces everything that was kept of it. A page that went away mid-run is a story that did not come up, and the run goes on; only a run with no browser at all stops, and says so. Stories asked for while a run is under way join it. A run that is stopped is of what it ran. Two things still run a story unasked, because they are not this piece's to decide (SB-2683): a page that is opened runs its story when no run of its current source is kept, and so does a docs page for its frames.
+
+**One seam.** The widget knows an answer and three writes (`src/manager/tests.ts`): `tests.json`, and `POST tests/run.json`, `tests/stop.json` and `tests/watch.json`. It hears that a run got further the way it hears everything else: the change signal names `tests`, a few times a second while a run is under way. On the server `plugin/tests.ts` holds the run and knows nothing of what runs a story. That is a `Runner`, a function that is handed stories and hands back what each reported:
+
+```ts
+type Runner = (storyIds: StoryId[], options: { signal: AbortSignal; reported: (storyId: StoryId, facts: Fact[]) => void }) => Promise<void>;
+```
+
+Today the server's own browser is one (`browser` in `plugin/server-api.ts`, 20 lines over `collector.ts`). A test runner in its place changes nothing above it: the run checks that a story's source is what it was when its run was asked for, keeps the facts in the report store, and tells the change signal.
+
+```sh
+curl -X POST -H 'content-type: application/json' -d '{}' http://localhost:6700/__turbobook/api/tests/run.json
+curl http://localhost:6700/__turbobook/api/tests.json     # {"total":68,"done":31,"running":true,"watching":false}
+```
+
+**A static build** asks for its run the same way while it builds, and freezes the answers. Its pages need what the other stories report too (one tagged `!test`, a docs page's inline story): those run as the pages ask for them, at the same time. Its widget shows that run ("Component tests of this build", `Ran 68 tests in 5.2 s`), the counts and the lines, and has no button: there is nobody to ask.
+
+**The first paint is final.** The run and what was found are in the page (`tests.json` and `found.json`, which the root's loader asks for), and so are the two counts, which the server counts from every status while the page itself carries only the statuses of the rows it shows. A duration and not "3 minutes ago": a result is of the story's current source or it is not there, so its age says nothing, and a clock would read differently on the server, in the browser and in a build of last week.
+
+What Storybook's widget has and this one has not:
+
+| Storybook | Here |
+| -- | -- |
+| Checkboxes for what is tested (Interactions, Accessibility) | No. A run of a story is one thing; the accessibility check is 2 to 13 ms of it |
+| Coverage, with a link to the report | No. It needs a test runner that instruments the code (SB-2683) |
+| "Clear all statuses" | No. A status is of the current source or it is not there, so there is nothing stale to clear |
+| "Ran 68 tests 3 minutes ago" | "Ran 68 tests in 4.8 s" |
+| A story that waits for its run shows a spinner in the tree | No. The widget says how far the run is |
+| The run of a component shows its progress inside the row's menu | The menu asks, the widget shows |
+| The favicon follows the run; a crash opens a dialog with the error | No. A run that could not run says why in the widget: "There is no browser to run the stories in." |
+
+`tools/tests-check.ts` checks it against the dev server (where it saves a file of the host app for watch mode, and puts it back) and with `--static`. The run itself is in `plugin/tests.test.ts`, and what the server keeps and tells in `plugin/server-api.test.ts`.
 
 ## The toolbar
 
@@ -736,11 +785,11 @@ Not there: `Subtitle`, `Markdown`, `Unstyled` and the blocks for design tokens (
 The server reads the list of stories from their source text: ids, titles, names, tags. It cannot read a story's values that way. Args that are spread, imported or computed, the layout a story composes, the toolbar menus of the preview file and a story's height exist once the story has run in a browser. So the server has a browser of its own.
 
 - **A report** is a fact a run of a story states: `core/prepared` (its args, argTypes and parameters as its code composed them), `core/height`, `core/render` (how the run ended, and whether it was the play function that failed), `core/project` (what the preview file declares), `core/test` (how the story's test went, with its steps), and what an addon's half on the story page reports, such as `a11y/result`. The shapes are in the contracts. What a play function did step by step is a stream, `core/steps`, and stays in the tab; `core/test` is the same steps once more, when they are complete.
-- **The collector** (`plugin/collector.ts`) runs each story once, in the Chrome that is installed, as a page of its own, and hears what the page posts. The dev server starts it after it is up. The static build uses the same one over the files it just wrote. Without Chrome, both go on without reports: pages are then served without a story's values, its height and the toolbar menus.
-- **Only runs the server started write these.** A tab's own reports stay in the tab.
+- **The collector** (`plugin/collector.ts`) runs a story in the Chrome that is installed, as a page of its own, and hears what the page posts. It runs a story when someone asks for a run ([The test widget](#the-test-widget)), which the static build does for every story over the files it just wrote, and when a page needs what only a run can tell and no run of the story's current source is kept. Nothing runs in the background. Without Chrome, both go on without reports: pages are then served without a story's values, its height and the toolbar menus.
+- **Only runs the server started write these.** A tab's own reports stay in the tab. What a run reports replaces everything that was kept of its story.
 - **A report is valid for one revision** (`plugin/revisions.ts`). The revision of a story is a hash over everything its story file loads, read from Vite's module graph without running any of it. Every module counts by what Vite compiled it to, which is the code a browser is served at that moment; nothing below a stylesheet is looked at. A report of another revision is never served. A read that needs one asks the collector, waits at most 400 ms, and answers without it after that. The 400 ms start when the collector's browser is up and has run its first story, so the first page after a cold start waits for that (about a second, once) and is as complete as every later one.
 - **The reports are kept** in `node_modules/.cache/turbobook/reports.json`. After a restart the server computes the revisions again, and every report that still matches is used as it is.
-- **The change signal** (`plugin/signal.ts`, server-sent events on `/_events`) tells an open manager what changed: `{ epoch, key, paths }`. The keys are `index`, `project`, `statuses`, `story:<id>`, `docs:<id>`, `component:<file>` and `link`. The server learns which keys an answer is computed from while it makes the answer, so a signal names the answers to ask again, by their addresses (`paths`), and a manager keeps no record. It asks again for the ones it holds: at once when they are on screen, and otherwise when they are next shown. A page says where the signal was when it was made (`?after=`), so it hears what changed since and nothing of before; a connection that dropped gets what it missed when it connects again.
+- **The change signal** (`plugin/signal.ts`, server-sent events on `/_events`) tells an open manager what changed: `{ epoch, key, paths }`. The keys are `index`, `project`, `statuses`, `tests`, `story:<id>`, `docs:<id>`, `component:<file>` and `link`. The server learns which keys an answer is computed from while it makes the answer, so a signal names the answers to ask again, by their addresses (`paths`), and a manager keeps no record. It asks again for the ones it holds: at once when they are on screen, and otherwise when they are next shown. A page says where the signal was when it was made (`?after=`), so it hears what changed since and nothing of before; a connection that dropped gets what it missed when it connects again.
 
 What the server can say, and which keys each depends on (in `plugin/server-api.ts`, apart from how it is served). An endpoint is handed these as `c.var.turbobook`; the addresses the manager reads are in [The manager's data](#the-managers-data).
 
@@ -751,11 +800,14 @@ What the server can say, and which keys each depends on (in `plugin/server-api.t
 | `docs(id)`: a docs page with its parts, as the split made them of its MDX file | `docs:<id>`, `index` |
 | `markdown(text)`: Markdown as the HTML it stands for. The server has the compiler; an endpoint is linked without one | nothing |
 | `statuses()`: the status of every story that has one | `statuses`, `index` |
+| `found()`: what the kept runs found, by kind of fact | `statuses`, `index` |
+| `tests()`: the run someone asked for | `tests` |
+| `run(storyIds?)`, `stop()`, `watch(on)`: the three writes | nothing: they are asked, not read |
 | `project()`: what the preview file declares, and the toolbar made of it | `project`, `index` |
 | `component(ref)`: a component's props and description | `component:<file>` |
 | `declared()`: the toolbar's tools and the initial globals, declared in Node | nothing: it changes when the server starts again |
 
-`turbobook({ collector: false })` turns the background browser off; `collector: { concurrency: 2 }` runs fewer stories at a time (4 by default, 8 in a build). `strict: true` makes the static build fail when a story does not pass its run (it fails, it does not run to its end, or it reports an error) or when no browser starts; the build is written whole all the same. Without it a story that fails is a warning. A story tagged `!test` may do any of those, as in Storybook: it is not a test.
+`turbobook({ collector: false })` turns the server's browser off; `collector: { concurrency: 2 }` runs fewer stories at a time (4 by default, 8 in a build). `strict: true` makes the static build fail when a story does not pass its run (it fails, it does not run to its end, or it reports an error) or when no browser starts; the build is written whole all the same. Without it a story that fails is a warning. A story tagged `!test` may do any of those, as in Storybook: it is not a test.
 
 What is not there yet:
 

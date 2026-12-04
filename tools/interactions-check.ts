@@ -5,7 +5,7 @@
 import { readFileSync } from 'node:fs';
 import { chromium, webkit, type Locator } from 'playwright-core';
 
-import { parseManagerHref, parseStoryPageUrl, reports } from '../packages/turbobook/src/shared/contracts.ts';
+import { parseManagerHref, parseStoryPageUrl, reports, type TestRun } from '../packages/turbobook/src/shared/contracts.ts';
 import type { Heard } from './heard.ts';
 
 const args = process.argv.slice(2);
@@ -13,6 +13,14 @@ const base = args.find((arg) => arg.startsWith('http')) ?? 'http://localhost:670
 const live = !args.includes('--static');
 const browserName = args.includes('--browser') ? args[args.indexOf('--browser') + 1] : 'chrome';
 const basename = new URL(base).pathname.replace(/\/$/, '');
+// In dev nothing runs until someone asks. A page whose story nobody ran waits for the server to run
+// it, and a story left and opened again inside that wait keeps its hold (see the pull request of
+// SB-2697). This check is about the panel, so it asks for a run of every story first, as a person
+// at the test widget would.
+if (live) {
+  const post = await fetch(`${base}/api/tests/run.json`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: '{}' });
+  for (let run = (await post.json()) as TestRun; run.running; run = await (await fetch(`${base}/api/tests.json`)).json()) await new Promise((resolve) => setTimeout(resolve, 100));
+}
 
 /** A layout shift, as Chrome reports it. Not in TypeScript's own types of the DOM. */
 type LayoutShift = PerformanceEntry & { value: number; hadRecentInput: boolean };

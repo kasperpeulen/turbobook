@@ -3,7 +3,7 @@ import { useQuery, useSuspenseQuery } from '@tanstack/react-query';
 import { Outlet, rootRouteId, Scripts, useLoaderData, useLocation, useMatch } from '@tanstack/react-router';
 import { useEffect, type ReactNode } from 'react';
 
-import { ancestors, filterRows, readFilter, shownOf, type Sidebar as SidebarData } from '../../shared/tree.ts';
+import { ancestors, countStatuses, filterRows, readFilter, shownOf, type Sidebar as SidebarData } from '../../shared/tree.ts';
 import { MARK_SVG } from '../components/brand.tsx';
 import { Resizer } from '../components/resizer.tsx';
 import { Sidebar } from '../components/sidebar.tsx';
@@ -12,7 +12,7 @@ import { Toolbar } from '../components/toolbar.tsx';
 import { TooltipProvider } from '../components/ui/tooltip.tsx';
 import { useManager, usePage } from '../context.tsx';
 import { closeDrawer, movePanel, openDrawer, RESTORE, toggle, toggleFullScreen } from '../layout.ts';
-import { api, ask, declared, sidebarRows, statuses } from '../read.ts';
+import { api, ask, declared, found, sidebarRows, statuses, tests } from '../read.ts';
 import { useParams, type LoaderArgs } from '../router.tsx';
 import { onKeyDown, useShortcuts } from '../shortcuts.ts';
 
@@ -26,16 +26,17 @@ import { onKeyDown, useShortcuts } from '../shortcuts.ts';
  * lists replace what the page came with without a visible change.
  */
 export async function loader({ context: { queryClient }, location }: LoaderArgs): Promise<SidebarData> {
-  const rest = queryClient.fetchQuery(declared);
+  // The toolbar, and the test widget: the run someone asked for, and what the runs found.
+  const rest = Promise.all([queryClient.fetchQuery(declared), queryClient.fetchQuery(tests), queryClient.fetchQuery(found)]);
   // The browser has the two lists, or waits for them here: the sidebar is made from those.
   if (!import.meta.env.SSR) return Promise.all([queryClient.fetchQuery(sidebarRows), queryClient.fetchQuery(statuses), rest]).then(() => IN_THE_LISTS);
   // Asked without the cache: what is in the cache is in the page.
   const [rows, all] = await Promise.all([ask(api().sidebar), ask(api().statuses), rest]);
   // A page is named by the second part of its path: `/story/<id>/…`, `/docs/<id>`.
-  return { ...shownOf(filterRows(rows, readFilter(location.search), all), all, location.pathname.split('/')[2]), partial: true };
+  return { ...shownOf(filterRows(rows, readFilter(location.search), all), all, location.pathname.split('/')[2]), counts: countStatuses(rows, all), partial: true };
 }
 /** What a navigation in the browser answers: nothing of its own. The same object every time, so nothing renders for it. */
-const IN_THE_LISTS: SidebarData = { rows: [], statuses: {}, partial: false };
+const IN_THE_LISTS: SidebarData = { rows: [], statuses: {}, counts: {}, partial: false };
 
 const FAVICON = `data:image/svg+xml,${encodeURIComponent(MARK_SVG)}`;
 /** A story page in a frame can report before this page's own script runs. Nothing it says is lost (`reports.ts`). */

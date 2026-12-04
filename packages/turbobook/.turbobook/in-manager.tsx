@@ -16,7 +16,7 @@ import type { Context, Panel } from '../src/manager/context.tsx';
 import type { RouteModule } from '../src/manager/router.tsx';
 import { answerWith } from '../src/manager/read.ts';
 import { listen, record } from '../src/manager/reports.ts';
-import type { ReportDef } from '../src/shared/contracts.ts';
+import type { ReportDef, Found, TestRun } from '../src/shared/contracts.ts';
 import type { Declared } from '../src/shared/server-api.ts';
 
 export type Manager = {
@@ -67,6 +67,9 @@ export type Loaded = { router: AnyRouter; queryClient: QueryClient };
 
 /** No tools, and no globals of the project's own. A story of the toolbar answers with its own. */
 const DECLARED: Declared = { tools: [], initialGlobals: {} };
+/** Nobody has asked for a run, and nothing was found. A story of the test widget answers with its own. */
+const TESTS: TestRun = { total: 0, done: 0, running: false, watching: false };
+const FOUND: Found = {};
 
 const Shown = createContext<() => ReactNode>(() => null);
 const Slot = () => {
@@ -82,7 +85,7 @@ export async function loader({ parameters }: StoryContext): Promise<{ manager: L
   const { url = '/', path = '/', page: inside, loader, answers = {}, panels = [], live = false }: Manager = parameters.manager ?? {};
   const queryClient = new QueryClient({ defaultOptions: { queries: { staleTime: Infinity, retry: false } } });
   // The key of a read is its address.
-  for (const [address, answer] of Object.entries({ declared: DECLARED, ...answers })) queryClient.setQueryData(address.split('/'), answer);
+  for (const [address, answer] of Object.entries({ declared: DECLARED, tests: TESTS, found: FOUND, ...answers })) queryClient.setQueryData(address.split('/'), answer);
   answerWith((address) => Response.json({ message: `There is no answer at ${address.slice(1)}.` }, { status: 404 }));
 
   const page: Context['page'] = { basename: basename(), live: live && { epoch: 'story', at: 0 }, search: '', assets: { entry: '', modules: [], styles: [], fonts: [] } };

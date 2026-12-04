@@ -628,6 +628,11 @@ export type DocsEntry = { type: 'docs'; id: string; title: string; name: string;
 export const INLINE_TAG = 'inline';
 export const inlineStoryId = (docsId: string, n: number): StoryId => `${docsId}-inline-${n}`;
 export const isInline = (entry: { tags: string[] }): boolean => entry.tags.includes(INLINE_TAG);
+/**
+ * A story is a test, as in Storybook, unless it is tagged `!test`. An inline story of a docs page is
+ * none: it is a piece of a page. A run of every story is a run of these.
+ */
+export const isTest = (entry: { tags: string[] }): boolean => !isInline(entry) && !entry.tags.includes('!test');
 
 /**
  * What the split makes of an MDX file for the manager: its parts from top to bottom, as data.
