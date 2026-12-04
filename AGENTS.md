@@ -63,6 +63,13 @@ pnpm compare                     # screens of the real Storybook next to Turbobo
 
 `tools/dev.sh` and `tools/static.sh` start the same two servers detached from the shell, and restart what already runs.
 
+## The documents
+
+* `README.md` is the one explanation of the architecture, for someone who knows Storybook and not this project: what Turbobook is, how fast it is, how it is put together, how it differs from Storybook, and what is decided, built and open. A pull request that changes any of that changes the README in the same pull request. Its numbers come from `tools/results/readme/`, and its diagrams are drawn by `pnpm node docs/diagrams/draw.ts` from the data in `docs/diagrams/diagrams.ts`: change the data, draw again, commit both.
+* `docs/development.md` is the manual: run it, what is where, check it, compare it with the real Storybook, measure it.
+* `docs/reference.md` is how each part works in detail. Whoever builds a part keeps its section.
+* `docs/history/` holds the design document and the first report. They are kept for their reasons and numbers, and are not kept up to date.
+
 ## A check or a tool
 
 A script in `tools/` is a `.ts` file that Node 26 runs as it is: `pnpm node tools/<script>.ts`. There is no build step and no flag. Node only takes the types out, and does not check them: `pnpm typecheck` does. So a type is imported with `import type`, there is no `enum`, `namespace` or parameter property (the type check says so for both), and an import names its file with `.ts` (the type check does not say so: Node does, when the script runs).

@@ -4,7 +4,7 @@
 //
 // Import it as `turbobook/contracts`, or by its path inside this package. It has no imports and only
 // erasable syntax, so it loads as it is in Node, in Vite and in a browser build.
-// The reasons are in ARCHITECTURE.md at the root. The checks are next to this file: `pnpm test`.
+// The explanation is the README at the root; the design it came from is docs/history/architecture-v2.md. The checks are next to this file: `pnpm test`.
 //
 // Sections 1 to 8 are settled: builders code against these today. How the manager reads the server
 // is not a shape of our own any more, so it is not in this file: an endpoint is a route of a Hono

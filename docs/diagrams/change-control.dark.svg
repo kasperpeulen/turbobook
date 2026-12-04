@@ -1,0 +1,46 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 381" width="400" height="381" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans', Helvetica, Arial, sans-serif" role="img">
+<title>Changing a control in Turbobook: the session in the tab changes at once, the frame is navigated to the next URL at most once per 66 milliseconds, the story renders again, and the manager’s own URL follows.</title>
+<rect x="0.5" y="0.5" width="399" height="380" rx="10" fill="#151b23" stroke="#3d444d"/>
+<rect x="12" y="12" width="120" height="42" rx="6" fill="#3fb950" fill-opacity="0.12" stroke="#3fb950" stroke-opacity="0.55"/>
+<text x="72" y="30" font-size="13.5" font-weight="600" fill="#3fb950" text-anchor="middle" xml:space="preserve" ><tspan>Server</tspan></text>
+<text x="72" y="46" font-size="11.5" font-weight="400" fill="#9198a1" text-anchor="middle" xml:space="preserve" ><tspan>in the app's Vite</tspan></text>
+<rect x="140" y="12" width="120" height="42" rx="6" fill="#4493f8" fill-opacity="0.12" stroke="#4493f8" stroke-opacity="0.55"/>
+<text x="200" y="30" font-size="13.5" font-weight="600" fill="#4493f8" text-anchor="middle" xml:space="preserve" ><tspan>Manager</tspan></text>
+<text x="200" y="46" font-size="11.5" font-weight="400" fill="#9198a1" text-anchor="middle" xml:space="preserve" ><tspan>the top page</tspan></text>
+<rect x="268" y="12" width="120" height="42" rx="6" fill="#ab7df8" fill-opacity="0.12" stroke="#ab7df8" stroke-opacity="0.55"/>
+<text x="328" y="30" font-size="13.5" font-weight="600" fill="#ab7df8" text-anchor="middle" xml:space="preserve" ><tspan>Story page</tspan></text>
+<text x="328" y="46" font-size="11.5" font-weight="400" fill="#9198a1" text-anchor="middle" xml:space="preserve" ><tspan>in a frame</tspan></text>
+<line x1="72" y1="60" x2="72" y2="369" stroke="#3d444d" stroke-width="1.5"/>
+<line x1="200" y1="60" x2="200" y2="369" stroke="#3d444d" stroke-width="1.5"/>
+<line x1="328" y1="60" x2="328" y2="369" stroke="#3d444d" stroke-width="1.5"/>
+<circle cx="21" cy="76" r="9" fill="#4493f8" stroke="#151b23" stroke-width="2"/>
+<text x="21" y="80" font-size="11.5" font-weight="700" fill="#151b23" text-anchor="middle">1</text>
+<rect x="32" y="65" width="356" height="40" fill="#151b23"/>
+<text x="37" y="80" font-size="13" font-weight="400" fill="#f0f6fc" text-anchor="start" xml:space="preserve" ><tspan>The </tspan><tspan>session </tspan><tspan>changes </tspan><tspan>in </tspan><tspan>the </tspan><tspan>tab's </tspan><tspan>memory, </tspan><tspan>at </tspan></text>
+<text x="37" y="97" font-size="13" font-weight="400" fill="#f0f6fc" text-anchor="start" xml:space="preserve" ><tspan>once: </tspan><tspan>the </tspan><tspan>control </tspan><tspan>stays </tspan><tspan>smooth</tspan></text>
+<rect x="195" y="106" width="10" height="12" rx="3" fill="#4493f8"/>
+<circle cx="21" cy="138" r="9" fill="#4493f8" stroke="#151b23" stroke-width="2"/>
+<text x="21" y="142" font-size="11.5" font-weight="700" fill="#151b23" text-anchor="middle">2</text>
+<rect x="32" y="127" width="356" height="57" fill="#151b23"/>
+<text x="37" y="142" font-size="13" font-weight="400" fill="#f0f6fc" text-anchor="start" xml:space="preserve" ><tspan>Navigates </tspan><tspan>the </tspan><tspan>frame </tspan><tspan>to </tspan></text>
+<text x="37" y="159" font-size="13" font-weight="400" fill="#f0f6fc" text-anchor="start" xml:space="preserve" ><tspan font-family="ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, monospace" font-size="12">…/?args={"label":"Hello"}</tspan><tspan>: </tspan><tspan>at </tspan><tspan>most </tspan><tspan>once </tspan><tspan>per </tspan></text>
+<text x="37" y="176" font-size="13" font-weight="400" fill="#f0f6fc" text-anchor="start" xml:space="preserve" ><tspan>66 </tspan><tspan>ms, </tspan><tspan>always </tspan><tspan>the </tspan><tspan>last </tspan><tspan>value</tspan></text>
+<line x1="200" y1="191" x2="321" y2="191" stroke="#4493f8" stroke-width="2"/>
+<polygon points="328,191 319,186 319,196" fill="#4493f8"/>
+<circle cx="200" cy="191" r="3.5" fill="#4493f8"/>
+<circle cx="21" cy="217" r="9" fill="#ab7df8" stroke="#151b23" stroke-width="2"/>
+<text x="21" y="221" font-size="11.5" font-weight="700" fill="#151b23" text-anchor="middle">3</text>
+<rect x="32" y="206" width="356" height="40" fill="#151b23"/>
+<text x="37" y="221" font-size="13" font-weight="400" fill="#f0f6fc" text-anchor="start" xml:space="preserve" ><tspan>Same </tspan><tspan>story, </tspan><tspan>other </tspan><tspan>args: </tspan><tspan>it </tspan><tspan>renders </tspan><tspan>again. </tspan><tspan>It </tspan></text>
+<text x="37" y="238" font-size="13" font-weight="400" fill="#f0f6fc" text-anchor="start" xml:space="preserve" ><tspan>does </tspan><tspan>not </tspan><tspan>run </tspan><tspan>again</tspan></text>
+<rect x="323" y="247" width="10" height="12" rx="3" fill="#ab7df8"/>
+<rect x="12" y="275" width="376" height="24" rx="12" fill="#151b23"/>
+<rect x="12" y="275" width="376" height="24" rx="12" fill="#3fb950" fill-opacity="0.14" stroke="#3fb950" stroke-opacity="0.6"/>
+<text x="200" y="291" font-size="13" font-weight="600" fill="#3fb950" text-anchor="middle" xml:space="preserve" ><tspan>The story shows the new value</tspan></text>
+<circle cx="21" cy="319" r="9" fill="#4493f8" stroke="#151b23" stroke-width="2"/>
+<text x="21" y="323" font-size="11.5" font-weight="700" fill="#151b23" text-anchor="middle">4</text>
+<rect x="32" y="308" width="356" height="40" fill="#151b23"/>
+<text x="37" y="323" font-size="13" font-weight="400" fill="#f0f6fc" text-anchor="start" xml:space="preserve" ><tspan>125 </tspan><tspan>ms </tspan><tspan>after </tspan><tspan>the </tspan><tspan>last </tspan><tspan>change </tspan><tspan>the </tspan><tspan>manager's </tspan><tspan>own </tspan></text>
+<text x="37" y="340" font-size="13" font-weight="400" fill="#f0f6fc" text-anchor="start" xml:space="preserve" ><tspan>URL </tspan><tspan>follows: </tspan><tspan>a </tspan><tspan>copied </tspan><tspan>link </tspan><tspan>is </tspan><tspan>the </tspan><tspan>whole </tspan><tspan>state</tspan></text>
+<rect x="195" y="349" width="10" height="12" rx="3" fill="#4493f8"/>
+</svg>

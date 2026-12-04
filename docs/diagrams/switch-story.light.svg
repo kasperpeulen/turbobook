@@ -1,0 +1,59 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 463" width="400" height="463" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans', Helvetica, Arial, sans-serif" role="img">
+<title>Switching a story in Turbobook: the manager navigates the frame it already has, the story page intercepts the navigation, imports the next story and runs it.</title>
+<rect x="0.5" y="0.5" width="399" height="462" rx="10" fill="#f6f8fa" stroke="#d1d9e0"/>
+<rect x="12" y="12" width="120" height="42" rx="6" fill="#1a7f37" fill-opacity="0.12" stroke="#1a7f37" stroke-opacity="0.55"/>
+<text x="72" y="30" font-size="13.5" font-weight="600" fill="#1a7f37" text-anchor="middle" xml:space="preserve" ><tspan>Server</tspan></text>
+<text x="72" y="46" font-size="11.5" font-weight="400" fill="#59636e" text-anchor="middle" xml:space="preserve" ><tspan>in the app's Vite</tspan></text>
+<rect x="140" y="12" width="120" height="42" rx="6" fill="#0969da" fill-opacity="0.12" stroke="#0969da" stroke-opacity="0.55"/>
+<text x="200" y="30" font-size="13.5" font-weight="600" fill="#0969da" text-anchor="middle" xml:space="preserve" ><tspan>Manager</tspan></text>
+<text x="200" y="46" font-size="11.5" font-weight="400" fill="#59636e" text-anchor="middle" xml:space="preserve" ><tspan>the top page</tspan></text>
+<rect x="268" y="12" width="120" height="42" rx="6" fill="#8250df" fill-opacity="0.12" stroke="#8250df" stroke-opacity="0.55"/>
+<text x="328" y="30" font-size="13.5" font-weight="600" fill="#8250df" text-anchor="middle" xml:space="preserve" ><tspan>Story page</tspan></text>
+<text x="328" y="46" font-size="11.5" font-weight="400" fill="#59636e" text-anchor="middle" xml:space="preserve" ><tspan>in a frame</tspan></text>
+<line x1="72" y1="60" x2="72" y2="397" stroke="#c8d1da" stroke-width="1.5"/>
+<line x1="200" y1="60" x2="200" y2="397" stroke="#c8d1da" stroke-width="1.5"/>
+<line x1="328" y1="60" x2="328" y2="397" stroke="#c8d1da" stroke-width="1.5"/>
+<circle cx="21" cy="76" r="9" fill="#0969da" stroke="#f6f8fa" stroke-width="2"/>
+<text x="21" y="80" font-size="11.5" font-weight="700" fill="#f6f8fa" text-anchor="middle">1</text>
+<rect x="32" y="65" width="356" height="40" fill="#f6f8fa"/>
+<text x="37" y="80" font-size="13" font-weight="400" fill="#1f2328" text-anchor="start" xml:space="preserve" ><tspan>On </tspan><tspan>hover </tspan><tspan>already: </tspan><tspan>fetches </tspan><tspan>the </tspan><tspan>next </tspan><tspan>page's </tspan></text>
+<text x="37" y="97" font-size="13" font-weight="400" fill="#1f2328" text-anchor="start" xml:space="preserve" ><tspan>answers, </tspan><tspan font-family="ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, monospace" font-size="12">api/story/&lt;id&gt;.json</tspan></text>
+<line x1="200" y1="112" x2="79" y2="112" stroke="#0969da" stroke-width="2"/>
+<polygon points="72,112 81,107 81,117" fill="#0969da"/>
+<circle cx="200" cy="112" r="3.5" fill="#0969da"/>
+<circle cx="21" cy="138" r="9" fill="#0969da" stroke="#f6f8fa" stroke-width="2"/>
+<text x="21" y="142" font-size="11.5" font-weight="700" fill="#f6f8fa" text-anchor="middle">2</text>
+<rect x="32" y="127" width="356" height="40" fill="#f6f8fa"/>
+<text x="37" y="142" font-size="13" font-weight="400" fill="#1f2328" text-anchor="start" xml:space="preserve" ><tspan>Navigates </tspan><tspan>the </tspan><tspan>frame </tspan><tspan>it </tspan><tspan>already </tspan><tspan>has </tspan><tspan>to </tspan><tspan>the </tspan><tspan>next </tspan></text>
+<text x="37" y="159" font-size="13" font-weight="400" fill="#1f2328" text-anchor="start" xml:space="preserve" ><tspan>story's </tspan><tspan>URL, </tspan><tspan>marked </tspan><tspan font-family="ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, monospace" font-size="12">{ </tspan><tspan font-family="ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, monospace" font-size="12">turbobook: </tspan><tspan font-family="ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, monospace" font-size="12">2 </tspan><tspan font-family="ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, monospace" font-size="12">}</tspan></text>
+<line x1="200" y1="174" x2="321" y2="174" stroke="#0969da" stroke-width="2"/>
+<polygon points="328,174 319,169 319,179" fill="#0969da"/>
+<circle cx="200" cy="174" r="3.5" fill="#0969da"/>
+<circle cx="21" cy="200" r="9" fill="#8250df" stroke="#f6f8fa" stroke-width="2"/>
+<text x="21" y="204" font-size="11.5" font-weight="700" fill="#f6f8fa" text-anchor="middle">3</text>
+<rect x="32" y="189" width="356" height="40" fill="#f6f8fa"/>
+<text x="37" y="204" font-size="13" font-weight="400" fill="#1f2328" text-anchor="start" xml:space="preserve" ><tspan>Intercepts </tspan><tspan>the </tspan><tspan>marked </tspan><tspan>navigation: </tspan><tspan>the </tspan><tspan>same </tspan></text>
+<text x="37" y="221" font-size="13" font-weight="400" fill="#1f2328" text-anchor="start" xml:space="preserve" ><tspan>document, </tspan><tspan>no </tspan><tspan>reload</tspan></text>
+<rect x="323" y="230" width="10" height="12" rx="3" fill="#8250df"/>
+<circle cx="21" cy="262" r="9" fill="#8250df" stroke="#f6f8fa" stroke-width="2"/>
+<text x="21" y="266" font-size="11.5" font-weight="700" fill="#f6f8fa" text-anchor="middle">4</text>
+<rect x="32" y="251" width="356" height="40" fill="#f6f8fa"/>
+<text x="37" y="266" font-size="13" font-weight="400" fill="#1f2328" text-anchor="start" xml:space="preserve" ><tspan>Imports </tspan><tspan>the </tspan><tspan>next </tspan><tspan>story. </tspan><tspan>The </tspan><tspan>story </tspan><tspan>before </tspan><tspan>stays </tspan></text>
+<text x="37" y="283" font-size="13" font-weight="400" fill="#1f2328" text-anchor="start" xml:space="preserve" ><tspan>on </tspan><tspan>screen </tspan><tspan>until </tspan><tspan>it </tspan><tspan>is </tspan><tspan>ready</tspan></text>
+<line x1="328" y1="298" x2="79" y2="298" stroke="#8250df" stroke-width="2"/>
+<polygon points="72,298 81,293 81,303" fill="#8250df"/>
+<circle cx="328" cy="298" r="3.5" fill="#8250df"/>
+<rect x="12" y="320" width="376" height="24" rx="12" fill="#f6f8fa"/>
+<rect x="12" y="320" width="376" height="24" rx="12" fill="#1a7f37" fill-opacity="0.14" stroke="#1a7f37" stroke-opacity="0.6"/>
+<text x="200" y="336" font-size="13" font-weight="600" fill="#1a7f37" text-anchor="middle" xml:space="preserve" ><tspan>The next story is painted</tspan></text>
+<circle cx="21" cy="364" r="9" fill="#8250df" stroke="#f6f8fa" stroke-width="2"/>
+<text x="21" y="368" font-size="11.5" font-weight="700" fill="#f6f8fa" text-anchor="middle">5</text>
+<rect x="32" y="353" width="356" height="23" fill="#f6f8fa"/>
+<text x="37" y="368" font-size="13" font-weight="400" fill="#1f2328" text-anchor="start" xml:space="preserve" ><tspan>Reports </tspan><tspan>the </tspan><tspan>new </tspan><tspan>run</tspan></text>
+<line x1="328" y1="383" x2="207" y2="383" stroke="#8250df" stroke-width="2" stroke-dasharray="5 4"/>
+<polygon points="200,383 209,378 209,388" fill="#8250df"/>
+<circle cx="328" cy="383" r="3.5" fill="#8250df"/>
+<text x="12" y="419" font-size="12.5" font-weight="400" fill="#1f2328" text-anchor="start" xml:space="preserve" ><tspan>A </tspan><tspan>page </tspan><tspan>that </tspan><tspan>cannot </tspan><tspan>intercept </tspan><tspan>(no </tspan><tspan>Navigation </tspan><tspan>API, </tspan></text>
+<text x="12" y="435" font-size="12.5" font-weight="400" fill="#1f2328" text-anchor="start" xml:space="preserve" ><tspan>another </tspan><tspan>origin, </tspan><tspan>a </tspan><tspan>broken </tspan><tspan>page) </tspan><tspan>is </tspan><tspan>loaded </tspan><tspan>fresh </tspan><tspan>by </tspan><tspan>the </tspan></text>
+<text x="12" y="451" font-size="12.5" font-weight="400" fill="#1f2328" text-anchor="start" xml:space="preserve" ><tspan>browser: </tspan><tspan>same </tspan><tspan>URL, </tspan><tspan>same </tspan><tspan>result.</tspan></text>
+</svg>
