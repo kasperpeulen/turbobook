@@ -134,7 +134,7 @@ export async function link<Exported, Server>({
       // the host app has installed: both are found from this package, Turbobook through its own `exports`.
       resolve: { dedupe: ['react', 'react-dom', 'turbobook'] },
       // Nor does a file's place on disk decide how it is compiled: not the tsconfig next to it, not a PostCSS config above it.
-      tsconfig: path.join(pkgDir, 'tsconfig.json'),
+      tsconfig: path.join(pkgDir, 'tsconfig.link.json'),
       css: { postcss: {} },
       plugins: [tailwindcss()],
       build: {

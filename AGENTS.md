@@ -53,7 +53,7 @@ What keeps Storybook's name, because it is Storybook's: the packages `@storybook
 
 ```sh
 pnpm install --frozen-lockfile   # also installs Node 26
-pnpm typecheck                   # no JavaScript file, and the core, the addons and tools/ in one program
+pnpm typecheck                   # no JavaScript file, and every TypeScript file in one program (tsconfig.json), by tsrs
 pnpm test                        # the unit tests, on Vitest
 pnpm test:stories                # every story that is a test, on Vitest in Chrome; on Linux also against its picture
 pnpm dev                         # http://localhost:6700/__turbobook/ (PORT for another port)
