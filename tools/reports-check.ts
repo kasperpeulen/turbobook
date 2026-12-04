@@ -5,8 +5,7 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 
 import type { controlsOf } from '../packages/turbobook/src/addons/controls/rows.ts';
-import type { ChangeSignal, Story } from '../packages/turbobook/src/shared/contracts.ts';
-import type { Declared } from '../packages/turbobook/src/shared/server-api.ts';
+import type { ChangeSignal, ProjectTools, Story } from '../packages/turbobook/src/shared/contracts.ts';
 
 /** The answer of the Controls panel's endpoint. */
 type Controls = ReturnType<typeof controlsOf>;
@@ -63,8 +62,8 @@ const OTHER = 'example-header--logged-in';
   const story = await json<Pick<Story, 'prepared'>>(`story/${FIXTURE}`);
   check('the layout a story composes is known', story.prepared?.parameters.layout === 'centered', story.prepared?.parameters);
   check('args that a story spreads from a fixture are known', story.prepared?.args.label === 'Save changes', story.prepared?.args);
-  const theme = (await json<Declared>('declared')).tools.find((tool) => tool.global === 'theme');
-  check('the toolbar menu the project declares is known to the server', theme?.items?.length === 2, theme);
+  const theme = (await json<ProjectTools>('tools')).tools.find((tool) => tool.name === 'theme');
+  check('the toolbar menu the preview file declares is known to the server', theme?.items?.length === 2 && theme.default === 'light', theme);
   await controls(FIXTURE);
   const docs = await text('/docs/example-swatch--docs');
   const heights = [...docs.matchAll(/<iframe[^>]*data-story-frame="[^"]+"[^>]*height="(\d+)"/g)].map((match) => Number(match[1]));

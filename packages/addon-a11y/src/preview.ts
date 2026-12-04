@@ -1,16 +1,16 @@
 // The story page's half of the addon. After a story has run, play function and all, it checks what
 // is on the page with axe and reports what that found. The project's preview file lists it:
 //
-//   import a11y from 'turbobook-addon-a11y/preview';
-//   export default definePreview({ addons: [a11y] });
+//   import a11y from '@turbobook/addon-a11y/preview';
+//   export default definePreview({ addons: [a11y()] });
 //
 // It is an `afterEach` that takes no tool of a play function, so it is not part of the story's
 // test and loads none of what a test needs. A story or the project sets `parameters.a11y`.
 import type { AxeResults, Result } from 'axe-core';
 import type { PageState } from 'turbobook/contracts';
-import { channel, type PreviewAddon, type StoryContext } from 'turbobook/preview';
+import { channel, definePreviewAddon, type StoryContext } from 'turbobook/preview';
 
-import { a11yResult, HIGHLIGHT, NODES, type A11yHighlight, type A11yList, type A11yParameters, type A11yResult, type A11yRule } from './report.ts';
+import { a11yResult, HIGHLIGHT, NODES, type A11yHighlight, type A11yList, type A11yParameters, type A11yResult, type A11yRule, type A11yTypes } from './report.ts';
 
 /** How long the check waits for the browser to draw the story. A frame nobody sees is drawn late, or never. */
 const PAINT_MS = 100;
@@ -131,4 +131,5 @@ function show() {
 }
 channel.onState(show);
 
-export default { afterEach } satisfies PreviewAddon;
+/** Listed in a preview file, `addons: [a11y()]`: then `parameters.a11y` is checked in every meta and story made with it. */
+export default () => definePreviewAddon<A11yTypes>({ afterEach });

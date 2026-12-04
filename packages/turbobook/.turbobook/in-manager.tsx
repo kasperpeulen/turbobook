@@ -13,11 +13,10 @@ import type { Decorator, StoryContext } from 'turbobook/react';
 import { Failed, Missing } from '../src/manager/components/error-page.tsx';
 import { TooltipProvider } from '../src/manager/components/ui/tooltip.tsx';
 import type { Context, DocsComponents, Panel } from '../src/manager/context.tsx';
-import type { RouteModule } from '../src/manager/router.tsx';
+import type { Loader, ManagerTool } from '../src/manager/addon.ts';
 import { answerWith } from '../src/manager/read.ts';
 import { listen, record } from '../src/manager/reports.ts';
-import type { ReportDef, Found, TestRun } from '../src/shared/contracts.ts';
-import type { Declared } from '../src/shared/server-api.ts';
+import type { Found, ProjectTools, ReportDef, TestRun } from '../src/shared/contracts.ts';
 
 export type Manager = {
   /** Where the router is: a path of the manager, with its query. `/` when left out. */
@@ -27,13 +26,15 @@ export type Manager = {
   /** What the route that is open shows inside the story, for a story with an `<Outlet />` in it: the shell, around a page. */
   page?: () => ReactNode;
   /** The loader of the route that is open, when the story is of a route: it asks for what the route reads, and a problem it meets is the route's to show. */
-  loader?: RouteModule['loader'];
+  loader?: Loader;
   /** What the server answers, by address: `'story/example-button--primary': { … }`. An address that is not here answers 404. */
   answers?: Record<string, unknown>;
   /** What the story pages of this tab reported: a fact once, a stream entry by entry. */
   reports?: { def: ReportDef<any>; storyId: string; value: unknown }[];
   /** The tabs of the addon panel. */
   panels?: Panel[];
+  /** The tools of the core and the addons, from their manager entries. The project's own are an answer, `tools`. */
+  tools?: ManagerTool[];
   /** A server stays around (dev): a place in the author's code opens in their editor. */
   live?: boolean;
   /** The modules of docs components the manager links, by name: what a docs page draws a `component` part with. */
@@ -67,8 +68,8 @@ export const at = (pathname: string, search: Record<string, unknown>) => `${path
 /** What a story's play function finds in `loaded.manager`. */
 export type Loaded = { router: AnyRouter; queryClient: QueryClient };
 
-/** No tools, and no globals of the project's own. A story of the toolbar answers with its own. */
-const DECLARED: Declared = { tools: [], initialGlobals: {} };
+/** No tools of the project's own. A story of the toolbar answers with its own. */
+const PROJECT_TOOLS: ProjectTools = { tools: [], problems: [] };
 /** Nobody has asked for a run, and nothing was found. A story of the test widget answers with its own. */
 const TESTS: TestRun = { total: 0, done: 0, running: false, watching: false };
 const FOUND: Found = {};
@@ -84,14 +85,14 @@ const basename = () => location.pathname.slice(0, Math.max(0, location.pathname.
 
 /** Before the story is shown: its manager is made and has arrived at its URL, so the first render is the whole story. */
 export async function loader({ parameters }: StoryContext): Promise<{ manager: Loaded }> {
-  const { url = '/', path = '/', page: inside, loader, answers = {}, panels = [], live = false, components = {} }: Manager = parameters.manager ?? {};
+  const { url = '/', path = '/', page: inside, loader, answers = {}, panels = [], tools = [], live = false, components = {} }: Manager = parameters.manager ?? {};
   const queryClient = new QueryClient({ defaultOptions: { queries: { staleTime: Infinity, retry: false } } });
   // The key of a read is its address.
-  for (const [address, answer] of Object.entries({ declared: DECLARED, tests: TESTS, found: FOUND, ...answers })) queryClient.setQueryData(address.split('/'), answer);
+  for (const [address, answer] of Object.entries({ tools: PROJECT_TOOLS, tests: TESTS, found: FOUND, ...answers })) queryClient.setQueryData(address.split('/'), answer);
   answerWith((address) => Response.json({ message: `There is no answer at ${address.slice(1)}.` }, { status: 404 }));
 
   const page: Context['page'] = { basename: basename(), live: live && { epoch: 'story', at: 0 }, search: '', assets: { entry: '', modules: [], styles: [], fonts: [] } };
-  const context: Context = { queryClient, panels, page, components };
+  const context: Context = { queryClient, panels, tools, page, components };
   const root = createRootRouteWithContext<Context>()({
     component: () => (
       <TooltipProvider delay={400}>

@@ -12,12 +12,13 @@ import { Toolbar } from '../components/toolbar.tsx';
 import { TooltipProvider } from '../components/ui/tooltip.tsx';
 import { useManager, usePage } from '../context.tsx';
 import { closeDrawer, movePanel, openDrawer, RESTORE, toggle, toggleFullScreen } from '../layout.ts';
-import { api, ask, declared, found, sidebarRows, statuses, tests } from '../read.ts';
+import { api, ask, found, projectTools, sidebarRows, statuses, tests } from '../read.ts';
 import { useParams, type LoaderArgs } from '../router.tsx';
 import { onKeyDown, useShortcuts } from '../shortcuts.ts';
 
 /**
- * What every page shows: the sidebar and the toolbar, which is declared in Node.
+ * What every page shows: the sidebar and the toolbar. The toolbar's tools are in the manager's
+ * entries, and the project's own are read from its preview file, so the server has all of them.
  *
  * The sidebar's rows and their statuses are the two answers a page does not carry whole: both grow
  * with the number of stories. A page from the server has the rows it shows (what its filter
@@ -27,7 +28,7 @@ import { onKeyDown, useShortcuts } from '../shortcuts.ts';
  */
 export async function loader({ context: { queryClient }, location }: LoaderArgs): Promise<SidebarData> {
   // The toolbar, and the test widget: the run someone asked for, and what the runs found.
-  const rest = Promise.all([queryClient.fetchQuery(declared), queryClient.fetchQuery(tests), queryClient.fetchQuery(found)]);
+  const rest = Promise.all([queryClient.fetchQuery(projectTools), queryClient.fetchQuery(tests), queryClient.fetchQuery(found)]);
   // The browser has the two lists, or waits for them here: the sidebar is made from those.
   if (!import.meta.env.SSR) return Promise.all([queryClient.fetchQuery(sidebarRows), queryClient.fetchQuery(statuses), rest]).then(() => IN_THE_LISTS);
   // Asked without the cache: what is in the cache is in the page.
@@ -105,10 +106,9 @@ export default function Root() {
   const { data: all } = useQuery(statuses);
   const { panels } = useManager();
   const params = useParams();
-  const tools = useSuspenseQuery(declared).data;
   const pathname = useLocation({ select: (location) => location.pathname });
   // Links to a story keep the panel that is open.
-  const panel = panels.find((candidate) => candidate.path === pathname.split('/')[3]) ?? panels[0];
+  const panel = panels.find((candidate) => candidate.name === pathname.split('/')[3]) ?? panels[0];
   const current: string | undefined = params.storyId ?? params.docsId;
   const known = rows ?? rendered.rows;
   const names = new Map(known.map((row) => [row[0], row[1]]));
@@ -131,11 +131,11 @@ export default function Root() {
     <TooltipProvider delay={400}>
       <div className="turbobook-shell">
         <div className="turbobook-nav">
-          <Sidebar rendered={rendered} rows={rows} statuses={all} current={current} panel={panel?.path} />
+          <Sidebar rendered={rendered} rows={rows} statuses={all} current={current} panel={panel?.name} />
           <Resizer size="--nav-width" edge="right" min={240} label="Resize the sidebar" />
         </div>
         <main className="turbobook-main">
-          <Toolbar declared={tools} storyId={params.storyId} />
+          <Toolbar storyId={params.storyId} />
           <div className="turbobook-page">
             <Outlet />
           </div>

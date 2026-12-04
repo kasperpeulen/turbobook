@@ -38,7 +38,7 @@ export function StoryMenu({ storyId, mark, onClose }: Props) {
           </DropdownMenuItem>
         )}
         {found.map((panel) => (
-          <DropdownMenuItem key={panel.path} render={<Link to={`/story/$storyId/${panel.path}`} params={{ storyId }} search={linkSearch(storyId)} />}>
+          <DropdownMenuItem key={panel.name} render={<Link to={`/story/$storyId/${panel.name}`} params={{ storyId }} search={linkSearch(storyId)} />}>
             {panel.title}
             <span className="turbobook-fact ml-auto" data-status={panel.status}>
               {panel.count ?? ''}

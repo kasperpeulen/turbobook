@@ -2,8 +2,9 @@
 // its path is its address: `<base>/api/story/<id>.json`, for the manager, for curl and for an
 // agent, from the dev server and as a file of a static build.
 //
-// An addon's server file imports this as `turbobook/server` and exports its own app. The core's own
-// endpoints are at the end.
+// An addon's endpoints are a module of its own that imports this as `turbobook/server` and exports
+// its app; its Node half names that module as `api`. Every app runs in Node (`app.ts`). The core's
+// own endpoints are at the end.
 import { Hono } from 'hono';
 import { ssgParams } from 'hono/ssg';
 import { validator } from 'hono/validator';
@@ -75,8 +76,12 @@ export const core = createApi()
       return c.json(await c.var.turbobook.tests());
     },
   )
-  /** What is declared in Node: the toolbar's tools and the globals a story starts with. */
-  .get('/declared', async (c) => c.json(await c.var.turbobook.declared()))
+  /**
+   * The project's own tools, read from its preview file: its `globalTypes` that have a `toolbar`,
+   * with their defaults from its `initialGlobals`, and what could not be read there. The core's and
+   * the addons' tools are not here: they are in their manager entries.
+   */
+  .get('/tools', async (c) => c.json(await c.var.turbobook.tools()))
   /**
    * A story: its entry in the index, its revision, and what its last run reported about itself:
    * how it was composed (`prepared`), and the status and count of every fact that has one (`facts`).

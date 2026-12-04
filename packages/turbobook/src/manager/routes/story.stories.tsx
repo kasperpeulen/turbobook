@@ -1,6 +1,6 @@
 import preview from '../../../.turbobook/preview.tsx';
 
-import { DECLARED, PANELS, SHOWN, story } from '../../../.turbobook/fixtures.ts';
+import { PROJECT_TOOLS, PANELS, SHOWN, story } from '../../../.turbobook/fixtures.ts';
 import { at, inManager, isWide, NOT_IN_FRAMES, type Manager } from '../../../.turbobook/in-manager.tsx';
 import StoryRoute from './story.tsx';
 
@@ -8,7 +8,7 @@ const url = `/story/${SHOWN}/controls`;
 /** A story's page at `url`: the story is a real one of this Turbobook, so its frame has a page to show. */
 const page = (more: Manager = {}) => ({
   ...NOT_IN_FRAMES,
-  ...inManager({ path: 'story/$storyId/$panel', url, panels: PANELS, ...more, answers: { declared: DECLARED, [`story/${SHOWN}`]: story(SHOWN, { title: 'Shadcn/Button', name: 'Variants' }), ...more.answers } }),
+  ...inManager({ path: 'story/$storyId/$panel', url, panels: PANELS, ...more, answers: { tools: PROJECT_TOOLS, [`story/${SHOWN}`]: story(SHOWN, { title: 'Shadcn/Button', name: 'Variants' }), ...more.answers } }),
 });
 
 const meta = preview.meta({
@@ -38,7 +38,7 @@ export const Default = meta.story({
  */
 export const TabsWithFacts = meta.story({
   parameters: page({
-    panels: [...PANELS, { path: 'contrast', title: 'Contrast', fact: 'fixture/contrast' }, { path: 'coverage', title: 'Coverage', fact: 'fixture/coverage' }, { path: 'design', title: 'Design', fact: 'fixture/design' }],
+    panels: [...PANELS, { name: 'contrast', title: 'Contrast', fact: 'fixture/contrast' }, { name: 'coverage', title: 'Coverage', fact: 'fixture/coverage' }, { name: 'design', title: 'Design', fact: 'fixture/design' }],
     answers: {
       [`story/${SHOWN}`]: story(SHOWN, { title: 'Shadcn/Button', name: 'Variants', facts: { 'core/test': { status: 'success', count: 12 }, 'fixture/contrast': { status: 'warning', count: 2 }, 'fixture/coverage': { status: 'error', count: 1 }, 'fixture/design': { status: 'pending' } } }),
     },

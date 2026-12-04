@@ -1,9 +1,8 @@
 // What an endpoint can ask Turbobook for: it is `c.var.turbobook` in every route of the API.
-import type { Declared } from '../../plugin/declared.ts';
 import type { DocsEntry, Entry, StoryEntry, StoryIndex } from '../../plugin/story-index.ts';
 import type { Turbobook, Story } from './contracts.ts';
 
-export type { Declared, DocsEntry, Entry, StoryEntry, StoryIndex };
+export type { DocsEntry, Entry, StoryEntry, StoryIndex };
 export type { BlockProp, DocsPart, ImportRef, Prop } from './contracts.ts';
 
 /**
@@ -20,9 +19,4 @@ export type ServerApi = Omit<Turbobook, 'index' | 'story' | 'report'> & {
   /** A text file of the project, as it is on disk now. */
   text(file: string): Promise<string>;
   story(id: string): Promise<(Omit<Story, 'argTypes'> & StoryEntry) | undefined>;
-  /**
-   * What is declared in Node: the toolbar's tools and the globals a story starts with. It depends
-   * on no run and on no change key: it changes when the server starts again.
-   */
-  declared(): Promise<Declared>;
 };

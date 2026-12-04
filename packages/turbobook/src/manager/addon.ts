@@ -1,0 +1,83 @@
+// An addon's manager entry, and how the manager puts every entry together. The entries are
+// modules of the manager's own graph, linked on the user's machine: each is plain imports of its
+// components, and the router and the toolbar are made from them on the server and in the browser
+// alike, so the tabs and the tools are in the first HTML.
+import type { ComponentType, ReactNode } from 'react';
+
+import type { FactFields, IconName, ReportDef, Tool } from '../shared/contracts.ts';
+import type { LoaderArgs } from './router.tsx';
+
+/** A route's loader: it asks for what its component reads, before anything is shown, on the server as in the browser. */
+export type Loader = (args: LoaderArgs) => unknown;
+
+/** What a panel or a page shows: a component of the manager's React, without props. */
+export type Component = () => ReactNode;
+
+/** An icon of a tool: a component, as `@storybook/icons` exports them, or a name of the manager's icon set. */
+export type ToolIcon = IconName | ComponentType<{ className?: string }>;
+
+/**
+ * A panel under a story's canvas. `name` says which panel is open in the manager's URL, `title` is
+ * its tab. `fact`: the tab shows that fact's `status` and `count` next to its title, for every
+ * story that has it, whichever panel is open.
+ */
+export type ManagerPanel = { name: string; title: string; component: Component; loader?: Loader; fact?: ReportDef<FactFields> };
+/** A page of its own, next to a story's. `path` is from the base, in the router's words: `docs/$docsId`. */
+export type ManagerPage = { path: string; component: Component; loader?: Loader };
+/** A tool in the toolbar (see `Tool` in the contracts), with an icon that is a component. */
+export type ManagerTool = Tool<ToolIcon>;
+
+/** What an addon brings to the manager. Every part is optional. */
+export type ManagerAddon = { panels?: ManagerPanel[]; pages?: ManagerPage[]; tools?: ManagerTool[] };
+
+/**
+ * An addon's manager entry: the default export of the module its Node half names as `manager`.
+ *
+ *     import { defineManagerAddon } from 'turbobook/manager';
+ *     import PerfPanel, { loader } from './panel.tsx';
+ *     export default defineManagerAddon({ panels: [{ name: 'perf', title: 'Performance', component: PerfPanel, loader }] });
+ */
+export const defineManagerAddon = (addon: ManagerAddon): ManagerAddon => addon;
+
+/** The manager entries of a project, as the link writes them: each with the name of its addon, the core's first. `names`: every addon, also those without a manager entry. */
+export type Linked = { names: string[]; addons: { name: string; manager: ManagerAddon }[] };
+
+/** A panel with the kind of its fact: what the router's context and a tab need of it. */
+export type Panel = { name: string; title: string; fact?: string };
+
+/**
+ * Every entry as one: the panels in the order of their tabs, the pages, and the tools. Two addons
+ * that want the same thing stop it, with a message that names both: a panel's name, a page's
+ * path, a tool's name. A panel may show a fact of any addon of the project, and of no other: a
+ * report starts with the name of the addon that makes it. The server checks this once, when it
+ * loads a link: a link that fails it does not start the server.
+ */
+export function linkAddons({ names, addons }: Linked) {
+  const taken = new Map<string, string>();
+  const claim = (addon: string, what: string, key: string) => {
+    const other = taken.get(`${what} ${key}`);
+    if (other === addon) throw new Error(`The addon "${addon}" has two ${what}s ${key}.`);
+    if (other !== undefined) throw new Error(`The addons "${other}" and "${addon}" both have a ${what} ${key}. A ${what} is the whole project's, so one of them has to give way.`);
+    taken.set(`${what} ${key}`, addon);
+  };
+  const panels: (ManagerPanel & { addon: string })[] = [];
+  const pages: (ManagerPage & { addon: string })[] = [];
+  const tools: ManagerTool[] = [];
+  for (const { name, manager } of addons) {
+    for (const panel of manager.panels ?? []) {
+      claim(name, 'panel', `named "${panel.name}"`);
+      const owner = panel.fact?.kind.split('/')[0];
+      if (owner !== undefined && !names.includes(owner)) throw new Error(`The panel "${panel.name}" of the addon "${name}" shows the fact "${panel.fact!.kind}", and no addon is named "${owner}". A report starts with the name of the addon that makes it.`);
+      panels.push({ ...panel, addon: name });
+    }
+    for (const page of manager.pages ?? []) {
+      claim(name, 'page', `at "${page.path}"`);
+      pages.push({ ...page, addon: name });
+    }
+    for (const tool of manager.tools ?? []) {
+      claim(name, 'tool', `named "${tool.name}"`);
+      tools.push(tool);
+    }
+  }
+  return { panels, pages, tools };
+}

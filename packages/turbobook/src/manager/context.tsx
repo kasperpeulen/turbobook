@@ -1,6 +1,10 @@
 import type { QueryClient } from '@tanstack/react-query';
 import { useRouter } from '@tanstack/react-router';
 
+import type { ManagerTool, Panel } from './addon.ts';
+
+export type { Panel };
+
 /** What a page asks the browser for, as URLs. */
 export type Assets = {
   /** The page's one script. */
@@ -29,17 +33,14 @@ export type Page = {
   assets: Assets;
 };
 
-/** A panel under a story: its tab, and the kind of the fact whose status and count the tab shows. */
-export type Panel = { path: string; title: string; fact?: string };
-
 /**
  * The modules of docs components the manager links: each module's exports, by the name a docs page
  * knows the module by (its path from the project's root: `.turbobook/manager.tsx`).
  */
 export type DocsComponents = Record<string, Record<string, unknown>>;
 
-/** The router's context: what every loader is handed, and every component can ask for. */
-export type Context = { queryClient: QueryClient; panels: Panel[]; page: Page; components: DocsComponents };
+/** The router's context: what every loader is handed, and every component can ask for. `tools`: those of the core and the addons, from their manager entries. */
+export type Context = { queryClient: QueryClient; panels: Panel[]; tools: ManagerTool[]; page: Page; components: DocsComponents };
 
 /** The router knows its routes only when it runs, so its own types do not say what its context is. This is the one place that does. */
 const useContext = () => useRouter().options.context as Context;
@@ -50,8 +51,8 @@ export const usePage = (): Page => useContext().page;
 /** The docs components the manager links (`DocsComponents`). */
 export const useDocsComponents = (): DocsComponents => useContext().components;
 
-/** The panels there are, and where the manager is served. */
-export function useManager(): { panels: Panel[]; basename: string } {
-  const { panels, page } = useContext();
-  return { panels, basename: page.basename };
+/** The panels and the tools of the core and the addons, and where the manager is served. */
+export function useManager(): { panels: Panel[]; tools: ManagerTool[]; basename: string } {
+  const { panels, tools, page } = useContext();
+  return { panels, tools, basename: page.basename };
 }

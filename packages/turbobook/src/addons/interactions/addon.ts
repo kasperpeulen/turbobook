@@ -1,11 +1,10 @@
-import type { Addon } from 'turbobook/contracts';
+import type { Addon } from 'turbobook/vite';
 
 /**
  * The Interactions panel: the steps of a story's test, as they happen, and a debugger to walk
  * through them. Its endpoint answers with the steps of the last run the server kept, so a page
- * arrives with the list. Its tab shows how that run went (`core/test`).
+ * arrives with the list.
  */
-export default {
-  server: './api.ts',
-  panels: [{ path: 'interactions', title: 'Interactions', route: './panel.tsx', fact: 'core/test' }],
-} satisfies Addon;
+export default function interactions(): Addon {
+  return { name: 'interactions', manager: new URL('./manager.tsx', import.meta.url), api: new URL('./api.ts', import.meta.url) };
+}

@@ -29,11 +29,13 @@ import {
   ZoomIcon,
 } from '@storybook/icons';
 
+import type { IconName } from '../../shared/contracts.ts';
+
 /**
  * The icons a tool can name. A tool is declared as data, so its icon is a name, and the manager
  * has to hold the drawing: these are the ones in the core, because the whole set is 250 KB.
  */
-const ICONS: Record<string, typeof GridIcon> = {
+const ICONS: Record<IconName, typeof GridIcon> = {
   accessibility: AccessibilityIcon,
   beaker: BeakerIcon,
   bookmark: BookmarkIcon,
@@ -64,4 +66,5 @@ const ICONS: Record<string, typeof GridIcon> = {
   zoom: ZoomIcon,
 };
 
-export const iconOf = (name: string | undefined) => (name !== undefined && Object.hasOwn(ICONS, name) ? ICONS[name] : undefined);
+/** A project's tool is read from its preview file, which nothing type-checked against this list: a name that is not here has no icon. */
+export const iconOf = (name: string | undefined) => (name !== undefined && Object.hasOwn(ICONS, name) ? ICONS[name as IconName] : undefined);

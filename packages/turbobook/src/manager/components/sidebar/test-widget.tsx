@@ -147,7 +147,7 @@ export function TestWidget({ counts }: Props) {
               )}
             </div>
             <ul className="px-1 pb-1">
-              {panels.map(({ path, title, fact }) => {
+              {panels.map(({ name, title, fact }) => {
                 if (!fact) return null;
                 const { status, count, storyId } = known[fact] ?? {};
                 const label = `${title}: ${status ? `${WENT[status]}${count ? `, ${count} ${count === 1 ? 'story' : 'stories'} with an error or a warning` : ''}` : running ? 'testing in progress' : live ? 'run tests to see results' : 'nothing was found'}`;
@@ -158,11 +158,11 @@ export function TestWidget({ counts }: Props) {
                   </>
                 );
                 return (
-                  <li key={path} className="flex h-8 items-center justify-between pl-2">
+                  <li key={name} className="flex h-8 items-center justify-between pl-2">
                     {title}
                     {storyId ? (
                       <Tool label={label} className="text-foreground w-auto min-w-7 gap-1 px-1.5 text-[12px] font-bold">
-                        <Link to={`/story/$storyId/${path}`} params={{ storyId }} search={linkSearch(storyId)} className="turbobook-tests-found" data-testid={`tests-found-${path}`}>
+                        <Link to={`/story/$storyId/${name}`} params={{ storyId }} search={linkSearch(storyId)} className="turbobook-tests-found" data-testid={`tests-found-${name}`}>
                           {dot}
                         </Link>
                       </Tool>

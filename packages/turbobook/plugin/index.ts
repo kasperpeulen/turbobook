@@ -5,47 +5,26 @@ import { glob } from 'node:fs/promises';
 import path from 'node:path';
 import { normalizePath, type Plugin, type ResolvedConfig } from 'vite';
 
-import { storyPageUrl, type TurbobookOptions as Contract } from '../src/shared/contracts.ts';
+import { createApp, type App } from '../src/server/app.ts';
+import { storyPageUrl, type TurbobookOptions } from '../src/shared/contracts.ts';
+import { clientEntryModule, collectAddons, serverEntryModule, type Addons } from './addons.ts';
+import { loadApi, loadApis, type Api } from './apis.ts';
 import { buildTurbobook } from './build.ts';
+import { BUILT_IN } from './builtin.ts';
 import { createCollector } from './collector.ts';
-import { declare, GLOBALS, globalsModule, type Declared } from './declared.ts';
 import { createDevMiddleware } from './dev.ts';
 import { link, type Link } from './link.ts';
 import { docsModules, managerFileOf, mdxStories } from './mdx.ts';
 import { missingHalves } from './preview-halves.ts';
 import type { Host, Server } from '../src/manager/server.tsx';
 import { createRevisions, projectSeed, type Change } from './revisions.ts';
-import { addonFile, clientEntryModule, collectAddons, serverEntryModule, type Addons } from './routes.ts';
 import { createServerApi } from './server-api.ts';
 import { createSignal } from './signal.ts';
 import type { StoryEntry } from './story-index.ts';
 import type { ServerApi } from '../src/shared/server-api.ts';
 import { entryId, loadEntry, storyPageBundle } from './story-page.ts';
 
-export type TurbobookOptions = {
-  /** Globs of story files and docs pages (MDX), from the project root. */
-  stories?: string[];
-  /** Packages (or local files) that export an addon definition. */
-  addons?: string[];
-  /** Where the dev server serves Turbobook. The static build is served from Vite's own `base`. */
-  base?: string;
-  outDir?: string;
-  /**
-   * The server's own browser, which runs a story when someone asks for a run (the test widget, the
-   * static build) and when a page needs what only a run can tell. On by default; it uses the
-   * Chrome that is installed and does without when there is none. `concurrency` is how many
-   * stories run at the same time.
-   */
-  collector?: boolean | { concurrency?: number };
-  /**
-   * The static build fails when a story does not pass its run: it fails, it does not run to its
-   * end, or it reports an error (an accessibility finding that counts as one). Or when no browser
-   * starts. The build is written whole all the same. Without `strict` a story that fails is a
-   * warning. A story tagged `!test` is not a test, as in Storybook: it may do any of those.
-   */
-  strict?: boolean;
-  // The toolbar's tools of the project, and the globals a story starts with: as the contract has them.
-} & Pick<Contract, 'tools' | 'initialGlobals'>;
+export type { Addon, Tool, TurbobookOptions } from '../src/shared/contracts.ts';
 
 /** The environment that builds the story pages. It is the user's client environment under another name. */
 export const PREVIEW = 'turbobook_preview';
@@ -54,10 +33,9 @@ const pkgDir = path.join(import.meta.dirname, '..');
 
 const previewFile = (root: string) => ['ts', 'tsx', 'js', 'jsx'].map((extension) => path.join(root, `.turbobook/preview.${extension}`)).find(existsSync);
 
-export function turbobook({ stories = ['src/**/*.stories.tsx', 'src/**/*.mdx'], addons = [], base = '/__turbobook', outDir = 'turbobook-static', collector = true, strict = false, ...declarations }: TurbobookOptions = {}): Plugin[] {
+export function turbobook({ stories = ['src/**/*.stories.tsx', 'src/**/*.mdx'], addons = [], base = '/__turbobook', outDir = 'turbobook-static', collector = true, strict = false }: TurbobookOptions = {}): Plugin[] {
   let config: ResolvedConfig;
-  let found: Promise<Addons> | undefined;
-  let declared: Promise<Declared> | undefined;
+  let found: Addons | undefined;
   let building = false;
   let manager: Promise<Link<Server>> | undefined;
   /** What the dev server does with a change to a file, and what it has to end when it closes. */
@@ -67,16 +45,18 @@ export function turbobook({ stories = ['src/**/*.stories.tsx', 'src/**/*.mdx'], 
   let api: ServerApi | undefined;
   const concurrency = typeof collector === 'object' ? collector.concurrency : undefined;
   const basename = () => (building ? config.base : base).replace(/\/$/, '');
-  const getAddons = () => (found ??= collectAddons(config.root, addons));
-  const getDeclared = () => (declared ??= getAddons().then(({ tools }) => declare(tools, declarations)));
+  // What is core comes first, in the shape of an addon. A name twice, or a file an addon names
+  // that is not there, stops here: when the dev server starts or the Turbobook build begins.
+  const getAddons = () => (found ??= collectAddons([...BUILT_IN, ...addons]));
 
   /**
-   * Links the manager of this project: the core, both halves of every addon and the user's manager
-   * file. Nothing of it passes through the user's Vite config, so the manager is not a guest there.
-   * The manager's server is made from each link, with what this plugin gives it: `turbobook` and `live`.
+   * Links the manager of this project: the core, the manager entry of every addon and the user's
+   * manager file. Nothing of it passes through the user's Vite config, so the manager is not a
+   * guest there. The manager's server is made from each link, with what this plugin gives it: the
+   * API to ask (`request`) and `live`.
    */
-  const linkManager = async ({ turbobook, live, ...options }: Pick<Host, 'turbobook' | 'live'> & { outDir: string; onRelink?: () => void }) => {
-    const found = await getAddons();
+  const linkManager = async ({ request, live, ...options }: Pick<Host, 'request' | 'live'> & { outDir: string; onRelink?: () => void }) => {
+    const found = getAddons();
     const managerFile = managerFileOf(config.root);
     const manager = managerFile ? { file: managerFile, name: Object.values(docsModules(config.root).components)[0] } : undefined;
     const linked: Link<Server> = await link({
@@ -86,9 +66,9 @@ export function turbobook({ stories = ['src/**/*.stories.tsx', 'src/**/*.mdx'], 
       client: clientEntryModule(found, manager),
       server: serverEntryModule(found, basename(), manager),
       // The project's own folder too: its docs components use the manager's Tailwind classes.
-      sources: [...addons.map((addon) => path.dirname(addonFile(config.root, addon))), ...(managerFile ? [path.dirname(managerFile)] : [])],
+      sources: [...found.sources, ...(managerFile ? [path.dirname(managerFile)] : [])],
       base: basename(),
-      start: (serve: (host: Host) => Server) => serve({ turbobook, live, assets: () => linked.assets() }),
+      start: (serve: (host: Host) => Server) => serve({ request, live, assets: () => linked.assets() }),
       ...options,
     });
     return linked;
@@ -103,7 +83,14 @@ export function turbobook({ stories = ['src/**/*.stories.tsx', 'src/**/*.mdx'], 
       const root = path.resolve(userConfig.root ?? process.cwd());
       const leftToVite = !userConfig.optimizeDeps?.entries && !userConfig.build?.rolldownOptions?.input && !userConfig.build?.rollupOptions?.input;
       const storyFiles = building ? (await Array.fromAsync(glob(stories, { cwd: root }))).sort() : [];
+      // Turbobook is at work: the dev server or its own build, not the app's own build.
+      const active = command === 'serve' || building;
+      if (active) getAddons();
       return {
+        // An addon's preview entry imports `turbobook/preview` and `turbobook/contracts`, and an
+        // addon can be a folder outside the project with nothing installed next to it. Its story
+        // page then has the project's Turbobook, as every other part of the page does.
+        ...(active && { resolve: { dedupe: ['turbobook'] } }),
         // The story pages are the user's code and get the user's plugins: this is their client build under another name.
         ...(building && {
           environments: {
@@ -141,9 +128,9 @@ export function turbobook({ stories = ['src/**/*.stories.tsx', 'src/**/*.mdx'], 
             buildApp: (builder) =>
               buildTurbobook(builder, {
                 config,
-                link: (outDir, turbobook) => linkManager({ outDir, turbobook, live: false }),
-                addons: getAddons,
-                declared: getDeclared,
+                link: (outDir, request) => linkManager({ outDir, request, live: false }),
+                addons: getAddons(),
+                previewFile: previewFile(root),
                 stories,
                 basename: basename(),
                 outDir,
@@ -161,7 +148,6 @@ export function turbobook({ stories = ['src/**/*.stories.tsx', 'src/**/*.mdx'], 
     },
 
     async resolveId(source, importer, options) {
-      if (source === GLOBALS) return `\0${source}`;
       const entry = entryId(basename(), source);
       if (entry) return entry;
       // The story page's runtime lives in this package, but it renders the user's components:
@@ -172,8 +158,6 @@ export function turbobook({ stories = ['src/**/*.stories.tsx', 'src/**/*.mdx'], 
     },
 
     async load(id) {
-      // The one crossing from the plugin's options to a story page: the globals a story starts with.
-      if (id === `\0${GLOBALS}`) return globalsModule(await getDeclared());
       if (api) return loadEntry(api, id);
     },
 
@@ -182,9 +166,9 @@ export function turbobook({ stories = ['src/**/*.stories.tsx', 'src/**/*.mdx'], 
       filter: { id: /\/\.turbobook\/preview\.[jt]sx?$/ },
       async handler(code, id) {
         if (path.dirname(path.dirname(id)) !== config.root) return;
-        const missing = await missingHalves(id, code, (await getAddons()).previews, async (source) => (await this.resolve(source, id))?.id);
+        const missing = await missingHalves(id, code, getAddons().previews, async (source) => (await this.resolve(source, id))?.id);
         for (const { addon, file } of missing) {
-          this.warn(`The addon "${addon}" has a half for the story page, ${path.relative(config.root, file)}, and ${path.relative(config.root, id)} does not import it. Until that file imports it and lists it in \`addons\`, the addon does nothing in a story.`);
+          this.warn(`The addon "${addon}" has a preview entry, ${path.relative(config.root, file)}, and ${path.relative(config.root, id)} does not import it. Until that file imports it and lists it in \`addons\`, the addon does nothing in a story.`);
         }
       },
     },
@@ -219,7 +203,8 @@ export function turbobook({ stories = ['src/**/*.stories.tsx', 'src/**/*.mdx'], 
         root: config.root,
         base: basename(),
         stories,
-        declared: getDeclared,
+            previewFile: preview,
+        onProblems: (problems) => problems.forEach(({ file, line, message }) => server.config.logger.warn(`Turbobook: ${file}:${line}: ${message}, so that tool is not in the toolbar. The server reads the toolbar from the preview file without running it: a tool there is a literal.`)),
         resolve: async (source, importer) => (await client.pluginContainer.resolveId(source, importer))?.id,
         rev,
         signal,
@@ -228,11 +213,28 @@ export function turbobook({ stories = ['src/**/*.stories.tsx', 'src/**/*.mdx'], 
         live: true,
       });
       api = state.api;
+      // The API runs here, in this process: the core's endpoints and those the addons name, loaded
+      // as the modules they are. When a file one of them was made from changes, that one is loaded
+      // again, and the open pages load again too, as for a change to the manager.
+      const loaded = await loadApis(getAddons().apis, config.root);
+      let app: App = createApp(loaded, state.answering);
+      const reload = async (api: Api) => {
+        const next = await loadApi({ addon: api.name, file: api.files[0] }, config.root);
+        loaded.splice(loaded.indexOf(api), 1, next);
+        app = createApp(loaded, state.answering);
+        server.watcher.add(next.files);
+        signal.bump('link');
+      };
+      server.watcher.add(loaded.flatMap((api) => api.files));
+      server.watcher.on('change', (file) => {
+        const api = loaded.find((api) => api.files.includes(file));
+        if (api) reload(api).catch((error) => server.config.logger.error(`Turbobook: the endpoints of the addon "${api.name}" could not be loaded again. The ones before stay.\n${error?.stack ?? error}`));
+      });
       // Linked once now, and again whenever a file of the manager's graph changes. The manager has no
       // hot module replacement, so a browser loads the new files by loading the page again.
       const managerDir = path.join(config.root, 'node_modules/.cache/turbobook/dev/client');
-      manager = linkManager({ outDir: managerDir, turbobook: state.answering, live: { epoch: signal.epoch, at: signal.at }, onRelink: () => signal.bump('link') });
-      const middleware = createDevMiddleware(server, { base: basename(), api: state.api, signal, manager, managerDir });
+      manager = linkManager({ outDir: managerDir, request: (path, init) => app.request(path, init), live: { epoch: signal.epoch, at: signal.at }, onRelink: () => signal.bump('link') });
+      const middleware = createDevMiddleware(server, { base: basename(), api: state.api, app: () => app, signal, manager, managerDir });
 
       // A change to a file. Which revisions are other ones now, and who has to hear, is worked out
       // for a batch at a time, a moment later.
@@ -265,9 +267,12 @@ export function turbobook({ stories = ['src/**/*.stories.tsx', 'src/**/*.mdx'], 
       // Registered directly, so it runs before Vite's own middlewares and before whatever the host adds.
       server.middlewares.use(middleware);
       if (!server.config.isProduction) server.config.logger.info(`  Turbobook: ${basename()}/`);
-      // The link is set up before the server goes on (see the note on NODE_ENV in `link.ts`). It
-      // bundles in the background; the first page waits for it.
-      await manager.catch((error) => server.config.logger.error(`Turbobook: the manager could not be linked.\n${error?.stack ?? error}`));
+      // The link is set up before the server goes on (see the note on NODE_ENV in `link.ts`), and
+      // the server does not start without it: a link that fails says why, and so does one whose
+      // addons want the same panel, page or tool, which is checked when its server is loaded.
+      // A later link that fails keeps the one before.
+      const first = await manager;
+      await first.server();
     },
 
     // Vite calls this after it has told its module graph about the file. A listener on the watcher

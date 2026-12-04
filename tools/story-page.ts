@@ -83,7 +83,6 @@ if (only.includes('alone')) {
     order: messages.filter((message) => message.type === 'report').map((message) => (message.kind === 'core/render' ? message.value?.phase : message.kind)),
     envelope: (({ turbobook, doc, run, storyId, url }) => ({ turbobook, doc: typeof doc, run, storyId, url }))(messages[0]),
     prepared: prepared && { name: prepared.name, args: prepared.args, tested: prepared.tested, tags: prepared.tags, layout: prepared.parameters.layout },
-    project: valuesOf(messages, reports.project).at(0),
     height,
     shows: await greeting(),
     beforeEach: await page.evaluate(() => document.documentElement.dataset.before),
@@ -93,7 +92,6 @@ if (only.includes('alone')) {
   check('first run: prepared before rendered', alone.firstRun.order.indexOf('core/prepared') < alone.firstRun.order.indexOf('rendered'), alone.firstRun.order);
   check('first run: loader and play function ran', alone.firstRun.shows === 'Hello, Storybook!', alone.firstRun.shows);
   check('first run: the story reports its real args', prepared?.args.name === 'world' && '$fn' in ((prepared?.args.onRename ?? {}) as object) && prepared.tested === true, prepared?.args);
-  check('first run: project facts', alone.firstRun.project?.initialGlobals.theme === 'light' && alone.firstRun.project.globalTypes.theme.toolbar.items.length === 2, alone.firstRun.project);
   check('first run: height and width', height?.width === 958 && height.height > 50, height);
 
   if (await page.evaluate(() => Boolean(window.navigation))) {

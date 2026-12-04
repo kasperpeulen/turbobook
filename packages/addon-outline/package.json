@@ -1,9 +1,21 @@
 {
-  "name": "turbobook-addon-outline",
+  "name": "@turbobook/addon-outline",
   "version": "0.0.0",
   "private": true,
   "type": "module",
-  "exports": { "./addon": "./addon.ts", "./preview": "./src/preview.ts", "./package.json": "./package.json" },
-  "peerDependencies": { "turbobook": "workspace:*" },
-  "devDependencies": { "turbobook": "workspace:*" }
+  "exports": {
+    ".": "./addon.ts",
+    "./preview": "./src/preview.ts",
+    "./package.json": "./package.json"
+  },
+  "peerDependencies": {
+    "turbobook": "workspace:*"
+  },
+  "devDependencies": {
+    "turbobook": "workspace:*",
+    "@types/react": "^19.3.3"
+  },
+  "dependencies": {
+    "@storybook/icons": "^2.2.0"
+  }
 }

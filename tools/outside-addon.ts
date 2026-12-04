@@ -1,5 +1,6 @@
 // The addon in `outside-addon/` is a folder with no package.json, no dependencies and no build.
-// This checks that it works as plain imports of `react` and `turbobook/manager`, styles included.
+// This checks that it works as plain imports of `react` and `turbobook/*`, styles included: its
+// manager entry, its endpoints in Node, and its preview entry, whose report the panel shows.
 // Usage: node tools/outside-addon.ts [origin]   against the dev server or the static build.
 import { chromium, type Page } from 'playwright-core';
 
@@ -32,7 +33,8 @@ for (const [name, width] of [['wide', 1440], ['narrow', 700]] as const) {
   out[name] = await styles(page);
   await context.close();
 }
-expect('text', out.wide.text, 'Story file /src/stories/Button.stories.tsx Export Primary Component Button Copy path');
+// `Elements 2`: what the addon's preview entry reported in the server's run of the story, read by its endpoint.
+expect('text', out.wide.text, 'Story file /src/stories/Button.stories.tsx Export Primary Component Button Elements 2 Copy path');
 // Tailwind classes, two of which nothing else in the manager uses: compiled when the manager is linked.
 expect('grid columns', out.wide.columns, 2);
 expect('letter spacing of the button (tracking-wide)', out.wide.buttonSpacing !== 'normal' && out.wide.buttonSpacing !== '0px', true);

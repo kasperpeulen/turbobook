@@ -18,18 +18,18 @@ import {
   type FactFields,
   type Found,
   type Prepared,
-  type ProjectFacts,
   type RenderFact,
   type ServerReport,
   type Status,
+  type ProjectTools,
+  type SourceProblem,
   type Statuses,
   type StoryId,
-  type Tool,
 } from '../src/shared/contracts.ts';
 import type { ServerApi } from '../src/shared/server-api.ts';
 import type { Collector, Fact } from './collector.ts';
-import type { Declared } from './declared.ts';
 import { highlight, markdown } from './mdx.ts';
+import { readProjectTools } from './project-tools.ts';
 import { createReports } from './reports.ts';
 import type { Signal } from './signal.ts';
 import { createTests, type Runner } from './tests.ts';
@@ -40,7 +40,10 @@ type Options = {
   /** Where Turbobook is served, without a trailing slash. */
   base: string;
   stories: string[];
-  declared: () => Promise<Declared>;
+  /** The project's preview file, where its own tools are declared. */
+  previewFile?: string;
+  /** Told once per text of the preview file, when the server could not read a tool in it. */
+  onProblems?: (problems: SourceProblem[]) => void;
   resolve: (source: string, importer: string) => Promise<string | undefined>;
   /** The revision of what a story's page loads. `null` asks for that of the preview file. */
   rev: (story: StoryEntry | null) => Promise<string>;
@@ -60,11 +63,9 @@ const STATUSES_MS = 1_000;
 const statusOf = (fact: ServerReport | undefined) => (fact?.value as FactFields | null | undefined)?.status;
 const worst = (facts: ServerReport[]): Status | undefined => STATUS_ORDER.find((status) => facts.some((fact) => statusOf(fact) === status));
 
-/** The toolbar as the preview file declares it: every global type that asks for a place in it. */
-const toolsOf = (facts: ProjectFacts | undefined): Tool[] =>
-  Object.entries(facts?.globalTypes ?? {}).flatMap(([global, type]) => (type.toolbar ? [{ ...type.toolbar, title: type.toolbar.title ?? type.description ?? global, global }] : []));
-
-export function createServerApi({ root, base, stories, declared, resolve, rev, signal, collector, reportsFile, live }: Options) {
+export function createServerApi({ root, base, stories, previewFile, onProblems, resolve, rev, signal, collector, reportsFile, live }: Options) {
+  /** The project's tools, kept for the text of the preview file they were read from. */
+  let tools: { code: string; read: ProjectTools } | undefined;
   const store = createReports(reportsFile);
   const parsed: Parameters<typeof buildIndex>[3] = new Map();
   const meta = new Map<string, Promise<ComponentMeta | undefined>>();
@@ -281,15 +282,15 @@ export function createServerApi({ root, base, stories, declared, resolve, rev, s
       run: async (storyIds) => tests.ask(storyIds ?? (await everyTest())),
       stop: tests.stop,
       watch: tests.watch,
-      declared,
-      async project() {
+      async tools() {
+        // A change to the preview file is a change of the key `project`.
         touch('project');
-        const projectRev = await rev(null);
-        const read = () => store.valid(null, projectRev)[defs.project.kind]?.value as ProjectFacts | undefined;
-        // Any story's run reports the project's facts.
-        const first = [...(await api.index()).entries.values()].find((entry) => entry.type === 'story');
-        if (!read() && first) await collectSoon(first);
-        return { facts: read(), tools: toolsOf(read()), rev: projectRev };
+        const code = previewFile ? await readFile(previewFile, 'utf8').catch(() => '') : '';
+        if (tools?.code !== code) {
+          tools = { code, read: previewFile && code ? readProjectTools(previewFile, code, root) : { tools: [], problems: [] } };
+          if (tools.read.problems.length > 0) onProblems?.(tools.read.problems);
+        }
+        return tools.read;
       },
       component(ref) {
         touch(`component:${ref.file}`);
