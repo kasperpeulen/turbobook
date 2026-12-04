@@ -23,6 +23,7 @@ import type { Loader, ManagerTool } from '../src/manager/addon.ts';
 import { Failed, Missing } from '../src/manager/components/error-page.tsx';
 import { TooltipProvider } from '../src/manager/components/ui/tooltip.tsx';
 import type { Context, DocsComponents, Panel } from '../src/manager/context.tsx';
+import { WIDE } from '../src/manager/layout.ts';
 import { answerWith } from '../src/manager/read.ts';
 import { listen, record } from '../src/manager/reports.ts';
 import type { Found, ProjectTools, ReportDef, TestRun } from '../src/shared/contracts.ts';
@@ -71,7 +72,7 @@ export const NOT_IN_FRAMES = { a11y: { options: { iframes: false } } };
  * Under 600 px the manager has another layout: the sidebar and the panel are drawers, and nothing
  * is resized. A story is shown as wide as its frame is, so a test of the wide layout asks first.
  */
-export const isWide = () => matchMedia('(min-width: 600px)').matches;
+export const isWide = () => matchMedia(WIDE).matches;
 
 /** A URL of the manager with a query, as its router writes one: text as it is, anything else as JSON. */
 export const at = (pathname: string, search: Record<string, unknown>) =>

@@ -13,6 +13,7 @@ import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 
 import tailwindcss from '@tailwindcss/vite';
+import react from '@vitejs/plugin-react';
 import {
   createBuilder,
   normalizePath,
@@ -48,6 +49,10 @@ type Options<Exported, Server> = {
 // restarts links again in the same process. So each link's server module is imported under a
 // number of its own, counted here and not per link.
 let imports = 0;
+
+const raise = (message: string): never => {
+  throw new Error(message);
+};
 
 const writeIfChanged = async (file: string, content: string) => {
   if ((await readFile(file, 'utf8').catch(() => null)) !== content) await writeFile(file, content);
@@ -98,7 +103,7 @@ export async function link<Exported, Server>({
     name: 'packages',
     test: (id: string) => id.includes('/node_modules/') && !id.startsWith(generated),
   };
-  const react = {
+  const reactChunk = {
     name: 'react',
     test: /\/node_modules\/(react|react-dom|scheduler)\//,
     priority: 2,
@@ -130,9 +135,17 @@ export async function link<Exported, Server>({
       // the host app has installed: both are found from this package, Turbobook through its own `exports`.
       resolve: { dedupe: ['react', 'react-dom', 'turbobook'] },
       // Nor does a file's place on disk decide how it is compiled: not the tsconfig next to it, not a PostCSS config above it.
-      tsconfig: path.join(pkgDir, 'tsconfig.json'),
+      tsconfig: path.join(pkgDir, 'tsconfig.link.json'),
       css: { postcss: {} },
-      plugins: [tailwindcss()],
+      // React Compiler memoises the manager's components and hooks, so none of them does it by hand. It
+      // is the Rust port (`oxc-transform-react`): `@vitejs/plugin-react` calls it experimental, and it
+      // is what the product owner chose. The way back is the Babel preset, `reactCompilerPreset`.
+      // It leaves what is in a `node_modules` folder alone: the manager is compiled because this package is
+      // linked from the workspace. Installed from a registry, its folder would have to be included by name.
+      plugins: [
+        react({ compiler: { logDiagnostics: process.env.DEBUG?.includes('turbobook') ?? false } }),
+        tailwindcss(),
+      ],
       build: {
         emptyOutDir: false,
         target: 'esnext',
@@ -150,7 +163,6 @@ export async function link<Exported, Server>({
         client: {
           build: {
             outDir,
-            manifest: true,
             // In dev, so that an error in a panel points at its source.
             sourcemap: Boolean(onRelink),
             // The page lists what it needs itself (see `assets`), and all CSS is one file that the page links.
@@ -159,7 +171,7 @@ export async function link<Exported, Server>({
             rolldownOptions: {
               input: path.join(workDir, 'client.js'),
               output: {
-                codeSplitting: { groups: [react, router, { ...packages, minShareCount: 2 }] },
+                codeSplitting: { groups: [reactChunk, router, { ...packages, minShareCount: 2 }] },
               },
             },
           },
@@ -188,7 +200,10 @@ export async function link<Exported, Server>({
 
   type Linked = { manifest: Manifest; server: Server };
   const load = async (): Promise<Linked> => ({
-    manifest: JSON.parse(await readFile(path.join(outDir, '.vite/manifest.json'), 'utf8')),
+    // Vite keeps the manifest of the last build on the environment, so it is not written to a file and read back.
+    manifest:
+      builder.environments.client.manifest ??
+      raise('The manager was built without a manifest. Turbobook needs Vite 8.4 or later.'),
     server: start(
       (await import(`${pathToFileURL(path.join(serverDir, 'server.mjs')).href}?link=${imports++}`))
         .default,

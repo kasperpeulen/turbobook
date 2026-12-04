@@ -388,9 +388,10 @@ export const MANAGER_GAP_MS = 125;
 // UP, story page to host: `window.parent.postMessage(message, '*')`.
 //
 //   Framed, the parent is the host and matches `event.source` to its frame.
-//   Opened alone, `window.parent` is the page's own window, so a host that is not the manager
-//   (the server's collector, a test runner, a visual test service) listens for `message` on the
-//   page itself with a script it adds before load. It sees exactly what the manager sees.
+//   Opened alone, `window.parent` is the page's own window, so a host that opens the page as a tab
+//   (a visual test service) listens for `message` on the page itself with a script it adds before
+//   load. It sees exactly what the manager sees. A test in Vitest opens no story page: it calls
+//   the story's own run in its own page, and hears the same messages there (`hearAs`).
 //   A person who opens the page alone has no host; nothing listens and nothing is needed.
 
 /** Which run of which story a message belongs to. A host keeps only the newest run of a frame. */
@@ -482,7 +483,7 @@ export const isUp = (data: unknown): data is Up => {
 //   `core/height` whenever the height changes.
 //   A render in place (the same story, other args or globals) reports nothing of its own, unless
 //   it throws: then `core/render` { phase: 'failed' }. A host that has to know what is on screen
-//   loads a fresh page for that state, as the collector does.
+//   loads a fresh page for that state.
 // The page starts with a small classic script that reports uncaught errors and failed module loads
 // as `core/render` { phase: 'failed' }. A host that sees the frame's `load` and no message within
 // two seconds sends its URL once more, with `location.replace(url)`. Silent again, the page has
@@ -662,8 +663,8 @@ export const reports = {
 //   a11y/result          fact     { status, count, violations, incomplete, passes } (`@turbobook/addon-a11y/report`)
 
 /**
- * A fact as the server keeps it. Only runs the server itself started write these: its collector
- * (a background browser, the one the static build has) and a test run. A tab's reports stay in the tab.
+ * A fact as the server keeps it. Only a run someone asked the server for writes these (the test
+ * widget, watch mode, an agent, the static build). A tab's reports stay in the tab.
  */
 export type ServerReport<T = Json> = {
   kind: string;
@@ -671,7 +672,6 @@ export type ServerReport<T = Json> = {
   storyId: StoryId | null;
   value: T;
   at: number;
-  by: 'collector' | 'test';
   /** The source revision the run saw. See `Story.rev`. */
   rev: string;
 };
@@ -681,10 +681,9 @@ export type ServerReport<T = Json> = {
 // that from Vite's client module graph (the importers of the changed file), so it runs no user code.
 // A stylesheet counts by what it compiles to, not by the files it was compiled from: Tailwind makes
 // every file it scans a dependency of the stylesheet, so otherwise every save would end every report.
-// An invalid report is never served. A read that needs it asks the collector and waits a short
-// time (`COLLECT_WAIT_MS`); past that it answers without, and the tab fills the value in.
-// In a static build every report was collected from that build, so all are valid.
-export const COLLECT_WAIT_MS = 400;
+// An invalid report is never served, and no read starts a run or waits for one: it answers
+// without, and the tab fills the value in from its own run of the story.
+// In a static build every report is of the run of that build, so all are valid.
 
 // What a tab shows for a story: the reports of a frame it has open for that story, newest run only;
 // for every other story, and for kinds that frame has not reported, the server's.
@@ -724,7 +723,7 @@ export type DocsEntry = {
  * A docs page is MDX. Markdown and docs blocks are rendered by the manager, as data. Every other
  * piece of JSX is the author's own code, so it is an inline story: an unnamed story made from that
  * piece, shown in a story frame like any other. Neighbouring pieces are one inline story.
- * An inline story is a `StoryEntry` with this tag. It is in the index, so the collector measures
+ * An inline story is a `StoryEntry` with this tag. It is in the index, so a run measures
  * it, and the sidebar leaves it out. Its `title`, `componentId` and `importPath` are the docs
  * page's, its `name` is `<the page's name> inline <n>`, and its `exportName` is `Inline<n>` in the
  * module the split writes. So its id is made like any story's and has one `--`.
@@ -1068,8 +1067,8 @@ export type Turbobook = {
   /**
    * Asks for a run of these stories, or of every story: each runs again, whatever is kept of it, and
    * what it reports is kept. It does not wait for the run: `tests()` says how far it is. Stories
-   * asked for while a run is under way join it. What runs a story is not said here: today the
-   * server's own browser.
+   * asked for while a run is under way join it. What runs a story is not said here: it is
+   * Vitest (`plugin/vitest/runner.ts`).
    */
   run(storyIds?: StoryId[]): Promise<void>;
   /** Stops the run: what waits does not start. Resolves when it is over. */
@@ -1150,20 +1149,30 @@ export type TurbobookOptions = {
   base?: string;
   outDir?: string;
   /**
-   * The server's own browser, which runs a story when someone asks for a run (the test widget, the
-   * static build) and when a page needs what only a run can tell. On by default; it uses the
-   * Chrome that is installed and does without when there is none. `concurrency` is how many
-   * stories run at the same time.
+   * Runs of stories outside a tab: the ones the dev server is asked for (the test widget, watch
+   * mode, an agent) and the one of a static build. They go through Vitest, in the Chrome that is
+   * installed. On by default, and then a static build runs every story once and fails when one
+   * does not pass its run (it fails, it does not run to its end, or it reports an error, such as an
+   * accessibility finding that counts as one), or when nothing can run them. A story tagged `!test`
+   * is not a test, as in Storybook: it may do any of those. The build is written whole all the same.
+   * `false`: no such runs, and a static build is written without what only a run can tell (a
+   * story's own values, its height, its status). `concurrency` is how many story files run at once.
    */
-  collector?: boolean | { concurrency?: number };
+  run?: boolean | { concurrency?: number };
   /**
-   * The static build fails when a story does not pass its run: it fails, it does not run to its
-   * end, or it reports an error (an accessibility finding that counts as one). Or when no browser
-   * starts. The build is written whole all the same. Without `strict` a story that fails is a
-   * warning. A story tagged `!test` is not a test, as in Storybook: it may do any of those.
+   * A run from the command line (`vitest`) compares a story with the picture of it that is kept
+   * next to its file, in `__screenshots__`. Off by default: only a story tagged `screenshot` then.
+   * On: every story that is not tagged `!screenshot`. `vitest -u` writes the pictures.
+   *
+   * A picture depends on the machine that made it (its fonts, how it draws them), so pictures are
+   * made and compared on one platform: Linux, where CI runs. Elsewhere a story runs as a test and
+   * its picture is not looked at. `platforms` names others to keep pictures of too, each its own file.
    */
-  strict?: boolean;
+  screenshots?: boolean | { platforms: Platform[] };
 };
+
+/** Where a picture of a story is made: what Node calls the platform. */
+export type Platform = 'linux' | 'darwin' | 'win32';
 
 /** What preview code calls. `turbobook/preview` implements it over section 3. */
 export type PreviewChannel = {

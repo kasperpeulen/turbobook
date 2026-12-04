@@ -239,7 +239,7 @@ const of = (result: A11yResult, list: A11yList) =>
     'warning',
   ]);
   await go(HARD);
-  // The same engine finds the same. Another engine can decide a rule the server's browser could not, so only the rules that failed are compared there.
+  // The same engine finds the same. Another engine can decide a rule that Chrome, which runs Vitest's runs, could not, so only the rules that failed are compared there.
   if (browserName === 'chrome')
     await expect(
       'alive, the tab’s own check says the same',
@@ -631,8 +631,8 @@ const of = (result: A11yResult, list: A11yList) =>
           part.firstChild!.textContent!;
         const { x, y, width } = part.getBoundingClientRect();
         const box = [x, y, width].map(Math.round).join();
-        if (!first.has(key)) first.set(key, box);
-        else if (first.get(key) !== box) window.__moved.push(`${key}: ${first.get(key)} -> ${box}`);
+        const before = first.getOrInsert(key, box);
+        if (before !== box) window.__moved.push(`${key}: ${before} -> ${box}`);
       }
       requestAnimationFrame(look);
     };

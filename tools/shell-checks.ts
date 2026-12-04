@@ -55,6 +55,14 @@ async function open({
   return page;
 }
 
+/** The parts of the shell that are out of reach: of the pointer, of the keyboard and of a screen reader. */
+const inert = (page: Page) =>
+  page.evaluate(() =>
+    [...document.querySelectorAll('.turbobook-shell [inert]')]
+      .map((part) => part.className.replace('turbobook-', '').split(' ')[0])
+      .sort(),
+  );
+
 /** Where the parts of the shell are. A part that is not shown has no box. */
 const boxes = (page: Page) =>
   page.evaluate(() =>
@@ -216,6 +224,8 @@ for (const [name, remembered, expected] of layouts) {
     'Example/Button/Primary',
   );
   await page.getByRole('button', { name: 'Open navigation menu' }).click();
+  // What is behind a drawer cannot be reached, by the keyboard either: the attribute every browser knows.
+  expect('narrow, behind the sidebar drawer', await inert(page), ['bar', 'main']);
   await page.getByTestId('sidebar').getByRole('treeitem', { name: 'Secondary' }).click();
   await page.waitForURL('**/example-button--secondary/**');
   // The drawer slides out; then it is gone.
@@ -227,6 +237,7 @@ for (const [name, remembered, expected] of layouts) {
     await page.getByTestId('panel').isVisible(),
     true,
   );
+  expect('narrow, behind the panel drawer', await inert(page), ['bar', 'canvas', 'toolbar']);
   // The story is under the dimmed page: a tap there closes the drawer and does not reach the story.
   await page.mouse.click(195, 300);
   await page.getByTestId('panel').waitFor({ state: 'hidden' });
@@ -237,6 +248,19 @@ for (const [name, remembered, expected] of layouts) {
     ),
     false,
   );
+  expect('narrow, nothing is out of reach once the drawer is closed', await inert(page), []);
+  // A window that grows wide has no drawers: nothing stays behind one.
+  await page.getByRole('button', { name: 'Open addon panel' }).click();
+  await page.setViewportSize({ width: 1000, height: 844 });
+  await page
+    .waitForFunction(() => !document.documentElement.dataset.drawer, null, { timeout: 2000 })
+    .catch(() => {});
+  expect(
+    'a window that grows wide closes the drawer',
+    [await page.evaluate(() => document.documentElement.dataset.drawer ?? null), await inert(page)],
+    [null, []],
+  );
+  await page.setViewportSize({ width: 390, height: 844 });
   await page.getByRole('button', { name: 'Open addon panel' }).click();
   await page.getByRole('button', { name: 'Close addon panel' }).click();
   await page.getByTestId('panel').waitFor({ state: 'hidden' });

@@ -106,7 +106,7 @@ test('a generated page is the same blocks: title, subtitle, description, the fir
   assert.deepEqual(parts[0], { type: 'heading', level: 1, text: 'Button' });
   assert.deepEqual(parts[1], { type: 'subtitle', text: 'Something to click' });
   assert.deepEqual(parts[2], { type: 'prose', html: '<p>A `button`.</p>' });
-  // The first story has no name above it, its height is what the server's browser measured, and it has its toolbar.
+  // The first story has no name above it, its height is what the run through Vitest measured, and it has its toolbar.
   // It is its component and its args, so its code can be written from them.
   assert.deepEqual(parts[3], {
     type: 'canvas',

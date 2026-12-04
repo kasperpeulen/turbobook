@@ -314,11 +314,13 @@ export async function buildIndex(
   const patternOf = new Map<string, number>();
   for (const [index, pattern] of patterns.entries()) {
     const found: string[] = [];
-    for await (const file of glob(pattern, {
+    // Files only: Vitest keeps the picture of a story in a folder named after the story's file, which a pattern matches too.
+    for await (const entry of glob(pattern, {
       cwd: root,
-      exclude: (name) => name === 'node_modules',
+      withFileTypes: true,
+      exclude: (entry) => entry.name === 'node_modules',
     }))
-      found.push(path.join(root, file));
+      if (entry.isFile()) found.push(path.join(entry.parentPath, entry.name));
     for (const file of found.sort()) {
       if (patternOf.has(file)) continue;
       patternOf.set(file, index);
@@ -327,21 +329,18 @@ export async function buildIndex(
   }
 
   const perFile = await Promise.all(
-    files.map((file) => {
-      if (!cache.has(file))
-        cache.set(
-          file,
-          file.endsWith('.mdx')
-            ? parseDocsFile(file, root, resolve, modules)
-            : parseStoryFile(file, root, resolve),
-        );
-      return cache.get(file)!;
-    }),
+    files.map((file) =>
+      cache.getOrInsertComputed(file, () =>
+        file.endsWith('.mdx')
+          ? parseDocsFile(file, root, resolve, modules)
+          : parseStoryFile(file, root, resolve),
+      ),
+    ),
   );
   for (const file of cache.keys()) if (!files.includes(file)) cache.delete(file);
 
   const byTitle = new Map<string, Entry[]>();
-  const under = (title: string) => byTitle.get(title) ?? byTitle.set(title, []).get(title)!;
+  const under = (title: string) => byTitle.getOrInsertComputed(title, () => []);
   const stories = perFile.filter((parsed): parsed is StoryEntry[] => Array.isArray(parsed)).flat();
 
   // A prop that names an import names a story or a story file, where the import is one.

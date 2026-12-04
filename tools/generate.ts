@@ -10,14 +10,15 @@ rmSync(out, { recursive: true, force: true });
 mkdirSync(path.join(out, 'src'), { recursive: true });
 for (const file of ['vite.config.ts', 'tsconfig.json', 'package.json', 'index.html', '.turbobook'])
   cpSync(path.join(root, 'host', file), path.join(out, file), { recursive: true });
-// The copy is one folder deeper than the host, and so is the way to the addon outside the workspace.
-writeFileSync(
-  path.join(out, 'vite.config.ts'),
-  readFileSync(path.join(out, 'vite.config.ts'), 'utf8').replace(
-    "'../outside-addon/",
-    "'../../outside-addon/",
-  ),
-);
+// The copy is one folder deeper than the host, and so is the way to the addon outside the workspace:
+// the config imports its Node half, the preview file its story page's half.
+for (const file of ['vite.config.ts', '.turbobook/preview.tsx']) {
+  const copy = path.join(out, file);
+  writeFileSync(
+    copy,
+    readFileSync(copy, 'utf8').replaceAll(/'((?:\.\.\/)+)outside-addon\//g, "'../$1outside-addon/"),
+  );
+}
 // The preview file imports the theme's stylesheet.
 cpSync(path.join(root, 'host/src/theme.css'), path.join(out, 'src/theme.css'));
 writeFileSync(

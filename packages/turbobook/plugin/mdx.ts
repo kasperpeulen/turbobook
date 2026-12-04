@@ -656,8 +656,10 @@ export function mdxStories(
     name: 'turbobook:mdx',
     enforce: 'pre',
     transform: {
-      filter: { id: /\.mdx$/ },
-      async handler(source, id) {
+      // `?story` is a docs page without the tests Vitest adds to it (`index.ts`): the same module.
+      filter: { id: /\.mdx(\?story)?$/ },
+      async handler(source, query) {
+        const id = query.replace(/\?story$/, '');
         const { modules, preview, jsxImportSource, isDocsPage } = await options();
         // An MDX file that is no docs page is the app's own, for whatever the app reads MDX with.
         if (!isDocsPage(id)) return;

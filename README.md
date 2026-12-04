@@ -92,18 +92,18 @@ Turbobook exists to learn this. It is advice that follows from what was built an
 2. **Build the manager as one bundle, on the user's machine**, so `__REACT__` and the other globals can go, and an addon's panel costs what it imports. It costs: that build at every start, and an answer to what an addon on npm ships, which this prototype does not have. → [The manager is one build](#2-the-manager-is-one-build-on-the-users-machine)
 3. **Declare everything with real imports**, an addon as an imported call as CSF4 and Vite do, so a wrong name fails where it is written, and link its manager entry into the one manager build, so its tabs and tools are in the first HTML. It costs: an addon names the files of its other runtimes by address, and a project's own toolbar menus must be literals. → [An addon is three halves, declared with imports](#7-an-addon-is-three-halves-declared-with-imports)
 4. **Hand a play function all of its tools in its context**, `expect` too, so no imported module has to be patched in place. It costs: a helper outside the play function cannot import `expect`. → [A play function gets its tools from its context](#8-a-play-function-gets-its-tools-from-its-context)
-5. **Let a test runner open the same story page the manager shows**, so there is one way to run a story. This one is decided here and not built, so it is a direction, not a result. → [Where it stands](#where-it-stands)
+5. **Let a story run itself, and let the story page and a test call that same run**: CSF4's `story.run()`, so there is one way to run a story, and every run outside the tab is a Vitest test. It costs: outside the tab a story runs in Vitest's own page and not in its story page, and the stories of one file share that page. → [Two callers of one run](#two-callers-of-one-run)
 
 ## The architecture
 
 **Three runtimes, and every kind of state has one owner.** So there is no engine that keeps copies of state in sync. How far that holds is under [why there is no shared store](#why-there-is-no-shared-store).
 
-<picture><source media="(prefers-color-scheme: dark)" srcset="docs/diagrams/architecture.dark.svg"><img src="docs/diagrams/architecture.light.svg" width="400" alt="Three runtimes: the server, the manager and the story page. Wire 1: the server answers the manager over HTTP. Wire 2: a host navigates a story page to a URL. Wire 3: the story page sends messages to its host. Wire 3 has two listeners: the manager's frame, which keeps what it hears in the tab, and a runner, whose results the server keeps."></picture>
+<picture><source media="(prefers-color-scheme: dark)" srcset="docs/diagrams/architecture.dark.svg"><img src="docs/diagrams/architecture.light.svg" width="400" alt="Three runtimes: the server, the manager and the story page. Wire 1: the server answers the manager over HTTP. Wire 2: a host navigates a story page to a URL. Wire 3: the story page sends messages to its host. The manager's frame keeps what it hears in the tab. Outside a tab, a Vitest test runs the same story by calling the story's own run, in Vitest's page, and the server keeps what that run said."></picture>
 
 An arrow shows where data goes. Two words first:
 
 - A **run** is one go of a story, from loading it to the end of its play function. Showing the same story again with other args is not a new run: the play function does not play again.
-- A **host** is whoever opened a story page and listens to it. There are two: the manager, which shows the story page in a frame, and a runner. Each opens its own copy of the page. A runner is not a fourth runtime.
+- A **host** is whoever opened a story page and listens to it: the manager, which shows the story page in a frame. Outside a tab a story runs in a Vitest test, which calls the same run in Vitest's own page ([two callers of one run](#two-callers-of-one-run)). Vitest is not a fourth runtime.
 
 The three runtimes:
 
@@ -151,17 +151,18 @@ A static build is the server frozen as files. It is not a fourth runtime.
 
 One thing is not counted as a wire, because it carries code and no state: a story page loads its own HTML and modules from the same dev server, compiled by the app's own Vite, and in dev it gets Vite's hot updates.
 
-### Two listeners
+### Two callers of one run
 
-Wire 3 has two listeners, the two hosts: the manager's frame, and a runner. A story page does not know which one opened it.
+**A story runs itself.** CSF4 gives a story object `run()`, and here it is the one place that knows the order of a run: the loaders, the `beforeEach` hooks, the story shown, its play function, the `afterEach` hooks (an addon's check is one), and what each of those reports. It knows no renderer: what React adds is `render`. Two things call it, and nothing else runs a story:
 
-**The rule.** A story page says the same things to whoever opened it. What a runner hears becomes what the server knows about the project. What the manager's frame hears stays in that tab, and is about the page on the screen. Nothing a tab hears is ever sent on.
+- **the story page**, in a tab, alone or in the manager's frame. What the frame hears stays in that tab, and is about the page on the screen.
+- **a Vitest test**, in Vitest's own page. Under Vitest a story file is a test file: the plugin adds one test per story, which calls `run` and keeps what the run said in the test's `meta`. What such a run said is what the server knows about the project.
 
-**Why a runner at all?** The server reads story files as text. Some of what the first HTML shows cannot be read that way: args that are spread, imported or computed, and how tall a story is (a docs page needs that). Only a run knows those. So something has to run stories outside the tab and keep the results.
+Storybook has the order of a run twice, in `StoryRender` for its preview and in `runStory` of its portable stories for its Vitest addon, whose own comment says it should become one. Here it is one.
 
-- **Today** the runner is part of the server: a headless Chrome that the server starts and drives itself. It runs stories when someone asks: the test widget at the foot of the sidebar, watch mode, or the build, which asks for every story. Because it is part of the server, its arrow to the server has no number: nothing crosses between runtimes there.
-- **Decided, not built:** the runner becomes Vitest. A Vitest browser test opens the same story page, and Vitest's reporter tells the server.
-- **Also decided, not built:** opening a page will never start such a run, or wait for one. Today a page still does both when no run of its story is kept: the server's Chrome runs it, and the page waits for it. Nothing runs in the background any more. See [where it stands](#where-it-stands).
+**Why runs outside the tab at all?** The server reads story files as text. Some of what the first HTML shows cannot be read that way: args that are spread, imported or computed, and how tall a story is (a docs page needs that). Only a run knows those. So something has to run stories outside the tab and keep the results.
+
+**Who asks.** A run outside the tab happens when someone asks for one, and never because a page was opened: `vitest` on a command line or in an editor, the test widget at the foot of the sidebar, watch mode, an agent at the same addresses, and the static build, which asks for every story. The dev server and the build start Vitest in a process of their own, with the project's own Vite config and mode, keep it between runs, and stop it after a minute without one. The price for a static build: it runs its stories as Vite serves them in development, compiled in the build's mode, and not the bundled files it writes, so a chunk that is missing from the bundle, or CSS in another order, is not caught by the build. A story nobody ran yet is shown with what its tab finds: the Controls values arrive after the first paint, and a docs frame whose height nobody knows grows once.
 
 ### Why there is no shared store
 
@@ -169,7 +170,7 @@ In Storybook the same state lives in more than one runtime. The preview owns the
 
 Here every kind of state has one owner and nothing is mirrored, so there is nothing to sync. That claim has limits:
 
-- **It is shown for reading only:** a first paint, a static build, and live updates in dev. Three writes exist: the test widget asks the server for a run of stories, to stop it, and for watch mode. They ask for work, and write no state a tab owns: what a run found is what the runner heard. Saving a story from Controls would be the first write of state.
+- **It is shown for reading only:** a first paint, a static build, and live updates in dev. Three writes exist: the test widget asks the server for a run of stories, to stop it, and for watch mode. They ask for work, and write no state a tab owns: what a run found is what Vitest heard. Saving a story from Controls would be the first write of state.
 - **The manager does listen to its frame.** Controls shows the values the story on screen really has, the Interactions panel shows the steps as they happen, and shortcuts work while the focus is in the story. Where the server and the tab both know a thing, a panel takes the tab's. That rule is written by hand in five places.
 - **The manager keeps a cache of the server's answers**, and the server tells it which to ask again. That is a cache of what was read, not a second owner.
 - **A proposal is the one fragile spot.** For a moment two sides hold the same state: the story page shows what it asked for before the manager answers.
@@ -283,7 +284,7 @@ A renderer adds how a story is shown (`render`, `renderToCanvas`, Storybook's na
 
 **It costs.**
 
-- **The server has to know everything a first paint shows.** That one demand is behind three other choices: toolbar and tabs come from the manager's own build, and a project's toolbar menus are read from source ([7](#7-an-addon-is-three-halves-declared-with-imports)), a static site has a page per URL ([10](#10-a-static-build-is-the-server-frozen-as-files)), and stories are run outside the tab ([two listeners](#two-listeners)).
+- **The server has to know everything a first paint shows.** That one demand is behind three other choices: toolbar and tabs come from the manager's own build, and a project's toolbar menus are read from source ([7](#7-an-addon-is-three-halves-declared-with-imports)), a static site has a page per URL ([10](#10-a-static-build-is-the-server-frozen-as-files)), and stories are run outside the tab ([two callers of one run](#two-callers-of-one-run)).
 - Every panel has to render on the server too, also an addon's.
 - A page is larger than a shell: the HTML of one story's page is 69 KB, 12 KB gzip.
 - On a static site, a link that carries args or globals paints the story's own values first. A file server ignores the query, so the page applies it once its JavaScript runs.
@@ -508,7 +509,7 @@ assets/…
 **It costs. This is the largest known cost of the whole design.**
 
 - **Every story times every panel is a page.** At the commit that was measured, 68 stories times 4 panels, 5 docs pages and 2 settings pages make 279 pages. The site is 20.4 MB where Storybook's is 7.8 MB, and at 2,000 stories it is 676 MB.
-- The build runs every story once in Chrome: 4.2 s of a build of 5.7 s. Without Chrome it builds without what stories report, unless the project sets `strict`: then it fails.
+- The build runs every story once. At the commit that was measured that was 4.2 s of a build of 5.7 s, in the server's own Chrome. Through Vitest, which took its place, a build of 248 stories runs them in 7.0 s of 11.7 s, where the server's Chrome took 10.1 s of 16.9 s on the same machine and day (`tools/results/vitest-build.json`). Without Vitest or a browser the build fails and says why, unless the project sets `run: false`: then it is built without what stories report.
 
 It is [decided](#where-it-stands), and not built, that the open panel moves from the path to the query. That makes one page per story: 9.2 MB in 543 files here, as a review of the design measured.
 
@@ -523,16 +524,13 @@ It is [decided](#where-it-stands), and not built, that the open panel moves from
 
 As of 4 December 2026.
 
-**Built, on `main`.** Everything in the ten choices above, except what they mark as not built or not solved. The runner is the server's own headless Chrome. An accessibility check runs on the story page, and its panel lists what it found. The sidebar shows how each story's last run went, and its test widget asks for a run of every story, a component or one story, with watch mode.
+**Built, on `main`.** Everything in the ten choices above, except what they mark as not built or not solved. Every run outside the tab is a Vitest test that calls the story's own run, with pictures of every story kept on CI's Linux. An accessibility check runs on the story page, and its panel lists what it found. The sidebar shows how each story's last run went, and its test widget asks for a run of every story, a component or one story, with watch mode.
 
-**Decided, not built.** The first two were decided from the start. The other four were decided on 4 December 2026, on reviews of the design, and can still be reversed.
+**Decided, not built.** The first was decided from the start. The other two were decided on 4 December 2026, on reviews of the design, and can still be reversed.
 
-- **Runs outside the tab go through Vitest**, so there is one way to run a story. Storybook's Vitest addon renders the story inside Vitest's own page, with `composeStory`. Here a Vitest browser test will open the story page itself, the same page the manager shows.
 - **Controls, Actions, Interactions and Docs move into Turbobook's core.** Today they are Turbobook addon packages that a project lists.
-- **Opening a page never starts a run outside the tab, and never waits for one.** Runs happen when asked for (a test run, a build), the server remembers their results, and the tab's own story fills the gaps. The server's background Chrome goes when Vitest is in. The price: in dev, for a story nobody ran, the Controls values arrive after the first paint.
 - **The open panel moves from the URL's path to its query**, so a static site has one page per story. The price: on a static site, a deep link to a panel that is not the first one shows the first one for a moment.
 - **The step debugger's pause becomes a parameter of the story page of its own**, not a global, so a step no longer renders the story again.
-- **A static build without a browser always fails with a message.** Today that is an option a project sets (`strict`).
 
 **Open.**
 

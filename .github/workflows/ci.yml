@@ -22,11 +22,15 @@ jobs:
       - uses: pnpm/setup@731dfb6463bbd11c11fd0ee11fe00ed0e36d48a1 # v3.2.0
         with:
           cache: true
+      - run: pnpm lint
       - run: pnpm typecheck
       - run: pnpm test
-      # The static build runs every story in the runner's Chrome, and is strict (host/vite.config.ts):
-      # a story that does not pass its run, or no browser, fails it.
+      # The static build runs every story once, through Vitest in the machine's Chrome: a story that
+      # does not pass its run, or nothing to run them with, fails it.
       - run: pnpm build
+      # Every story that is a test, as `vitest run`, which on Linux also compares each with its picture
+      # (made by the workflow Pictures, kept next to the story file in __screenshots__).
+      - run: pnpm test:stories
       # What was just checked is what the demo serves: the deploy job uploads these files and builds nothing.
       - run: cp .github/vercel.json host/turbobook-static/vercel.json
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

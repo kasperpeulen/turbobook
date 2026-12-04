@@ -1,18 +1,22 @@
 // Checks on the accessibility addon: its half for the story page (`packages/addon-a11y/src/preview.ts`).
-// Usage: node tools/a11y-check.ts [base] [--browser chrome|webkit]
+// Usage: node tools/a11y-check.ts [base] [--static] [--browser chrome|webkit]
 //   base   http://localhost:6700/__turbobook for the dev server, http://localhost:6701 for a static build
 //
 // A story page is opened as a host that is not the manager meets it: alone, heard through a
-// listener added before load. The same stories are then run by the server's collector, which must
-// hear the same. It prints JSON. `problems` should be empty.
+// listener added before load. The same stories are then run outside a tab, through Vitest, and what
+// the server keeps of that run must be the same. It prints JSON. `problems` should be empty.
+import { readFileSync } from 'node:fs';
+import path from 'node:path';
+
 import { chromium, webkit } from 'playwright-core';
 
 import { a11yResult, type A11yResult, type A11yRule } from '../packages/addon-a11y/src/report.ts';
-import { createCollector } from '../packages/turbobook/plugin/collector.ts';
 import {
   reports,
   storyPageUrl,
   type PageState,
+  type ServerReport,
+  type TestRun,
 } from '../packages/turbobook/src/shared/contracts.ts';
 import { valuesOf, type CoreFact, type Heard, type Notes } from './heard.ts';
 
@@ -38,6 +42,8 @@ const args = process.argv.slice(2);
 const base = args.find((arg) => arg.startsWith('http')) ?? 'http://localhost:6700/__turbobook';
 const browserName = args.includes('--browser') ? args[args.indexOf('--browser') + 1] : 'chrome';
 const origin = new URL(base).origin;
+/** A static build answers from files, and was run when it was built. */
+const isStatic = args.includes('--static');
 /** The contract's URL of a story page, without the origin. */
 const pageUrl = (storyId: string, query: Partial<Pick<PageState, 'args' | 'globals'>> = {}) =>
   storyPageUrl(new URL(base).pathname.replace(/\/$/, ''), {
@@ -57,7 +63,7 @@ const check = (name: string, ok: unknown, detail?: unknown) => {
   return ok;
 };
 
-// The width the collector runs a story at, so both see the same page.
+// The width a run outside a tab runs a story at, so both see the same page.
 const context = await browser.newContext({ viewport: { width: 958, height: 800 } });
 const page = await context.newPage();
 const requests: string[] = [];
@@ -489,48 +495,62 @@ if (await page.evaluate(() => Boolean(window.navigation))) {
 }
 await browser.close();
 
-// 9. The server's own browser hears the same result as a tab.
-const collector = createCollector({ url: (storyId) => origin + pageUrl(storyId), concurrency: 2 });
-const collected = await collector.run('fixture-notice--hard-to-read');
-const kept = collected?.find((fact) => fact.kind === a11yResult.kind)?.value as
-  | A11yResult
-  | undefined;
-const off = await collector.run('fixture-notice--not-checked');
-await collector.close();
-// The collector is Chrome. A tab of another engine finds the same rules, and writes an element a little differently.
-const comparable = (found: A11yResult | undefined) =>
-  JSON.stringify(
-    browserName === 'chrome'
-      ? found
-      : found && (['violations', 'incomplete', 'passes'] as const).map((list) => ids(found[list])),
+// 9. Dev only: a run outside a tab, through Vitest, hears the same result as a tab, and the server
+// keeps it. A static build ran every story when it was built; its answers say how it went, not the whole result.
+if (!isStatic) {
+  const RUN = ['fixture-notice--hard-to-read', 'fixture-notice--not-checked'];
+  await fetch(`${base}/api/tests/run.json`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ storyIds: RUN }),
+  });
+  const until = Date.now() + 60_000;
+  while (
+    ((await (await fetch(`${base}/api/tests.json`)).json()) as TestRun).running &&
+    Date.now() < until
+  )
+    await new Promise((resolve) => setTimeout(resolve, 100));
+  // The server writes what it keeps at most once a second.
+  await new Promise((resolve) => setTimeout(resolve, 1500));
+  const store: ServerReport[] = JSON.parse(
+    readFileSync(
+      path.join(import.meta.dirname, '../host/node_modules/.cache/turbobook/reports.json'),
+      'utf8',
+    ),
   );
-out.collector =
-  collected === null
-    ? 'no Chrome on this machine'
-    : {
-        kinds: collected
-          .map((fact) => fact.kind)
-          .filter((kind) => /^(core|a11y)\//.test(kind))
-          .sort(),
-        sameAsTheTab: comparable(kept) === comparable(hardToRead),
-        bytes: JSON.stringify(kept ?? null).length,
-        notChecked: off!
-          .map((fact) => fact.kind)
-          .filter((kind) => /^(core|a11y)\//.test(kind))
-          .sort(),
-      };
-if (collected !== null) {
+  const [heardByRun, off] = RUN.map((storyId) =>
+    store.filter((report) => report.storyId === storyId),
+  );
+  const kept = heardByRun.find((report) => report.kind === a11yResult.kind)?.value as
+    | A11yResult
+    | undefined;
+  // The run is Chrome. A tab of another engine finds the same rules, and writes an element a little differently.
+  const comparable = (found: A11yResult | undefined) =>
+    JSON.stringify(
+      browserName === 'chrome'
+        ? found
+        : found &&
+            (['violations', 'incomplete', 'passes'] as const).map((list) => ids(found[list])),
+    );
+  out.run = {
+    kinds: heardByRun
+      .map((report) => report.kind)
+      .filter((kind) => /^(core|a11y)\//.test(kind))
+      .sort(),
+    sameAsTheTab: comparable(kept) === comparable(hardToRead),
+    bytes: JSON.stringify(kept ?? null).length,
+    notChecked: off.map((report) => report.kind).sort(),
+  };
   check(
-    'collector: the same result as in a tab, kept as a fact next to the summary of the test',
-    out.collector.sameAsTheTab &&
-      out.collector.kinds.join() === 'a11y/result,core/height,core/prepared,core/render,core/test',
-    out.collector,
+    'a run: the same result as in a tab, kept as a fact next to the summary of the test',
+    out.run.sameAsTheTab &&
+      out.run.kinds.join() === 'a11y/result,core/height,core/prepared,core/render,core/test',
+    out.run,
   );
   check(
-    'collector: a story that is not checked has no result there either',
-    !out.collector.notChecked.includes(a11yResult.kind) &&
-      out.collector.notChecked.includes(reports.test.kind),
-    out.collector.notChecked,
+    'a run: a story that is not checked has no result there either',
+    !out.run.notChecked.includes(a11yResult.kind) && out.run.notChecked.includes(reports.test.kind),
+    out.run.notChecked,
   );
 }
 
