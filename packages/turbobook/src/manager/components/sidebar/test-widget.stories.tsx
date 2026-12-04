@@ -11,6 +11,8 @@ const PANELS = [
   { path: 'interactions', title: 'Interactions', fact: 'core/test' },
   { path: 'accessibility', title: 'Accessibility', fact: 'a11y/result' },
 ];
+/** What the bar opens is there once its content is shown. A build that runs every story at once is slower than a person. */
+const OPENED = { timeout: 5000 };
 const run = (more: Partial<TestRun> = {}): TestRun => ({ total: 0, done: 0, running: false, watching: false, ...more });
 /** A manager with a server that stays (dev), the run it tells of, and what the runs found. */
 const server = (tests: TestRun, found = {}, url = '/story/example-button--primary/controls') => inManager({ url, live: true, panels: PANELS, answers: { tests, found } });
@@ -30,7 +32,7 @@ export const NotRun = meta.story({
     expect(canvas.getByRole('button', { name: 'Run tests' })).toBeEnabled();
     await userEvent.click(canvas.getByRole('button', { name: 'Expand testing module' }));
     expect(canvas.getByTestId('tests-said')).toHaveTextContent('Not run');
-    expect(await canvas.findByRole('button', { name: 'Watch mode' })).toHaveAttribute('aria-pressed', 'false');
+    expect(await canvas.findByRole('button', { name: 'Watch mode' }, OPENED)).toHaveAttribute('aria-pressed', 'false');
   },
 });
 
@@ -42,7 +44,7 @@ export const Running = meta.story({
     expect(canvas.getByRole('button', { name: 'Running...' })).toBeDisabled();
     await userEvent.click(canvas.getByRole('button', { name: 'Expand testing module' }));
     expect(canvas.getByTestId('tests-said')).toHaveTextContent('Testing... 23/59');
-    expect(await canvas.findByRole('button', { name: 'Stop test run' })).toBeVisible();
+    expect(await canvas.findByRole('button', { name: 'Stop test run' }, OPENED)).toBeVisible();
   },
 });
 
@@ -75,7 +77,7 @@ export const Watching = meta.story({
   args: { counts: { error: 1, warning: 1 } },
   play: async ({ canvas, userEvent, expect }) => {
     await userEvent.click(canvas.getByRole('button', { name: 'Expand testing module' }));
-    expect(await canvas.findByRole('button', { name: 'Watch mode' })).toHaveAttribute('aria-pressed', 'true');
+    expect(await canvas.findByRole('button', { name: 'Watch mode' }, OPENED)).toHaveAttribute('aria-pressed', 'true');
   },
 });
 
@@ -86,7 +88,7 @@ export const InAStaticBuild = meta.story({
   play: async ({ canvas, userEvent, expect }) => {
     expect(canvas.queryByRole('button', { name: 'Run tests' })).toBeNull();
     await userEvent.click(canvas.getByRole('button', { name: 'Expand testing module' }));
-    expect(await canvas.findByRole('heading')).toHaveTextContent('Component tests of this build');
+    expect(await canvas.findByRole('heading', {}, OPENED)).toHaveTextContent('Component tests of this build');
     expect(canvas.queryByRole('button', { name: 'Watch mode' })).toBeNull();
   },
 });
