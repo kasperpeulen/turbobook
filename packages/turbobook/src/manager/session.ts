@@ -359,11 +359,11 @@ export function leaveStory(router: AnyRouter, storyId: StoryId) {
 }
 
 /**
- * Several globals at once, by key: a tool sets one, a story page asks for some. What is held is
+ * Several globals at once, by key: what a tool sets. What is held is
  * only what differs from the project's own, as with args: so `undefined`, and the project's own
  * value, both take a key out.
  */
-export function useSetGlobals(): (patch: Globals) => void {
+function useSetGlobals(): (patch: Globals) => void {
   const initial = useInitialGlobals();
   const router = useRouter();
   const differs = ([key, value]: [string, unknown]) =>

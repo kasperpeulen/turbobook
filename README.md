@@ -10,7 +10,7 @@
 
 <picture><source media="(prefers-color-scheme: dark)" srcset="docs/diagrams/how-fast.dark.svg"><img src="docs/diagrams/how-fast.light.svg" width="400" alt="Opening the URL of one story with nothing cached. Storybook 11.1 requests the story's iframe at 78 ms, paints the manager at 112 ms and has painted the story at 254 ms. Turbobook: 10 ms, 40 ms and 81 ms."></picture>
 
-It is a design exploration by a core Storybook maintainer, not a product and not planned work. Nobody uses it, and it does far less than Storybook: read [what the numbers do not say](#what-the-numbers-do-not-say). React, Vite and CSF4 (Storybook's newest story format) only, for now: the renderer is a package of its own, `@turbobook/react`, and Vue is to be the second. Its purpose is to learn something for Storybook: [what Storybook could take from this](#what-storybook-could-take-from-this).
+It is a design exploration by a core Storybook maintainer, not a product and not planned work. Nobody uses it, and it does far less than Storybook: read [what the numbers do not say](#what-the-numbers-do-not-say). React and Vue, Vite and CSF4 (Storybook's newest story format) only: each renderer is a package of its own, `@turbobook/react` and `@turbobook/vue`. Its purpose is to learn something for Storybook: [what Storybook could take from this](#what-storybook-could-take-from-this).
 
 **On this page**
 
@@ -69,7 +69,7 @@ A switch is equal because both switch inside a frame that is already there. 32 m
 
 ### What the numbers do not say
 
-- **Turbobook does far less.** It has no composition, no theming, no onboarding, no Accessibility panel (the check itself runs), one renderer (React) and one bundler (Vite). Storybook's numbers carry all of that. How much of the difference is the design and how much is the missing features was not separated.
+- **Turbobook does far less.** It has no composition, no theming, no onboarding, no Accessibility panel (the check itself runs), two renderers (React and Vue) and one bundler (Vite). Storybook's numbers carry all of that. How much of the difference is the design and how much is the missing features was not separated.
 - **Turbobook's numbers have grown with every feature.** Its first prototype painted a story in 67 ms, with 178 KB of manager JavaScript (measured once, by its builder).
 - **The stories are small examples.** No large real project was measured, and each number here was measured on one machine, on one day. A comparison that anyone can repeat with one command is being built.
 - **These are static builds.** No dev server was timed against `storybook dev`. And dev has a cost that a static site has not. A page that needs a story nobody has run yet has a headless Chrome of the server open it, and waits for it, up to 400 ms, and the first page after a cold start also waits about a second for that Chrome to come up. It is [decided](#where-it-stands) that this goes: a page will not start a run, or wait for one.
@@ -127,7 +127,7 @@ A static build is the server frozen as files. It is not a fourth runtime.
     &globals={"theme":"dark"}
 ```
 
-**Wire 3. Story page → its host: messages.** With `postMessage`, in one shape. A message is a **report** (what this run found), a **proposal** (the story asks for other args, other globals or another story, as with `updateArgs`) or a **key press** (for the manager's shortcuts).
+**Wire 3. Story page → its host: messages.** With `postMessage`, in one shape. A message is a **report** (what this run found), a **link** (the story asks to show another story: `showStory`) or a **key press** (for the manager's shortcuts).
 
 ```json
 {
@@ -175,7 +175,6 @@ Here every kind of state has one owner and nothing is mirrored, so there is noth
 - **It is shown for reading only:** a first paint, a static build, and live updates in dev. Three writes exist: the test widget asks the server for a run of stories, to stop it, and for watch mode. They ask for work, and write no state a tab owns: what a run found is what Vitest heard. Saving a story from Controls would be the first write of state.
 - **The manager does listen to its frame.** Controls shows the values the story on screen really has, the Interactions panel shows the steps as they happen, and shortcuts work while the focus is in the story. Where the server and the tab both know a thing, a panel takes the tab's. That rule is written by hand in five places.
 - **The manager keeps a cache of the server's answers**, and the server tells it which to ask again. That is a cache of what was read, not a second owner.
-- **A proposal is the one fragile spot.** For a moment two sides hold the same state: the story page shows what it asked for before the manager answers.
 - The open service system is not ruled out. This prototype set out to try without it first.
 
 ## What happens when
@@ -241,12 +240,25 @@ export default defineConfig({
 });
 ```
 
-The renderer is not named here: the project's preview file imports `definePreview` from it (`@turbobook/react`), and the plugin follows that import to the renderer's half for Node, which reads a component's props. The order of the `stories` patterns is the order of the sidebar's sections. A project can have more than one preview file: a story file imports its own, and a story page holds the stories of one preview file, so a story of another one gets a fresh page. This repository uses that for its two kinds of story: the example app's, and the manager's own parts with the manager's stylesheet.
+The renderer is not named here: the project's preview file imports `definePreview` from it, and the plugin follows that import to the renderer's half for Node, which reads a component's props. A Vue project writes:
+
+```ts
+// .turbobook/preview.ts
+import { definePreview } from '@turbobook/vue';
+export default definePreview({ decorators: [(Story) => h('div', { class: 'theme' }, h(Story))] });
+
+// src/Button.stories.ts
+import Button from './Button.vue';
+const meta = preview.meta({ component: Button });
+export const Primary = meta.story({ args: { primary: true, label: 'Button', onClick: fn() } });
+```
+
+A renderer adds how a story is shown (`render`, `renderToCanvas`, Storybook's names) and what a component's props are; the run of a story exists once, in the core. The order of the `stories` patterns is the order of the sidebar's sections. A project can have more than one preview file: a story file imports its own, and a story page holds the stories of one preview file, so a story of another one gets a fresh page. This repository uses that for its two kinds of story: the example app's, and the manager's own parts with the manager's stylesheet.
 
 **It costs.**
 
 - Vite only. Webpack users are dropped.
-- One React per project: the example app is React 19 because the manager's parts are.
+- The repository's app is on React 19 because the manager's parts are stories in it. A story page renders with the project's own React or Vue, whatever the manager's is: `examples/react-18` shows the host's stories with React 18, and `examples/vue` the same stories written for Vue.
 
 ### 2. The manager is one build, on the user's machine
 
@@ -301,6 +313,8 @@ The story page intercepts a marked navigation and decides by what changed:
 - **The same story, other args or globals:** it renders again. It does not run again.
 
 When a page cannot intercept, the browser loads the URL as a fresh page. So a first load, a switch and a change of args are one protocol, a link is the whole state, and anything that can open a URL can show a story.
+
+**The page writes nothing back.** Args and globals have one writer, the manager: its URL, Controls and the toolbar. A story cannot change its own args or the globals: Storybook's `updateArgs` and `updateGlobals`, and the preview API's `useArgs`, have no counterpart. A story of a controlled component keeps its own state, as a user of the component would (`useState` seeded from the arg). A story that needs a global says so (`globals: { theme: 'dark' }`), and a person picks another in the toolbar. What is lost: Controls does not follow what a click inside the story changed. The one thing a page asks of its host is to show another story (`showStory`).
 
 **It costs.**
 
@@ -510,7 +524,7 @@ An address that is not there keeps the shell: the build writes `404.html`, the m
 
 - **CSF4 only**, Storybook's newest story format: `definePreview`, `preview.meta`, `meta.story`.
 - **Vite only.**
-- **React only**, so far. The renderer is a package of its own (`@turbobook/react`) that the preview file imports `definePreview` from, and a second one (Vue) is being built.
+- **Two renderers**, React and Vue: each a package of its own (`@turbobook/react`, `@turbobook/vue`) that the preview file imports `definePreview` from. The manager is React in every project, so a project's own docs components are React in a Vue project too.
 - **No compatibility** with Storybook's URLs (`?path=`), its `index.json`, its `iframe.html` or its addon API.
 
 ## Where it stands

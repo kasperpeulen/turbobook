@@ -10,9 +10,15 @@ import path from 'node:path';
 
 import { chromium, type Page } from 'playwright-core';
 
-import type { Found, Statuses, TestRun } from '../packages/turbobook/src/shared/contracts.ts';
+import {
+  isTest,
+  type Found,
+  type Statuses,
+  type TestRun,
+} from '../packages/turbobook/src/shared/contracts.ts';
 import { countStatuses, storiesBelow, type Row } from '../packages/turbobook/src/shared/tree.ts';
 import { FAILING_TEST_SAYS, writeAFailingTest } from './failing-test.ts';
+import { project, projectFile } from './project.ts';
 
 const args = process.argv.slice(2);
 const base = args.find((arg) => arg.startsWith('http')) ?? 'http://localhost:6700/__turbobook';
@@ -114,9 +120,8 @@ const rows = await json<Row[]>('sidebar');
 const stories = rows.filter((row) => row[2] === 's');
 /** How many stories are tests, as in Storybook: a story tagged `!test` is not one. Asked once the stories have run, so asking runs nothing. */
 const testCount = async () =>
-  (await Promise.all(stories.map(([id]) => json<{ tags: string[] }>(`story/${id}`)))).filter(
-    (story) => !story.tags.includes('!test'),
-  ).length;
+  (await Promise.all(stories.map(([id]) => json<{ tags: string[] }>(`story/${id}`)))).filter(isTest)
+    .length;
 const BUTTON = 'example-button--primary';
 const widget = page.getByTestId('tests');
 const said = () => widget.getByTestId('tests-said').innerText();
@@ -423,7 +428,7 @@ if (live) {
 
   // 7. Watch mode: a change asks for a run of the stories it reached.
   {
-    const file = path.join(import.meta.dirname, '../host/src/stories/Header.tsx');
+    const file = path.join(project, projectFile('src/stories/Header'));
     const original = readFileSync(file, 'utf8');
     try {
       const eye = widget.getByRole('button', { name: 'Watch mode' });
@@ -439,7 +444,10 @@ if (live) {
         [true, 'true'],
       );
       await shoot('watching');
-      writeFileSync(file, `${original}\n// tests-check\n`);
+      writeFileSync(
+        file,
+        `${original}\n${file.endsWith('.vue') ? '<!-- tests-check -->' : '// tests-check'}\n`,
+      );
       const reached =
         storiesBelow(rows, 'example-header').length + storiesBelow(rows, 'example-page').length;
       // The stories of Header and Page load it, and so can a docs page's own stories, which the sidebar does not list.

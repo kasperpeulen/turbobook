@@ -7,6 +7,7 @@
     "fix": "oxfmt",
     "lint": "oxfmt --check",
     "build": "pnpm --dir host build-turbobook",
+    "build:examples": "pnpm --dir examples/vue build-turbobook && pnpm --dir examples/react-18 build-turbobook",
     "serve": "node tools/serve.ts host/turbobook-static ${STATIC_PORT:-6701}",
     "typecheck": "node tools/no-javascript.ts && tsrs --noEmit",
     "test": "vitest run",

@@ -10,6 +10,8 @@ import path from 'node:path';
 import { parseSync, type ESTree } from 'vite';
 
 import {
+  combineTags,
+  DEFAULT_TAGS,
   INLINE_TAG,
   inlineStoryId,
   isInline,
@@ -20,6 +22,7 @@ import {
 import type * as contracts from '../src/shared/contracts.ts';
 import type { Row } from '../src/shared/tree.ts';
 import { docsModules, splitMdx, type Modules } from './mdx.ts';
+import { readPreviewTags } from './project-tools.ts';
 
 /** The contracts' entry, and what else the text says: the doc comment above the story, the line it is on, and the story as it is written. */
 export type StoryEntry = contracts.StoryEntry & {
@@ -30,12 +33,17 @@ export type StoryEntry = contracts.StoryEntry & {
   subtitle?: string;
   /** The story is its component with its args, and nothing else: no `render` of its own or of its meta. Its code can then be written from its args, as they are now. */
   argsOnly?: boolean;
+  /** The preview file the meta is made with (`preview.meta(…)`), whose `tags` every story of the file starts from. */
+  preview?: string;
+  /** The meta's tags as written: a generated docs page has them, as in Storybook, and not those of a story. */
+  metaTags?: string[];
 };
 /** A docs page with its parts. */
 export type DocsEntry = contracts.DocsPage;
 
 export type Entry = StoryEntry | DocsEntry;
-export type StoryIndex = { entries: Map<string, Entry>; rows: Row[] };
+/** `previews`: the preview files whose tags are in it. A change to one is a change to the list. */
+export type StoryIndex = { entries: Map<string, Entry>; rows: Row[]; previews: string[] };
 
 /** An MDX file as it was read. What its page is called, and whose it is, is known next to the stories. */
 type DocsFile = {
@@ -48,6 +56,9 @@ type DocsFile = {
 type Parsed = StoryEntry[] | DocsFile;
 
 type Resolve = (source: string, importer: string) => Promise<string | undefined>;
+
+/** Storybook's own tags, which the tag filter does not offer. */
+const BUILT_IN_TAGS = new Set([...DEFAULT_TAGS, 'autodocs', 'screenshot']);
 
 export const toId = (text: string) =>
   text
@@ -156,6 +167,8 @@ export async function parseStoryFile(
   const imports = new Map<string, { source: string; imported: string }>();
   let metaName: string | undefined;
   let metaInput: ESTree.Expression | undefined;
+  /** What `.meta(…)` is called on: the preview, as the file imports it. */
+  let previewName: string | undefined;
   const stories: {
     exportName: string;
     input?: ESTree.Expression;
@@ -190,6 +203,7 @@ export async function parseStoryFile(
       if (method.name === 'meta') {
         metaName = id.name;
         metaInput = input;
+        previewName = object.type === 'Identifier' ? object.name : undefined;
       } else if (
         statement.type === 'ExportNamedDeclaration' &&
         (method.name === 'story' || method.name === 'extend')
@@ -207,6 +221,8 @@ export async function parseStoryFile(
   if (!metaName) return [];
 
   const importPath = `/${path.relative(root, file).split(path.sep).join('/')}`;
+  const previewImport = previewName ? imports.get(previewName) : undefined;
+  const preview = previewImport && (await resolve(previewImport.source, file));
   const title = (value(metaInput, 'title') as string | undefined) ?? autoTitle(importPath);
   const componentNode = property(metaInput, 'component');
   const componentName = componentNode?.type === 'Identifier' ? componentNode.name : undefined;
@@ -238,6 +254,7 @@ export async function parseStoryFile(
       exportName: story.exportName,
       importPath,
       componentId: toId(title),
+      // As they are written, the meta's and then the story's: `buildIndex` puts Storybook's and the preview file's before them.
       // An extended story inherits the tag with the play function.
       tags: [
         ...new Set([
@@ -249,6 +266,8 @@ export async function parseStoryFile(
       // An extended story renders as the one it extends, unless it says otherwise.
       argsOnly: (base.argsOnly ?? false) && !property(story.input, 'render'),
       ...(typeof subtitle === 'string' && { subtitle }),
+      ...(preview && { preview }),
+      metaTags: (value(metaInput, 'tags') as string[] | undefined) ?? [],
       description: docComment(code, story.start),
       line: code.slice(0, story.start).split('\n').length,
       code: code.slice(story.start, story.end),
@@ -308,6 +327,8 @@ export async function buildIndex(
   resolve: Resolve,
   cache = new Map<string, Promise<Parsed>>(),
   modules: Modules = docsModules(root),
+  /** Tags every story starts with after Storybook's own, before its preview file's. */
+  projectTags: string[] = [],
 ): Promise<StoryIndex> {
   // Pattern by pattern, so the files of the first one come first. A file belongs to the first pattern that names it.
   const files: string[] = [];
@@ -341,7 +362,26 @@ export async function buildIndex(
 
   const byTitle = new Map<string, Entry[]>();
   const under = (title: string) => byTitle.getOrInsertComputed(title, () => []);
-  const stories = perFile.filter((parsed): parsed is StoryEntry[] => Array.isArray(parsed)).flat();
+  // A story's tags as Storybook combines them: its own defaults, the preview file's, the meta's, the story's.
+  const previewTags = new Map<string, Promise<string[]>>();
+  const tagsOf = (file: string) =>
+    previewTags.getOrInsertComputed(file, async () =>
+      readPreviewTags(file, await readFile(file, 'utf8').catch(() => '')),
+    );
+  const startOf = async (story: StoryEntry) => [
+    ...DEFAULT_TAGS,
+    ...projectTags,
+    ...(story.preview ? await tagsOf(story.preview) : []),
+  ];
+  const stories = await Promise.all(
+    perFile
+      .filter((parsed): parsed is StoryEntry[] => Array.isArray(parsed))
+      .flat()
+      .map(async (story) => ({
+        ...story,
+        tags: combineTags(...(await startOf(story)), ...story.tags),
+      })),
+  );
 
   // A prop that names an import names a story or a story file, where the import is one.
   const link = (prop: BlockProp): BlockProp => {
@@ -424,19 +464,28 @@ export async function buildIndex(
   for (const story of stories) {
     const list = under(story.title);
     // A component tagged `autodocs` gets a generated docs page, listed before its stories, unless a page was written for it.
-    if (list.length === 0 && story.tags.includes('autodocs')) {
+    // Its tags are those of the preview file and the meta, and `autodocs`, as in Storybook: so `!dev` on the meta leaves it out of the sidebar too.
+    if (story.tags.includes('autodocs') && list[0]?.type !== 'docs') {
       list.unshift({
         type: 'docs',
         id: `${story.componentId}--docs`,
         title: story.title,
         name: 'Docs',
         importPath: story.importPath,
-        tags: [],
+        tags: combineTags(...(await startOf(story)), ...(story.metaTags ?? []), 'autodocs'),
         of: story.componentId,
       });
     }
     list.push(story);
   }
+
+  // What the sidebar shows: a page tagged `dev` (every story, unless it says `!dev`, and a generated
+  // page unless its meta does), and a page that was written. The rest has an address and no row.
+  // An inline story is a piece of its page.
+  const shown = (page: Entry): boolean =>
+    page.type === 'story'
+      ? !isInline(page) && page.tags.includes('dev')
+      : page.parts !== undefined || page.tags.includes('dev');
 
   // Rows in reading order. The sections follow the patterns, in the order the project lists them:
   // that is how a project says what comes first. A section is where the first pattern that has a
@@ -445,7 +494,7 @@ export async function buildIndex(
   const rootOf = (title: string) => title.split('/')[0];
   const placeOf = new Map<string, number>();
   for (const [title, pages] of byTitle) {
-    for (const page of pages)
+    for (const page of pages.filter(shown))
       placeOf.set(
         rootOf(title),
         Math.min(
@@ -455,14 +504,17 @@ export async function buildIndex(
       );
   }
   const inOrder = (a: string, b: string) =>
-    placeOf.get(rootOf(a))! - placeOf.get(rootOf(b))! ||
+    (placeOf.get(rootOf(a)) ?? Infinity) - (placeOf.get(rootOf(b)) ?? Infinity) ||
     rootOf(a).localeCompare(rootOf(b)) ||
     a.localeCompare(b);
   const entries = new Map<string, Entry>();
   const rows: Row[] = [];
   let open: string[] = [];
   for (const title of [...byTitle.keys()].sort(inOrder)) {
-    const pages = byTitle.get(title)!;
+    const all = byTitle.get(title)!;
+    for (const page of all) entries.set(page.id, page);
+    const pages = all.filter(shown);
+    if (pages.length === 0) continue;
     const parts = title.split('/');
     // A page on its own is a leaf at its own title; a component is a branch with its pages below.
     const branches = pages[0].type === 'docs' && !pages[0].of ? parts.slice(0, -1) : parts;
@@ -474,23 +526,19 @@ export async function buildIndex(
     }
     open = branches;
     for (const page of pages) {
-      entries.set(page.id, page);
-      if (page.type === 'story' && isInline(page)) continue;
       const row: Row = [
         page.id,
         branches === parts ? page.name : parts.at(-1)!,
         page.type === 'docs' ? 'd' : 's',
         branches.length,
       ];
-      // What the tag filter offers: the tags someone wrote, and `play-fn`. `autodocs` asks for a page, it says nothing about the story.
-      // Neither does a tag that takes one of Storybook's own away (`!test`: this story is not a test).
-      const tags =
-        page.type === 'story'
-          ? page.tags.filter((tag) => tag !== 'autodocs' && !tag.startsWith('!'))
-          : [];
+      // What the tag filter offers: the tags someone wrote, and `play-fn`. Storybook's own say
+      // where a story is (`dev`, `test`) or ask for a page (`autodocs`), not what it is about.
+      const tags = page.type === 'story' ? page.tags.filter((tag) => !BUILT_IN_TAGS.has(tag)) : [];
       if (tags.length > 0) row.push(tags);
       rows.push(row);
     }
   }
-  return { entries, rows };
+  const previews = [...new Set(stories.flatMap((story) => (story.preview ? [story.preview] : [])))];
+  return { entries, rows, previews };
 }

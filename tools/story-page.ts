@@ -31,6 +31,7 @@ import {
   type TestRun,
 } from '../packages/turbobook/src/shared/contracts.ts';
 import { reportsOf, valuesOf, type Heard, type Notes, type Whole } from './heard.ts';
+import { placeOf, project, PROJECT, projectFile } from './project.ts';
 
 /** The summary of a test, as a check reads it. */
 type Test = Omit<Whole<TestFact>, 'steps'> & { steps: Whole<Step>[] };
@@ -45,7 +46,6 @@ const only = args.includes('--only')
   : ['alone', 'play', 'manager', 'hot'];
 const noNavigation = args.includes('--no-navigation');
 const browserName = args.includes('--browser') ? args[args.indexOf('--browser') + 1] : 'chrome';
-const host = path.join(import.meta.dirname, '../host');
 
 // Playwright starts Chrome with its protection against a flood of navigations switched off. A user's Chrome has it on.
 const browser = await (browserName === 'firefox'
@@ -213,7 +213,7 @@ if (only.includes('alone')) {
     await page.getByRole('button', { name: /Clicked/ }).click();
     const before = (await heard()).length;
     await show(pageUrl('fixture-greeting--default', { args: { name: 'Ada' } }));
-    await page.getByText('Hi, Ada!').waitFor();
+    await page.locator('#turbobook-root').getByText('Hi, Ada!').waitFor();
     await settle(page);
     alone.args = {
       shows: await greeting(),
@@ -315,7 +315,7 @@ if (only.includes('alone')) {
     );
     await mark();
     await show(pageUrl('fixture-greeting--isolated', { args: { name: 'Grace' } }));
-    await page.getByText('Hi, Grace!').waitFor();
+    await page.locator('#turbobook-root').getByText('Hi, Grace!').waitFor();
     const argsInPlace = await sameDocument();
     await show(pageUrl('fixture-greeting--default'));
     await page.waitForFunction(
@@ -335,43 +335,46 @@ if (only.includes('alone')) {
     // another one than the app's, which brings a stylesheet with a reset: a story of it gets a
     // new document, the next story of it stays there (also one of another package, which names
     // the same file by another path), and the way back is a new document without that reset.
-    const played = (storyId: string) =>
-      page.waitForFunction(
-        (storyId) =>
-          window.__heard?.some(
-            (message) => message.storyId === storyId && message.value?.phase === 'played',
-          ),
-        storyId,
+    // Only the host has the manager's own stories, made with its second preview file.
+    if (PROJECT === 'host') {
+      const played = (storyId: string) =>
+        page.waitForFunction(
+          (storyId) =>
+            window.__heard?.some(
+              (message) => message.storyId === storyId && message.value?.phase === 'played',
+            ),
+          storyId,
+        );
+      const boxSizing = () => page.evaluate(() => getComputedStyle(document.body).boxSizing);
+      await mark();
+      await show(pageUrl('shell-tool--default'));
+      await page.waitForFunction(() => window.__mark === undefined);
+      await played('shell-tool--default');
+      const reset = await boxSizing();
+      await mark();
+      await show(pageUrl('panels-actions--no-calls-yet'));
+      await played('panels-actions--no-calls-yet');
+      const stays = await sameDocument();
+      await show(pageUrl('fixture-greeting--default'));
+      await page.waitForFunction(() => window.__mark === undefined);
+      await played('fixture-greeting--default');
+      alone.previewFiles = {
+        freshOnArrival: true,
+        reset,
+        stays,
+        freshOnLeaving: true,
+        without: await boxSizing(),
+        shows: await greeting(),
+      };
+      check(
+        'another preview file: its stories share a document, and an example comes back without its reset',
+        reset === 'border-box' &&
+          stays &&
+          alone.previewFiles.without === 'content-box' &&
+          alone.previewFiles.shows === 'Hi, world!',
+        alone.previewFiles,
       );
-    const boxSizing = () => page.evaluate(() => getComputedStyle(document.body).boxSizing);
-    await mark();
-    await show(pageUrl('shell-tool--default'));
-    await page.waitForFunction(() => window.__mark === undefined);
-    await played('shell-tool--default');
-    const reset = await boxSizing();
-    await mark();
-    await show(pageUrl('panels-actions--no-calls-yet'));
-    await played('panels-actions--no-calls-yet');
-    const stays = await sameDocument();
-    await show(pageUrl('fixture-greeting--default'));
-    await page.waitForFunction(() => window.__mark === undefined);
-    await played('fixture-greeting--default');
-    alone.previewFiles = {
-      freshOnArrival: true,
-      reset,
-      stays,
-      freshOnLeaving: true,
-      without: await boxSizing(),
-      shows: await greeting(),
-    };
-    check(
-      'another preview file: its stories share a document, and an example comes back without its reset',
-      reset === 'border-box' &&
-        stays &&
-        alone.previewFiles.without === 'content-box' &&
-        alone.previewFiles.shows === 'Hi, world!',
-      alone.previewFiles,
-    );
+    }
 
     // 9. A story that throws while it renders, and the next one after it.
     await mark();
@@ -394,7 +397,7 @@ if (only.includes('alone')) {
       alone.throws,
     );
     await show(pageUrl('fixture-greeting--default'));
-    await page.getByText('Hi, world!').waitFor();
+    await page.locator('#turbobook-root').getByText('Hi, world!').waitFor();
     check(
       'throws: the next story shows, in place',
       (await page.locator('#turbobook-error').isHidden()) && (await sameDocument()),
@@ -462,23 +465,22 @@ if (only.includes('alone')) {
     );
     alone.stopsLate = { freshDocument: true, shows: await greeting() };
 
-    // 13. Without a host, a story that asks for another state navigates itself.
-    await show(pageUrl('fixture-greeting--updates-its-args'));
+    // 13. Without a host, a story that asks for another state navigates itself. A story never asks
+    // for its own args: typing in its input is the component's own state, and the URL stays.
+    await show(pageUrl('fixture-greeting--default'));
     await page.getByLabel('Name').waitFor();
     await mark();
     await page.getByLabel('Name').fill('Linus');
-    await page.waitForFunction(() => location.search.includes('Linus'));
-    alone.propose = {
+    await page.getByText('Hi, Linus!').waitFor();
+    alone.ownState = {
       url: decodeURIComponent(await page.evaluate(() => location.search)),
-      proposals: (await heard())
-        .filter((message) => message.type === 'propose')
-        .map((message) => message.state),
+      asked: (await heard()).filter((message) => message.type === 'show').length,
       sameDocument: await sameDocument(),
     };
     check(
-      'propose: own args, in place',
-      alone.propose.sameDocument && alone.propose.proposals.at(-1)?.args.name === 'Linus',
-      alone.propose,
+      'own state: typing asks nothing of the host',
+      alone.ownState.sameDocument && alone.ownState.url === '',
+      alone.ownState,
     );
     await show(pageUrl('fixture-greeting--links-to-another'));
     await page.getByRole('button', { name: 'Show the played story' }).click();
@@ -495,7 +497,7 @@ if (only.includes('alone')) {
 
     // 14. Keys: what the story does not use goes up. What is typed in a field does not.
     await show(pageUrl('fixture-greeting--default'));
-    await page.getByText('Hi, world!').waitFor();
+    await page.locator('#turbobook-root').getByText('Hi, world!').waitFor();
     await page.locator('body').press('f');
     await page.getByLabel('Name').press('g');
     await settle(page);
@@ -512,7 +514,7 @@ if (only.includes('alone')) {
       message: (await heard()).at(-1)!.value!.error!.message.slice(0, 60),
     };
     await show(pageUrl('fixture-greeting--default', { args: { name: 'Ada' } }));
-    await page.getByText('Hi, Ada!').waitFor();
+    await page.locator('#turbobook-root').getByText('Hi, Ada!').waitFor();
     alone.throwsInPlace = {
       ...thrown,
       recovered: await page.locator('#turbobook-error').isHidden(),
@@ -537,7 +539,7 @@ if (only.includes('alone')) {
     await page.getByRole('button', { name: /Clicked/ }).click();
     const runsBefore = (await heard()).at(-1)!.run;
     await show(pageUrl('fixture-greeting--fails-in-play', { args: { name: 'Grace' } }));
-    await page.getByText('Hi, Grace!').waitFor();
+    await page.locator('#turbobook-root').getByText('Hi, Grace!').waitFor();
     alone.afterPlayFailed = {
       state: await page.getByRole('button', { name: /Clicked/ }).innerText(),
       newRuns: (await heard()).at(-1)!.run - runsBefore,
@@ -551,7 +553,7 @@ if (only.includes('alone')) {
     // 18. A story that is slow to arrive: the one on the page takes no input meanwhile, and going on to
     // a third story does not wait for the slow one, or load a page.
     await show(pageUrl('fixture-greeting--default'));
-    await page.getByText('Hi, world!').waitFor();
+    await page.locator('#turbobook-root').getByText('Hi, world!').waitFor();
     await page.route('**/fixture-greeting--sized/entry.js*', async (route) => {
       await new Promise((resolve) => setTimeout(resolve, 1000));
       await route.continue();
@@ -673,13 +675,17 @@ if (only.includes('play')) {
       (step) =>
         `${step.parent ? `${step.parent}>` : ''}${step.name}${step.name === 'step' ? `(${step.args[0]})` : ''}`,
     );
-  /** Where a piece of text is in a file of the host, as a stack would say it: line and column from 1. */
+  /** Where a piece of text is in a file of the project, as a stack would say it: line and column from 1. */
   const position = (file: string, text: string, offset = 0) => {
-    const source = readFileSync(path.join(host, file), 'utf8');
+    const source = readFileSync(path.join(project, file), 'utf8');
     const before = source.slice(0, source.indexOf(text) + offset).split('\n');
-    return { file: `/${file}`, line: before.length, column: before.at(-1)!.length + 1 };
+    return {
+      file: placeOf(file, !isStatic),
+      line: before.length,
+      column: before.at(-1)!.length + 1,
+    };
   };
-  const stories = 'src/stories/Subscribe.stories.tsx';
+  const stories = projectFile('src/stories/Subscribe.stories');
 
   // 1. A play function that passes: named steps, one inside another, assertions on the page and on a spy.
   let ran = await run('fixture-subscribe--subscribes');
@@ -832,9 +838,10 @@ if (only.includes('play')) {
   check(
     'fails: the story stays, and the page says why under it',
     play.fails.storyStays &&
-      /^expect\(element\)\.toHaveTextContent\(\) \| Expected element .* \| at \/src\/stories\/Subscribe\.stories\.tsx:\d+:\d+$/s.test(
+      /^expect\(element\)\.toHaveTextContent\(\) \| Expected element .* \| at \S+:\d+:\d+$/s.test(
         play.fails.page,
-      ),
+      ) &&
+      play.fails.page.includes(` | at ${placeOf(stories, !isStatic)}:`),
     play.fails.page,
   );
   await page
@@ -1064,7 +1071,7 @@ if (only.includes('play')) {
     during: ran.render.during,
     message: ran.render.error.message,
     at: ran.render.error.at,
-    expectedAt: position('src/stories/Counter.stories.tsx', 'throw new Error('),
+    expectedAt: position(projectFile('src/stories/Counter.stories'), 'throw new Error('),
     failedSteps: ran.steps.filter((step) => step.status === 'failed').length,
   };
   // The line of the throw. Its column is where the engine made the error: at `new` as written, at `Error` once a build has minified `new` away.
@@ -1088,7 +1095,7 @@ if (only.includes('play')) {
     ran.steps[0].name === 'canvas.getByRole' &&
       ran.steps[0].status === 'failed' &&
       /Unable to find an accessible element with the role "button"/.test(play.queryFails.message) &&
-      ran.render.error.at?.file === '/src/stories/Greeting.stories.tsx',
+      ran.render.error.at?.file === placeOf(projectFile('src/stories/Greeting.stories'), !isStatic),
     play.queryFails,
   );
 
@@ -1459,7 +1466,7 @@ if (only.includes('play')) {
     // The server writes what it keeps at most once a second.
     await new Promise((resolve) => setTimeout(resolve, 1500));
     const kept: ServerReport[] = JSON.parse(
-      readFileSync(path.join(host, 'node_modules/.cache/turbobook/reports.json'), 'utf8'),
+      readFileSync(path.join(project, 'node_modules/.cache/turbobook/reports.json'), 'utf8'),
     );
     const render = (storyId: string) =>
       kept.find((report) => report.storyId === storyId && report.kind === reports.render.kind)
@@ -1480,7 +1487,9 @@ if (only.includes('play')) {
       failed?.status === 'error' &&
         failed.during === 'play' &&
         /Expected element to have text content/.test(failed.error.message) &&
-        failed.error.at?.file === `/${stories}`,
+        // A file outside the project's folder is named by its place on disk in a run of Vitest.
+        failed.error.at?.file ===
+          (stories.startsWith('..') ? path.join(project, stories) : placeOf(stories, true)),
       play.server,
     );
     check(
@@ -1597,19 +1606,18 @@ if (only.includes('manager')) {
   manager.rerun = { storyPageKept: await inFrame(() => window.__mark === 'same story page') };
   if (hasNavigation) check('manager rerun: in place', manager.rerun.storyPageKept);
 
-  // 3. A story changes its own args: they end up in the manager's URL, and come back to the story.
-  await page.goto(`${base}/story/fixture-greeting--updates-its-args`);
+  // 3. A story keeps what it changes itself: the manager's URL and Controls stay as they were.
+  await page.goto(`${base}/story/fixture-greeting--default`);
   await frame().getByLabel('Name').fill('Linus');
-  await page.waitForFunction(() => location.search.includes('Linus'));
   await frame().getByText('Hi, Linus!').waitFor();
-  manager.updateArgs = {
+  manager.ownState = {
     url: decodeURIComponent(page.url().split('?')[1] ?? ''),
     control: await page.getByLabel('Set name').inputValue(),
   };
   check(
-    'manager updateArgs: URL and control follow',
-    manager.updateArgs.control === 'Linus',
-    manager.updateArgs,
+    'manager own state: URL and control stay',
+    manager.ownState.url === '' && manager.ownState.control === 'world',
+    manager.ownState,
   );
 
   // 4. A link to another story is a navigation of the manager, with a history entry.
@@ -1677,7 +1685,9 @@ if (only.includes('manager')) {
     'manager assertion: the shell says the run failed, with the message',
     /Expected element to have text content/.test(manager.assertion.title) &&
       manager.assertion.storyStays &&
-      /at \/src\/stories\/Subscribe\.stories\.tsx:\d+:\d+/.test(manager.assertion.frame),
+      manager.assertion.frame.includes(
+        `at ${placeOf(projectFile('src/stories/Subscribe.stories'), !isStatic)}:`,
+      ),
     manager.assertion,
   );
   await page
@@ -1885,8 +1895,8 @@ if (only.includes('hot') && !isStatic && browserName === 'chrome') {
       () => window.__heard.filter((message) => message.value?.phase === 'loading').length,
     );
   const hot: Notes = (out.hot = {});
-  const storyFile = path.join(host, 'src/stories/Greeting.stories.tsx');
-  const componentFile = path.join(host, 'src/stories/Greeting.tsx');
+  const storyFile = path.join(project, projectFile('src/stories/Greeting.stories'));
+  const componentFile = path.join(project, projectFile('src/stories/Greeting'));
   const story = readFileSync(storyFile, 'utf8');
   const component = readFileSync(componentFile, 'utf8');
   try {
@@ -1908,12 +1918,10 @@ if (only.includes('hot') && !isStatic && browserName === 'chrome') {
       hot.storyOnScreen,
     );
 
-    // A component under it: Fast Refresh shows it again. Not a run, so the play function does not run again.
+    // A component under it: Fast Refresh (or Vue's own hot update) shows it again. Not a run, so the play function does not run again.
     before = await runs();
-    writeFileSync(
-      componentFile,
-      component.replace('{greeting}, {typed}!', '{greeting}, dear {typed}!'),
-    );
+    // `{greeting}, {typed}!` in React, `{{ greeting }}, {{ typed }}!` in Vue.
+    writeFileSync(componentFile, component.replace(/(greeting\W*), (\W*typed)/, '$1, dear $2'));
     await frame().getByText('Good day, dear Storybook!').waitFor();
     hot.component = {
       inPlace: await inFrame(() => window.__mark === 'same story page'),

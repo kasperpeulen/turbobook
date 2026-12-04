@@ -107,7 +107,7 @@ const invalid = (
   );
 };
 
-/** The stories of the index that have a page, by component, in the order of the sidebar. */
+/** The stories of the index that have a page, by component, in the order of the index: a story the sidebar leaves out (`!dev`) has its address too. */
 const componentsOf = (entries: Iterable<unknown>) =>
   Map.groupBy(
     [...entries].filter(
