@@ -107,6 +107,8 @@ const FOCUS = {
 } as const;
 
 export function focusPart(part: keyof typeof FOCUS) {
+  // A page without a panel (docs, settings) has nothing to show or to focus for it.
+  if (part === 'panel' && !document.querySelector('.turbobook-panel')) return;
   const narrow = !window.matchMedia(WIDE).matches;
   if (part === 'nav' || part === 'panel') {
     if (narrow) openDrawer(part);

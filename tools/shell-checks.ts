@@ -283,6 +283,18 @@ for (const [name, remembered, expected] of layouts) {
     false,
   );
   expect('narrow, nothing is out of reach once the drawer is closed', await inert(page), []);
+  // On a narrow screen key 1 opens the sidebar's drawer and gives it the focus at once.
+  await page.getByRole('button', { name: 'Open navigation menu' }).focus();
+  await page.keyboard.press('Digit1');
+  expect(
+    'narrow, key 1 opens the drawer and moves the focus into it',
+    await page.evaluate(() => [
+      document.documentElement.dataset.drawer ?? null,
+      Boolean(document.activeElement?.closest('.turbobook-nav')),
+    ]),
+    ['nav', true],
+  );
+  await page.keyboard.press('Escape');
   // A window that grows wide has no drawers: nothing stays behind one.
   await page.getByRole('button', { name: 'Open addon panel' }).click();
   await page.setViewportSize({ width: 1000, height: 844 });
@@ -294,6 +306,7 @@ for (const [name, remembered, expected] of layouts) {
     [await page.evaluate(() => document.documentElement.dataset.drawer ?? null), await inert(page)],
     [null, []],
   );
+  await page.setViewportSize({ width: 390, height: 844 });
   await page.setViewportSize({ width: 390, height: 844 });
   await page.getByRole('button', { name: 'Open addon panel' }).click();
   await page.getByRole('button', { name: 'Close addon panel' }).click();

@@ -66,12 +66,15 @@ export const OnlyTheBuiltInTags = meta.story({
 export const LeaveOutATag = meta.story({
   play: async ({ canvas, screen, userEvent, expect, waitFor, loaded }) => {
     await userEvent.click(canvas.getByRole('button', { name: 'Tag filters' }));
-    await userEvent.click(await screen.findByRole('menuitem', { name: 'Exclude Play' }));
+    // The button takes a press while its line is the one the pointer or the keyboard is on.
+    (await screen.findByRole('menuitemcheckbox', { name: /Play/ })).focus();
+    await userEvent.click(screen.getByRole('menuitem', { name: 'Exclude Play' }));
     await waitFor(() => expect(loaded.manager.router.state.location.search.tags).toBe('!play-fn'));
     expect(screen.getByRole('menuitemcheckbox', { name: /Play \(excluded\)/ })).toHaveAttribute(
       'aria-checked',
       'true',
     );
+    screen.getByRole('menuitemcheckbox', { name: /Play \(excluded\)/ }).focus();
     await userEvent.click(screen.getByRole('menuitem', { name: 'Include Play' }));
     await waitFor(() => expect(loaded.manager.router.state.location.search.tags).toBe('play-fn'));
   },

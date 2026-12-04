@@ -84,7 +84,8 @@ export function Filter({ rows, statuses }: { rows?: Row[]; statuses?: Statuses }
   /**
    * One line of the menu: a checkbox that asks for the pages with it, or for nothing of it, and
    * next to it a button that leaves those pages out instead, or asks for them again. The button
-   * shows while the pointer or the keyboard is on the line, as in Storybook.
+   * shows while the pointer or the keyboard is on the line, as in Storybook, and takes no press
+   * while it is not shown: a tap on a phone ticks the line first.
    */
   const item = <T extends string>(
     key: T,
@@ -121,7 +122,7 @@ export function Filter({ rows, statuses }: { rows?: Row[]; statuses?: Statuses }
         <DropdownMenuItem
           closeOnClick={false}
           aria-label={`${out ? 'Include' : 'Exclude'} ${label}`}
-          className="bg-popover absolute inset-y-0 right-1 my-auto h-6 min-w-16 justify-center px-2 text-[12px] font-bold opacity-0 group-has-data-highlighted/line:opacity-100"
+          className="bg-popover absolute inset-y-0 right-1 my-auto h-6 min-w-16 justify-center px-2 text-[12px] font-bold pointer-events-none opacity-0 group-has-data-highlighted/line:pointer-events-auto group-has-data-highlighted/line:opacity-100"
           onClick={() => change(set(list, key, out ? key : `!${key}`))}
         >
           {out ? 'Include' : 'Exclude'}

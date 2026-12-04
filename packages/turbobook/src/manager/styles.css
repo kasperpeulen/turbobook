@@ -370,10 +370,6 @@
     height: 100dvh;
     flex-direction: column;
   }
-  /*
-   * The toolbar, the page under it, and on a story's page the addon panel. A part that is hidden
-   * leaves its row or column empty, and an empty one takes no room.
-   */
   /* Out of sight until it has the focus, then over the top of the sidebar. */
   .turbobook-skip {
     @apply bg-background text-primary border-border rounded-md border px-3 py-2 text-[13px] font-bold shadow-md;
@@ -386,6 +382,10 @@
       translate: none;
     }
   }
+  /*
+   * The toolbar, the page under it, and on a story's page the addon panel. A part that is hidden
+   * leaves its row or column empty, and an empty one takes no room.
+   */
   .turbobook-main {
     @apply bg-background;
     position: relative;
@@ -479,10 +479,14 @@
         opacity 0.25s,
         visibility 0.25s;
     }
+    /* Visible at once when it opens, so a key can give it the focus straight away; it hides when it is down again. */
     :root[data-drawer='nav'] .turbobook-nav,
     :root[data-drawer='panel'] .turbobook-panel {
       visibility: visible;
       --drawer-closed: 0%;
+      transition:
+        --drawer-closed 0.25s ease-out,
+        visibility 0s;
     }
     :root[data-drawer] .turbobook-backdrop {
       visibility: visible;
