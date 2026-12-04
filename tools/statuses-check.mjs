@@ -202,7 +202,7 @@ const items = () => menu().getByRole('menuitem').evaluateAll((items) => items.ma
   await page.route('**/api/statuses.json', (route) => (known ? route.continue() : route.fulfill({ json: {} })));
   const QUIET = 'fixture-notice--not-checked';
   await go(QUIET);
-  await expect('nothing known of any story but the one that is open, which ran in this tab', async () => (await tree()).filter(([, status]) => status), [['Not Checked', 'success']]);
+  await expect('nothing known of any story, also not of the one that is open: the sidebar says what the server knows', async () => (await tree()).filter(([, status]) => status), []);
   const before = await boxes();
   await page.evaluate(() => (window.__shifts.length = 0));
   known = true;

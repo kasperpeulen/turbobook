@@ -21,10 +21,13 @@ const LISTS: [list: A11yList, title: string, none: string][] = [
 ];
 
 /**
- * The Accessibility panel. Three things say what it shows:
- *   the server      what the check found in the last run it kept, so a page arrives with the findings
- *   the story page  of this tab: what its own check found, and whether the story changed since
- *   the session     which finding is highlighted in the story (the story's global `a11yHighlight`)
+ * The Accessibility panel. It shows the story that is on this page: what the story page of this tab
+ * found when it checked it. The server's last run is of the story as it is written, so that counts
+ * for a page that shows the story so, until the tab's own check is in: such a page arrives with the
+ * findings. With other args or globals the panel says which story its findings are of, since the
+ * sidebar keeps saying how the story went as it is written.
+ *
+ * Which finding is highlighted in the story is the story's own global `a11yHighlight`.
  */
 export default function A11yPanel() {
   const { storyId } = useParams();
@@ -34,16 +37,15 @@ export default function A11yPanel() {
   const [open, setOpen] = useState<Record<string, boolean>>({});
   const [highlight, setHighlight] = useStoryGlobal<A11yHighlight>(storyId, HIGHLIGHT);
 
-  // What the tab's own check found is newer than the server's. A run that starts takes the facts
-  // of the one before away, so the panel keeps what the last check found until the next has ended.
+  // A run that starts takes the facts of the one before away, so the panel keeps what the tab's last
+  // check found until the next has ended.
   const live = useReport(a11yResult, storyId);
   const [kept, keep] = useState<{ storyId: string; result: A11yResult }>();
   if (live && kept?.result !== live) keep({ storyId, result: live });
-  // The server checked the story as it is written. With other args or globals in the session, what
-  // it found is not of the story on this page: then nothing is known until the tab's own check is in.
+  const own = live ?? (kept?.storyId === storyId ? kept.result : undefined);
   const { args, globals } = usePageState(storyId);
   const written = Object.keys(args).length + Object.keys(globals).length === 0;
-  const result: A11yResult | undefined = live ?? (kept?.storyId === storyId ? kept.result : undefined) ?? (written ? data.result : null) ?? undefined;
+  const result: A11yResult | undefined = own ?? (written ? data.result : null) ?? undefined;
   // Other args or globals are shown and not checked again. The story page says so, and draws no
   // highlight from findings of before: a line of then could be around anything now.
   const changed = result?.changed === true;
@@ -82,13 +84,20 @@ export default function A11yPanel() {
           </button>
         </Tool>
       </div>
-      {changed && (
+      {changed ? (
         <p className="border-border bg-warning/10 flex items-center gap-3 border-b px-[15px] py-2 text-[13px]" data-testid="a11y-changed" role="status">
           <span className="min-w-0 flex-1">The story changed after it was checked. These are the findings of before.</span>
           <button type="button" className="text-primary shrink-0 cursor-pointer font-bold hover:underline" onClick={rerun}>
             Run it again
           </button>
         </p>
+      ) : (
+        result &&
+        !written && (
+          <p className="border-border text-muted-foreground border-b px-[15px] py-2 text-[13px]" data-testid="a11y-of-this-page">
+            These are the findings of the story as this page shows it, with other args or globals. The sidebar says how the story went as it is written.
+          </p>
+        )
       )}
       {result?.error ? (
         <div className="px-[15px] py-3" data-testid="a11y-error">

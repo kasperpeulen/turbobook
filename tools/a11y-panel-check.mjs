@@ -1,7 +1,7 @@
 // The Accessibility panel: what a check found in the first HTML and alive, the three lists, a rule
 // with its elements and what to do about it, the tab, the highlight of one finding and of all of
-// them against the story, what the panel says after the story changed, and a story nothing is
-// known of.
+// them against the story, what the panel says after the story changed and of a page with other
+// args, and a story nothing is known of.
 // Usage: node tools/a11y-panel-check.mjs [base] [--static] [--browser chrome|webkit]      base: http://localhost:6700/__turbobook (dev) or http://localhost:6701 (static)
 // Prints JSON. `failed` and `problems` should be empty.
 import { chromium, webkit } from 'playwright-core';
@@ -77,7 +77,7 @@ const counts = () => panel().getByRole('tab').evaluateAll((tabs) => tabs.map((ta
 const rules = () =>
   panel()
     .getByTestId('a11y-rule')
-    .evaluateAll((rules) => rules.map((rule) => [rule.dataset.rule, rule.querySelector('.capitalize')?.textContent ?? null, Number(rule.querySelector('[aria-label$=element], [aria-label$=elements]').textContent), rule.querySelector('[aria-expanded]').getAttribute('aria-expanded') === 'true']));
+    .evaluateAll((rules) => rules.map((rule) => [rule.dataset.rule, rule.querySelector('.capitalize')?.textContent ?? null, Number(rule.querySelector('[data-testid=a11y-total]').firstChild.textContent), rule.querySelector('[aria-expanded]').getAttribute('aria-expanded') === 'true']));
 const rule = (id) => panel().locator(`[data-rule="${id}"]`);
 const boxes = () => page.locator('a.turbobook-tab, [data-testid=a11y] [role=tab], [data-testid=a11y-rule]').evaluateAll((parts) => parts.map((part) => [part.dataset.rule ?? part.firstChild.textContent, ...Object.values(part.getBoundingClientRect().toJSON()).slice(0, 4).map(Math.round)]));
 /** What the Accessibility tab of the panel bar says: its count and its status. */
@@ -85,6 +85,8 @@ const tabSays = () => page.locator('a.turbobook-tab', { hasText: 'Accessibility'
 /** The highlight the story page was given: the story's own global, in the URL of its frame. */
 const highlight = () => page.locator('iframe[data-story-frame]').evaluate((element) => element.contentWindow.location.href).then((href) => parseStoryPageUrl(basename, href)?.globals.a11yHighlight ?? null);
 /** How many elements of the story have a line around them. */
+/** Whether the button that highlights is pressed: of a rule, or of the list that is open. */
+const pressed = (within, name = 'Highlight in the story') => within.getByRole('button', { name }).getAttribute('aria-pressed');
 const lined = (selector = '*') => story().locator(`#turbobook-root ${selector}`).evaluateAll((elements) => elements.filter((element) => getComputedStyle(element).outlineStyle === 'solid').length);
 const scripts = /\.m?js(\?|$)|\/@m\/|\/@id\/|\/@fs\/|\.tsx?(\?|$)/;
 
@@ -123,8 +125,9 @@ const of = (result) => (list) => result[list].map(({ id, impact, total }) => [id
   await rule('color-contrast').getByRole('button', { name: 'Highlight in the story' }).click();
   await expect('one finding: the story page is given its list and its rule, and draws a line around its element', async () => [await highlight(), await lined('p'), await lined()], [{ list: 'violations', rule: 'color-contrast' }, 1, 1]);
   await expect('the manager’s own URL does not say it: a highlight is not for sharing', () => JSON.stringify(parseManagerHref(basename, page.url())).includes('a11yHighlight'), false);
-  await rule('color-contrast').getByRole('button', { name: 'Hide highlight' }).click();
-  await expect('and off again', async () => [await highlight(), await lined()], [null, 0]);
+  await expect('its button says that it is on', () => pressed(rule('color-contrast')), 'true');
+  await rule('color-contrast').getByRole('button', { name: 'Highlight in the story' }).click();
+  await expect('and off again', async () => [await highlight(), await lined(), await pressed(rule('color-contrast'))], [null, 0, 'false']);
 
   // Every finding of a list, and the list that is open follows.
   await panel().getByRole('button', { name: 'Highlight violations in the story' }).click();
@@ -133,10 +136,10 @@ const of = (result) => (list) => result[list].map(({ id, impact, total }) => [id
   const passes = (await json(`a11y/${HARD}`)).result.passes;
   if (browserName === 'chrome') await expect('the other list: the rules that passed, each with its elements', async () => (await rules()).map(([id, , total]) => [id, total]), passes.map(({ id, total }) => [id, total]));
   await expect('and the highlight follows to that list', async () => [await highlight(), (await lined()) > 1], [{ list: 'passes' }, true]);
-  await panel().getByRole('button', { name: 'Hide highlights' }).click();
+  await panel().getByRole('button', { name: 'Highlight passes in the story' }).click();
   await expect('off', async () => [await highlight(), await lined()], [null, 0]);
   await panel().getByRole('tab', { name: /Inconclusive/ }).click();
-  await expect('a list with nothing in it says so', () => panel().locator('> p').innerText(), 'Every rule could be decided.');
+  await expect('a list with nothing in it says so', () => panel().getByRole('tabpanel').locator('> p').innerText(), 'Every rule could be decided.');
 }
 
 // ───────────── A story with many findings, and a finding that is an error ─────────────
@@ -149,13 +152,14 @@ const of = (result) => (list) => result[list].map(({ id, impact, total }) => [id
   await go('fixture-notice--hard-to-read-is-an-error');
   await expect('a story that says a finding is an error: its tab says so', tabSays, ['1', 'error']);
   await go('fixture-notice--default');
-  await expect('a story with no finding: its tab says none, and the list says no rule failed', async () => [await tabSays(), await panel().locator('> p').innerText()], [['0', 'success'], 'No rule failed.']);
+  await expect('a story with no finding: its tab says none, and the list says no rule failed', async () => [await tabSays(), await panel().getByRole('tabpanel').locator('> p').innerText()], [['0', 'success'], 'No rule failed.']);
   await go('fixture-notice--not-checked');
   await expect('a story that is not checked says so, and its tab says nothing', async () => [await panel().getByText('This story is not checked').count(), await counts(), await page.locator('a.turbobook-tab', { hasText: 'Accessibility' }).locator('.turbobook-fact').textContent()], [1, [['Violations', null, true], ['Passes', null, false], ['Inconclusive', null, false]], '']);
 }
 
 // ───────────── The story changed after it was checked ─────────────
-// Other args or globals are shown and not checked again, so the findings are those of before.
+// Other args or globals are shown and not checked again, so the findings are those of before. The
+// story page says so, and draws no line from them.
 {
   await go(HARD);
   await rule('color-contrast').getByRole('button', { name: 'Highlight in the story' }).click();
@@ -163,11 +167,32 @@ const of = (result) => (list) => result[list].map(({ id, impact, total }) => [id
   await page.getByRole('button', { name: /Theme/ }).click();
   await page.getByRole('menuitemradio', { name: 'Dark' }).click();
   await expect('another global: the panel says its findings are those of before', () => page.getByTestId('a11y-changed').innerText(), 'The story changed after it was checked. These are the findings of before.\nRun it again');
-  await expect('and the highlight is taken away: its line could be around anything now', async () => [await highlight(), await lined()], [null, 0]);
+  await expect('and the story draws no line: one of before could be around anything now', async () => [await lined(), await rule('color-contrast').getByRole('button', { name: 'Highlight in the story' }).isDisabled()], [0, true]);
   await page.evaluate(() => (window.__ended.length = 0));
   await page.getByTestId('a11y-changed').getByRole('button', { name: 'Run it again' }).click();
   await page.waitForFunction((id) => window.__ended.includes(id), HARD);
-  await expect('run again: the story is checked as it is now, and the panel says nothing more', () => page.getByTestId('a11y-changed').count(), 0);
+  await expect('run again: the story is checked as it is now', () => page.getByTestId('a11y-changed').count(), 0);
+  await expect('and the panel says that its findings are of this page, not of the story as it is written', () => page.getByTestId('a11y-of-this-page').count(), 1);
+}
+
+// ───────────── A page with other args ─────────────
+// The server's run is of the story as it is written. A page that shows it otherwise has findings
+// of its own: the panel shows those and says so, and the sidebar keeps the status of the story as written.
+{
+  const { result } = await json(`a11y/${HARD}`);
+  const other = `${at(HARD)}?args=${encodeURIComponent(JSON.stringify({ quiet: false }))}`;
+  blocked = true;
+  await page.route(scripts, (route) => route.abort());
+  await page.goto(other, { waitUntil: 'load' });
+  const first = { counts: await counts(), rules: await rules(), note: await page.getByTestId('a11y-of-this-page').count() };
+  await page.unroute(scripts);
+  blocked = false;
+  await expect('the first HTML of a page with other args has none of the server’s findings: they are of another story', () => first, { counts: [['Violations', null, true], ['Passes', null, false], ['Inconclusive', null, false]], rules: [], note: 0 });
+  await page.goto(other, { waitUntil: 'load' });
+  await page.waitForFunction((id) => window.__turbobookHydrated && window.__ended.includes(id), HARD);
+  await expect('the tab’s own check fills the panel: with this arg nothing is hard to read', async () => [(await counts())[0], await tabSays()], [['Violations', '0', true], ['0', 'success']]);
+  await expect('the panel says which story its findings are of', () => page.getByTestId('a11y-of-this-page').innerText(), 'These are the findings of the story as this page shows it, with other args or globals. The sidebar says how the story went as it is written.');
+  await expect('and the sidebar keeps saying how the story as it is written went', () => page.getByRole('treeitem', { name: 'Hard To Read', exact: true }).locator('.turbobook-mark').getAttribute('data-status'), result.status);
 }
 
 // ───────────── A server that knows nothing of a story's check ─────────────

@@ -3,7 +3,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
 
 import type { Status, Statuses } from '../../../shared/contracts.ts';
-import { isLeaf, type Row } from '../../../shared/tree.ts';
+import { isLeaf, LOUD, type Row } from '../../../shared/tree.ts';
 import { story } from '../../read.ts';
 import type { Search } from '../../session.ts';
 import { useShortcuts } from '../../shortcuts.ts';
@@ -11,9 +11,6 @@ import type { To } from '../sidebar.tsx';
 import { StoryMenu } from './story-menu.tsx';
 
 type RowProps = { row: Row; to?: string; search?: Search; status?: Status; menu: boolean; open?: boolean; current: boolean; place: number; of: number; line: boolean; tabbable: boolean; onToggle: (row: Row) => void };
-
-/** The statuses that need someone's attention. A row shows these at all times, and a branch shows no other. */
-const LOUD: (Status | undefined)[] = ['error', 'warning'];
 
 /**
  * A row is a link or a button. Its icon, its chevron and its guide lines are CSS (see `.turbobook-row`).
@@ -30,7 +27,8 @@ const TreeRow = memo(function TreeRow({ row, to, search, status, menu, open, cur
   const said = { role: 'treeitem', 'aria-level': depth + 1, 'aria-posinset': place, 'aria-setsize': of };
   const shared = { ...said, className: 'turbobook-row', style: { '--depth': depth } as CSSProperties, 'data-type': type, 'data-line': line || undefined, tabIndex: tabbable ? 0 : -1 };
   if (to === undefined) {
-    const below = LOUD.includes(status) ? status : undefined;
+    // A branch shows only what needs someone's attention.
+    const below = LOUD.find((loud) => loud === status);
     return (
       <button type="button" aria-expanded={open} aria-description={below && `Worst status below: ${below}`} onClick={() => onToggle(row)} {...shared}>
         {name}

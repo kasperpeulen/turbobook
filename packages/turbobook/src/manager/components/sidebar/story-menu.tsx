@@ -6,7 +6,6 @@ import { reports } from '../../../shared/contracts.ts';
 import { useManager } from '../../context.tsx';
 import { useOpenInEditor } from '../../editor.ts';
 import { story as storyOf } from '../../read.ts';
-import { useFactFields } from '../../reports.ts';
 import { useLinkSearch } from '../../session.ts';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator } from '../ui/dropdown-menu.tsx';
 
@@ -14,8 +13,8 @@ type Props = { storyId: string; anchor: Element | null; onClose: () => void };
 
 /**
  * The menu of a story in the sidebar: what its last run found, one line per panel that shows it,
- * each a link to that panel. It reads what a panel's tab reads: the story's own answer, and for
- * the story that is open what its page in this tab said since. It is rendered when it is open, and
+ * each a link to that panel. Like the mark it opens from, it says what the server knows of the
+ * story as it is written (the `facts` of the story's answer). It is rendered when it is open, and
  * its answer is in the cache by then.
  */
 export function StoryMenu({ storyId, anchor, onClose }: Props) {
@@ -23,9 +22,8 @@ export function StoryMenu({ storyId, anchor, onClose }: Props) {
   const { panels } = useManager();
   const linkSearch = useLinkSearch();
   const open = useOpenInEditor();
-  const fact = useFactFields(storyId, story.facts);
-  const failed = fact(reports.render.kind)?.status === 'error';
-  const found = panels.flatMap((panel) => (panel.fact && fact(panel.fact) ? [{ ...panel, ...fact(panel.fact) }] : []));
+  const failed = story.facts[reports.render.kind]?.status === 'error';
+  const found = panels.flatMap((panel) => (panel.fact && story.facts[panel.fact] ? [{ ...panel, ...story.facts[panel.fact] }] : []));
 
   return (
     <DropdownMenu open onOpenChange={(open) => !open && onClose()}>
