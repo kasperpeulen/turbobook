@@ -33,6 +33,7 @@ import {
   ZoomResetIcon,
   type LoaderArgs,
   type Prop,
+  useBrandName,
 } from 'turbobook/manager';
 
 import { StoryControls } from '../controls/story.tsx';
@@ -536,9 +537,10 @@ export default function DocsPage() {
   const { docsId } = useParams();
   const { title, parts, toc } = useSuspenseQuery(article(docsId)).data;
   const scroller = useRef<HTMLDivElement>(null);
+  const brandName = useBrandName();
   return (
     <>
-      <title>{`${title.split('/').at(-1)} - Docs ⋅ Turbobook`}</title>
+      <title>{`${title.split('/').at(-1)} - Docs ⋅ ${brandName}`}</title>
       {/* `relative`, as the addon panel is: what the page positions by itself scrolls with it. */}
       <div
         ref={scroller}

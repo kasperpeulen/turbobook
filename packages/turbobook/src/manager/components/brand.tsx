@@ -2,6 +2,8 @@ import { CloseIcon } from '@storybook/icons';
 import { Link } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
 
+import type { Brand } from '../addon.ts';
+import { useBrand } from '../context.tsx';
 import { closeDrawer } from '../layout.ts';
 import { Tool } from './tool.tsx';
 
@@ -43,13 +45,48 @@ export const Logo = ({ size = 22 }: { size?: number }) => (
   </span>
 );
 
-/** The top of the sidebar. `children` are the buttons at its right. */
+const LINK = 'focus-visible:ring-ring rounded-sm outline-none focus-visible:ring-2';
+
+/**
+ * The project's brand (`defineManager({ brand })`), as Storybook draws one: its image, whose text is
+ * its title; its title alone, as text; or Turbobook's logo. It leads to `url`, or to the manager's home.
+ */
+function ProjectBrand({ brand }: { brand?: Brand }) {
+  const mark = brand?.image ? (
+    <img
+      src={brand.image}
+      alt={brand.title ?? ''}
+      className="block h-auto min-h-[22px] w-auto max-h-[40px] max-w-[150px]"
+    />
+  ) : brand?.title ? (
+    <span className="text-[17px] font-bold">{brand.title}</span>
+  ) : (
+    <Logo />
+  );
+  if (!brand?.url)
+    return (
+      <Link to="/" className={LINK}>
+        {mark}
+      </Link>
+    );
+  return (
+    // A link elsewhere opens in a new tab, as Storybook's does.
+    <a
+      href={brand.url}
+      target={brand.target ?? '_blank'}
+      rel={(brand.target ?? '_blank') === '_blank' ? 'noreferrer' : undefined}
+      className={LINK}
+    >
+      {mark}
+    </a>
+  );
+}
+
+/** The top of the sidebar: the brand, and `children`, the buttons at its right. */
 export function Brand({ children }: { children?: ReactNode }) {
   return (
     <div className="flex h-[74px] shrink-0 items-center gap-1 pr-3 pl-5">
-      <Link to="/" className="focus-visible:ring-ring rounded-sm outline-none focus-visible:ring-2">
-        <Logo />
-      </Link>
+      <ProjectBrand brand={useBrand()} />
       <div className="ml-auto flex items-center gap-1">
         {children}
         {/* On a narrow screen the sidebar is a drawer, and this closes it. */}

@@ -7,10 +7,12 @@ export { useSuspenseQuery } from '@tanstack/react-query';
 export { api, read } from './read.ts';
 export { useParams } from './router.tsx';
 export type { LoaderArgs } from './router.tsx';
-export { defineManagerAddon } from './addon.ts';
+export { defineManager, defineManagerAddon } from './addon.ts';
 export type {
+  Brand,
   Loader,
   ManagerAddon,
+  ManagerConfig,
   ManagerPage,
   ManagerPanel,
   CodeTool,
@@ -37,7 +39,7 @@ export type {
   PageState,
   SessionState,
 } from '../shared/contracts.ts';
-export { useDocsComponents, useManager } from './context.tsx';
+export { useBrand, useBrandName, useDocsComponents, useManager } from './context.tsx';
 export { useOpenInEditor } from './editor.ts';
 export { rerun } from './rerun.ts';
 export { StoryFrame } from './components/story-frame.tsx';

@@ -19,7 +19,7 @@ import {
 import { createContext, use, type ReactNode } from 'react';
 
 import type { Decorator, StoryContext } from '../../react/src/index.tsx';
-import type { Loader, ManagerTool } from '../src/manager/addon.ts';
+import type { Brand, Loader, ManagerTool } from '../src/manager/addon.ts';
 import { Failed, Missing } from '../src/manager/components/error-page.tsx';
 import { TooltipProvider } from '../src/manager/components/ui/tooltip.tsx';
 import type { Context, DocsComponents, Panel } from '../src/manager/context.tsx';
@@ -50,6 +50,8 @@ export type Manager = {
   live?: boolean;
   /** The modules of docs components the manager links, by name: what a docs page draws a `component` part with. */
   components?: DocsComponents;
+  /** The project's brand, as its manager file gives it (`defineManager`). */
+  brand?: Brand;
 };
 
 /**
@@ -108,6 +110,7 @@ export async function loader({ parameters }: StoryContext): Promise<{ manager: L
     tools = [],
     live = false,
     components = {},
+    brand,
   }: Manager = parameters.manager ?? {};
   const queryClient = new QueryClient({
     defaultOptions: { queries: { staleTime: Infinity, retry: false } },
@@ -130,7 +133,7 @@ export async function loader({ parameters }: StoryContext): Promise<{ manager: L
     url,
     assets: { entry: '', modules: [], styles: [], fonts: [] },
   };
-  const context: Context = { queryClient, panels, tools, page, components };
+  const context: Context = { queryClient, panels, tools, page, components, brand };
   const root = createRootRouteWithContext<Context>()({
     component: () => (
       <TooltipProvider delay={400}>
