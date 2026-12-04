@@ -47,6 +47,16 @@ export const NotRun = meta.story({
   },
 });
 
+/** The server started again, and keeps what an earlier run found: the widget does not say that nothing ran. */
+export const AfterARestart = meta.story({
+  parameters: server(run(), FOUND),
+  args: { counts: { error: 1, warning: 1 } },
+  play: async ({ canvas, userEvent, expect }) => {
+    await userEvent.click(canvas.getByRole('button', { name: 'Expand testing module' }));
+    expect(canvas.getByTestId('tests-said')).toHaveTextContent('From an earlier run');
+  },
+});
+
 /** A run under way: how far it is, the ring around the stop button, and the light around the card. */
 export const Running = meta.story({
   parameters: server(run({ total: 59, done: 23, running: true }), FOUND),

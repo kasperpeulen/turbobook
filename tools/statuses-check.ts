@@ -1,6 +1,7 @@
 // The sidebar's statuses: the mark of a story and of what is below a component and a group, in the
 // first HTML and alive; when a mark shows; the filter by status, in the URL and rendered by the
-// server; the menu of a story; and that nothing moves when statuses arrive later.
+// server; the menu of a story; the test widget's counts and lines; and that nothing moves when
+// statuses arrive later. A status is what a test found: a story tagged `!test` has none.
 // Usage: node tools/statuses-check.ts [base] [--static] [--browser chrome|webkit]      base: http://localhost:6700/__turbobook (dev) or http://localhost:6701 (static)
 // Prints JSON. `failed` and `problems` should be empty.
 import { chromium, webkit } from 'playwright-core';
@@ -25,6 +26,7 @@ import {
   type Open,
   type Row,
 } from '../packages/turbobook/src/shared/tree.ts';
+import { FAILING_TEST, FAILING_TEST_SAYS, writeAFailingTest } from './failing-test.ts';
 import type { CoreFact, Heard } from './heard.ts';
 
 const args = process.argv.slice(2);
@@ -57,7 +59,10 @@ async function open() {
     /\.stories|expect\(|Failed to load resource|This story throws|The above error occurred|Expected the button to say|Unable to find/;
   page.on(
     'pageerror',
-    (error) => meant.test(error.message) || problems.push(`pageerror: ${error.message}`),
+    (error) =>
+      meant.test(error.message) ||
+      error.message.includes(FAILING_TEST_SAYS) ||
+      problems.push(`pageerror: ${error.message}`),
   );
   page.on(
     'console',
@@ -65,6 +70,7 @@ async function open() {
       message.type() === 'error' &&
       !blocked &&
       !meant.test(message.text()) &&
+      !message.text().includes(FAILING_TEST_SAYS) &&
       problems.push(`console: ${message.text().slice(0, 300)}`),
   );
   await page.addInitScript((render) => {
@@ -131,13 +137,18 @@ async function expect(name: string, read: () => unknown, expected: unknown) {
 
 const json = async <Answer>(address: string): Promise<Answer> =>
   (await fetch(`${base}/api/${address}.json`)).json();
+// A test that fails, followed from its run to the mark, the counts and the line. In dev only: a
+// static build has none (it would not build), and its red marks are what the sidebar's stories draw.
+if (live) await writeAFailingTest(base);
 /** Every row of the project, and the status of every story that has one, as the server says them. */
 const all = await json<Row[]>('sidebar');
+/** A story that fails on purpose, and so says it is no test: it has facts, and no status. */
+const ON_PURPOSE = 'fixture-notice--hard-to-read-is-an-error';
 // A status is of a run, and in dev nothing runs until someone asks. So this asks for a run of every
 // story, as the test widget does, and then of the one story tagged `!test` it is about, which a run
 // of every test leaves out.
 if (live) {
-  for (const storyIds of [undefined, ['fixture-notice--hard-to-read-is-an-error']]) {
+  for (const storyIds of [undefined, [ON_PURPOSE]]) {
     await fetch(`${base}/api/tests/run.json`, {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
@@ -206,13 +217,21 @@ const withoutScripts = async <Seen>(load: () => Promise<Seen>) => {
   return seen;
 };
 
-// The stories this is checked on: one with a warning, in a component that also has an error and passed stories.
+// The stories this is checked on: one with a warning, in a component that also has passed stories
+// and one that is no test.
 const WARNS = 'fixture-notice--hard-to-read';
-const FAILS = 'fixture-notice--hard-to-read-is-an-error';
 await expect(
   'the server has run the stories this check is about',
-  () => [statuses[WARNS], statuses[FAILS], statuses['fixture-notice--default']],
-  ['warning', 'error', 'success'],
+  () => [statuses[WARNS], statuses['fixture-notice--default'], statuses[FAILING_TEST] ?? null],
+  ['warning', 'success', live ? 'error' : null],
+);
+await expect(
+  'a story that is no test has no status, also when its run failed',
+  async () => [
+    statuses[ON_PURPOSE] ?? null,
+    (await json<{ status?: Status }>(`story/${ON_PURPOSE}`)).status ?? null,
+  ],
+  [null, null],
 );
 
 // ───────────── The first HTML, and the same page alive ─────────────
@@ -227,15 +246,13 @@ await expect(
     shown(WARNS),
   );
   await expect(
-    'a branch above a story with an error says so, and a section says nothing',
+    'a branch says the worst below it, and a section says nothing',
     () => [
       first.tree.find(([name]) => name === 'Notice'),
+      live ? first.tree.find(([name]) => name === 'Fails Its Test') : null,
       first.tree.find(([name]) => name === 'Fixture'),
     ],
-    [
-      ['Notice', 'error'],
-      ['Fixture', null],
-    ],
+    [['Notice', 'warning'], live ? ['Fails Its Test', 'error'] : null, ['Fixture', null]],
   );
   const html = await (await fetch(at(WARNS))).text();
   // A story in a branch that is closed on this page.
@@ -267,15 +284,16 @@ await expect(
 // ───────────── When a mark shows ─────────────
 await page.mouse.move(700, 500);
 await expect(
-  'an error and a warning show at all times; a story that passed and one nothing is known of are quiet',
+  'an error and a warning show at all times; a story that passed and one that is no test are quiet',
   async () => [
-    await shows('Hard To Read Is An Error'),
+    live && (await shows('Fails Its Test')),
     await shows('Hard To Read'),
     await shows('Notice'),
     await shows('Default'),
     await shows('Not Checked'),
+    await shows('Hard To Read Is An Error'),
   ],
-  [true, true, true, false, false],
+  [live, true, true, false, false, false],
 );
 await row('Default').hover();
 await expect(
@@ -286,11 +304,12 @@ await expect(
 await expect(
   'a row says its status to a screen reader',
   async () => [
-    await row('Hard To Read Is An Error').getAttribute('aria-description'),
+    await row('Hard To Read').getAttribute('aria-description'),
     await row('Default').getAttribute('aria-description'),
     await row('Notice').getAttribute('aria-description'),
+    await row('Hard To Read Is An Error').getAttribute('aria-description'),
   ],
-  ['Status: error', 'Status: success', 'Worst status below: error'],
+  ['Status: warning', 'Status: success', 'Worst status below: warning', null],
 );
 
 // ───────────── The menu of a story ─────────────
@@ -309,7 +328,7 @@ const items = () =>
     );
 {
   // Of the story's answer, what a tab and this menu read: the count and the status of every fact that has them.
-  const story = await json<{ facts: Record<string, FactFields> }>(`story/${FAILS}`);
+  const story = await json<{ facts: Record<string, FactFields> }>(`story/${ON_PURPOSE}`);
   const tabs = await page.locator('a.turbobook-tab').evaluateAll((tabs) =>
     // The name of a panel is in the query of its tab's link, and the first panel's is left out.
     tabs.map((tab) => [
@@ -330,7 +349,7 @@ const items = () =>
     true,
   );
   await expect(
-    'the menu says what the last run found, a line per panel that shows it',
+    'the menu says what the last run found, a line per panel that shows it, also of a story that is no test',
     async () => (await items()).filter(([name]) => name in facts),
     Object.entries(facts).map(([name, fact]) => [name, String(fact.count), fact.status]),
   );
@@ -349,12 +368,14 @@ const items = () =>
     'a line leads to the panel that shows it',
     () => {
       const url = new URL(page.url());
-      return url.pathname.endsWith(`/story/${FAILS}`) && url.searchParams.get('panel') === panel;
+      return (
+        url.pathname.endsWith(`/story/${ON_PURPOSE}`) && url.searchParams.get('panel') === panel
+      );
     },
     true,
   );
   await expect('and the menu is gone', () => menu().count(), 0);
-  await page.waitForFunction((id) => window.__ended.includes(id), FAILS);
+  await page.waitForFunction((id) => window.__ended.includes(id), ON_PURPOSE);
 
   // From the keyboard: the shortcut opens the menu of the row that has the focus.
   await row('Hard To Read').focus();
@@ -429,7 +450,8 @@ const items = () =>
   await expect(
     'the tree is narrowed to the stories with an error or a warning, and the branches that lead to them',
     tree,
-    shown(FAILS, both),
+    // What was open stays open: the page's own branch, also when the filter leaves the page out.
+    shown(ON_PURPOSE, both, leadingTo(all, ON_PURPOSE)),
   );
   await expect(
     'no story that passed is left',
@@ -473,6 +495,39 @@ const items = () =>
   await page.getByTestId('sidebar-empty').getByRole('link').click();
   await page.waitForURL((url) => !url.search.includes('status') && !url.search.includes('tags'));
   await expect('and "Show everything" brings the tree back', tree, shown(WARNS));
+}
+
+// ───────────── The test widget: its counts and its lines ─────────────
+// What the widget counts is what the sidebar marks, and its line for a panel says the same.
+{
+  await go(WARNS);
+  const marked = (status: Status) => all.filter(([id]) => statuses[id] === status).length;
+  const counted = async (status: Status) => {
+    const count = page.getByTestId(`tests-${status}s`);
+    return (await count.count()) > 0 ? count.innerText() : '0';
+  };
+  await expect(
+    'the widget counts the stories with an error and with a warning, as the sidebar marks them',
+    async () => [await counted('error'), await counted('warning')],
+    [String(marked('error')), String(marked('warning'))],
+  );
+  await expect(
+    live
+      ? 'one story has an error: the test that fails, and none of the stories that are no test'
+      : 'a static build has no story with an error: one would have failed the build',
+    () => marked('error'),
+    live ? 1 : 0,
+  );
+  await page.getByRole('button', { name: 'Expand testing module' }).click();
+  const line = page.getByTestId('tests-found-interactions');
+  await expect(
+    'the Interactions line says the same: how many, and the worst',
+    async () => [
+      await line.innerText(),
+      await line.locator('[data-status]').getAttribute('data-status'),
+    ],
+    live ? ['1', 'error'] : ['', 'success'],
+  );
 }
 
 // ───────────── Statuses that arrive after the first paint ─────────────

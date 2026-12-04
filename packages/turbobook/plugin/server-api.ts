@@ -7,7 +7,6 @@ import path from 'node:path';
 import { isCSSRequest } from 'vite';
 
 import {
-  isInline,
   isTest,
   reports as defs,
   STATUS_ORDER,
@@ -108,6 +107,8 @@ export function createServerApi({
   const store = createReports(reportsFile);
   const parsed: Parameters<typeof buildIndex>[3] = new Map();
   const meta = new Map<string, Promise<ComponentMeta | undefined>>();
+  /** The files an answer read as text (`text`). */
+  const read = new Set<string>();
   let index: Promise<StoryIndex> | undefined;
   // A story file is often broken while it is being edited. Until every file can be read again the
   // index stays as it last was: the sidebar keeps working, and the story's own page says what is
@@ -137,13 +138,13 @@ export function createServerApi({
       /** Per kind of fact: how many stories need someone, and the first story of every status. */
       const kinds = new Map<string, { count: number; first: Partial<Record<Status, StoryId>> }>();
       for (const entry of entries.values()) {
-        // An inline story of a docs page has no row, and its status is the docs page's business.
-        if (entry.type !== 'story' || isInline(entry)) continue;
+        // A status is what a test found, as in Storybook: a story that is no test has none, also
+        // when a run of it failed on purpose. So the test widget's counts, its lines and the
+        // sidebar's marks are of the same stories. An inline story of a docs page is no test.
+        if (entry.type !== 'story' || !isTest(entry)) continue;
         const facts = store.valid(entry.id, await rev(entry));
         const status = worst(Object.values(facts));
         if (status) statuses[entry.id] = status;
-        // What the tests found is of the stories that are tests.
-        if (!isTest(entry)) continue;
         for (const [kind, fact] of Object.entries(facts)) {
           const status = statusOf(fact);
           if (!status) continue;
@@ -242,7 +243,8 @@ export function createServerApi({
           page: storyPageUrl(base, { storyId: id, args: {}, globals: {} }),
           prepared: facts[defs.prepared.kind]?.value as Prepared | undefined,
           reports: facts,
-          status: worst(Object.values(facts)),
+          // By the rule of `statuses`: a story that is no test has none.
+          status: isTest(entry) ? worst(Object.values(facts)) : undefined,
           source: { file: path.join(root, entry.importPath), line: entry.line },
         };
       },
@@ -257,6 +259,8 @@ export function createServerApi({
       async text(file) {
         if (path.relative(root, file).startsWith('..'))
           throw new Error(`${file} is not a file of the project.`);
+        touch(`file:${file}`);
+        read.add(file);
         return readFile(file, 'utf8');
       },
       async statuses() {
@@ -399,6 +403,8 @@ export function createServerApi({
       }
       const { entries } = await getIndex();
       store.prune((id) => entries.has(id));
+      // An answer that read a file as text reads it again.
+      for (const file of files) if (read.has(file)) signal.bump(`file:${file}`);
       // A docs page whose file changed may read differently now.
       for (const entry of entries.values())
         if (entry.type === 'docs' && files.includes(path.join(root, entry.importPath)))
@@ -421,13 +427,20 @@ export function createServerApi({
         if (entry.type !== 'story' || !stale(entry)) continue;
         reached.push(entry.id);
         signal.bump(`story:${entry.id}`);
-        if (worst(store.kept(entry.id))) statusesChanged();
+        if (isTest(entry) && worst(store.kept(entry.id))) statusesChanged();
       }
       if (stale(null)) signal.bump('project');
 
       // Nothing runs because a file changed. A story that is on someone's screen runs again in that
       // tab; outside a tab it runs when someone asks, and in watch mode someone has.
       tests.reached(reached);
+    },
+
+    /** Under Vitest, where nothing watches the files: `file` is read again when the list is next asked for. */
+    forget(file: string) {
+      parsed.delete(file);
+      index = undefined;
+      known = undefined;
     },
 
     close() {
