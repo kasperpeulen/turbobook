@@ -24,7 +24,7 @@ It is a design exploration by a core Storybook maintainer, not a product and not
 
 ## How fast
 
-Both columns show **the same story files** (68 small example stories and 5 docs pages), built as a static site, served by the same local file server, loaded in the same Chrome with an empty cache. Storybook is 11.1.0-alpha.0 with its docs and accessibility addons. Each number is the median of 7 loads on an Apple M5 Pro.
+Both columns show **the same story files** (68 small example stories and 5 docs pages), built as a static site, served by the same local file server, loaded in the same Chrome with an empty cache. Storybook is 11.1.0-alpha.0 with its docs and accessibility addons. Each number is the median of 7 loads on an Apple M5 Pro, measured on 4 December 2026 at commit `6b5c727`.
 
 | Opening the URL of one story | Storybook 11.1 | Turbobook |
 | -- | -- | -- |
@@ -223,7 +223,7 @@ export default defineConfig({
     turbobook({
       stories: [
         'src/**/*.stories.tsx',
-        'src/**/*.docs.md',
+        'src/**/*.mdx',
       ],
       addons: [
         'turbobook-addon-controls',
@@ -440,14 +440,15 @@ The step debugger is state, not a message: a global says after which step the pl
 
 **Storybook today.** A docs page is rendered inside the preview, with the docs blocks and the MDX runtime in the preview's bundle. By default a React story on it is rendered inline, in the same document as the page.
 
-**Turbobook.** The manager renders the article, so it is in the first HTML. Every story on the page is that story's own page in a frame, loaded when it comes near the viewport. No docs code runs in a story page, and no story code runs in the manager.
+**Turbobook.** The manager renders the article, so it is in the first HTML. Every story on the page is that story's own page in a frame, loaded when it comes near the viewport. A docs page is an MDX file, as in Storybook, split by one rule: Markdown and docs blocks go to the manager as data, and any other JSX is the author's own code, so it runs on a story page, in a frame. No docs code runs in a story page, and none of the author's code runs in the manager.
 
 **It costs.**
 
 - A frame per story. In a project whose preview file pulls in 300 to 1,000 modules, a fresh frame costs 62 to 97 ms in dev, and twenty of them 1.1 to 2.6 s (measured once, in a review of the design).
 - A frame's height is only known once the story has run.
+- A docs block cannot stand inside the author's own JSX, nor the other way round, and a block's props are literals and imports. Storybook's MDX allows both.
 
-**Not built:** MDX. What is built: a generated page per component, like Storybook's autodocs, and hand-written pages in Markdown.
+**Not built:** some of Storybook's blocks (`Subtitle`, `Markdown`, the blocks for design tokens) and a table of contents.
 
 ### 10. A static build is the server frozen as files
 
@@ -474,8 +475,8 @@ assets/…
 
 **It costs. This is the largest known cost of the whole design.**
 
-- **Every story times every panel is a page.** Here 68 stories times 4 panels, 5 docs pages and 2 settings pages make 279 pages. The site is 20.4 MB where Storybook's is 7.8 MB, and at 2,000 stories it is 676 MB.
-- The build runs every story once in Chrome: 4.2 s of a build of 5.7 s here. Without Chrome it builds today without what stories report.
+- **Every story times every panel is a page.** At the commit that was measured, 68 stories times 4 panels, 5 docs pages and 2 settings pages make 279 pages. The site is 20.4 MB where Storybook's is 7.8 MB, and at 2,000 stories it is 676 MB.
+- The build runs every story once in Chrome: 4.2 s of a build of 5.7 s. Without Chrome it builds without what stories report, unless the project sets `strict`: then it fails.
 
 It is [decided](#where-it-stands), and not built, that the open panel moves from the path to the query. That makes one page per story: 9.2 MB in 543 files here, as a review of the design measured.
 
@@ -484,7 +485,7 @@ It is [decided](#where-it-stands), and not built, that the open panel moves from
 - **CSF4 only**, Storybook's newest story format: `definePreview`, `preview.meta`, `meta.story`.
 - **Vite only.**
 - **React only**, in the prototype. No second renderer was tried.
-- **No compatibility** with Storybook's URLs (`?path=`), its `index.json`, its `iframe.html`, its addon API or its MDX.
+- **No compatibility** with Storybook's URLs (`?path=`), its `index.json`, its `iframe.html` or its addon API.
 
 ## Where it stands
 
@@ -499,7 +500,7 @@ As of 4 December 2026.
 - **Opening a page never starts a run outside the tab, and never waits for one.** Runs happen when asked for (a test run, a build), the server remembers their results, and the tab's own story fills the gaps. The server's background Chrome goes when Vitest is in. The price: in dev, for a story nobody ran, the Controls values arrive after the first paint.
 - **The open panel moves from the URL's path to its query**, so a static site has one page per story. The price: on a static site, a deep link to a panel that is not the first one shows the first one for a moment.
 - **The step debugger's pause becomes a parameter of the story page of its own**, not a global, so a step no longer renders the story again.
-- **A static build without a browser fails with a message**, where today it builds without what stories report.
+- **A static build without a browser always fails with a message.** Today that is an option a project sets (`strict`).
 
 **Open.**
 
