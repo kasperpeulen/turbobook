@@ -4,8 +4,8 @@ import react from '@vitejs/plugin-react';
 import { turbobook } from 'turbobook/vite';
 import { defineConfig } from 'vite';
 
-// Not a package: a folder outside the workspace, with no dependencies and no build.
-import file from '../../outside-addon/addon.ts';
+// The host's own addon, from its folder: not a package. Its imports are found from the host.
+import file from '../../host/addons/file/addon.ts';
 
 // A React 18 app. Its Turbobook shows the host's example and fixture stories, which are written for
 // any React, next to one of its own: the story pages render them with this app's React 18, while

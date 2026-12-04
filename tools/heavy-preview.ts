@@ -19,16 +19,16 @@ const root = path.join(import.meta.dirname, '..');
 const out = path.join(root, 'generated/heavy');
 rmSync(out, { recursive: true, force: true });
 mkdirSync(path.join(out, '.turbobook/heavy'), { recursive: true });
-for (const file of ['vite.config.ts', 'tsconfig.json', 'package.json', 'index.html', 'src'])
+// With the project's own addon, which the config imports.
+for (const file of [
+  'vite.config.ts',
+  'tsconfig.json',
+  'package.json',
+  'index.html',
+  'src',
+  'addons',
+])
   cpSync(path.join(root, 'host', file), path.join(out, file), { recursive: true });
-// The copy is one folder deeper than the host, and so is the way to the addon outside the workspace.
-writeFileSync(
-  path.join(out, 'vite.config.ts'),
-  readFileSync(path.join(out, 'vite.config.ts'), 'utf8').replace(
-    "'../outside-addon/",
-    "'../../outside-addon/",
-  ),
-);
 // The host's packages, linked one by one: the folder itself is this project's own, so its dev server
 // and the host's can run at the same time without sharing a cache.
 mkdirSync(path.join(out, 'node_modules'));

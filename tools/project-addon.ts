@@ -1,7 +1,7 @@
-// The addon in `outside-addon/` is a folder with no package.json, no dependencies and no build.
+// The project's own addon, in `host/addons/file/`: a folder of the project, not a package, with no build.
 // This checks that it works as plain imports of `react` and `turbobook/*`, styles included: its
 // manager entry, its endpoints in Node, and its preview entry, whose report the panel shows.
-// Usage: pnpm node tools/outside-addon.ts [origin] [--static]   against the dev server or the static build.
+// Usage: pnpm node tools/project-addon.ts [origin] [--static]   against the dev server or the static build.
 import { chromium, type Page } from 'playwright-core';
 
 import { askRun } from './ask-run.ts';

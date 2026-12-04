@@ -96,6 +96,11 @@ export default function A11yPanel() {
     // Every finding of the list was highlighted: now every finding of this one is. One rule was: its line goes with its list.
     if (highlight) setHighlight(highlight.rule === undefined ? { list: next } : undefined);
   };
+  // A run that went to its end and reported no check: the preview file does not list this addon.
+  // Of this tab's run, or else of the server's last one, which the page arrived with.
+  const ranUnchecked =
+    phase === 'played' ||
+    (phase === undefined && written && entry.prepared !== undefined && entry.status !== 'error');
   // What a list shows in place of its rules: the check that failed, or that the story is not checked.
   const instead = result?.error ? (
     <div className="px-[15px] py-3" data-testid="a11y-error">
@@ -107,6 +112,12 @@ export default function A11yPanel() {
   ) : parameters?.test === 'off' && !result ? (
     <Note title="This story is not checked">
       Its <Code>parameters.a11y.test</Code> is <Code>'off'</Code>.
+    </Note>
+  ) : !result && ranUnchecked ? (
+    <Note title="This story was not checked">
+      Its run ended without the check. The check is this addon's preview entry: the preview file
+      imports <Code>@turbobook/addon-a11y/preview</Code> and lists <Code>a11y()</Code> in its{' '}
+      <Code>addons</Code>.
     </Note>
   ) : undefined;
 
