@@ -5,6 +5,9 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 
 import { chromium, type Page } from 'playwright-core';
 
+import type { Notes } from './heard.ts';
+import { verdict } from './verdict.ts';
+
 /** A layout shift, as Chrome reports it. Not in TypeScript's own types of the DOM. */
 type LayoutShift = PerformanceEntry & { value: number; hadRecentInput: boolean };
 type Shift = { at: number; value: number; input: boolean };
@@ -23,7 +26,7 @@ const docs = rest.includes('--docs')
   : '/docs/example-button--docs';
 mkdirSync(`shots/film-${label}`, { recursive: true });
 const browser = await chromium.launch({ channel: 'chrome' });
-const out: Record<string, unknown> = { label };
+const out: Notes = { label };
 
 const watchLayout = () => {
   if (window !== window.top) return;
@@ -157,5 +160,14 @@ const summarize = ({ shifts, heights }: { shifts: Shift[]; heights: Heights[] })
   };
   await context.close();
 }
-console.log(JSON.stringify(out, null, 1));
 await browser.close();
+// The server returns the whole page for a URL: nothing moves after the first paint.
+verdict(out, {
+  'a docs page does not shift when it loads': out.docsFirstLoad.layoutShifts === 0,
+  'nor do its frames change height': out.docsFirstLoad.frameHeightChanges === 0,
+  'nor when it is loaded again':
+    out.docsReload.layoutShifts + out.docsReload.frameHeightChanges === 0,
+  'nor while it is scrolled': out.docsScroll.layoutShifts === 0,
+  'switching stories never shows a blank canvas': out.storySwitch.blankPeriods === 0,
+  'and shifts nothing': out.storySwitch.layoutShifts === 0,
+});

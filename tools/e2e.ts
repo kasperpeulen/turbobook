@@ -6,6 +6,7 @@ import path from 'node:path';
 import { chromium } from 'playwright-core';
 
 import type { Notes } from './heard.ts';
+import { verdict } from './verdict.ts';
 
 /** What this script keeps on a page: a mark that a reload would lose, the time of every key, and what the story painted when. */
 declare const window: Window &
@@ -185,5 +186,18 @@ if (!isStatic) {
 }
 
 out.problems = problems;
-console.log(JSON.stringify(out, null, 2));
 await browser.close();
+verdict(out, {
+  'typing in a control shows it in the story': out.uiChange.storyShows === text,
+  'without reloading the story page': !out.uiChange.storyPageReloaded,
+  'the control kept up with the typing': out.uiChange.inputKeptUp,
+  'a reset puts the control back': out.uiChange.afterReset.label === 'Button',
+  'a URL with args fills the control': out.uiChange.argsFromUrl.control === 'From the URL',
+  'and hydrates without an error': out.uiChange.argsFromUrl.hydrationErrors.length === 0,
+  'two clicks in the story are two actions': out.previewChange.afterTwoClicks.length === 2,
+  ...(!isStatic && {
+    'a renamed story leaves no row of its old name': out.serverChange.oldNameGone,
+    'a story file that changes reloads no document': !out.serverChange.documentReloaded,
+  }),
+  'nothing threw, and nothing was logged as an error': problems.length === 0,
+});

@@ -6,6 +6,7 @@ import { chromium, type Page } from 'playwright-core';
 
 import { storyPageUrl } from '../packages/turbobook/src/shared/contracts.ts';
 import type { Notes } from './heard.ts';
+import { verdict } from './verdict.ts';
 
 /** What this script keeps on the manager's page: every value the control showed. */
 declare const window: Window & typeof globalThis & { __seen: string[] };
@@ -55,7 +56,7 @@ const frame = (page: Page) => page.frameLocator('iframe[data-story-frame]');
         i > 0 && (value.length < seen[i - 1].length || !text.startsWith(value)),
     ),
     finalValue: seen.at(-1) === text,
-    storyShows: await frame(page).getByRole('button').innerText(),
+    storyShowsIt: (await frame(page).getByRole('button').innerText()) === text,
     requestsWhileTyping: requests,
   };
 
@@ -115,5 +116,16 @@ if (isStatic) {
   await page.getByRole('button').click();
   out.storyPageOnItsOwn.problemsAfterClick = problems;
 }
-console.log(JSON.stringify(out, null, 1));
 await browser.close();
+verdict(out, {
+  'a typed value never jumps back while answers are late': !out.typingWithLatency.jumpedBack,
+  'the control ends at what was typed': out.typingWithLatency.finalValue,
+  'and so does the story': out.typingWithLatency.storyShowsIt,
+  'nothing threw while typing': out.typingWithLatency.problems.length === 0,
+  ...(isStatic && {
+    'a static build asks nothing for args and tools': out.settingsAndArgs.requests.length === 0,
+    'a story page opened alone renders': out.storyPageOnItsOwn.renders === 'On its own',
+    'and nothing on it threw or logged an error':
+      out.storyPageOnItsOwn.problemsAfterClick.length === 0,
+  }),
+});
