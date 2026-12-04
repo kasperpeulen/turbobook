@@ -5,13 +5,12 @@
 import { queryOptions } from '@tanstack/react-query';
 import { notFound } from '@tanstack/react-router';
 import type { Hono } from 'hono';
-import { hc, type InferResponseType } from 'hono/client';
+import type { InferResponseType } from 'hono/client';
 import type { JSONValue } from 'hono/utils/types';
 
 import type { Core } from '../server/api.ts';
+import { client, type Send } from '../shared/client.ts';
 import type { Json } from '../shared/contracts.ts';
-
-type Send = (path: string, init?: RequestInit) => Response | Promise<Response>;
 
 /** The browser fetches from where the manager is served. The address is the same in dev and as a file of a static build. */
 let send: Send = (path, init) => fetch(window.__turbobook.basename + path, init);
@@ -21,21 +20,10 @@ export const answerWith = (answer: Send) => void (send = answer);
 
 /**
  * The typed client of an API: of the core's without an argument, of an addon's own with
- * `api<typeof app>()`, where `app` is what the addon's server file exports. Every address ends in
- * `.json`; the routes do not say so.
+ * `api<typeof app>()`, where `app` is what the addon's server file exports.
  */
 export const api = <App extends Hono<any, any, any> = Core>() =>
-  hc<App>('http://turbobook/api', {
-    fetch: (input: RequestInfo | URL, init?: RequestInit) => {
-      const { pathname, search } = new URL(input instanceof Request ? input.url : input);
-      // A file server ignores a query, and so does the key an answer is kept under.
-      if (search)
-        throw new Error(
-          `An address of the API is a path: "${pathname}${search}" has a query. Put what it says in the path.`,
-        );
-      return send(`${pathname}.json`, init);
-    },
-  });
+  client<App>((path, init) => send(path, init));
 
 type Endpoint = { $get: (args: any) => Promise<Response>; $url: (args?: any) => URL };
 

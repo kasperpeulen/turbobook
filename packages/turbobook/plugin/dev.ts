@@ -21,8 +21,8 @@ type Options = {
   /** The API: the core's endpoints and the addons', in this process. The latest, as an addon's are loaded again when they change. */
   app: () => App;
   signal: Signal;
-  /** The linked manager, and the folder the browser's files are in. */
-  manager: Promise<Link<Server>>;
+  /** The linked manager, linked when it is first asked for, and the folder the browser's files are in. */
+  manager: () => Promise<Link<Server>>;
   managerDir: string;
 };
 
@@ -58,7 +58,7 @@ export function createDevMiddleware(
       const answer = pathname.startsWith('/api/')
         ? (request: Request) =>
             app().fetch(new Request(new URL(pathname + url.search, request.url), request))
-        : (await (await manager).server()).fetch;
+        : (await (await manager()).server()).fetch;
       await getRequestListener(
         async (request) => {
           const response = await answer(request);

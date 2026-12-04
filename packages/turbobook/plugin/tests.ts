@@ -17,7 +17,12 @@ export type Fact = { kind: string; scope: ReportScope; value: Json };
  */
 export type Runner = (
   storyIds: StoryId[],
-  options: { signal: AbortSignal; reported: (storyId: StoryId, facts: Fact[]) => void },
+  options: {
+    signal: AbortSignal;
+    reported: (storyId: StoryId, facts: Fact[]) => void;
+    /** The stories to take a picture of, too. */
+    pictures?: StoryId[];
+  },
 ) => Promise<void>;
 
 type Options = {
@@ -47,6 +52,8 @@ export function createTests({ run, rev, keep, changed, quiet = 1_000 }: Options)
   const handed = new Map<StoryId, string>();
   /** How often a story of this run ran again because its source changed under it. */
   const again = new Map<StoryId, number>();
+  /** The stories of the run that a picture was asked of. */
+  const pictured = new Set<StoryId>();
   let stopping: AbortController | undefined;
   let working: Promise<void> | undefined;
   /** What changes reached while watch mode is on, until the saving stops. */
@@ -112,6 +119,7 @@ export function createTests({ run, rev, keep, changed, quiet = 1_000 }: Options)
           ? Promise.resolve()
           : run(given, {
               signal: stopping.signal,
+              pictures: given.filter((storyId) => pictured.has(storyId)),
               reported: (storyId, facts) => void reports.push(report(storyId, facts)),
             })
       ).catch((reason) => {
@@ -125,11 +133,13 @@ export function createTests({ run, rev, keep, changed, quiet = 1_000 }: Options)
     }
     stopping = working = undefined;
     again.clear();
+    pictured.clear();
     set({ running: false, ms: Date.now() - started, ...(error !== undefined && { error }) });
   }
 
-  /** Asks for a run of these stories. While a run is under way they join it. */
-  function ask(storyIds: StoryId[]) {
+  /** Asks for a run of these stories, with a picture of each when `pictures`. While a run is under way they join it. */
+  function ask(storyIds: StoryId[], { pictures = false } = {}) {
+    if (pictures) for (const storyId of storyIds) pictured.add(storyId);
     const added = [...new Set(storyIds)].filter(
       (storyId) => !waiting.has(storyId) && !handed.has(storyId),
     );

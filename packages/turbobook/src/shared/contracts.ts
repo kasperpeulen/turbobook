@@ -653,6 +653,8 @@ export const reports = {
   height: defineReport<{ height: number; width: number }>('core/height'),
   steps: defineReport<StepEntry>('core/steps', { mode: 'stream' }),
   test: defineReport<TestFact>('core/test'),
+  /** A picture of the story as its run left it, a PNG as base64. Only a run that was asked for pictures reports it (`RunAsk.pictures`). */
+  picture: defineReport<string>('core/picture'),
 };
 // Kinds the built-in addons define, for orientation:
 //   actions/calls        stream   one entry per call of an action
@@ -816,6 +818,34 @@ export type TestRun = {
  * that makes `Statuses`, gives it with `Turbobook.found()`, and it changes with the same key, `statuses`.
  */
 export type Found = Record<string, { status: Status; count: number; storyId: StoryId }>;
+
+/** What a run is asked for. Without stories and files: every story that is a test. */
+export type RunAsk = {
+  storyIds?: StoryId[];
+  /** Story files (and docs pages), from the project's root: every story in them. */
+  files?: string[];
+  /** A picture of each story, as its run leaves it (`reports.picture`). */
+  pictures?: boolean;
+};
+
+/**
+ * How one story of a run that was waited for came out: its status now, the status its last run
+ * before had (`was`, whatever source that run saw), and, when it failed, the first fact that says
+ * so (`kind`) with what it failed with and where. A run whose facts say no status is `success`.
+ * No `status`: the run said nothing of it (the story did not come up).
+ */
+export type RunOutcome = {
+  id: StoryId;
+  status?: Status;
+  was?: Status;
+  error?: { kind: string; message: string; at?: SourceLocation };
+};
+
+/** The stories a run was asked for, and the status each had before it: what `outcome` compares with. */
+export type Asked = { storyIds: StoryId[]; was: Record<StoryId, Status | undefined> };
+
+/** A story whose source changed since its last run: what that run said. */
+export type Changed = { id: StoryId; was: Status };
 
 /** What kind of value a prop takes, which decides its control. These are the names of Storybook's component meta. */
 export type PropKind =
@@ -1014,7 +1044,9 @@ export type ChangeKey =
   | 'link'
   | `story:${string}`
   | `docs:${string}`
-  | `component:${string}`;
+  | `component:${string}`
+  /** A file of the project that an answer read as text: the Markdown a docs page imports, a story file. */
+  | `file:${string}`;
 
 /**
  * Where a manager listens for the signal: server-sent events, one `ChangeSignal` as JSON per event.
@@ -1062,11 +1094,16 @@ export type Turbobook = {
   found(): Promise<Found>;
   /**
    * Asks for a run of these stories, or of every story: each runs again, whatever is kept of it, and
-   * what it reports is kept. It does not wait for the run: `tests()` says how far it is. Stories
+   * what it reports is kept. It does not wait for the run: `tests()` says how far it is, and
+   * `outcome` waits for it. A story file that is named is read again first. Stories
    * asked for while a run is under way join it. What runs a story is not said here: it is
    * Vitest (`plugin/vitest/runner.ts`).
    */
-  run(storyIds?: StoryId[]): Promise<void>;
+  run(ask?: RunAsk): Promise<Asked>;
+  /** Resolves when no run is under way, with how each story that was asked for came out. */
+  outcome(asked: Asked): Promise<RunOutcome[]>;
+  /** The stories that are tests whose source changed since their last run, and those that never ran. */
+  changed(): Promise<{ stories: Changed[]; never: StoryId[] }>;
   /** Stops the run: what waits does not start. Resolves when it is over. */
   stop(): Promise<void>;
   /** Switches watch mode (`TestRun.watching`). */

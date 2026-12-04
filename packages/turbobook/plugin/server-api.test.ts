@@ -136,7 +136,7 @@ test('the project’s tools are read from its preview file, without a run, and a
 test('a story is served with what its run reported, and reading it runs nothing', async () => {
   const { state, ran, label } = start();
   assert.equal(await label('thing--one'), undefined);
-  await state.api.run(['thing--one']);
+  await state.api.run({ storyIds: ['thing--one'] });
   await state.idle();
   assert.equal(await label('thing--one'), 'Hello');
   assert.equal(await label('thing--one'), 'Hello');
@@ -194,9 +194,43 @@ test('nothing runs until someone asks, and a run someone asked for runs every st
   assert.equal((await state.api.story('thing--two'))!.status, 'error');
 });
 
+test('an answer that read a file as text is told when that file changes, and not for another file', async () => {
+  const { root, state, bumped, signal } = start();
+  const file = path.join(root, 'src/README.md');
+  writeFileSync(file, '# One');
+  assert.equal(await state.answering('docs/notes').text(file), '# One');
+  await state.changed([path.join(root, 'src/Other.md')], () => false);
+  assert.ok(!bumped.includes(`file:${file}`));
+  await state.changed([file], () => false);
+  assert.ok(bumped.includes(`file:${file}`));
+  // The answer that read it is the one a change of the file names.
+  assert.deepEqual(named(signal, `file:${file}`), ['docs/notes']);
+});
+
+test('a story that is no test keeps the facts of its run and has no status, as in Storybook', async () => {
+  const { root, state, now } = start();
+  writeFileSync(
+    path.join(root, 'src/Fixture.stories.tsx'),
+    `const meta = preview.meta({ title: 'Fixture' });\nexport const Fails = meta.story({ tags: ['!test'] });\n`,
+  );
+  now.fails.push('fixture--fails', 'thing--two');
+  await state.api.run({ storyIds: ['fixture--fails', 'thing--two'] });
+  await state.idle();
+  const story = (await state.api.story('fixture--fails'))!;
+  assert.deepEqual(
+    [story.status, (story.reports['core/render']?.value as { status?: string }).status],
+    [undefined, 'error'],
+  );
+  // What the sidebar marks and the test widget counts, and what its lines say: the same stories.
+  assert.deepEqual(await state.api.statuses(), { 'thing--two': 'error' });
+  assert.deepEqual(await state.api.found(), {
+    'core/render': { status: 'error', count: 1, storyId: 'thing--two' },
+  });
+});
+
 test('a run of some stories runs those, and one that is gone has had its run', async () => {
   const { state, ran } = start();
-  await state.api.run(['thing--two', 'no--such-story']);
+  await state.api.run({ storyIds: ['thing--two', 'no--such-story'] });
   await state.idle();
   assert.deepEqual(ran, ['thing--two']);
   assert.deepEqual([(await state.api.tests()).total, (await state.api.tests()).done], [2, 2]);
@@ -360,9 +394,47 @@ test('a run during which the revision changed is not kept: the story runs again'
     if (ran.length === 1) Object.assign(now, { rev: 'second', label: 'Goodbye' });
     return facts;
   };
-  await state.api.run(['thing--one']);
+  await state.api.run({ storyIds: ['thing--one'] });
   await state.idle();
   assert.equal(await label('thing--one'), 'Goodbye');
   assert.deepEqual(ran, ['thing--one', 'thing--one']);
   assert.equal((await state.api.story('thing--one'))!.rev, 'second');
+});
+
+test('a run of a file runs its stories, and its outcome says how each came out against how it was before', async () => {
+  const { state, now } = start();
+  await runAll(state);
+  now.rev = 'second';
+  now.fails = ['thing--two'];
+  const asked = await state.api.run({ files: ['src/Thing.stories.tsx'] });
+  assert.deepEqual(asked, {
+    storyIds: ['thing--one', 'thing--two'],
+    was: { 'thing--one': 'success', 'thing--two': 'success' },
+  });
+  const outcome = await state.api.outcome(asked);
+  assert.deepEqual(outcome, [
+    { id: 'thing--one', status: 'success', was: 'success' },
+    {
+      id: 'thing--two',
+      status: 'error',
+      was: 'success',
+      error: { kind: 'core/render', message: 'It broke.' },
+    },
+  ]);
+});
+
+test('what changed: the stories whose source changed since their last run, with what that run said', async () => {
+  const { state, now } = start();
+  now.fails = ['thing--two'];
+  assert.deepEqual(await state.api.changed(), { stories: [], never: ['thing--one', 'thing--two'] });
+  await runAll(state);
+  assert.deepEqual(await state.api.changed(), { stories: [], never: [] });
+  now.rev = 'second';
+  assert.deepEqual(await state.api.changed(), {
+    stories: [
+      { id: 'thing--one', was: 'success' },
+      { id: 'thing--two', was: 'error' },
+    ],
+    never: [],
+  });
 });

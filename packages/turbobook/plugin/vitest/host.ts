@@ -9,7 +9,7 @@ import { hearAs, onProposal, startRun } from '../../src/preview/channel.ts';
 import type { Story } from '../../src/preview/csf.ts';
 import type { Running } from '../../src/preview/run.ts';
 import { STYLE } from '../../src/preview/style.ts';
-import { isUp, type Up, type StoryId } from '../../src/shared/contracts.ts';
+import { isUp, reports, type Up, type StoryId } from '../../src/shared/contracts.ts';
 import type { Fact } from '../tests.ts';
 
 /** What a test hands to Node about the story it ran, in the task's `meta`. */
@@ -18,6 +18,8 @@ export type Said = { storyId: StoryId; facts: Fact[] };
 export type Told = {
   /** The platforms a picture of a story is made and compared on. None: no pictures. */
   pictures: string[];
+  /** The stories whose run hands a picture of itself to Node (`reports.picture`), whatever the platform. */
+  look?: StoryId[];
 };
 declare module 'vitest' {
   interface ProvidedContext {
@@ -96,6 +98,18 @@ export async function runStory(
     await Promise.race([document.fonts.ready, painted()]);
     await painted();
     running.measure();
+  }
+  // A picture someone asked for: of the story as its run left it, as a fact of the run.
+  if (inject('turbobook')?.look?.includes(id)) {
+    const picture = await page
+      .screenshot({ element: document.body, save: false })
+      .catch(() => undefined);
+    if (picture)
+      facts.set(reports.picture.kind, {
+        kind: reports.picture.kind,
+        scope: 'story',
+        value: picture,
+      });
   }
   (task.meta as { turbobook?: Said }).turbobook = { storyId: id, facts: [...facts.values()] };
 

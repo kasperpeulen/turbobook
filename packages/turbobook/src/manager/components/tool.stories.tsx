@@ -27,9 +27,14 @@ const meta = preview.meta({
 export const Default = meta.story({
   play: async ({ canvas, screen, userEvent, expect, waitFor }) => {
     const button = canvas.getByRole('button', { name: 'Reload story' });
+    // The tooltip shows when the pointer has rested on the button for a moment.
+    await userEvent.hover(button);
+    await waitFor(() => expect(screen.getByText('Reload story')).toBeVisible());
+    // A press closes it, and it stays closed until the pointer leaves and comes back.
     await userEvent.click(button);
     expect(onPress).toHaveBeenCalledOnce();
-    // The tooltip waits a moment before it shows.
+    await waitFor(() => expect(screen.queryByText('Reload story')).toBeNull());
+    await userEvent.unhover(button);
     await userEvent.hover(button);
     await waitFor(() => expect(screen.getByText('Reload story')).toBeVisible());
   },

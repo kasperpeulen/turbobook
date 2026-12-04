@@ -1,7 +1,7 @@
 // The facts the server keeps: what the runs someone asked for reported (`tests.ts`).
 // A fact is kept per story and kind, or per kind for the project, together with the revision the
 // run saw. It is handed out only for that same revision, so a value of older code is never shown.
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 
 import type { ServerReport, StoryId } from '../src/shared/contracts.ts';
@@ -14,23 +14,39 @@ export function createReports(file?: string) {
   const facts = new Map<string, Map<string, ServerReport>>();
   const of = (storyId: StoryId | null) => facts.getOrInsertComputed(storyId ?? '', () => new Map());
   let pending: NodeJS.Timeout | undefined;
+  /** The stories (`''`: the project) whose facts this process changed since it last wrote them. */
+  const changed = new Set<string>();
 
-  if (file) {
+  const read = (): ServerReport[] => {
     try {
-      for (const report of JSON.parse(readFileSync(file, 'utf8')) as ServerReport[])
-        of(report.storyId).set(report.kind, report);
-    } catch {}
-  }
+      return JSON.parse(readFileSync(file!, 'utf8')) as ServerReport[];
+    } catch {
+      return [];
+    }
+  };
+  if (file) for (const report of read()) of(report.storyId).set(report.kind, report);
 
+  /**
+   * Another process may keep the same file: a dev server, and a command line that runs stories
+   * without one. So what this one writes is the file as it is now, with the stories this one
+   * changed put in, and it is written whole or not at all.
+   */
   const save = () => {
     clearTimeout(pending);
     pending = undefined;
     if (!file) return;
+    const mine = (report: ServerReport) => changed.has(report.storyId ?? '');
+    const kept = read().filter((report) => !mine(report));
+    const ours = [...changed].flatMap((key) => [...(facts.get(key)?.values() ?? [])]);
+    changed.clear();
     mkdirSync(path.dirname(file), { recursive: true });
-    writeFileSync(
-      file,
-      JSON.stringify([...facts.values()].flatMap((kinds) => [...kinds.values()])),
-    );
+    writeFileSync(`${file}.${process.pid}`, JSON.stringify([...kept, ...ours]));
+    renameSync(`${file}.${process.pid}`, file);
+  };
+  const later = (storyId: StoryId | null) => {
+    changed.add(storyId ?? '');
+    // Written at most once a second, not once per run.
+    if (file) pending ??= setTimeout(save, 1000).unref();
   };
 
   return {
@@ -49,8 +65,7 @@ export function createReports(file?: string) {
       const kinds = of(report.storyId);
       const before = kinds.get(report.kind);
       kinds.set(report.kind, report);
-      // Written at most once a second, not once per run.
-      if (file) pending ??= setTimeout(save, 1000).unref();
+      later(report.storyId);
       return (
         before?.rev !== report.rev || JSON.stringify(before.value) !== JSON.stringify(report.value)
       );
@@ -71,14 +86,17 @@ export function createReports(file?: string) {
         );
       const kinds = new Map(reports.map((report) => [report.kind, report]));
       facts.set(storyId, kinds);
-      if (file) pending ??= setTimeout(save, 1000).unref();
+      later(storyId);
       return said(before) !== said(kinds);
     },
 
     /** Forgets the facts of stories that no longer exist. */
     prune(exists: (storyId: StoryId) => boolean) {
       for (const storyId of facts.keys())
-        if (storyId !== '' && !exists(storyId)) facts.delete(storyId);
+        if (storyId !== '' && !exists(storyId)) {
+          facts.delete(storyId);
+          later(storyId);
+        }
     },
 
     /** Writes what is pending now, for when the server stops. */
