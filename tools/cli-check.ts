@@ -8,11 +8,11 @@ import { spawnSync } from 'node:child_process';
 import path from 'node:path';
 
 import { connect, parseResponse } from '../packages/turbobook/src/node/connect.ts';
+import { project } from './project.ts';
 
 const args = process.argv.slice(2);
 const base = args.find((arg) => arg.startsWith('http')) ?? 'http://localhost:6700/__turbobook';
 const live = !args.includes('--static');
-const host = path.join(import.meta.dirname, '../host');
 const cli = path.join(import.meta.dirname, '../packages/turbobook/src/node/cli.ts');
 
 const passed: string[] = [];
@@ -23,7 +23,7 @@ const check = (name: string, ok: boolean, detail?: unknown) =>
 /** The command line, as an agent runs it: what it printed, what it said aside, how it ended. */
 const turbobook = (...words: string[]) => {
   const { stdout, stderr, status } = spawnSync(process.execPath, [cli, '--url', base, ...words], {
-    cwd: host,
+    cwd: project,
     encoding: 'utf8',
   });
   return { stdout, stderr, status };
@@ -109,7 +109,7 @@ else
   );
 
 // The SDK, from the project's folder: attached to this checkout's dev server, or the project in this process.
-await using sdk = await connect({ cwd: host });
+await using sdk = await connect({ cwd: project });
 // The dev server this check is given is this checkout's: the SDK finds it from the project's folder.
 // Next to a static build it may or may not run, so either way is right there.
 check(
