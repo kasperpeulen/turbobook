@@ -61,3 +61,34 @@ export const OnlyTheBuiltInTags = meta.story({
     await screen.findByRole('menu');
   },
 });
+
+/** A tag can be left out instead: the button next to it, while the pointer or the keyboard is on its line. The URL says it as a story's tags do, `!play-fn`. */
+export const LeaveOutATag = meta.story({
+  play: async ({ canvas, screen, userEvent, expect, waitFor, loaded }) => {
+    await userEvent.click(canvas.getByRole('button', { name: 'Tag filters' }));
+    await userEvent.click(await screen.findByRole('menuitem', { name: 'Exclude Play' }));
+    await waitFor(() => expect(loaded.manager.router.state.location.search.tags).toBe('!play-fn'));
+    expect(screen.getByRole('menuitemcheckbox', { name: /Play \(excluded\)/ })).toHaveAttribute(
+      'aria-checked',
+      'true',
+    );
+    await userEvent.click(screen.getByRole('menuitem', { name: 'Include Play' }));
+    await waitFor(() => expect(loaded.manager.router.state.location.search.tags).toBe('play-fn'));
+  },
+});
+
+/** What is left out says so, and can be asked for again. */
+export const Excluded = meta.story({
+  parameters: inManager({ url: at('/', { tags: '!play-fn', status: '!error' }) }),
+  play: async ({ canvas, screen, userEvent, expect, waitFor }) => {
+    await userEvent.click(canvas.getByRole('button', { name: 'Tag filters' }));
+    expect(
+      await screen.findByRole('menuitemcheckbox', { name: /Errors \(excluded\)/ }),
+    ).toHaveAttribute('aria-checked', 'true');
+    // The keyboard on the line of Play: its button shows.
+    screen.getByRole('menuitemcheckbox', { name: /Play \(excluded\)/ }).focus();
+    await waitFor(() =>
+      expect(screen.getByRole('menuitem', { name: 'Include Play' })).toBeVisible(),
+    );
+  },
+});

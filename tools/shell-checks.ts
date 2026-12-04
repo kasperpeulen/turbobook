@@ -167,6 +167,40 @@ for (const [name, remembered, expected] of layouts) {
   });
   await page.keyboard.press('Alt+KeyF');
 
+  // The keys 1, 2 and 3 move the focus to the sidebar, the canvas and the panel, and show a part that is hidden.
+  const focused = () =>
+    page.evaluate(() => {
+      const element = document.activeElement!;
+      return element
+        .closest('.turbobook-nav, .turbobook-canvas, .turbobook-panel')!
+        .className.split(' ')[0];
+    });
+  // A press on the toolbar, not on the canvas: a key pressed in the story's frame is the story's.
+  await page.getByRole('toolbar').click({ position: { x: 600, y: 20 } });
+  await page.keyboard.press('Alt+KeyS');
+  await page.keyboard.press('Digit1');
+  expect('key 1: the sidebar is shown again', (await boxes(page)).sidebar !== null, true);
+  expect('key 1: the focus is in the sidebar', await focused(), 'turbobook-nav');
+  await page.keyboard.press('Digit3');
+  expect('key 3: the focus is in the panel', await focused(), 'turbobook-panel');
+  await page.keyboard.press('Digit2');
+  expect('key 2: the focus is on the canvas', await focused(), 'turbobook-canvas');
+  // The first stop of the Tab key goes past the sidebar.
+  await page.reload();
+  await page.getByTestId('panel').waitFor();
+  await page.keyboard.press('Tab');
+  expect(
+    'the skip link comes first',
+    await page.evaluate(() => document.activeElement!.textContent),
+    'Skip to content',
+  );
+  await page.keyboard.press('Enter');
+  expect(
+    'and leads to the page',
+    await page.evaluate(() => document.activeElement!.id),
+    'turbobook-main',
+  );
+
   // 3. Drags.
   // A drag moves the edge by as much as the pointer moves. Taken by the edge itself, the edge ends where the pointer does.
   const drag = async (label: string, to: [number, number]) => {

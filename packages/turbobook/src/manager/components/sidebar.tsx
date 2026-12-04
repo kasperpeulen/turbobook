@@ -117,6 +117,10 @@ export function Sidebar({ rendered, rows: all, statuses: known, current }: Props
 
   return (
     <nav className="flex min-h-0 flex-1 flex-col" aria-label="Stories" data-testid="sidebar">
+      {/* The first stop of the Tab key, seen only while it has the focus: past the sidebar, to the page. */}
+      <a href="#turbobook-main" className="turbobook-skip">
+        Skip to content
+      </a>
       <Brand>
         <SettingsMenu settings={settings} from={from} />
       </Brand>

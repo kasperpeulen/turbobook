@@ -76,10 +76,14 @@ export const DOCS_TAG = '_docs';
 
 /**
  * What narrows the sidebar, as the URL says it: `?tags=` and `?status=`, each a comma-separated
- * list. A page is shown when it has one of the tags and one of the statuses. An empty list asks
+ * list of words. A word asks for the pages that have it, and with `!` in front for those that do
+ * not, as a story's own `tags` say it (`!autodocs`). A page is shown when it has one of the words a
+ * list asks for (any, when it asks for none) and none of those it leaves out. An empty list asks
  * for nothing.
  */
-export type Filter = { tags: string[]; statuses: Status[] };
+export type Filter = { tags: Word<string>[]; statuses: Word<Status>[] };
+/** A word of the filter: a tag or a status, or with `!` its opposite. */
+export type Word<T extends string> = T | `!${T}`;
 /** The statuses that need someone's attention. The sidebar can be narrowed to them, and a row shows them at all times. */
 export const LOUD: Status[] = ['error', 'warning'];
 /** A list in the URL: `?tags=a,b`. The router reads a value that looks like a number as one. */
@@ -87,14 +91,28 @@ const list = (value: unknown) =>
   (typeof value === 'string' || typeof value === 'number' ? String(value) : '')
     .split(',')
     .filter(Boolean);
-/** The filter of a query, as the router has parsed it. */
-export const readFilter = (search: { tags?: unknown; status?: unknown }): Filter => ({
-  tags: list(search.tags),
-  statuses: LOUD.filter((status) => list(search.status).includes(status)),
-});
+/** What a word is about, without its `!`. */
+export const bare = <T extends string>(word: Word<T>) =>
+  (word.startsWith('!') ? word.slice(1) : word) as T;
+export const isLeftOut = (word: string) => word.startsWith('!');
+/** The filter of a query, as the router has parsed it. A status nobody can choose is no word of it. */
+export const readFilter = (search: { tags?: unknown; status?: unknown }): Filter => {
+  const statuses = list(search.status);
+  return {
+    tags: list(search.tags),
+    statuses: LOUD.flatMap((status): Word<Status>[] =>
+      statuses.includes(status) ? [status] : statuses.includes(`!${status}`) ? [`!${status}`] : [],
+    ),
+  };
+};
 
 const hasTag = (row: Row, tag: string) =>
   tag === DOCS_TAG ? row[2] === 'd' : Boolean(row[4]?.includes(tag));
+
+/** Whether a page passes one list of the filter, given what it has. */
+const passes = (words: string[], has: (thing: string) => boolean) =>
+  (words.every(isLeftOut) || words.some((word) => !isLeftOut(word) && has(word))) &&
+  !words.some((word) => isLeftOut(word) && has(bare(word)));
 
 /** The pages a filter leaves, and the branches that lead to them. A filter that asks for nothing leaves everything. */
 export function filterRows(
@@ -110,8 +128,8 @@ export function filterRows(
     while (pending.length > 0 && pending.at(-1)![3] >= row[3]) pending.pop();
     if (!isLeaf(row)) pending.push(row);
     else if (
-      (tags.length === 0 || tags.some((tag) => hasTag(row, tag))) &&
-      (wanted.length === 0 || wanted.includes(statuses[row[0]]))
+      passes(tags, (tag) => hasTag(row, tag)) &&
+      passes(wanted, (status) => statuses[row[0]] === status)
     )
       kept.push(...pending.splice(0), row);
   }

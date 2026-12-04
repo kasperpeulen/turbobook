@@ -4,6 +4,8 @@
 // rest. React never renders it: the server's HTML is the same for everyone, and there is nothing to
 // hydrate. Local storage keeps a copy, and `RESTORE` puts that copy back before the first paint.
 
+import { useSyncExternalStore } from 'react';
+
 const KEY = 'turbobook:layout';
 
 /** The script in the head of every page. A name that starts with `--` is a CSS variable, any other an attribute. */
@@ -34,6 +36,25 @@ export function set(name: string, value: string | undefined) {
 }
 
 const isHidden = (part: Part) => document.documentElement.dataset[part] === 'hidden';
+
+/** Calls back when the root element's attributes change: the layout is there and nowhere else. */
+const onLayout = (changed: () => void) => {
+  const observer = new MutationObserver(changed);
+  observer.observe(document.documentElement, { attributes: true });
+  return () => observer.disconnect();
+};
+
+/**
+ * Whether a part is shown, for a part of the page that says so (the settings menu). The server's
+ * HTML is the same for everyone, so there every part is shown: only a part the browser draws
+ * after a press may ask.
+ */
+export const useShown = (part: Part) =>
+  useSyncExternalStore(
+    onLayout,
+    () => !isHidden(part),
+    () => true,
+  );
 
 export const toggle = (part: Part) => set(part, isHidden(part) ? undefined : 'hidden');
 
@@ -73,3 +94,26 @@ export const movePanel = () =>
     'panel-position',
     document.documentElement.dataset.panelPosition === 'right' ? undefined : 'right',
   );
+
+/**
+ * Where the focus goes for each part, from a key (`1`, `2`, `3`): the row of the tree that is its
+ * stop for the Tab key, the frame of the canvas (or the page, where there is none), and the tab of
+ * the panel that is open. A part that is hidden is shown first; on a narrow screen it is a drawer.
+ */
+const FOCUS = {
+  nav: ['.turbobook-nav [role="treeitem"][tabindex="0"]', '.turbobook-nav input'],
+  canvas: ['.turbobook-canvas iframe', '#turbobook-main'],
+  panel: ['.turbobook-panel [aria-current="page"]'],
+} as const;
+
+export function focusPart(part: keyof typeof FOCUS) {
+  const narrow = !window.matchMedia(WIDE).matches;
+  if (part === 'nav' || part === 'panel') {
+    if (narrow) openDrawer(part);
+    else if (isHidden(part)) set(part, undefined);
+  } else if (narrow) closeDrawer();
+  FOCUS[part]
+    .map((selector) => document.querySelector<HTMLElement>(selector))
+    .find(Boolean)
+    ?.focus();
+}
