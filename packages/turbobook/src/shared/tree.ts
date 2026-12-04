@@ -19,6 +19,8 @@ export type Row = [id: string, name: string, type: RowType, depth: number, tags?
 export type Sidebar = {
   rows: Row[];
   statuses: Statuses;
+  /** How many stories have each status, over every row: the page shows the counts before it has the lists. */
+  counts: Partial<Record<Status, number>>;
   /** The server made this for a page: the browser is told to fetch the two lists next to its scripts. */
   partial: boolean;
 };
@@ -120,6 +122,21 @@ export function rowStatuses(rows: Row[], statuses: Statuses): Statuses {
     for (const [id, , type] of above) if (type !== 'r') shown[id] = worse(shown[id], status);
   }
   return shown;
+}
+
+/** The stories below a branch, in reading order: what a run of a component or a group is of. */
+export function storiesBelow(rows: Row[], id: string): string[] {
+  const at = rows.findIndex((row) => row[0] === id);
+  const below: string[] = [];
+  for (let index = at + 1; at >= 0 && index < rows.length && rows[index][3] > rows[at][3]; index++) if (rows[index][2] === 's') below.push(rows[index][0]);
+  return below;
+}
+
+/** How many stories have each status: what the filter's menu and the test widget count. */
+export function countStatuses(rows: Row[], statuses: Statuses): Partial<Record<Status, number>> {
+  const counts: Partial<Record<Status, number>> = {};
+  for (const [id] of rows) if (statuses[id]) counts[statuses[id]] = (counts[statuses[id]] ?? 0) + 1;
+  return counts;
 }
 
 /** How many pages each tag is on, for the filter's menu. */

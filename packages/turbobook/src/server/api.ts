@@ -6,6 +6,7 @@
 // endpoints are at the end.
 import { Hono } from 'hono';
 import { ssgParams } from 'hono/ssg';
+import { validator } from 'hono/validator';
 
 import { isInline, type FactFields } from '../shared/contracts.ts';
 import type { ServerApi } from '../shared/server-api.ts';
@@ -40,6 +41,40 @@ export const core = createApi()
   .get('/sidebar', async (c) => c.json((await c.var.turbobook.index()).rows))
   /** The status of every story that has one. */
   .get('/statuses', async (c) => c.json(await c.var.turbobook.statuses()))
+  /** What the runs the server keeps found, by kind of fact: the worst status, how many stories, and the first of them. */
+  .get('/found', async (c) => c.json(await c.var.turbobook.found()))
+  /**
+   * The run of stories someone asked for. Three writes ask for what only a server that stays can
+   * do, and each answers with what `tests` is after it.
+   * `run`: a run of these stories, or of every story. It answers at once: `tests` says how far the run is.
+   */
+  .get('/tests', async (c) => c.json(await c.var.turbobook.tests()))
+  .post(
+    '/tests/run',
+    validator('json', ({ storyIds }: { storyIds?: unknown }, c) => {
+      if (storyIds === undefined) return {};
+      if (Array.isArray(storyIds) && storyIds.every((id) => typeof id === 'string')) return { storyIds: storyIds as string[] };
+      return c.json(missing('`storyIds` is a list of story ids. Without it every story runs.'), 400);
+    }),
+    async (c) => {
+      await c.var.turbobook.run(c.req.valid('json').storyIds);
+      return c.json(await c.var.turbobook.tests());
+    },
+  )
+  /** Stops the run. It answers when the run is over. */
+  .post('/tests/stop', async (c) => {
+    await c.var.turbobook.stop();
+    return c.json(await c.var.turbobook.tests());
+  })
+  /** Watch mode, on or off: while it is on, a change to the source asks for a run of the stories it reached. */
+  .post(
+    '/tests/watch',
+    validator('json', ({ watching }: { watching?: unknown }, c) => (typeof watching === 'boolean' ? { watching } : c.json(missing('`watching` is true or false.'), 400))),
+    async (c) => {
+      c.var.turbobook.watch(c.req.valid('json').watching);
+      return c.json(await c.var.turbobook.tests());
+    },
+  )
   /** What is declared in Node: the toolbar's tools and the globals a story starts with. */
   .get('/declared', async (c) => c.json(await c.var.turbobook.declared()))
   /**

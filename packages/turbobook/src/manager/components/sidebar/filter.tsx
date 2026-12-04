@@ -3,7 +3,7 @@ import { useMemo, type ReactNode } from 'react';
 import { useNavigate, useSearch } from '@tanstack/react-router';
 
 import type { Status, Statuses } from '../../../shared/contracts.ts';
-import { countTags, DOCS_TAG, LOUD, readFilter, type Filter as Chosen, type Row } from '../../../shared/tree.ts';
+import { countStatuses, countTags, DOCS_TAG, LOUD, readFilter, type Filter as Chosen, type Row } from '../../../shared/tree.ts';
 import type { Search } from '../../session.ts';
 import { DropdownMenu, DropdownMenuCheckboxItem, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from '../ui/dropdown-menu.tsx';
 
@@ -28,7 +28,7 @@ export function Filter({ rows, statuses }: { rows?: Row[]; statuses?: Statuses }
   const chosen = readFilter(useSearch({ strict: false }));
   const navigate = useNavigate();
   const counts = useMemo(() => rows && countTags(rows), [rows]);
-  const found = useMemo(() => rows && statuses && Map.groupBy(rows.flatMap(([id]) => statuses[id] ?? []), (status) => status), [rows, statuses]);
+  const found = useMemo(() => rows && statuses && countStatuses(rows, statuses), [rows, statuses]);
   // The tags somebody wrote: those on a page, and those the URL asks for.
   const written = [...new Set([...(counts?.keys() ?? []), ...chosen.tags])].filter((tag) => !BUILT_IN.some(([builtIn]) => builtIn === tag)).sort();
 
@@ -53,7 +53,7 @@ export function Filter({ rows, statuses }: { rows?: Row[]; statuses?: Statuses }
         <FilterIcon />
       </DropdownMenuTrigger>
       <DropdownMenuContent className="w-60" align="start" alignOffset={-120} sideOffset={8}>
-        {LOUD.map((status) => item(status, FOUND[status]![0], FOUND[status]![1], found && (found.get(status)?.length ?? 0), chosen.statuses.includes(status), (checked) => choose({ statuses: toggled(chosen.statuses, status, checked) })))}
+        {LOUD.map((status) => item(status, FOUND[status]![0], FOUND[status]![1], found && (found[status] ?? 0), chosen.statuses.includes(status), (checked) => choose({ statuses: toggled(chosen.statuses, status, checked) })))}
         <DropdownMenuSeparator />
         {BUILT_IN.map(([tag, label, icon]) => item(tag, label, icon, counts && (counts.get(tag) ?? 0), chosen.tags.includes(tag), (checked) => choose({ tags: toggled(chosen.tags, tag, checked) })))}
         {written.length > 0 && <DropdownMenuSeparator />}

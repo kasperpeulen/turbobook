@@ -1,6 +1,6 @@
 // A small project, as the server would describe it: what the stories of the manager's parts are given.
 import { declare } from '../plugin/declared.ts';
-import type { Statuses } from '../src/shared/contracts.ts';
+import type { Found, Statuses } from '../src/shared/contracts.ts';
 import type { Row } from '../src/shared/tree.ts';
 
 /** The sidebar of a project: a page of its own, a section with two components and a group, and a second section. */
@@ -54,6 +54,12 @@ export const PANELS = [
   { path: 'actions', title: 'Actions' },
   { path: 'interactions', title: 'Interactions', fact: 'core/test' },
 ];
+
+/** What the runs of the project above found: a test that failed, and a finding of the accessibility check. */
+export const FOUND: Found = {
+  'core/test': { status: 'error', count: 1, storyId: 'example-forms-subscribe--fails-an-assertion' },
+  'a11y/result': { status: 'warning', count: 1, storyId: 'example-button--large' },
+};
 
 /** A story of this Turbobook itself: a frame in a story shows its page, which is a real one. */
 export const SHOWN = 'shadcn-button--variants';

@@ -1,5 +1,6 @@
-// What the server's background browser costs. It starts the dev server of a project itself, so the
-// project must not have one running.
+// What the server's own browser costs: a run of every story someone asks for, one story a page
+// waits for, a save in watch mode. It starts the dev server of a project itself, so the project
+// must not have one running.
 // Usage: node tools/generate.ts 2000 && node tools/collector-measure.ts generated/large 6790
 import { execFileSync, spawn } from 'node:child_process';
 import { readFileSync, rmSync, writeFileSync } from 'node:fs';
@@ -7,7 +8,7 @@ import path from 'node:path';
 import { chromium } from 'playwright-core';
 
 import { createCollector } from '../packages/turbobook/plugin/collector.ts';
-import type { ChangeSignal } from '../packages/turbobook/src/shared/contracts.ts';
+import type { ChangeSignal, TestRun } from '../packages/turbobook/src/shared/contracts.ts';
 import type { Row } from '../packages/turbobook/src/shared/tree.ts';
 
 /** One of the numbers this prints: a section that is filled in as it is measured. */
@@ -41,7 +42,7 @@ const memory = (pid: number | undefined) => {
 const cpuSeconds = (pid: number | undefined) =>
   Math.round(processes(pid).filter((p) => !p.chrome).reduce((total, { cpu }) => total + cpu.split(/[:.]/).map(Number).reduce((sum, part, i, parts) => sum + part * [60, 1, 0.01][i + 3 - parts.length], 0), 0) * 10) / 10;
 
-/** Starts the dev server. `filled` resolves when its background browser has run (or checked) every story. */
+/** Starts the dev server. */
 function start(config: string[] = []) {
   const started = performance.now();
   const child = spawn(process.execPath, ['node_modules/vite/bin/vite.js', '--port', String(port), '--strictPort', ...config], { cwd: project, env: { ...process.env, DEBUG: 'turbobook' } });
@@ -60,10 +61,20 @@ function start(config: string[] = []) {
   return {
     pid: child.pid,
     ready: seen(/ready in (\d+) ms/),
-    filled: seen(/ran (\d+) stor(?:y|ies) in the background \(([\d.]+) s\)(?:, (\d+) failed)?/),
     log: () => log,
     stop: () => new Promise((resolve) => (child.once('exit', resolve), child.kill('SIGTERM'))),
   };
+}
+
+/** A write of the API, as the test widget sends it. */
+const post = (address: string, body: object = {}) => fetch(`${origin}/api/${address}.json`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
+/** The run someone asked for, once it is over. */
+async function ran(): Promise<TestRun> {
+  for (;;) {
+    const run: TestRun = await (await fetch(`${origin}/api/tests.json`)).json();
+    if (!run.running) return run;
+    await sleep(100);
+  }
 }
 
 /** The change signal: every event, with the time it arrived. */
@@ -108,11 +119,13 @@ const save = (file: string, change: (source: string) => string) => {
   out.browserStartMs = { median: median(samples), samples };
 }
 
-// 2. A cold start: no report was ever kept, so every story runs.
+// 2. A cold start: no report was ever kept, and someone asks for a run of every story.
 rmSync(cache, { force: true });
 let server = start();
 const cold: Section = (out.coldStart = { viteReadyMs: Number((await server.ready).match[1]) });
 {
+  const asked = performance.now();
+  await post('tests/run');
   // A page asked for while the browser is busy with everything else.
   const started = performance.now();
   const html = await (await fetch(`${origin}/`, { redirect: 'follow' })).text();
@@ -124,12 +137,12 @@ const cold: Section = (out.coldStart = { viteReadyMs: Number((await server.ready
     const now = memory(server.pid);
     if (now.browserMb > peak.browserMb) peak = now;
   }, 500);
-  const { match, ms } = await server.filled;
+  const run = await ran();
   clearInterval(sampling);
-  cold.stories = Number(match[1]);
-  cold.failed = Number(match[3] ?? 0);
-  cold.allStoriesRunAfterStartMs = ms;
-  cold.msPerStoryWallClock = Number(((Number(match[2]) * 1000) / Number(match[1])).toFixed(1));
+  cold.stories = run.done;
+  cold.failed = Object.values((await (await fetch(`${origin}/api/statuses.json`)).json()) as Record<string, string>).filter((status) => status === 'error').length;
+  cold.allStoriesRunAfterAskedMs = Math.round(performance.now() - asked);
+  cold.msPerStoryWallClock = Number((run.ms! / run.done).toFixed(1));
   cold.peakWhileRunning = peak;
   cold.serverCpuSeconds = cpuSeconds(server.pid);
   await sleep(3000);
@@ -152,8 +165,9 @@ const cold: Section = (out.coldStart = { viteReadyMs: Number((await server.ready
   out.oneStoryMs = { median: Number(median(times).toFixed(1)), p95: Number(times.toSorted((a, b) => a - b)[Math.floor(times.length * 0.95)].toFixed(1)), samples: times.length };
 }
 
-// 4. Saves. A file one component uses, then the preview file, which every story uses.
+// 4. Saves in watch mode. A file one component uses, then the preview file, which every story uses.
 {
+  await post('tests/watch', { watching: true });
   const signal = await listen();
   await sleep(500);
   const stories = (events: Signal[]) => events.filter((event) => event.key.startsWith('story:'));
@@ -169,8 +183,8 @@ const cold: Section = (out.coldStart = { viteReadyMs: Number((await server.ready
     await until(() => stories(signal.events.slice(mark)).length > 0, 10_000);
     const first = stories(signal.events.slice(mark))[0];
     // Every story is signalled twice: when its revision changed, and when its new reports are there.
-    // The second comes at once for a story a page asks for. For the rest it comes after the saving
-    // has stopped for five seconds, which is part of the time measured here.
+    // The second comes at once for a story a page asks for. For the rest it comes in watch mode,
+    // after the saving has stopped for a second, which is part of the time measured here.
     const twice = () => {
       const counts = Map.groupBy(stories(signal.events.slice(mark)), (event) => event.key);
       return [...counts.values()].every((events) => events.length >= 2);
@@ -195,22 +209,21 @@ await sleep(62_000);
 out.browserAfterAMinute = memory(server.pid);
 await server.stop();
 
-// 5. A warm start: every report is on disk, so the server only checks that each is still valid.
+// 5. A warm start: every report is on disk, and nothing runs until someone asks.
 server = start();
 const warm: Section = (out.warmStart = { viteReadyMs: Number((await server.ready).match[1]) });
 {
   const started = performance.now();
-  await (await fetch(`${origin}/`, { redirect: 'follow' })).text();
+  const html = await (await fetch(`${origin}/`, { redirect: 'follow' })).text();
   warm.firstPageMs = Math.round(performance.now() - started);
-  const { match, ms } = await server.filled;
-  warm.storiesRun = Number(match[1]);
-  warm.allStoriesCheckedAfterStartMs = ms;
+  warm.firstPageHasValues = html.includes('Widget001 Default');
+  await sleep(1000);
   warm.serverCpuSeconds = cpuSeconds(server.pid);
   warm.memory = memory(server.pid);
 }
 await server.stop();
 
-// 6. The same start without the background browser, to compare.
+// 6. The same start without the server's browser, to compare.
 const without = path.join(project, 'vite.without-collector.config.ts');
 writeFileSync(without, readFileSync(path.join(project, 'vite.config.ts'), 'utf8').replace('turbobook({', 'turbobook({\n      collector: false,'));
 server = start(['--config', without]);

@@ -4,15 +4,32 @@ import { Link } from '@tanstack/react-router';
 
 import type { Status, Statuses } from '../../../shared/contracts.ts';
 import { isLeaf, LOUD, type Row } from '../../../shared/tree.ts';
+import { usePage } from '../../context.tsx';
 import { story } from '../../read.ts';
 import type { Search } from '../../session.ts';
 import { useShortcuts } from '../../shortcuts.ts';
 import type { To } from '../sidebar.tsx';
-import { StoryMenu } from './story-menu.tsx';
+import { BranchMenu, StoryMenu } from './story-menu.tsx';
 
-type RowProps = { row: Row; to?: string; search?: Search; status?: Status; menu: boolean; open?: boolean; current: boolean; place: number; of: number; line: boolean; tabbable: boolean; onToggle: (row: Row) => void; onMenu: (storyId: string, mark: HTMLElement) => void };
+type RowProps = {
+  row: Row;
+  to?: string;
+  search?: Search;
+  status?: Status;
+  menu: boolean;
+  /** A component or a group has a menu: someone can ask for a run of the stories below it. */
+  runs: boolean;
+  open?: boolean;
+  current: boolean;
+  place: number;
+  of: number;
+  line: boolean;
+  tabbable: boolean;
+  onToggle: (row: Row) => void;
+  onMenu: (row: Row, mark: HTMLElement) => void;
+};
 
-/** The keys that open a story's menu, as a row says them to a screen reader. */
+/** The keys that open a row's menu, as a row says them to a screen reader. */
 const MENU_KEYS = 'Meta+Shift+U Control+Shift+U';
 
 /**
@@ -23,19 +40,26 @@ const MENU_KEYS = 'Meta+Shift+U Control+Shift+U';
  *
  * At its end a row has a mark (`.turbobook-mark`): how the story's last run went, and on a component or a
  * group the worst of what is below. A story's mark is also where its menu opens, so every story has
- * one, and the stylesheet decides when it shows.
+ * one, and the stylesheet decides when it shows. So is the mark of a component or a group, where a
+ * server stays to run the stories below it.
  */
-const TreeRow = memo(function TreeRow({ row, to, search, status, menu, open, current, place, of, line, tabbable, onToggle, onMenu }: RowProps) {
+const TreeRow = memo(function TreeRow({ row, to, search, status, menu, runs, open, current, place, of, line, tabbable, onToggle, onMenu }: RowProps) {
   const [, name, type, depth] = row;
   const said = { role: 'treeitem', 'aria-level': depth + 1, 'aria-posinset': place, 'aria-setsize': of };
   const shared = { ...said, className: 'turbobook-row', style: { '--depth': depth } as CSSProperties, 'data-type': type, 'data-line': line || undefined, tabIndex: tabbable ? 0 : -1 };
   if (to === undefined) {
     // A branch shows only what needs someone's attention.
     const below = LOUD.find((loud) => loud === status);
+    const asks = runs && (type === 'c' || type === 'g');
     return (
-      <button type="button" aria-expanded={open} aria-description={below && `Worst status below: ${below}`} onClick={() => onToggle(row)} {...shared}>
+      <button type="button" aria-expanded={open} aria-description={below && `Worst status below: ${below}`} aria-keyshortcuts={asks ? MENU_KEYS : undefined} onClick={() => onToggle(row)} {...shared}>
         {name}
-        {below && <span className="turbobook-mark" data-status={below} aria-hidden="true" />}
+        {/* A press on the mark is not a press on the row: the branch stays as it is. */}
+        {asks ? (
+          <span className="turbobook-mark" data-status={below} data-menu="" data-open={menu || undefined} aria-hidden="true" onClick={(event) => (event.stopPropagation(), onMenu(row, event.currentTarget))} />
+        ) : (
+          below && <span className="turbobook-mark" data-status={below} aria-hidden="true" />
+        )}
       </button>
     );
   }
@@ -43,7 +67,7 @@ const TreeRow = memo(function TreeRow({ row, to, search, status, menu, open, cur
     <Link to={to} search={search} aria-selected={current} aria-description={status && `Status: ${status}`} aria-keyshortcuts={type === 's' ? MENU_KEYS : undefined} {...shared}>
       {name}
       {/* A press on a story's mark is not a press on its link: the link leaves a click alone that something has taken. */}
-      {type === 's' && <span className="turbobook-mark" data-status={status} data-open={menu || undefined} aria-hidden="true" onClick={(event) => (event.preventDefault(), onMenu(row[0], event.currentTarget))} />}
+      {type === 's' && <span className="turbobook-mark" data-status={status} data-menu="" data-open={menu || undefined} aria-hidden="true" onClick={(event) => (event.preventDefault(), onMenu(row, event.currentTarget))} />}
     </Link>
   );
 });
@@ -114,22 +138,26 @@ type Props = {
   link: (row: Row) => To;
   /** The status each row shows, for every row that has one (`rowStatuses`). */
   statuses: Statuses;
+  /** The stories below a component or a group, also the ones that are not on screen. */
+  below: (id: string) => string[];
 };
 
-export function Tree({ rows, statuses, current, isOpen, onToggle, link }: Props) {
+export function Tree({ rows, statuses, current, isOpen, onToggle, link, below }: Props) {
   const tree = useRef<HTMLDivElement>(null);
   const queryClient = useQueryClient();
+  // A run is something to ask a server for. A static build has none.
+  const live = Boolean(usePage().live);
 
-  // One menu for the whole tree: it belongs to the story whose mark was pressed, and stands at that mark.
-  const [menu, setMenu] = useState<{ storyId: string; mark: HTMLElement }>();
-  /** The story whose menu was asked for last: an answer that comes late opens nothing. */
+  // One menu for the whole tree: it belongs to the row whose mark was pressed, and stands at that mark.
+  const [menu, setMenu] = useState<{ row: Row; mark: HTMLElement }>();
+  /** The row whose menu was asked for last: an answer that comes late opens nothing. */
   const asked = useRef<string>(undefined);
   const openMenu = useCallback(
-    (storyId: string, mark: HTMLElement) => {
-      asked.current = storyId;
-      // The menu says what the server knows of the story, so it opens once that is here. The pointer
+    (row: Row, mark: HTMLElement) => {
+      asked.current = row[0];
+      // A story's menu says what the server knows of the story, so it opens once that is here. The pointer
       // was on the row first, and a link asks for its answers then: as a rule there is nothing to wait for.
-      void queryClient.ensureQueryData(story(storyId)).then(() => asked.current === storyId && setMenu({ storyId, mark }), () => {});
+      void Promise.resolve(row[2] === 's' && queryClient.ensureQueryData(story(row[0]))).then(() => asked.current === row[0] && setMenu({ row, mark }), () => {});
     },
     [queryClient],
   );
@@ -159,8 +187,8 @@ export function Tree({ rows, statuses, current, isOpen, onToggle, link }: Props)
     storyMenu: () => {
       const focused = [...tree.current!.children].indexOf(document.activeElement!);
       const index = focused < 0 ? at : focused;
-      const mark = tree.current!.children[index]?.querySelector<HTMLElement>('.turbobook-mark');
-      if (rows[index]?.[2] === 's' && mark) openMenu(rows[index][0], mark);
+      const mark = tree.current!.children[index]?.querySelector<HTMLElement>('.turbobook-mark[data-menu]');
+      if (rows[index] && mark) openMenu(rows[index], mark);
     },
   });
 
@@ -173,7 +201,8 @@ export function Tree({ rows, statuses, current, isOpen, onToggle, link }: Props)
             row={row}
             {...(isLeaf(row) && link(row))}
             status={statuses[row[0]]}
-            menu={menu?.storyId === row[0]}
+            menu={menu?.row[0] === row[0]}
+            runs={live}
             open={isLeaf(row) ? undefined : isOpen(row)}
             current={index === at}
             place={sets[index][0]}
@@ -187,7 +216,7 @@ export function Tree({ rows, statuses, current, isOpen, onToggle, link }: Props)
         ))}
       </div>
       <script id={PLACED} dangerouslySetInnerHTML={{ __html: PLACE }} />
-      {menu && <StoryMenu {...menu} onClose={closeMenu} />}
+      {menu && (menu.row[2] === 's' ? <StoryMenu storyId={menu.row[0]} mark={menu.mark} onClose={closeMenu} /> : <BranchMenu name={menu.row[1]} storyIds={below(menu.row[0])} mark={menu.mark} onClose={closeMenu} />)}
     </>
   );
 }
