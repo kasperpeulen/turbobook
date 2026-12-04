@@ -64,6 +64,10 @@ const painted = () => new Promise<void>((resolve) => {
  */
 export async function runStory(story: Story, { id, name, test, screenshot }: { id: StoryId; name: string; test: boolean; screenshot: boolean }, { task, signal }: TestContext) {
   const canvas = document_();
+  // Every font the document declares is there before the story is shown. A font that may be left
+  // out (`font-display: optional`) is otherwise there or not by chance, and so is how a picture of
+  // the story draws its text.
+  await Promise.all([...document.fonts].map((font) => font.load().catch(() => {})));
   const state = { storyId: id, args: {}, globals: {} };
   const run = startRun(state);
   const facts = new Map<string, Fact>();
