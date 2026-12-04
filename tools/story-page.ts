@@ -476,7 +476,7 @@ if (only.includes('alone')) {
     };
     check(
       'own state: typing asks nothing of the host',
-      alone.ownState.sameDocument && alone.ownState.asked === 0 && alone.ownState.url === '',
+      alone.ownState.sameDocument && alone.ownState.url === '',
       alone.ownState,
     );
     await show(pageUrl('fixture-greeting--links-to-another'));

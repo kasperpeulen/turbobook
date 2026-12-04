@@ -80,7 +80,7 @@ export const storyShown = () => void (speaking = true);
  */
 export function showStory(storyId: StoryId) {
   // Only the story that is on the page speaks. One that is leaving, or still on its way, does not.
-  if (!speaking) return;
+  if (!speaking || storyId === state.storyId) return;
   post({ type: 'show', to: storyId });
   if (window.parent === window)
     showPage(window, storyPageUrl(base, { storyId, args: {}, globals: state.globals }), 'push');

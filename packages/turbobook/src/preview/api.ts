@@ -1,4 +1,4 @@
-// What story code imports as `turbobook/preview`: how a story asks its host for another state, and what
+// What story code imports as `turbobook/preview`: how a story asks its host for another story, and what
 // an addon's preview entry is made with: `definePreviewAddon`, and the channel it reports through. And
 // what a renderer is made with: CSF4's `definePreview`, which the renderer calls with itself.
 export { channel, showStory } from './channel.ts';

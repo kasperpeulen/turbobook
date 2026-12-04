@@ -1,6 +1,6 @@
 // How a story follows a range control of the Controls panel that is dragged: an arg changed 60
 // times a second, and how many states the story shows. With `--video` it is recorded.
-// Usage: node tools/controls-drag.ts [base] [--video <dir>]
+// Usage: pnpm node tools/controls-drag.ts [base] [--video <dir>]
 import { chromium } from 'playwright-core';
 
 /** What this script keeps on a page: the widths the slider showed, and what the story showed. */

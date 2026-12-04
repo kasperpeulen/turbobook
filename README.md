@@ -299,7 +299,7 @@ The story page intercepts a marked navigation and decides by what changed:
 
 When a page cannot intercept, the browser loads the URL as a fresh page. So a first load, a switch and a change of args are one protocol, a link is the whole state, and anything that can open a URL can show a story.
 
-**The page writes nothing back.** Args and globals have one writer, the manager: its URL, Controls and the toolbar. A story cannot change its own args or the globals: Storybook's `updateArgs`, `useArgs` and `updateGlobals` have no counterpart. A story of a controlled component keeps its own state, as a user of the component would (`useState` seeded from the arg). A story that needs a global says so (`globals: { theme: 'dark' }`), and a person picks another in the toolbar. What is lost: Controls does not follow what a click inside the story changed. The one thing a page asks of its host is to show another story (`showStory`).
+**The page writes nothing back.** Args and globals have one writer, the manager: its URL, Controls and the toolbar. A story cannot change its own args or the globals: Storybook's `updateArgs` and `updateGlobals`, and the preview API's `useArgs`, have no counterpart. A story of a controlled component keeps its own state, as a user of the component would (`useState` seeded from the arg). A story that needs a global says so (`globals: { theme: 'dark' }`), and a person picks another in the toolbar. What is lost: Controls does not follow what a click inside the story changed. The one thing a page asks of its host is to show another story (`showStory`).
 
 **It costs.**
 
