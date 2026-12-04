@@ -1,4 +1,4 @@
-// The UI comparison. Captures the screens of tools/screens.mjs on the real Storybook and on the
+// The UI comparison. Captures the screens of tools/screens.ts on the real Storybook and on the
 // prototype, both built from the host's stories, and says per screen what differs: a side-by-side
 // picture and a short list. It is for a person to judge by; it never fails.
 import { execFile } from 'node:child_process';
@@ -14,7 +14,7 @@ import { chromium } from 'playwright-core';
 import { PNG } from 'pngjs';
 import sirv from 'sirv';
 
-import { docs, landmarks, popup, realFrame, screens, story } from './screens.mjs';
+import { docs, landmarks, popup, realFrame, screens, story } from './screens.ts';
 
 const USAGE = `pnpm compare [name…]     only the screens whose name contains one of these
   --dark                 in the dark color scheme
