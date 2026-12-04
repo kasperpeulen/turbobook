@@ -125,7 +125,7 @@ await expect(
 await expect(
   'and the URL ends up with both',
   sessionOf,
-  primary({ label: 'Kept for later!' }, { grid: true }),
+  primary({ label: 'Kept for later!' }, { backgrounds: { grid: true } }),
 );
 await page.getByRole('switch', { name: 'Grid' }).click();
 await label().press('Backspace');

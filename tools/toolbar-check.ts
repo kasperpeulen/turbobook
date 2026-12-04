@@ -138,7 +138,7 @@ const everyKindOfPage: [string, string, string[]][] = [
         ],
         [
           'a link with globals',
-          `/story/${button}/controls?globals=${encodeURIComponent(JSON.stringify({ theme: 'dark', grid: true, zoom: 1.5 }))}`,
+          `/story/${button}/controls?globals=${encodeURIComponent(JSON.stringify({ theme: 'dark', backgrounds: { grid: true }, zoom: 1.5 }))}`,
           [
             'Zoom: 150%',
             'Grid',
@@ -325,13 +325,15 @@ await expect(
   () => page.getByRole('menuitem', { name: 'Reset background' }).getAttribute('aria-disabled'),
   'true',
 );
-await page.getByRole('menuitemradio', { name: 'Dark' }).click();
-await expect('background: the story page paints the colour that is the item’s value', shown, {
+await page.getByRole('menuitemradio', { name: 'dark' }).click();
+await expect('background: the story page paints the colour of the option its key names', shown, {
   ...plain,
   grid: true,
   background: 'rgb(51, 51, 51)',
 });
-await expect('both are globals in the URL', held, { grid: true, background: '#333333' });
+await expect('both are one global in the URL, as Storybook has it', held, {
+  backgrounds: { value: 'dark', grid: true },
+});
 await flip('Grid').click();
 await choose('Background', 'Reset background');
 await expect('a switch that is off and a menu that is reset are out of the URL', held, {});
@@ -350,10 +352,14 @@ await expect(
   () => frame().evaluate((element) => getComputedStyle(element).zoom),
   '2',
 );
-await expect('both are in the URL as the values themselves', held, {
-  viewport: { width: 320, height: 568 },
-  zoom: 2,
-});
+await expect(
+  'both are in the URL: the viewport as the key of its option, the zoom as itself',
+  held,
+  {
+    viewport: { value: 'mobile1' },
+    zoom: 2,
+  },
+);
 await tool('Zoom').click();
 await expect(
   'a menu with an item for the project’s own value has no "Reset"',
@@ -426,7 +432,7 @@ await choose('Theme', 'Light');
 
 // ───────────── A link someone shares ─────────────
 
-const shared = { theme: 'dark', background: '#f8f8f8', outline: true };
+const shared = { theme: 'dark', backgrounds: { value: 'light' }, outline: true };
 await page.context().close();
 page = await open();
 await page.goto(
@@ -466,7 +472,10 @@ await started.route(new RegExp(`/story/${button}/controls$`), async (route) => {
   const response = await route.fetch();
   const page = await response.text();
   // The answers are written by the router's serializer, which may name an object to refer to it again: `initialGlobals:$R[75]={`.
-  const body = page.replace(/initialGlobals:(\$R\[\d+\]=)?\{/, 'initialGlobals:$1{grid:!0,');
+  const body = page.replace(
+    /initialGlobals:(\$R\[\d+\]=)?\{/,
+    'initialGlobals:$1{backgrounds:{grid:!0},',
+  );
   if (body === page)
     problems.push(
       'the page has no `initialGlobals` to change: this check of a switch that starts on tests nothing',
@@ -483,7 +492,7 @@ await grid.click();
 await expect(
   'a switch that the project starts as on can be switched off: the session holds `false`',
   gridOf,
-  ['false', { grid: false }],
+  ['false', { backgrounds: { grid: false } }],
 );
 await grid.click();
 await expect('and on again, which is the project’s own and held nowhere', gridOf, ['true', {}]);
@@ -498,7 +507,11 @@ await expect(
 );
 await page.goto(
   new URL(
-    storyPageUrl(basename, { storyId: button, args: {}, globals: { theme: 'dark', grid: true } }),
+    storyPageUrl(basename, {
+      storyId: button,
+      args: {},
+      globals: { theme: 'dark', backgrounds: { grid: true } },
+    }),
     base,
   ).href,
 );

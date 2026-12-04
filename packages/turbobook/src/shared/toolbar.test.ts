@@ -63,7 +63,8 @@ test('parameters merge as in Storybook: an object key by key, anything else in t
   assert.equal(mergeParameters(undefined, undefined), undefined);
 });
 
-test('a global that says nothing is no global', () => {
+test('a global that says nothing is no global; a switch that is off is said where the project starts it on', () => {
   assert.equal(compact({ value: undefined, grid: false }), undefined);
   assert.deepEqual(compact({ value: 'dark', grid: false }), { value: 'dark' });
+  assert.deepEqual(compact({ value: undefined, grid: false }, { grid: true }), { grid: false });
 });

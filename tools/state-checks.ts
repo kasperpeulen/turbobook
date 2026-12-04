@@ -81,7 +81,7 @@ let alone: { renders: string; title: string; frames: number; problems: string[] 
     await page.getByRole('toolbar').getByRole('button', { name: tool }).click();
     await page.getByRole('menuitemradio', { name: item }).click();
   };
-  await choose('Background', 'Dark');
+  await choose('Background', 'dark');
   await choose('Zoom', '125%');
   await page.getByRole('switch', { name: 'Grid' }).click();
   await page.getByRole('radio', { name: 'large' }).check();

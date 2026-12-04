@@ -270,14 +270,14 @@ export const screens: Screen[] = [
     name: 'toolbar-viewport-mobile',
     ...story(button, {
       real: '&globals=viewport.value:mobile1',
-      proto: globals({ viewport: { width: 320, height: 568 } }),
+      proto: globals({ viewport: { value: 'mobile1' } }),
     }),
   },
   {
     name: 'toolbar-dark-background-grid',
     ...story(button, {
       real: '&globals=backgrounds.value:dark;backgrounds.grid:!true',
-      proto: globals({ background: '#333333', grid: true }),
+      proto: globals({ backgrounds: { value: 'dark', grid: true } }),
     }),
   },
   {

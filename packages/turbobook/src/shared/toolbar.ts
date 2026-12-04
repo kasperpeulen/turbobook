@@ -95,8 +95,17 @@ export function mergeParameters<T>(...levels: (T | undefined)[]): T | undefined 
     | undefined;
 }
 
-/** A global these tools hold, without the parts that say nothing: an object that is left empty is no global at all. */
-export const compact = (global: Record<string, Json | undefined>): Json | undefined => {
-  const kept = Object.entries(global).filter(([, value]) => value !== undefined && value !== false);
+/**
+ * A global these tools hold, from its parts. A part that is `undefined` is left out, and so is a
+ * switch that is off where the project's own (`own`) is off too: off is what nothing says. An
+ * object that is left empty is no global at all.
+ */
+export const compact = (
+  global: Record<string, Json | undefined>,
+  own: unknown = undefined,
+): Json | undefined => {
+  const kept = Object.entries(global).filter(
+    ([key, value]) => value !== undefined && !(value === false && record(own)[key] !== true),
+  );
   return kept.length > 0 ? (Object.fromEntries(kept) as Json) : undefined;
 };

@@ -5,6 +5,21 @@ const meta = preview.meta({
   title: 'Example/Swatch',
   component: Swatch,
   tags: ['autodocs'],
+  // A component's own backgrounds and viewports, as Storybook takes them: the toolbar offers these
+  // for every story of it, in the place of the project's.
+  parameters: {
+    backgrounds: {
+      options: {
+        paper: { name: 'Paper', value: '#fdfbf7' },
+        ink: { name: 'Ink', value: '#1b1c1d' },
+      },
+    },
+    viewport: {
+      options: {
+        card: { name: 'Card', styles: { width: '240px', height: '320px' }, type: 'mobile' },
+      },
+    },
+  },
 });
 
 export const Red = meta.story({ args: { color: '#ef4444', name: 'Red', height: 48 } });

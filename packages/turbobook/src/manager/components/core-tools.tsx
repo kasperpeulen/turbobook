@@ -15,7 +15,7 @@ import {
 
 import type { StoryId, ViewportType } from '../../shared/contracts.ts';
 import { compact, resolveBackground, resolveViewport } from '../../shared/toolbar.ts';
-import { useGlobal, useToolbarParameters } from '../session.ts';
+import { useGlobal, useToolbarParameters, useTools } from '../session.ts';
 import { MenuView, SwitchView } from './toolbar.tsx';
 
 /** A dot in the colour of a background, as Storybook marks its items. */
@@ -32,10 +32,12 @@ const swatch =
 export function Backgrounds({ storyId }: { storyId?: StoryId }) {
   const { parameters } = useToolbarParameters(storyId);
   const [global, setGlobal] = useGlobal<{ value?: string; grid?: boolean }>('backgrounds');
+  // The project's own (`initialGlobals`): the session holds only what differs from it.
+  const own = useTools().defaults.backgrounds;
   if (parameters.backgrounds?.disable) return null;
   const { options, key, unknown, grid } = resolveBackground(parameters.backgrounds, global);
   const set = (value: string | undefined, grid: boolean) =>
-    setGlobal(compact({ value, grid }) as typeof global);
+    setGlobal(compact({ value, grid }, own) as typeof global);
   const entries = Object.entries(options);
   return (
     <>
@@ -43,6 +45,8 @@ export function Backgrounds({ storyId }: { storyId?: StoryId }) {
       <MenuView
         title="Background"
         icon={PhotoIcon}
+        // As Storybook's: the toolbar says which background is chosen.
+        dynamicTitle
         items={entries.map(([, option]) => ({ title: option.name, icon: swatch(option.value) }))}
         chosen={entries.findIndex(([name]) => name === key)}
         onChoose={(index) => set(entries[index][0], grid)}
@@ -64,11 +68,12 @@ const VIEWPORT_ICONS: Partial<Record<ViewportType, typeof MobileIcon>> = {
 export function Viewport({ storyId }: { storyId?: StoryId }) {
   const { parameters } = useToolbarParameters(storyId);
   const [global, setGlobal] = useGlobal<{ value?: string; isRotated?: boolean }>('viewport');
+  const own = useTools().defaults.viewport;
   if (parameters.viewport?.disable) return null;
   const { options, key, unknown } = resolveViewport(parameters.viewport, global);
   const entries = Object.entries(options);
   const set = (value: string | undefined) =>
-    setGlobal(compact({ value, isRotated: global?.isRotated }) as typeof global);
+    setGlobal(compact({ value, isRotated: global?.isRotated }, own) as typeof global);
   return (
     <MenuView
       title="Viewport"

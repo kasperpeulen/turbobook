@@ -95,9 +95,9 @@ export const AStoryThatFailed = meta.story({
   },
 });
 
-/** The `viewport` global is about the frame: the canvas gives it that size, on a surface of its own. */
+/** The `viewport` global is about the frame: the canvas gives it that size, on a surface of its own. A size of its own is written as Storybook writes it in a link. */
 export const InAViewport = meta.story({
-  parameters: page({ url: at(url, { globals: { viewport: { width: 320, height: 240 } } }) }),
+  parameters: page({ url: at(url, { globals: { viewport: { value: '320-240' } } }) }),
   play: ({ canvas, expect }) => {
     expect(canvas.getByTitle('Shadcn/Button / Variants').getBoundingClientRect().width).toBe(322);
   },

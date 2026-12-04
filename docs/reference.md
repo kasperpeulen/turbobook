@@ -315,17 +315,41 @@ What Storybook's widget has and this one has not:
 
 One strip, drawn once by the root route, from one list. So it is in the HTML of every page, in dev and in a static build, and nothing is added to it after the first paint.
 
-**A tool is something in the toolbar that sets one value** (the contract's `Tool`). Without `items` it is a switch: on or off. With `items` it is a menu, and choosing an item sets the value to that item's. The toolbar draws both from the declaration alone, so a tool has no code in the manager. **A tool says who reads its value**: `reader: 'story'` makes it a global, which the story's code reads (`context.globals.theme`); `reader: 'manager'` is read by the manager alone, as the canvas reads `zoom`, and is never sent to a story page, so changing it renders no story.
+**A tool is something in the toolbar that sets one value** (the contract's `Tool`). Without `items` it is a switch: on or off. With `items` it is a menu, and choosing an item sets the value to that item's. The toolbar draws both from the declaration alone, so such a tool has no code in the manager. A tool can also be code (`CodeTool`): a component that draws itself in the toolbar, as Storybook's own tools and its addons' are. The core's background and viewport are, because what they offer is the open story's parameters. **A tool says who reads its value**: `reader: 'story'` makes it a global, which the story's code reads (`context.globals.theme`); `reader: 'manager'` is read by the manager alone, as the canvas reads `zoom`, and is never sent to a story page, so changing it renders no story.
 
 The list is, in this order:
 
-| Whose         | Declared in                                                                     | Today                                                            |
-| ------------- | ------------------------------------------------------------------------------- | ---------------------------------------------------------------- |
-| The core's    | its manager entry, `packages/turbobook/src/manager/core.tsx`                    | zoom and viewport (the manager's), grid and background (globals) |
-| An addon's    | `tools` in its manager entry                                                    | outline (`packages/addon-outline/src/manager.tsx`)               |
-| The project's | CSF's `globalTypes` with a `toolbar`, and `initialGlobals`, in its preview file | the theme menu of `host/`                                        |
+| Whose         | Declared in                                                                     | Today                                                                  |
+| ------------- | ------------------------------------------------------------------------------- | ---------------------------------------------------------------------- |
+| The core's    | its manager entry, `packages/turbobook/src/manager/core.tsx`                    | zoom and viewport (the manager's), background with its grid (a global) |
+| An addon's    | `tools` in its manager entry                                                    | outline (`packages/addon-outline/src/manager.tsx`)                     |
+| The project's | CSF's `globalTypes` with a `toolbar`, and `initialGlobals`, in its preview file | the theme menu of `host/`                                              |
 
-A tool of the project takes the place of the one it names: a project gives `background` its own colours by declaring it again.
+A tool of the project takes the place of the one it names.
+
+**Backgrounds and viewports are Storybook's**, under its names and in its shapes, so a story moves over as it is. A project, a component and a story give their own options in `parameters`, and each level merges over the one before, as Storybook merges parameters. Without any, Storybook's defaults apply (`light` and `dark`; the four minimal viewports), and `disable: true` takes the tool away:
+
+```tsx
+// Swatch.stories.tsx: every story of this component
+const meta = preview.meta({
+  component: Swatch,
+  parameters: {
+    backgrounds: {
+      options: {
+        paper: { name: 'Paper', value: '#fdfbf7' },
+        ink: { name: 'Ink', value: '#1b1c1d' },
+      },
+    },
+    viewport: {
+      options: {
+        card: { name: 'Card', styles: { width: '240px', height: '320px' }, type: 'mobile' },
+      },
+    },
+  },
+});
+```
+
+Their globals name an option by its key, as in Storybook: `backgrounds: { value: 'ink', grid: true }` and `viewport: { value: 'card', isRotated: true }` (or a size of its own, `value: '600-400'`). `shared/toolbar.ts` says what a key stands for. The story page paints the background from its own parameters; the canvas sizes the frame, and the toolbar draws the two menus, from the parameters the server read from the text of the preview file, the meta and the story (`StoryEntry.parameters`), so the first HTML is right before the story ran. Options that are not literals there cannot be listed: the toolbar says so with the file and the line, as for the preview file. A key that the options do not have is said where the tool is, with a warning, and paints nothing. The cost: a link says `ink`, not the colour, and means something only with the options of its project.
 
 A project's menu is CSF's own, next to the decorator that reads it:
 
@@ -369,13 +393,13 @@ export default defineManagerAddon({
 How it fits together:
 
 - **The project's tools are read from the preview file's text**, as the index reads story files: the server renders the toolbar into the first HTML, it cannot run the preview file (it is browser code), and a page never waits for a story to run. So `globalTypes` and `initialGlobals` are written as literals. One that is not is not drawn: the toolbar shows a warning with the file and the line, and the terminal says the same. The answer is `api/tools.json`, asked again when the preview file changes.
-- **The value of an item is what its reader needs.** A background's value is the colour, a viewport's is `{ width, height }`. So nobody keeps a list of names on the other side, and a shared link says the size itself.
-- **Who reads a built-in value.** The story page paints `grid` and `background` itself (`src/preview/globals.ts`), so a frame in the canvas, a frame on a docs page and the story opened alone show the same. `viewport` and `zoom` are about the frame and not about what is in it: they are the manager's, the canvas reads them and hands them to the stylesheet. On a docs page they change nothing yet.
+- **The value of an item is what its reader needs**, for a tool that is data. The background and the viewport are the exception, because their shapes are Storybook's: a key of the options.
+- **Who reads a built-in value.** The story page paints `backgrounds` itself (`src/preview/globals.ts`), so a frame in the canvas, a frame on a docs page and the story opened alone show the same. `viewport` and `zoom` are about the frame and not about what is in it: they are the manager's, the canvas reads them and hands them to the stylesheet, and no story page is sent them. In Storybook a story can read `globals.viewport`; here it cannot, so a resize renders no story. On a docs page they change nothing yet.
 - **What a value is while the session does not hold it**: of a global, the preview file's `initialGlobals`, whichever tool sets it (the core's, an addon's or the project's own). A story page starts with the same, so the toolbar and the story agree. Only a value the manager reads (zoom) has a `default` of its own tool. An addon's preview entry has no `globalTypes` or `initialGlobals`: its tools are in its manager entry, and where a global starts is the project's to say. What a tool sets is held, in the session and in both URLs, only where it differs from it, as with args: choosing the default takes it out. A menu in which no item is the default (background, viewport) has "Reset" for that. A story page starts with its preview file's `initialGlobals`, under its URL's, so a story opened alone starts with them too.
 - **An icon** is an imported component in a manager entry, and in a preview file a name of `src/manager/components/icons.ts` (typed). A name it does not know shows the tool's title.
 - **Two buttons are not tools**: "Reload story" and "Open the story page in a new tab". They are about the frame of the page that is open, so the toolbar has them where there is a canvas. They are at the right, with the layout's buttons, so a tool is in the same place on every page.
 
-Not there: a tool's shortcut, a tool that is locked because the story sets its global itself, globals of one story, zoom in and out by steps, the size fields of the viewport, and tools in a preview file other than the project's own (`.turbobook/preview.tsx` at the root).
+Not there: a tool's shortcut, a tool that is locked because the story sets its global itself, zoom in and out by steps, the size fields and the rotate switch of the viewport (a story's `isRotated` does turn the frame), and tools in a preview file other than the project's own (`.turbobook/preview.tsx` at the root).
 
 ## Controls
 
