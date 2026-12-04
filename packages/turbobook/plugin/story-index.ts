@@ -6,7 +6,7 @@
 import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 import { glob } from 'node:fs/promises';
-import { parseAstAsync } from 'vite';
+import { parse, type ESTree } from 'vite';
 
 import { INLINE_TAG, inlineStoryId, isInline, type BlockProp, type DocsPart, type ImportRef } from '../src/shared/contracts.ts';
 import type * as contracts from '../src/shared/contracts.ts';
@@ -33,7 +33,6 @@ export type StoryIndex = { entries: Map<string, Entry>; rows: Row[] };
 type DocsFile = { importPath: string; parts: DocsPart[]; inline: number[]; title?: string; of?: string };
 type Parsed = StoryEntry[] | DocsFile;
 
-type Node = { type: string; start: number; end: number; [key: string]: any };
 type Resolve = (source: string, importer: string) => Promise<string | undefined>;
 
 export const toId = (text: string) =>
@@ -48,11 +47,12 @@ const startCase = (name: string) =>
     .replace(/([A-Z])([A-Z][a-z])/g, '$1 $2')
     .replace(/_/g, ' ');
 
-const unwrap = (node: Node): Node =>
-  ['TSAsExpression', 'TSSatisfiesExpression', 'TSNonNullExpression', 'ParenthesizedExpression'].includes(node.type) ? unwrap(node.expression) : node;
+/** The expression inside what TypeScript and brackets wrap around it: `(x as T)!` is `x`. */
+const unwrap = (node: ESTree.Expression): ESTree.Expression =>
+  node.type === 'TSAsExpression' || node.type === 'TSSatisfiesExpression' || node.type === 'TSNonNullExpression' || node.type === 'ParenthesizedExpression' ? unwrap(node.expression) : node;
 
 /** Reads an expression as data. What is not a literal reads as nothing. */
-function literal(input: Node): unknown {
+function literal(input: ESTree.Expression): unknown {
   const node = unwrap(input);
   switch (node.type) {
     case 'Literal':
@@ -61,26 +61,36 @@ function literal(input: Node): unknown {
       if (node.expressions.length === 0) return node.quasis[0].value.cooked;
       break;
     case 'UnaryExpression':
-      if (node.operator === '-' && node.argument.type === 'Literal') return -node.argument.value;
-      if (node.operator === '!' && node.argument.type === 'Literal') return !node.argument.value;
+      if (node.argument.type !== 'Literal') break;
+      if (node.operator === '-' && typeof node.argument.value === 'number') return -node.argument.value;
+      if (node.operator === '!') return !node.argument.value;
       break;
     case 'Identifier':
       if (node.name === 'undefined') return undefined;
       break;
     case 'ArrayExpression':
-      return node.elements.map((element: Node | null) => (element ? literal(element) : null));
+      return node.elements.map((element) => (element === null ? null : element.type === 'SpreadElement' ? undefined : literal(element)));
   }
   return undefined;
 }
 
 /** A property of an object literal, read as data. `undefined` when the object does not have it. */
-const value = (node: Node | undefined, name: string): unknown => {
+const value = (node: ESTree.Expression | undefined, name: string): unknown => {
   const found = property(node, name);
   return found ? literal(found) : undefined;
 };
 
-const property = (node: Node | undefined, name: string): Node | undefined =>
-  node?.type === 'ObjectExpression' ? node.properties.find((p: Node) => p.type === 'Property' && (p.key.name ?? p.key.value) === name)?.value : undefined;
+/** The name a property is written under: `title` and `'title'`, not `[title]`. */
+const keyOf = ({ key, computed }: ESTree.ObjectProperty) => (computed ? undefined : key.type === 'Identifier' ? key.name : key.type === 'Literal' ? key.value : undefined);
+
+function property(node: ESTree.Expression | undefined, name: string): ESTree.Expression | undefined {
+  if (node?.type !== 'ObjectExpression') return undefined;
+  for (const candidate of node.properties) if (candidate.type === 'Property' && keyOf(candidate) === name) return candidate.value;
+}
+
+/** What an import takes from its module: a name, `default`, or `*` for all of it. */
+const importedName = (specifier: ESTree.ImportDeclarationSpecifier) =>
+  specifier.type === 'ImportDefaultSpecifier' ? 'default' : specifier.type === 'ImportNamespaceSpecifier' ? '*' : specifier.imported.type === 'Identifier' ? specifier.imported.name : specifier.imported.value;
 
 /** The `/** ... *\/` comment that ends right before `position`. */
 function docComment(code: string, position: number) {
@@ -94,33 +104,31 @@ function docComment(code: string, position: number) {
 
 export async function parseStoryFile(file: string, root: string, resolve: Resolve): Promise<StoryEntry[]> {
   const code = await readFile(file, 'utf8');
-  const program = (await parseAstAsync(code, { lang: file.endsWith('x') ? 'tsx' : 'ts' })) as unknown as { body: Node[] };
+  const { program, errors } = await parse(file, code);
+  // A file that cannot be read is not a file without stories: the index says so (see `readIndex`).
+  if (errors.length > 0) throw new Error(`${path.relative(root, file)} could not be parsed.\n${errors[0].codeframe ?? errors[0].message}`);
   const imports = new Map<string, { source: string; imported: string }>();
   let metaName: string | undefined;
-  let metaInput: Node | undefined;
-  const stories: { exportName: string; input?: Node; base?: string; start: number; end: number }[] = [];
+  let metaInput: ESTree.Expression | undefined;
+  const stories: { exportName: string; input?: ESTree.Expression; base?: string; start: number; end: number }[] = [];
 
   for (const statement of program.body) {
     if (statement.type === 'ImportDeclaration') {
-      for (const specifier of statement.specifiers) {
-        imports.set(specifier.local.name, {
-          source: statement.source.value,
-          imported: specifier.type === 'ImportDefaultSpecifier' ? 'default' : (specifier.imported?.name ?? '*'),
-        });
-      }
+      for (const specifier of statement.specifiers) imports.set(specifier.local.name, { source: statement.source.value, imported: importedName(specifier) });
     }
     const declaration = statement.type === 'ExportNamedDeclaration' ? statement.declaration : statement;
     if (declaration?.type !== 'VariableDeclaration') continue;
     for (const { id, init } of declaration.declarations) {
       const call = init && unwrap(init);
-      if (call?.type !== 'CallExpression' || call.callee.type !== 'MemberExpression') continue;
-      const method = call.callee.property.name;
-      const input = call.arguments[0] && unwrap(call.arguments[0]);
-      if (method === 'meta') {
+      if (id.type !== 'Identifier' || call?.type !== 'CallExpression' || call.callee.type !== 'MemberExpression' || call.callee.property.type !== 'Identifier') continue;
+      const { object, property: method } = call.callee;
+      const first = call.arguments.at(0);
+      const input = first && first.type !== 'SpreadElement' ? unwrap(first) : undefined;
+      if (method.name === 'meta') {
         metaName = id.name;
         metaInput = input;
-      } else if (statement.type === 'ExportNamedDeclaration' && (method === 'story' || method === 'extend')) {
-        stories.push({ exportName: id.name, input, base: method === 'extend' ? call.callee.object.name : undefined, start: statement.start, end: statement.end });
+      } else if (statement.type === 'ExportNamedDeclaration' && (method.name === 'story' || method.name === 'extend')) {
+        stories.push({ exportName: id.name, input, base: method.name === 'extend' && object.type === 'Identifier' ? object.name : undefined, start: statement.start, end: statement.end });
       }
     }
   }
@@ -129,9 +137,10 @@ export async function parseStoryFile(file: string, root: string, resolve: Resolv
   const importPath = `/${path.relative(root, file).split(path.sep).join('/')}`;
   const title = (value(metaInput, 'title') as string | undefined) ?? autoTitle(importPath);
   const componentNode = property(metaInput, 'component');
-  const componentImport = componentNode?.type === 'Identifier' ? imports.get(componentNode.name) : undefined;
+  const componentName = componentNode?.type === 'Identifier' ? componentNode.name : undefined;
+  const componentImport = componentName ? imports.get(componentName) : undefined;
   const componentFile = componentImport && (await resolve(componentImport.source, file));
-  const component = componentImport && componentFile ? { file: componentFile, exportName: componentImport.imported, name: componentNode!.name } : undefined;
+  const component = componentName && componentImport && componentFile ? { file: componentFile, exportName: componentImport.imported, name: componentName } : undefined;
   // A story that plays says so with a tag, as in Storybook. A play function on the meta is every story's.
   const meta = { tags: [...((value(metaInput, 'tags') as string[] | undefined) ?? []), ...(property(metaInput, 'play') ? ['play-fn'] : [])], argsOnly: component !== undefined && !property(metaInput, 'render') };
   const subtitle = value(property(property(metaInput, 'parameters'), 'docs'), 'subtitle');

@@ -1,9 +1,9 @@
 // The story page in dev is the user's unbundled code, served by Vite's own client environment.
 // This lists every module such a page imports statically, directly or not, so the page can ask for
 // all of them at once instead of one import at a time.
-import { parseAstAsync, type DevEnvironment } from 'vite';
+import { parse, type DevEnvironment } from 'vite';
 
-type Statement = { type: string; source?: { value?: unknown } };
+import { namedModules } from './preview-halves.ts';
 
 export function createImportClosure(environment: DevEnvironment) {
   const known = new Map<string, { etag?: string; imports: string[] }>();
@@ -15,11 +15,8 @@ export function createImportClosure(environment: DevEnvironment) {
     if (!result) return [];
     const hit = known.get(url);
     if (hit && hit.etag === result.etag) return hit.imports;
-    const program = (await parseAstAsync(result.code)) as unknown as { body: Statement[] };
-    const imports = program.body
-      .filter((statement) => ['ImportDeclaration', 'ExportNamedDeclaration', 'ExportAllDeclaration'].includes(statement.type))
-      .map((statement) => statement.source?.value)
-      .filter((source): source is string => typeof source === 'string' && source.startsWith('/'));
+    // What Vite serves is JavaScript, whatever the file was written in.
+    const imports = namedModules(await parse(url, result.code, { lang: 'js' })).filter((source) => source.startsWith('/'));
     known.set(url, { etag: result.etag, imports });
     return imports;
   }
