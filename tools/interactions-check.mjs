@@ -1,13 +1,13 @@
 // The Interactions panel: the steps of a run in the first HTML and as they happen, how a value and
 // a failure read, the tab, and the step debugger against the story it holds.
-// Usage: node tools/interactions-check.mjs [base] [--static] [--browser chrome|webkit]      base: http://localhost:6700/__storybook (dev) or http://localhost:6701 (static)
+// Usage: node tools/interactions-check.mjs [base] [--static] [--browser chrome|webkit]      base: http://localhost:6700/__turbobook (dev) or http://localhost:6701 (static)
 // Prints JSON. `failed` and `problems` should be empty.
 import { chromium, webkit } from 'playwright-core';
 
-import { parseManagerHref, parseStoryPageUrl } from '../packages/sb/src/shared/contracts.ts';
+import { parseManagerHref, parseStoryPageUrl } from '../packages/turbobook/src/shared/contracts.ts';
 
 const args = process.argv.slice(2);
-const base = args.find((arg) => arg.startsWith('http')) ?? 'http://localhost:6700/__storybook';
+const base = args.find((arg) => arg.startsWith('http')) ?? 'http://localhost:6700/__turbobook';
 const live = !args.includes('--static');
 const browserName = args.includes('--browser') ? args[args.indexOf('--browser') + 1] : 'chrome';
 const basename = new URL(base).pathname.replace(/\/$/, '');
@@ -21,7 +21,7 @@ const opened = [];
 async function open() {
   const context = await browser.newContext({ viewport: { width: 1440, height: 1100 } });
   // A tall panel, so a whole list is on screen.
-  await context.addInitScript(() => localStorage.setItem('sb:layout', JSON.stringify({ '--panel-height': '700px' })));
+  await context.addInitScript(() => localStorage.setItem('turbobook:layout', JSON.stringify({ '--panel-height': '700px' })));
   const page = await context.newPage();
   page.setDefaultTimeout(5000);
   // Some stories fail on purpose, and a story page says so in its console.
@@ -32,7 +32,7 @@ async function open() {
   await page.addInitScript(() => {
     if (window.top !== window) return;
     window.__ended = [];
-    addEventListener('message', ({ data }) => data?.sb === 2 && data.kind === 'core/render' && /played|failed/.test(data.value?.phase) && window.__ended.push(data.storyId));
+    addEventListener('message', ({ data }) => data?.turbobook === 2 && data.kind === 'core/render' && /played|failed/.test(data.value?.phase) && window.__ended.push(data.storyId));
   });
   await page.route('**/__open-in-editor**', (route) => (opened.push(decodeURIComponent(new URL(route.request().url()).search)), route.fulfill({ status: 200, body: '' })));
   return page;
@@ -62,7 +62,7 @@ const at = (storyId, panel = 'interactions') => `${base}/story/${storyId}/${pane
 /** Opens a story, and waits until the page is alive and the story's run in the tab is over. */
 const go = async (storyId, panel) => {
   await page.goto(at(storyId, panel), { waitUntil: 'load' });
-  await page.waitForFunction((id) => window.__sbHydrated && window.__ended.includes(id), storyId);
+  await page.waitForFunction((id) => window.__turbobookHydrated && window.__ended.includes(id), storyId);
 };
 const story = () => page.frameLocator('iframe[data-story-frame]');
 const panel = (target = page) => target.getByTestId('interactions');
@@ -131,13 +131,13 @@ const CALLS = [
   await expect('all of them passed, and the panel and its tab say so', () => [counts(first.rows.map(([, status]) => status)), first.badge, first.tab], [{ passed: 16 }, 'PASS', ['16', 'success']]);
   await loaded.unroute(scripts);
   await loaded.reload({ waitUntil: 'load' });
-  await loaded.waitForFunction(() => window.__sbHydrated);
+  await loaded.waitForFunction(() => window.__turbobookHydrated);
   await expect('alive, the tab’s own run says the same', async () => [(await rows(loaded)).map(([id, , call]) => [id, call]), counts(await statuses(loaded)), await badge(loaded), await tabSays(loaded)], [CALLS, { passed: 16 }, 'PASS', ['16', 'success']]);
   await expect('and no row moved', () => boxes(loaded), first.boxes);
   // The run a page starts with confirms what the page came with: the panel never said that it runs, and no step was put back to waiting.
   await expect('while that run went on, the panel said nothing it had not said in the first HTML, but which step was running', () => loaded.evaluate(() => [...window.__said].filter((status) => status !== 'running').sort()), ['pass', 'passed']);
   await expect('the browser saw no layout shift', () => loaded.evaluate(() => window.__shifts), []);
-  await expect('hydration found nothing to repair', () => loaded.evaluate(() => window.__sbRecoverable), []);
+  await expect('hydration found nothing to repair', () => loaded.evaluate(() => window.__turbobookRecoverable), []);
   await loaded.context().close();
 }
 
@@ -279,7 +279,7 @@ await page.evaluate(() => {
     const status = document.querySelector('[data-testid=interactions]')?.dataset.status;
     if (status) window.__said.add(status);
     // Every step, the debugger's bar and every tab: where each was when it was first seen, and whether it is still there.
-    for (const part of document.querySelectorAll('[data-testid=step], [role=toolbar][aria-label="Test playback controls"], a.sb-tab')) {
+    for (const part of document.querySelectorAll('[data-testid=step], [role=toolbar][aria-label="Test playback controls"], a.turbobook-tab')) {
       const key = part.dataset.step ?? part.getAttribute('aria-label') ?? part.getAttribute('href');
       const { x, y, height } = part.getBoundingClientRect();
       const box = [x, y, height].map(Math.round).join();

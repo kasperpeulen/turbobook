@@ -1,9 +1,9 @@
 // The addon in `outside-addon/` is a folder with no package.json, no dependencies and no build.
-// This checks that it works as plain imports of `react` and `sb/manager`, styles included.
+// This checks that it works as plain imports of `react` and `turbobook/manager`, styles included.
 // Usage: node tools/outside-addon.mjs [origin]   against the dev server or the static build.
 import { chromium } from 'playwright-core';
 
-const origin = process.argv[2] ?? 'http://localhost:6700/__storybook';
+const origin = process.argv[2] ?? 'http://localhost:6700/__turbobook';
 const url = `${origin}/story/example-button--primary/file`;
 const browser = await chromium.launch({ channel: 'chrome' });
 const out = {};
@@ -45,10 +45,10 @@ const page = await (await browser.newContext({ viewport: { width: 1440, height: 
 page.on('pageerror', (error) => problems.push(`pageerror: ${error.message}`));
 page.on('console', (message) => message.type() === 'error' && problems.push(`console: ${message.text()}`));
 await page.goto(url);
-await page.waitForFunction(() => window.__sbHydrated);
+await page.waitForFunction(() => window.__turbobookHydrated);
 await page.getByRole('button', { name: 'Copy path' }).click();
 await page.getByRole('button', { name: 'Copied' }).waitFor();
-out.hydrationErrors = await page.evaluate(() => window.__sbRecoverable);
+out.hydrationErrors = await page.evaluate(() => window.__turbobookRecoverable);
 expect('hydration errors', out.hydrationErrors.length, 0);
 // It came through the page's link like every other panel: a tab, reachable without a reload.
 await page.getByRole('link', { name: 'Controls' }).click();

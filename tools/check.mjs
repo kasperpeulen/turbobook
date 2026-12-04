@@ -5,6 +5,6 @@ page.on('response', (r) => r.status() >= 400 && console.log(r.status(), r.url())
 page.on('console', (m) => console.log(m.type(), m.text().slice(0, 300)));
 page.on('pageerror', (e) => console.log('pageerror', e.message));
 await page.goto(process.argv[2], { waitUntil: 'networkidle' });
-console.log('recoverable', await page.evaluate(() => window.__sbRecoverable));
-console.log('rows', await page.evaluate(() => window.__sbQueries.getQueryData(['sidebar'])?.length));
+console.log('recoverable', await page.evaluate(() => window.__turbobookRecoverable));
+console.log('rows', await page.evaluate(() => window.__turbobookQueries.getQueryData(['sidebar'])?.length));
 await browser.close();

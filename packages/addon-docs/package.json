@@ -1,9 +1,9 @@
 {
-  "name": "sb-addon-docs",
+  "name": "turbobook-addon-docs",
   "version": "0.0.0",
   "private": true,
   "type": "module",
   "exports": { "./addon": "./addon.ts", "./package.json": "./package.json" },
-  "peerDependencies": { "sb": "workspace:*" },
-  "devDependencies": { "sb": "workspace:*", "@types/react": "^19.3.3" }
+  "peerDependencies": { "turbobook": "workspace:*" },
+  "devDependencies": { "turbobook": "workspace:*", "@types/react": "^19.3.3" }
 }

@@ -12,7 +12,7 @@
 import { chromium } from 'playwright-core';
 
 const args = process.argv.slice(2);
-const base = args.find((arg) => arg.startsWith('http')) ?? 'http://localhost:6700/__storybook';
+const base = args.find((arg) => arg.startsWith('http')) ?? 'http://localhost:6700/__turbobook';
 const video = args.includes('--video') ? args[args.indexOf('--video') + 1] : undefined;
 const origin = new URL(base).origin;
 const prefix = new URL(base).pathname.replace(/\/$/, '');
@@ -117,7 +117,7 @@ async function caret(page, input) {
   });
   await story.locator('body').evaluate(() => {
     window.__shown = [];
-    new MutationObserver(() => window.__shown.push({ value: document.querySelector('p').textContent, at: performance.now() })).observe(document.getElementById('storybook-root'), { subtree: true, characterData: true, childList: true });
+    new MutationObserver(() => window.__shown.push({ value: document.querySelector('p').textContent, at: performance.now() })).observe(document.getElementById('turbobook-root'), { subtree: true, characterData: true, childList: true });
   });
   // The range control of the Controls panel, dragged with the mouse: back and forth, a mouse event every 16 ms.
   const track = await page.locator('[data-slot=slider-track]').boundingBox();

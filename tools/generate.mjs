@@ -8,7 +8,7 @@ const root = path.join(import.meta.dirname, '..');
 const out = path.join(root, 'generated/large');
 rmSync(out, { recursive: true, force: true });
 mkdirSync(path.join(out, 'src'), { recursive: true });
-for (const file of ['vite.config.ts', 'tsconfig.json', 'package.json', 'index.html', '.storybook']) cpSync(path.join(root, 'host', file), path.join(out, file), { recursive: true });
+for (const file of ['vite.config.ts', 'tsconfig.json', 'package.json', 'index.html', '.turbobook']) cpSync(path.join(root, 'host', file), path.join(out, file), { recursive: true });
 // The copy is one folder deeper than the host, and so is the way to the addon outside the workspace.
 writeFileSync(path.join(out, 'vite.config.ts'), readFileSync(path.join(out, 'vite.config.ts'), 'utf8').replace("'../outside-addon/", "'../../outside-addon/"));
 // The preview file imports the theme's stylesheet.
@@ -64,9 +64,9 @@ export const ${name} = ({ label, variant = 'primary', size = 'medium', disabled 
   const count = Math.min(variants.length, total - stories);
   writeFileSync(
     path.join(dir, `${name}.stories.tsx`),
-    `import preview from '../../.storybook/preview';
+    `import preview from '../../.turbobook/preview';
 
-import { fn } from 'sb/test';
+import { fn } from 'turbobook/test';
 
 import { ${name} } from './${name}';
 

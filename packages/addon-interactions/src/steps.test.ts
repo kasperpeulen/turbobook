@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import type { Step } from '../../sb/src/shared/contracts.ts';
+import type { Step } from '../../turbobook/src/shared/contracts.ts';
 import { debuggerOf, rowsOf, type Run } from './steps.ts';
 
 // A play function: a group around a query and a click, then a query that waits and an assertion.

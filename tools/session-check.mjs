@@ -1,11 +1,11 @@
 // The session: args per story, globals, and both URLs, checked against the contract's own URL functions.
-// Usage: node tools/session-check.mjs [base] [--static]      base: http://localhost:6700/__storybook (dev) or http://localhost:6701 (static)
+// Usage: node tools/session-check.mjs [base] [--static]      base: http://localhost:6700/__turbobook (dev) or http://localhost:6701 (static)
 // Prints JSON. `failed` and `problems` should be empty.
 import { chromium, webkit } from 'playwright-core';
 
-import { MANAGER_GAP_MS, managerHref, parseManagerHref, storyPageUrl } from '../packages/sb/src/shared/contracts.ts';
+import { MANAGER_GAP_MS, managerHref, parseManagerHref, storyPageUrl } from '../packages/turbobook/src/shared/contracts.ts';
 
-const base = process.argv[2] ?? 'http://localhost:6700/__storybook';
+const base = process.argv[2] ?? 'http://localhost:6700/__turbobook';
 const live = !process.argv.includes('--static');
 const basename = new URL(base).pathname.replace(/\/$/, '');
 // Playwright starts Chrome with its protection against a page that writes its URL too often switched off. Here it is on, as it is for a person.

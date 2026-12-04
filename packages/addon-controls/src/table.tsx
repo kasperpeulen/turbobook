@@ -1,7 +1,7 @@
 // Storybook's args table: a row per arg with its name, description, type, default and control,
 // in sections that fold. It is given rows and args and reports changes; where args live is not its business.
 import { memo, useCallback, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
-import { Button, ChevronSmallDownIcon, ChevronSmallRightIcon, cn, DocumentIcon, meets, sameArg, Tooltip, TooltipContent, TooltipTrigger, UndoIcon, type Args, type Globals } from 'sb/manager';
+import { Button, ChevronSmallDownIcon, ChevronSmallRightIcon, cn, DocumentIcon, meets, sameArg, Tooltip, TooltipContent, TooltipTrigger, UndoIcon, type Args, type Globals } from 'turbobook/manager';
 
 import { ControlFor } from './controls.tsx';
 import type { Row } from './rows.ts';

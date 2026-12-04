@@ -1,4 +1,4 @@
-// The twin of host/.storybook/preview.tsx: the same annotations, given to Storybook's own
+// The twin of host/.turbobook/preview.tsx: the same annotations, given to Storybook's own
 // `definePreview`. Keep the two in step. Addons are listed here, where the prototype lists them
 // in vite.config.ts, and so is the theme menu. Outline is built into this Storybook.
 import addonA11y from '@storybook/addon-a11y';
