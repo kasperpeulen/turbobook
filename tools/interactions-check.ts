@@ -2,6 +2,7 @@
 // a failure read, the tab, and the step debugger against the story it holds.
 // Usage: node tools/interactions-check.ts [base] [--static] [--browser chrome|webkit]      base: http://localhost:6700/__turbobook (dev) or http://localhost:6701 (static)
 // Prints JSON. `failed` and `problems` should be empty.
+import { readFileSync } from 'node:fs';
 import { chromium, webkit, type Locator } from 'playwright-core';
 
 import { parseManagerHref, parseStoryPageUrl, reports } from '../packages/turbobook/src/shared/contracts.ts';
@@ -168,7 +169,13 @@ await expect('the tab says how the test went with another panel open', tabSays, 
 // ───────────── A failure: why, and where ─────────────
 
 const FAILS = 'fixture-subscribe--fails-an-assertion';
-const PLACE = 'src/stories/Subscribe.stories.tsx:46:39';
+// Where the assertion that fails is, read from the file, so a line added above it does not break this check.
+const PLACE = (() => {
+  const file = 'src/stories/Subscribe.stories.tsx';
+  const lines = readFileSync(new URL(`../host/${file}`, import.meta.url), 'utf8').split('\n');
+  const line = lines.findIndex((text) => text.includes("toHaveTextContent('Thanks!')"));
+  return `${file}:${line + 1}:${lines[line].indexOf('toHaveTextContent') + 1}`;
+})();
 const failedStep = () => page.locator('[data-testid=step][data-status=failed]');
 await go(FAILS);
 await expect('a failed run: the panel and the tab say so', async () => [await badge(), await tabSays()], ['FAIL', ['11', 'error']]);
