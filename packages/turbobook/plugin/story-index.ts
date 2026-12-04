@@ -6,7 +6,7 @@
 import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 import { glob } from 'node:fs/promises';
-import { parse, type ESTree } from 'vite';
+import { parseSync, type ESTree } from 'vite';
 
 import { INLINE_TAG, inlineStoryId, isInline, type BlockProp, type DocsPart, type ImportRef } from '../src/shared/contracts.ts';
 import type * as contracts from '../src/shared/contracts.ts';
@@ -47,9 +47,9 @@ const startCase = (name: string) =>
     .replace(/([A-Z])([A-Z][a-z])/g, '$1 $2')
     .replace(/_/g, ' ');
 
-/** The expression inside what TypeScript and brackets wrap around it: `(x as T)!` is `x`. */
+/** The expression inside what TypeScript wraps around it: `x as T` and `x!` are `x`. */
 const unwrap = (node: ESTree.Expression): ESTree.Expression =>
-  node.type === 'TSAsExpression' || node.type === 'TSSatisfiesExpression' || node.type === 'TSNonNullExpression' || node.type === 'ParenthesizedExpression' ? unwrap(node.expression) : node;
+  node.type === 'TSAsExpression' || node.type === 'TSSatisfiesExpression' || node.type === 'TSNonNullExpression' ? unwrap(node.expression) : node;
 
 /** Reads an expression as data. What is not a literal reads as nothing. */
 function literal(input: ESTree.Expression): unknown {
@@ -104,7 +104,8 @@ function docComment(code: string, position: number) {
 
 export async function parseStoryFile(file: string, root: string, resolve: Resolve): Promise<StoryEntry[]> {
   const code = await readFile(file, 'utf8');
-  const { program, errors } = await parse(file, code);
+  // Without brackets in the tree, as `parseAstAsync` gave it: `component: (Button)` is `Button`.
+  const { program, errors } = parseSync(file, code, { preserveParens: false });
   // A file that cannot be read is not a file without stories: the index says so (see `readIndex`).
   if (errors.length > 0) throw new Error(`${path.relative(root, file)} could not be parsed.\n${errors[0].codeframe ?? errors[0].message}`);
   const imports = new Map<string, { source: string; imported: string }>();

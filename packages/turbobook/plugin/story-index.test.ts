@@ -58,18 +58,18 @@ async function read(name: string, code: string) {
   return parseStoryFile(path.join(root, name), root, async (source, importer) => path.resolve(path.dirname(importer), source));
 }
 
-test('a story file is read without running it: ids, names, tags, the component and what a story extends', async () => {
+test('a story file is read without running it, brackets and TypeScript around its parts too: ids, names, tags, the component and what a story extends', async () => {
   const stories = await read(
     'Button.stories.tsx',
     `import preview from '../.turbobook/preview';
 import { Button as Component } from './Button';
 
-const meta = preview.meta({ title: 'Kit/Button', component: Component, tags: ['autodocs', \`kit\`] } satisfies object);
+const meta = preview.meta({ title: 'Kit/Button', component: (Component), tags: ['autodocs', \`kit\`] } satisfies object);
 
 /** The first one. */
 export const Primary = meta.story({ args: { primary: !false, size: -1 } });
 export const WithName = (meta.story({ name: 'Named', 'tags': ['a'], play: async () => {} }))!;
-export const Extended = WithName.extend({ tags: ['b'] });
+export const Extended = (WithName).extend({ tags: ['b'] });
 export const NotAStory = other({});
 `,
   );
