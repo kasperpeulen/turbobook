@@ -308,12 +308,13 @@ export function turbobook({ stories = ['src/**/*.stories.tsx'], addons = [], bas
     },
 
     // A config that does not list that project itself is given it: there is no Vitest config to write.
-    async configureVitest({ vitest, injectTestProjects }) {
+    async configureVitest({ vitest, project, injectTestProjects }) {
       // Once per Vitest: the hook is called for every project that has this plugin, all at the same
       // time. A browser project is there once per browser, as `turbobook (chromium)`.
       if (given.has(vitest) || vitest.projects.some((project) => project.name.replace(/ \(.*\)$/, '') === NAME)) return;
       given.add(vitest);
-      await injectTestProjects(await storiesProject());
+      // It extends the config this plugin is in, which need not be the root's: a workspace lists its apps as projects.
+      await injectTestProjects({ ...(await storiesProject()), extends: project.vite.config.configFile || true, root: project.config.root });
     },
 
     // Under Vitest a story file is its own test file, as a file with in-source tests: one test per
