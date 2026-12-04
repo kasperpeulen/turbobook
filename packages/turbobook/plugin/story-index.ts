@@ -25,7 +25,7 @@ import type * as contracts from '../src/shared/contracts.ts';
 import { mergeParameters } from '../src/shared/toolbar.ts';
 import type { Row } from '../src/shared/tree.ts';
 import { docsModules, splitMdx, type Modules } from './mdx.ts';
-import { readPreview, readToolbarParameters, type Node } from './project-tools.ts';
+import { readGlobals, readPreview, readToolbarParameters, type Node } from './project-tools.ts';
 
 /** The contracts' entry, and what else the text says: the doc comment above the story, the line it is on, and the story as it is written. */
 export type StoryEntry = contracts.StoryEntry & {
@@ -235,21 +235,26 @@ export async function parseStoryFile(
     componentName && componentImport && componentFile
       ? { file: componentFile, exportName: componentImport.imported, name: componentName }
       : undefined;
-  /** The parameters the toolbar draws from, of a meta or a story, and what of them is not a literal. */
+  /** What the toolbar draws from, of a meta or a story: its parameters and its own globals, and what of them is not a literal. */
   const toolbarOf = (node: ESTree.Expression | undefined) => {
     const problems: SourceProblem[] = [];
-    const parameters = readToolbarParameters(node as unknown as Node, (at, what) =>
+    const problem = (at: Node, what: string) =>
       problems.push({
         file: path.relative(root, file),
         line: code.slice(0, at.start).split('\n').length,
         message: `this is ${what}`,
-      }),
-    );
-    return { parameters, problems };
+      });
+    const parameters = readToolbarParameters(node as unknown as Node, problem);
+    const globals = readGlobals(node as unknown as Node, problem);
+    return { parameters, globals, problems };
   };
   // A story that plays says so with a tag, as in Storybook. A play function on the meta is every story's.
+  const metaToolbar = toolbarOf(metaInput);
   const meta = {
-    ...toolbarOf(metaInput),
+    parameters: metaToolbar.parameters,
+    // What of the meta's globals cannot be read is not known, and locks nothing.
+    globals: metaToolbar.globals?.read,
+    problems: metaToolbar.problems,
     tags: [
       ...((value(metaInput, 'tags') as string[] | undefined) ?? []),
       ...(property(metaInput, 'play') ? ['play-fn'] : []),
@@ -264,6 +269,16 @@ export async function parseStoryFile(
     const own = toolbarOf(story.input);
     const parameters = mergeParameters<ToolbarParameters>(base.parameters, own.parameters);
     const problems = [...(base.problems ?? []), ...own.problems];
+    // A story's own globals go over its meta's, key by key, as on the story page. One it writes and
+    // the server cannot read is not known, so neither is its meta's value for it: it is not locked.
+    const unread = own.globals?.unread ?? [];
+    const kept =
+      unread === 'all'
+        ? {}
+        : Object.fromEntries(
+            Object.entries(base.globals ?? {}).filter(([key]) => !unread.includes(key)),
+          );
+    const globals = base.globals || own.globals ? { ...kept, ...own.globals?.read } : undefined;
     const name = (value(story.input, 'name') as string | undefined) ?? startCase(story.exportName);
     byExport.set(story.exportName, {
       type: 'story',
@@ -287,6 +302,7 @@ export async function parseStoryFile(
       ...(typeof subtitle === 'string' && { subtitle }),
       ...(preview && { preview }),
       ...(parameters && { parameters }),
+      ...(globals && { globals }),
       ...(problems.length > 0 && { problems }),
       metaTags: (value(metaInput, 'tags') as string[] | undefined) ?? [],
       description: docComment(code, story.start),

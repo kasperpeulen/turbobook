@@ -509,6 +509,7 @@ export const core = createApi()
         status,
         reports: kept,
         parameters,
+        globals,
         problems,
       } = story;
       // What a tab shows of a fact, for every fact that says it (`FactFields`). The facts themselves are their panels' to ask for.
@@ -558,6 +559,7 @@ export const core = createApi()
         facts,
         // What the toolbar draws from, read from the text: so it is right before the story ran.
         ...(parameters && { parameters }),
+        ...(globals && { globals }),
         ...(problems && { problems }),
       });
     },

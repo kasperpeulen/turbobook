@@ -124,6 +124,45 @@ export const OptionsOfTheStory = meta.story({
   },
 });
 
+/**
+ * A story that sets globals itself (`globals: { theme: 'dark', backgrounds: { value: 'dark' } }`):
+ * their tools show the story's values, and are locked. The story decides them, as in Storybook.
+ */
+export const LockedByTheStory = meta.story({
+  args: { storyId: SHOWN },
+  parameters: inManager({
+    tools: TOOLS,
+    answers: {
+      tools: PROJECT_TOOLS,
+      [`story/${SHOWN}`]: story(SHOWN, {
+        globals: { theme: 'dark', backgrounds: { value: 'dark', grid: true } },
+      }),
+    },
+    url: at(`/story/${SHOWN}`, {}),
+  }),
+  play: async ({ canvas, expect }) => {
+    const theme = await canvas.findByRole('button', {
+      name: /Theme: Dark\. Theme is set by the story/,
+    });
+    // It stays in the tab order, and its tooltip says why it cannot be changed.
+    expect(theme).toHaveAttribute('aria-disabled', 'true');
+    expect(canvas.getByRole('switch', { name: 'Grid is set by the story' })).toHaveAttribute(
+      'aria-disabled',
+      'true',
+    );
+    expect(canvas.getByRole('switch', { name: 'Grid is set by the story' })).toHaveAttribute(
+      'aria-checked',
+      'true',
+    );
+    expect(canvas.getByRole('button', { name: /Background: dark\./ })).toHaveAttribute(
+      'aria-disabled',
+      'true',
+    );
+    // What the story does not set is the session's, as before.
+    expect(canvas.getByRole('button', { name: 'Zoom: 100%' })).toBeEnabled();
+  },
+});
+
 /** A global that names a key the options do not have is said where the tool is, not shown as nothing. */
 export const AKeyThatIsNoOption = meta.story({
   parameters: inManager({

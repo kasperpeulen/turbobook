@@ -31,8 +31,12 @@ export default function StoryRoute() {
   const render = useReport(reports.render, story.id);
   // Two globals are about the frame and not about what is in it, so the canvas reads them: the size
   // of the frame and how far it is zoomed. The stylesheet does the rest. Every other global is the story's to read.
-  const [zoom] = useGlobal<number>('zoom');
-  const [viewport] = useGlobal('viewport');
+  // A value the story's code sets (`globals: { viewport: { value: 'mobile1' } }`) goes over the session's, as on the story page.
+  const written = story.globals ?? {};
+  const [held] = useGlobal<number>('zoom');
+  const zoom = written.zoom ?? held;
+  const [session] = useGlobal('viewport');
+  const viewport = written.viewport ?? session;
   // The key the global names, among the story's options as the server read them from the text.
   const sized = story.parameters?.viewport?.disable
     ? undefined
