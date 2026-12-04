@@ -372,9 +372,11 @@ Its address is `api/controls/<story id>.json`. The dev server answers there, and
 const { data } = useSuspenseQuery(controls(storyId));
 ```
 
+**For agents and programs** it is the same API. `turbobook component/example-button` on a command line prints the answer at that address as text written for a reader (every address also answers at `.md`), and `connect()` of `turbobook/node` is the typed client the manager uses. With a dev server running they ask it over HTTP; without one they start the project's own Vite in their own process, without a port or a manager (0.4 s); against a static build they read its files. A route with a summary (`describeRoute`) is a tool in the catalog, `openapi.json`, so an addon that adds an address has added a tool for both. Storybook's `storybook tools` loads the project's config and presets in the caller and joins the running Storybook's synced services over a WebSocket, and reads no static build. See [the reference](docs/reference.md#the-command-line-and-the-node-sdk).
+
 **It costs.**
 
-- **Nothing writes yet.** How a write would work is reasoned, not shown.
+- **Writes are few.** A run of stories, its stop and watch mode, for the test widget and the command line. Nothing else writes.
 - TanStack Query and its link to the router are about 14 KB of JavaScript, and Hono's client 2 KB.
 
 ### 7. An addon is three halves, declared with imports
@@ -511,7 +513,7 @@ It is [decided](#where-it-stands), and not built, that the open panel moves from
 
 As of 4 December 2026.
 
-**Built, on `main`.** Everything in the ten choices above, except what they mark as not built or not solved. Every run outside the tab is a Vitest test that calls the story's own run, with pictures of every story kept on CI's Linux. An accessibility check runs on the story page, and its panel lists what it found. The sidebar shows how each story's last run went, and its test widget asks for a run of every story, a component or one story, with watch mode.
+**Built, on `main`.** Everything in the ten choices above, except what they mark as not built or not solved. Every run outside the tab is a Vitest test that calls the story's own run, with pictures of every story kept on CI's Linux. An accessibility check runs on the story page, and its panel lists what it found. The sidebar shows how each story's last run went, and its test widget asks for a run of every story, a component or one story, with watch mode. A command line and a Node SDK give agents and programs the same data, with a dev server running or without one.
 
 **Decided, not built.** The first was decided from the start. The other two were decided on 4 December 2026, on reviews of the design, and can still be reversed.
 

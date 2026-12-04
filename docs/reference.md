@@ -5,6 +5,7 @@ The detail of each part of Turbobook, written by whoever built it. The explanati
 **The contracts.** Everything that crosses a runtime boundary is typed in [packages/turbobook/src/shared/contracts.ts](../packages/turbobook/src/shared/contracts.ts): page state and both URL formats, the story page protocol, reports, the index and a prepared story, the change signal, what an endpoint is handed, and what an addon declares. How the manager reads the server is not a shape of our own, so it is not in that file: see [The manager's data](#the-managers-data). Import the contracts as `turbobook/contracts`, in the plugin, the manager, the story page and an addon alike. The file has no imports, so it pulls no runtime's code into another. `pnpm test` runs its checks. The file also declares shapes that are not built yet.
 
 - [The manager's data](#the-managers-data)
+- [The command line and the Node SDK](#the-command-line-and-the-node-sdk)
 - [The shell](#the-shell)
 - [The sidebar tree](#the-sidebar-tree)
 - [The toolbar](#the-toolbar)
@@ -53,19 +54,26 @@ useSuspenseQuery(controls(storyId)).data.rowz
 
 **The addresses.** Each is a `GET` under `<base>/api/`, served by the dev server and written as a file by a static build:
 
-| Address                        | Answer                                                                                                                                                                               | Changes with                                                      |
-| ------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------- |
-| `sidebar.json`                 | Every row of the sidebar, in reading order: `[id, name, type, depth, tags?]`                                                                                                         | `index`                                                           |
-| `statuses.json`                | The status of every story that has one: the worst among what its last run reported                                                                                                   | `statuses`, `index`                                               |
-| `found.json`                   | What the kept runs found, by kind of fact: the worst status among the stories, how many stories have an error or a warning there, and the first of them                              | `statuses`, `index`                                               |
-| `tests.json`                   | The run of stories someone asked for: `{ total, done, running, ms?, watching, error? }`                                                                                              | `tests`                                                           |
-| `tools.json`                   | What the toolbar takes from the preview file, read from its text: the project's own tools (its `globalTypes` with a toolbar), its `initialGlobals`, and what could not be read there | `project`                                                         |
-| `story/<story id>.json`        | A story: its entry in the index, its revision, and what its last run reported about it (`prepared`, `status`, and the status and count of every fact that has one, `facts`)          | `story:<id>`, `index`                                             |
-| `interactions/<story id>.json` | Interactions: the steps of the story's test as its last run left them, and what that run failed with                                                                                 | `story:<id>`, `index`                                             |
-| `a11y/<story id>.json`         | The Accessibility addon: what the check found in the story's last run                                                                                                                | `story:<id>`, `index`                                             |
-| `controls/<story id>.json`     | Controls: the rows of the table, the story's own args, the component's props                                                                                                         | `story:<id>`, `component:<file>`, `index`                         |
-| `docs/<docs id>.json`          | Docs: a docs page as data, with what every block on it shows                                                                                                                         | `docs:<id>`, `index`, every story on the page, `component:<file>` |
-| `file/<story id>.json`         | The addon outside the workspace: where a story comes from                                                                                                                            | `index`                                                           |
+| Address                         | Answer                                                                                                                                                                               | Changes with                                                      |
+| ------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------- |
+| `sidebar.json`                  | Every row of the sidebar, in reading order: `[id, name, type, depth, tags?]`                                                                                                         | `index`                                                           |
+| `statuses.json`                 | The status of every story that has one: the worst among what its last run reported                                                                                                   | `statuses`, `index`                                               |
+| `found.json`                    | What the kept runs found, by kind of fact: the worst status among the stories, how many stories have an error or a warning there, and the first of them                              | `statuses`, `index`                                               |
+| `tests.json`                    | The run of stories someone asked for: `{ total, done, running, ms?, watching, error? }`                                                                                              | `tests`                                                           |
+| `tools.json`                    | What the toolbar takes from the preview file, read from its text: the project's own tools (its `globalTypes` with a toolbar), its `initialGlobals`, and what could not be read there | `project`                                                         |
+| `story/<story id>.json`         | A story: its entry in the index, its revision, and what its last run reported about it (`prepared`, `status`, and the status and count of every fact that has one, `facts`)          | `story:<id>`, `index`                                             |
+| `interactions/<story id>.json`  | Interactions: the steps of the story's test as its last run left them, and what that run failed with                                                                                 | `story:<id>`, `index`                                             |
+| `a11y/<story id>.json`          | The Accessibility addon: what the check found in the story's last run                                                                                                                | `story:<id>`, `index`                                             |
+| `controls/<story id>.json`      | Controls: the rows of the table, the story's own args, the component's props                                                                                                         | `story:<id>`, `component:<file>`, `index`                         |
+| `docs/<docs id>.json`           | Docs: a docs page as data, with what every block on it shows                                                                                                                         | `docs:<id>`, `index`, every story on the page, `component:<file>` |
+| `file/<story id>.json`          | The addon outside the workspace: where a story comes from                                                                                                                            | `index`                                                           |
+| `components.json`               | Every component that has stories: its id, title, file and stories                                                                                                                    | `index`                                                           |
+| `component/<component id>.json` | A component as one needs it to use it: description, props, how its story file imports it and what that file starts with, and every story with its code and how it last ran           | `index`, `component:<file>`, `statuses`                           |
+| `openapi.json`                  | The catalog: every route that has a summary, as OpenAPI 3.1. See [The command line and the Node SDK](#the-command-line-and-the-node-sdk)                                             |                                                                   |
+
+Two more answer only on a server that stays, so a static build has no file for them and its catalog leaves them out: `changed.json` (the stories that are tests whose source changed since their last run, with what that run said, and those that never ran) and `picture/<story id>.json` (a PNG of the story as its last run with pictures left it).
+
+**Every address also answers as text** for a reader: at the same address with `.md`, or asked for with `Accept: text/markdown`. A route says how its answer reads by setting `text` in its handler (`c.set('text', () => …)`); one that does not is read as its JSON, in a code block, and an error as its message. After the text come the other tools with the same parameter ("Also for this story: `a11y/<id>` …"), so an addon's address is named on every story. A static build writes the text of every tool next to its JSON. `src/server/text.ts` has the helpers.
 
 What is not there answers `404` with `{ "message": "There is no story …" }`, and the route that asked shows the message where its page would be. A file server has no such words: there the route says which address has no answer.
 
@@ -75,11 +83,11 @@ What is not there answers `404` with `{ "message": "There is no story …" }`, a
 
 **Three writes**, each a `POST` with JSON that answers with what `tests.json` is after it. They need a server that stays, so a static build has none and its UI offers none. See [The test widget](#the-test-widget).
 
-| Address            | Body                        | What it asks for                               |
-| ------------------ | --------------------------- | ---------------------------------------------- |
-| `tests/run.json`   | `{ "storyIds"?: string[] }` | A run of these stories, or of every story      |
-| `tests/stop.json`  | `{}`                        | The run stops. It answers when the run is over |
-| `tests/watch.json` | `{ "watching": boolean }`   | Watch mode, on or off                          |
+| Address            | Body                                                                                    | What it asks for                                                                                                                                                                                                                                                                  |
+| ------------------ | --------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `tests/run.json`   | `{ "storyIds"?: string[], "files"?: string[], "pictures"?: boolean, "wait"?: boolean }` | A run of these stories, of the stories of these files, or of every story. It answers when the run is over, with how each story came out (`stories`: its status, the status it had before, and what a failure failed with); `wait: false` answers at once, as the test widget asks |
+| `tests/stop.json`  | `{}`                                                                                    | The run stops. It answers when the run is over                                                                                                                                                                                                                                    |
+| `tests/watch.json` | `{ "watching": boolean }`                                                               | Watch mode, on or off                                                                                                                                                                                                                                                             |
 
 A write is for a page of this server, and for a command line: `hono/csrf` refuses a form of another site, which is what a `POST` without a JSON content type is.
 
@@ -203,6 +211,62 @@ A story's status is the worst `status` among the facts of its last run on the se
 Not there: a status on a docs page, the status of a search result, and `pending` (a story that waits for its run shows what it showed before).
 
 `tools/statuses-check.ts` checks all of it, in dev and with `--static`, in Chrome and with `--browser webkit`. The project has no test that fails, so in dev the check writes one for as long as it runs (`Fixture/Fails Its Test`, removed when the check ends, also on an error or a signal it can catch, and ignored by git) and follows it to the mark, the counts and the line. A static build cannot have one (it would not build), and its red mark is what the sidebar's own stories draw. The rules themselves are in `shared/tree.test.ts`.
+
+## The command line and the Node SDK
+
+An agent, a person in a terminal and a program ask Turbobook what the manager asks, at the same addresses: `turbobook component/example-button`, or `connect()` of `turbobook/node`. Neither has a runtime or a store of its own: there is one server, and they reach it.
+
+```sh
+cd host
+pnpm exec turbobook                                        # what there is to ask
+pnpm exec turbobook components                             # every component, with its stories
+pnpm exec turbobook component/example-button               # its props, its import, its stories with their code
+pnpm exec turbobook tests/run files=src/stories/Button.stories.tsx   # runs them, answers when done
+pnpm exec turbobook interactions/<story id>                # the steps of its test, and the one that failed
+pnpm exec turbobook changed                                # the stories whose source changed since they ran
+pnpm exec turbobook tests/run storyIds=<id> pictures=true  # and then picture/<id>: a PNG, saved to a file
+```
+
+**Three ways to reach a project, and it says which on stderr.**
+
+| Mode       | When                                                                                                                                                                                                  | How                                                                                                                                                                                                                                                                                |
+| ---------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `attached` | A dev server of the project runs. It writes `node_modules/.cache/turbobook/server.json` (`{ url, pid }`) when it listens and watches, and takes it away when it closes. Or `--url` names a dev server | HTTP to that server. One request: about 0.3 s for a command, most of it starting Node                                                                                                                                                                                              |
+| `local`    | No dev server runs                                                                                                                                                                                    | The project's own Vite is started in the caller's process (`createServer` with `middlewareMode`, no watcher), and its API is asked in that process through the plugin's `api.request`. No port and no manager. 0.4 s to start; a run of one story about 2 s, of all 241 about 12 s |
+| `static`   | `--dir <build>`, or `--url` of a deployed build                                                                                                                                                       | Its files. Nothing runs: a write answers that it needs a dev server                                                                                                                                                                                                                |
+
+There is no switch to force `local` next to a running dev server: both would write the same report file, and the dev server's answer is the newer one. Facts a local run keeps are in `node_modules/.cache/turbobook/reports.json` like the dev server's: each process writes the stories it ran into the file as it is then, whole or not at all.
+
+**The catalog is OpenAPI**, made by `hono-openapi` from the routes: a route with a summary is a tool. `describeRoute({ summary })` from `turbobook/server` is all an addon writes to add one; its `.md` is then in the catalog's text, named on the text of every answer with the same parameter, callable from the command line and typed in the SDK. The writes take their bodies through `hono-openapi`'s `validator` with `zod`, so the catalog says their fields. A static build's catalog leaves out what it cannot answer (`hide: notInStaticBuild`).
+
+**The command line** (`src/node/cli.ts`, the package's `bin`) prints the text of an address, or its JSON with `--json` or `.json`. Fields of a write are `key=value`; a value is JSON when it reads as JSON, and a field the catalog says is a list takes one value or several (`storyIds=a storyIds=b`). Text is cut at 8,000 characters at a line, saying how much was cut (`--budget`). A picture is saved to a file and its path printed. Exit 0 with an answer, 1 when the answer is an error, 2 when the command is wrong. A run with failing stories is an answer: it exits 0, and says what failed.
+
+**The SDK** (`src/node/connect.ts`, imported as `turbobook/node`):
+
+```ts
+import { connect, parseResponse } from 'turbobook/node';
+
+await using turbobook = await connect(); // { cwd?, url?, dir? }
+turbobook.mode; // 'attached' | 'local' | 'static'
+const story = await parseResponse(
+  turbobook.api().story[':storyId'].$get({ param: { storyId: 'example-button--primary' } }),
+);
+const run = await parseResponse(
+  turbobook.api().tests.run.$post({ json: { files: ['src/stories/Button.stories.tsx'] } }),
+);
+const text = await (await turbobook.fetch('component/example-button.md')).text();
+```
+
+Its public names: `connect`, the `Turbobook` it returns (`mode`, `url`, `root`, `fetch`, `api`, `close`), `ConnectOptions`, `Mode`, and Hono's own `parseResponse` and `DetailedError`. `api()` is the typed client the manager uses (`src/shared/client.ts`), so a program is typed from the endpoint as a panel is; `api<typeof app>()` reads an addon's.
+
+**What is fragile.**
+
+- A run that is waited for is one HTTP request. Node's `fetch` gives up on an answer after five minutes, so a run longer than that is asked for with `wait=false` and followed with `tests`.
+- Two command lines that run stories at the same moment, without a dev server, each write the stories they ran into the report file as it is then; when both write within the same instant, the later one can leave out what the earlier one just wrote. Those stories then read as not run.
+- There is no token. Vite's host check and CORS stand in front of the API, and `hono/csrf` refuses a form of another site. Vite's CORS lets a page of another port on `localhost` through, so such a page can ask for a run and read the answers, as it can read the dev server's source files.
+- A Vite plugin's own warnings (an MDX file's) are printed on stderr by every command that starts the project.
+
+`tools/cli-check.ts` checks both against the dev server and with `--static`. Local mode is not in a check: `pnpm check` runs next to this checkout's dev server, which the SDK then attaches to.
 
 ## The test widget
 
