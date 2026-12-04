@@ -95,7 +95,6 @@ export async function buildTurbobook(builder: ViteBuilder, { config, link, addon
     root: config.root,
     base: basename,
     stories,
-    blocks: async () => (await addons()).blocks,
     declared,
     resolve: (source, importer) => resolve(builder.environments[previewName], source, importer),
     // Every report of a build is collected from that build, so there is one revision.

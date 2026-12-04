@@ -11,10 +11,18 @@ import { parseAstAsync } from 'vite';
 import { INLINE_TAG, inlineStoryId, isInline, type BlockProp, type DocsPart, type ImportRef } from '../src/shared/contracts.ts';
 import type * as contracts from '../src/shared/contracts.ts';
 import type { Row } from '../src/shared/tree.ts';
-import { splitMdx } from './mdx.ts';
+import { docsModules, splitMdx, type Modules } from './mdx.ts';
 
 /** The contracts' entry, and what else the text says: the doc comment above the story, the line it is on, and the story as it is written. */
-export type StoryEntry = contracts.StoryEntry & { description?: string; line: number; code?: string };
+export type StoryEntry = contracts.StoryEntry & {
+  description?: string;
+  line: number;
+  code?: string;
+  /** What the meta says under the page's title: `parameters.docs.subtitle`, when it is written as text. */
+  subtitle?: string;
+  /** The story is its component with its args, and nothing else: no `render` of its own or of its meta. Its code can then be written from its args, as they are now. */
+  argsOnly?: boolean;
+};
 /** A docs page with its parts. */
 export type DocsEntry = contracts.DocsPage;
 
@@ -125,7 +133,8 @@ export async function parseStoryFile(file: string, root: string, resolve: Resolv
   const componentFile = componentImport && (await resolve(componentImport.source, file));
   const component = componentImport && componentFile ? { file: componentFile, exportName: componentImport.imported, name: componentNode!.name } : undefined;
   // A story that plays says so with a tag, as in Storybook. A play function on the meta is every story's.
-  const meta = { tags: [...((value(metaInput, 'tags') as string[] | undefined) ?? []), ...(property(metaInput, 'play') ? ['play-fn'] : [])] };
+  const meta = { tags: [...((value(metaInput, 'tags') as string[] | undefined) ?? []), ...(property(metaInput, 'play') ? ['play-fn'] : [])], argsOnly: component !== undefined && !property(metaInput, 'render') };
+  const subtitle = value(property(property(metaInput, 'parameters'), 'docs'), 'subtitle');
 
   const byExport = new Map<string, StoryEntry>();
   for (const story of stories) {
@@ -141,6 +150,9 @@ export async function parseStoryFile(file: string, root: string, resolve: Resolv
       componentId: toId(title),
       // An extended story inherits the tag with the play function.
       tags: [...new Set([...base.tags, ...((value(story.input, 'tags') as string[] | undefined) ?? []), ...(property(story.input, 'play') ? ['play-fn'] : [])])],
+      // An extended story renders as the one it extends, unless it says otherwise.
+      argsOnly: (base.argsOnly ?? false) && !property(story.input, 'render'),
+      ...(typeof subtitle === 'string' && { subtitle }),
       description: docComment(code, story.start),
       line: code.slice(0, story.start).split('\n').length,
       code: code.slice(story.start, story.end),
@@ -162,9 +174,9 @@ const autoTitle = (importPath: string) =>
  * An MDX file. `<Meta title="…">` names its page, and `<Meta of={Stories}>` makes it the page of
  * those stories' component, where `Stories` is a story file the MDX file imports whole.
  */
-export async function parseDocsFile(file: string, root: string, resolve: Resolve, blocks: string[]): Promise<DocsFile> {
+export async function parseDocsFile(file: string, root: string, resolve: Resolve, modules: Modules): Promise<DocsFile> {
   const importPath = `/${path.relative(root, file).split(path.sep).join('/')}`;
-  const { parts, inline, warnings } = await splitMdx(await readFile(file, 'utf8'), file, { blocks, resolve });
+  const { parts, inline, warnings } = await splitMdx(await readFile(file, 'utf8'), file, { modules, resolve });
   for (const warning of warnings) console.warn(`Turbobook: ${importPath}, ${warning}`);
   const meta = parts.find((part) => part.type === 'block' && part.name === 'Meta');
   const { title, of } = (meta?.type === 'block' ? meta.props : {}) as { title?: string; of?: Partial<ImportRef> };
@@ -173,7 +185,7 @@ export async function parseDocsFile(file: string, root: string, resolve: Resolve
 }
 
 /** The index of a project: every story, the docs pages, and the sidebar rows. */
-export async function buildIndex(root: string, patterns: string[], resolve: Resolve, cache = new Map<string, Promise<Parsed>>(), blocks: string[] = []): Promise<StoryIndex> {
+export async function buildIndex(root: string, patterns: string[], resolve: Resolve, cache = new Map<string, Promise<Parsed>>(), modules: Modules = docsModules(root)): Promise<StoryIndex> {
   // Pattern by pattern, so the files of the first one come first. A file belongs to the first pattern that names it.
   const files: string[] = [];
   const patternOf = new Map<string, number>();
@@ -189,7 +201,7 @@ export async function buildIndex(root: string, patterns: string[], resolve: Reso
 
   const perFile = await Promise.all(
     files.map((file) => {
-      if (!cache.has(file)) cache.set(file, file.endsWith('.mdx') ? parseDocsFile(file, root, resolve, blocks) : parseStoryFile(file, root, resolve));
+      if (!cache.has(file)) cache.set(file, file.endsWith('.mdx') ? parseDocsFile(file, root, resolve, modules) : parseStoryFile(file, root, resolve));
       return cache.get(file)!;
     }),
   );
@@ -218,7 +230,9 @@ export async function buildIndex(root: string, patterns: string[], resolve: Reso
     // A page that names a title which has stories is the page of those too.
     const of = documented?.componentId ?? (stories.some((story) => story.title === title) ? toId(title) : undefined);
     const page: DocsEntry = { type: 'docs', id: `${toId(title)}--docs`, title, name: of ? 'Docs' : title.split('/').at(-1)!, importPath: docs.importPath, tags: [], of };
-    const parts = (page.parts = docs.parts.map((part) => (part.type === 'block' ? { ...part, props: link(part.props) as Record<string, BlockProp> } : part)));
+    // The blocks inside a docs component too.
+    const linked = (part: DocsPart): DocsPart => (part.type === 'block' ? { ...part, props: link(part.props) as Record<string, BlockProp> } : part.type === 'component' ? { ...part, children: part.children.map(linked) } : part);
+    const parts = (page.parts = docs.parts.map(linked));
     // A page has one file. A second file that says it is the same page is not taken, and the page says so.
     const first = written.get(page.id);
     if (first) {

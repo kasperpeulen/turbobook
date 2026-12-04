@@ -12,6 +12,8 @@ export default definePreview({
   addons: [addonDocs(), addonA11y()],
   parameters: {
     layout: 'padded',
+    // Turbobook has a table of contents on every docs page with headings; here it is asked for.
+    docs: { toc: true },
   },
   // As in the host's preview file: a story starts and ends without what a story saved. And one
   // thing more: the prototype hands a play function `expect`, `waitFor` and `spyOn` in its

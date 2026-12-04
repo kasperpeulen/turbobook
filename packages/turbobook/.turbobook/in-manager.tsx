@@ -12,7 +12,7 @@ import type { Decorator, StoryContext } from 'turbobook/react';
 
 import { Failed, Missing } from '../src/manager/components/error-page.tsx';
 import { TooltipProvider } from '../src/manager/components/ui/tooltip.tsx';
-import type { Context, Panel } from '../src/manager/context.tsx';
+import type { Context, DocsComponents, Panel } from '../src/manager/context.tsx';
 import type { RouteModule } from '../src/manager/router.tsx';
 import { answerWith } from '../src/manager/read.ts';
 import { listen, record } from '../src/manager/reports.ts';
@@ -36,6 +36,8 @@ export type Manager = {
   panels?: Panel[];
   /** A server stays around (dev): a place in the author's code opens in their editor. */
   live?: boolean;
+  /** The modules of docs components the manager links, by name: what a docs page draws a `component` part with. */
+  components?: DocsComponents;
 };
 
 /**
@@ -82,14 +84,14 @@ const basename = () => location.pathname.slice(0, Math.max(0, location.pathname.
 
 /** Before the story is shown: its manager is made and has arrived at its URL, so the first render is the whole story. */
 export async function loader({ parameters }: StoryContext): Promise<{ manager: Loaded }> {
-  const { url = '/', path = '/', page: inside, loader, answers = {}, panels = [], live = false }: Manager = parameters.manager ?? {};
+  const { url = '/', path = '/', page: inside, loader, answers = {}, panels = [], live = false, components = {} }: Manager = parameters.manager ?? {};
   const queryClient = new QueryClient({ defaultOptions: { queries: { staleTime: Infinity, retry: false } } });
   // The key of a read is its address.
   for (const [address, answer] of Object.entries({ declared: DECLARED, tests: TESTS, found: FOUND, ...answers })) queryClient.setQueryData(address.split('/'), answer);
   answerWith((address) => Response.json({ message: `There is no answer at ${address.slice(1)}.` }, { status: 404 }));
 
   const page: Context['page'] = { basename: basename(), live: live && { epoch: 'story', at: 0 }, search: '', assets: { entry: '', modules: [], styles: [], fonts: [] } };
-  const context: Context = { queryClient, panels, page };
+  const context: Context = { queryClient, panels, page, components };
   const root = createRootRouteWithContext<Context>()({
     component: () => (
       <TooltipProvider delay={400}>

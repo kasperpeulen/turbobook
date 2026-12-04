@@ -8,7 +8,7 @@ import type { ReactNode } from 'react';
 
 import { isLeaf, type Row } from '../shared/tree.ts';
 import { Failed, Missing } from './components/error-page.tsx';
-import type { Context, Page, Panel } from './context.tsx';
+import type { Context, DocsComponents, Page, Panel } from './context.tsx';
 import { sidebarRows } from './read.ts';
 import * as root from './routes/root.tsx';
 import * as story from './routes/story.tsx';
@@ -42,12 +42,14 @@ export type RouteModule = { default: () => ReactNode; loader?: (args: LoaderArgs
 export type Routes = {
   pages: { path: string; module: RouteModule }[];
   panels: (Panel & { module: RouteModule })[];
+  /** The modules of docs components the manager links, by the name a docs page knows each by. */
+  components: DocsComponents;
 };
 
 /** The manager path of a page: a story opens with a panel, a docs page on its own. */
 export const pathTo = ([id, , type]: Row, panel: string | undefined) => (type === 'd' ? `/docs/${id}` : `/story/${id}${panel ? `/${panel}` : ''}`);
 
-export function createAppRouter({ pages, panels }: Routes, page: Page) {
+export function createAppRouter({ pages, panels, components }: Routes, page: Page) {
   // An answer is kept until the server says it changed. A static build has no server, so it never does.
   const queryClient = new QueryClient({ defaultOptions: { queries: { staleTime: Infinity, retry: false } } });
 
@@ -83,7 +85,7 @@ export function createAppRouter({ pages, panels }: Routes, page: Page) {
   const router = createRouter({
     routeTree,
     basepath: page.basename,
-    context: { queryClient, panels: panels.map(({ path, title, fact }) => ({ path, title, fact })), page },
+    context: { queryClient, panels: panels.map(({ path, title, fact }) => ({ path, title, fact })), page, components },
     // The answers of a link are asked for when the pointer is on it, so a click finds them there.
     // Every time: the cache decides what is fetched, not the router.
     defaultPreload: 'intent',

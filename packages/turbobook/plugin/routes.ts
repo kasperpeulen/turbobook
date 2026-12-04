@@ -20,8 +20,6 @@ export type Addons = {
   tools: Tool[];
   /** The halves for the story page, each with its addon as the plugin's options name it. The project's preview file imports them. */
   previews: { addon: string; file: string }[];
-  /** The modules of docs blocks, as files: what an MDX file imports its blocks from. */
-  blocks: string[];
 };
 
 const core = (file: string) => path.join(import.meta.dirname, '../src/manager', file);
@@ -41,7 +39,7 @@ export const addonFile = (root: string, addon: string) =>
   realpathSync(addon.startsWith('.') ? path.resolve(root, addon) : createRequire(path.join(root, 'package.json')).resolve(`${addon}/addon`));
 
 export async function collectAddons(root: string, addons: string[]): Promise<Addons> {
-  const found: Addons = { pages: [...CORE_PAGES], panels: [], servers: [], tools: [], previews: [], blocks: [] };
+  const found: Addons = { pages: [...CORE_PAGES], panels: [], servers: [], tools: [], previews: [] };
   for (const [addon, file] of [...BUILT_IN, ...addons.map((addon) => [addon, addonFile(root, addon)])]) {
     const { default: manifest } = (await import(pathToFileURL(file).href)) as { default: Addon };
     // A manifest names its modules by their path from itself, as an import in it would.
@@ -51,7 +49,6 @@ export async function collectAddons(root: string, addons: string[]): Promise<Add
     if (manifest.server) found.servers.push(absolute(manifest.server));
     found.tools.push(...(manifest.tools ?? []));
     if (manifest.preview) found.previews.push({ addon, file: absolute(manifest.preview) });
-    if (manifest.blocks) found.blocks.push(absolute(manifest.blocks));
   }
   return found;
 }
@@ -75,22 +72,35 @@ const routes = ({ pages, panels }: Addons) => {
   };
 };
 
+/**
+ * The modules of docs components the manager links, for both entries: today the project's manager
+ * file, under the name a docs page knows it by (its path from the project's root, as `docsModules`
+ * gives it). Its exports are what a docs page draws.
+ */
+const docsComponents = (manager?: { file: string; name: string }) => ({
+  imports: manager ? `import * as docs0 from ${js(manager.file)};` : '',
+  table: `{ ${manager ? `${js(manager.name)}: docs0` : ''} }`,
+});
+
 /** The browser's entry: the core, the user's manager file, and the route table. */
-export function clientEntryModule(addons: Addons, managerFile?: string) {
+export function clientEntryModule(addons: Addons, manager?: { file: string; name: string }) {
   const { imports, table } = routes(addons);
+  const docs = docsComponents(manager);
   return `import { start } from ${js(core('client.tsx'))};
-${managerFile ? `import ${js(managerFile)};` : ''}
+${docs.imports}
 ${imports}
-start(${table});
+start({ ...${table}, components: ${docs.table} });
 `;
 }
 
-/** The server's entry: the same route table, and the endpoints of the addons. */
-export function serverEntryModule(addons: Addons, basename: string) {
+/** The server's entry: the same route table and manager file, and the endpoints of the addons. */
+export function serverEntryModule(addons: Addons, basename: string, manager?: { file: string; name: string }) {
   const { imports, table } = routes(addons);
+  const docs = docsComponents(manager);
   return `import { serve } from ${js(core('server.tsx'))};
+${docs.imports}
 ${imports}
 ${addons.servers.map((file, i) => `import api${i} from ${js(file)};`).join('\n')}
-export default serve({ ...${table}, apis: [${addons.servers.map((_, i) => `api${i}`).join(', ')}], basename: ${js(basename)} });
+export default serve({ ...${table}, components: ${docs.table}, apis: [${addons.servers.map((_, i) => `api${i}`).join(', ')}], basename: ${js(basename)} });
 `;
 }
