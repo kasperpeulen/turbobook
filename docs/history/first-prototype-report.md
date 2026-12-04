@@ -1,6 +1,6 @@
 # Report: a Storybook manager designed from scratch
 
-> **Kept as history.** This is the report of the first prototype, from before the manager's data moved to TanStack Router, TanStack Query and Hono, before the story page got its protocol, and before the name Turbobook. It is kept for its measurements and its reasons. It is not kept up to date: the numbers of today are in the [README](../../README.md), and where the two differ the README is right.
+> **Kept as history, and never reviewed.** This is the report of the first prototype, from before the manager's data moved to TanStack Router, TanStack Query and Hono, before the story page got its protocol, and before the name Turbobook. Every number in it was measured once, by the one builder who wrote it, on the small example stories of that day, at the commit of that day. The review of its claims that was planned never happened, so read it as a builder's own account. It is not kept up to date. The numbers of today, with how they were measured, are in the [README](../../README.md), and a comparison with Storybook that anyone can repeat with one command is being built.
 
 Every statement is marked: **[V]** verified by running it, **[D]** read in docs or source, **[J]** my judgement.
 

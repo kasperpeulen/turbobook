@@ -4,7 +4,7 @@ Every builder reads this first. This file is the source: change it here, in a pu
 
 ## What this is
 
-Turbobook is a prototype that rebuilds Storybook from scratch, to learn what its ideal architecture is, and above all how fast Storybook could be when built today with the latest best practices. The product owner is a core Storybook maintainer. Nobody uses this yet. Repository: `kasperpeulen/turbobook` on GitHub (private), default branch `main`. The main checkout is `~/code/github/kasperpeulen/turbobook`. Work is tracked in Linear, in issues `SB-…`; the tracking issue is SB-2634.
+Turbobook is a prototype that rebuilds Storybook from scratch, to learn what its ideal architecture is, and above all how fast Storybook could be when built today with the latest best practices. The product owner is a core Storybook maintainer. Nobody uses this yet. Repository: `kasperpeulen/turbobook` on GitHub (public), default branch `main`. The main checkout is `~/code/github/kasperpeulen/turbobook`. Work is tracked in Linear, in issues `SB-…`; the tracking issue is SB-2634.
 
 Three runtimes: the server (a Vite plugin in the user's app), the manager (its own React 19 app, server-rendered, linked as one graph by the plugin) and the story page (an iframe with the user's React). Page state is a URL. The manager talks to a story page by navigating its frame; the page answers with messages. A story run produces reports: facts and streams.
 

@@ -66,7 +66,7 @@ export const diagrams: Record<string, Diagram> = {
       story: { name: 'The story is painted', shape: 'dot' },
     },
     rows: [
-      { name: 'Storybook 11.1', colour: 'other', marks: marks(MEASURED.storybook) },
+      { name: 'Storybook 11.1 alpha', colour: 'other', marks: marks(MEASURED.storybook) },
       { name: 'Turbobook', colour: 'brand', marks: marks(MEASURED.turbobook) },
     ],
   },
@@ -94,19 +94,19 @@ export const diagrams: Record<string, Diagram> = {
 
   'open-url-storybook': {
     type: 'lanes',
-    alt: 'Opening a story URL in Storybook today: an empty page, then the manager’s JavaScript, then the index, then the preview frame, its JavaScript, the index once more and the story. Most steps are only found by running the one before.',
+    alt: 'Opening a story URL in Storybook today: an empty page, then the manager’s JavaScript, then the preview frame and the index, then the preview’s JavaScript, the index once more and the story. Most steps are only found by running the one before.',
     title: 'Storybook today',
     subtitle: 'Most steps are only found by running the one before.',
     lanes: STORYBOOK,
     steps: [
       { from: 'manager', to: 'server', text: 'Asks for the URL. The answer is the same for every URL: an empty `<div id="root">`' },
       { from: 'manager', to: 'server', text: "Loads the manager's JavaScript and runs it" },
-      { from: 'manager', to: 'server', text: 'Fetches `index.json`, for the sidebar' },
       { from: 'manager', to: 'page', text: 'Renders, and creates the frame: `iframe.html`' },
+      { from: 'manager', to: 'server', text: 'Fetches `index.json`, for the sidebar' },
       { mark: 'The manager is painted' },
       { from: 'page', to: 'server', text: "Loads the preview's JavaScript and runs it" },
       { from: 'page', to: 'server', text: 'Fetches `index.json` too, then imports the story' },
-      { from: 'page', to: 'manager', dashed: true, text: 'Says the story is prepared (`STORY_PREPARED`): only now the Controls panel has its rows' },
+      { from: 'page', to: 'manager', dashed: true, text: 'Says the story is prepared (`STORY_PREPARED`): only now the Controls panel has its values' },
       { mark: 'The story is painted' },
     ],
   },

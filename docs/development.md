@@ -10,7 +10,7 @@ How to run the repository, what is where, how to check and measure it, and how t
 
 ## Run it
 
-pnpm. `pnpm install` brings Node 26 with it (`devEngines.runtime` in `package.json`), and everything started through pnpm runs on that Node: a tool by hand is `pnpm node tools/<script>`. System Chrome is used by the checks, and by the dev server and the static build to run every story once (see [Reports](reference.md#reports-what-a-story-says-once-it-has-run)).
+pnpm. `pnpm install` brings Node 26 with it (`devEngines.runtime` in `package.json`), and everything started through pnpm runs on that Node: a tool by hand is `pnpm node tools/<script>.ts`. System Chrome is used by the checks, and by the dev server and the static build to run every story once (see [Reports](reference.md#reports-what-a-story-says-once-it-has-run)).
 
 ```sh
 pnpm install
@@ -43,7 +43,7 @@ Things that will bite you otherwise:
 | `packages/turbobook/src/server/api.ts` | The JSON API: the core's endpoints, and what an addon's server file imports as `turbobook/server`. A Hono app. See [The manager's data](reference.md#the-managers-data). |
 | `packages/turbobook/src/manager/components/sidebar/` | The sidebar's parts: the tree, the search, the tag filter, the settings menu. `shared/tree.ts` holds what the server and the browser both do with the rows. |
 | `packages/turbobook/src/manager/shortcuts.ts` | The keyboard shortcuts: one table, one key listener. A component supplies what its shortcuts do. |
-| `packages/turbobook/src/manager/layout.ts` | The layout a browser remembers. See "The shell" below. |
+| `packages/turbobook/src/manager/layout.ts` | The layout a browser remembers. See [The shell](reference.md#the-shell). |
 | `packages/turbobook/src/preview/` | The story page: its script and what it says to its host, CSF4 and its lifecycle, how React shows a story, and what a play function tests with. See [The story page](reference.md#the-story-page) and [A play function is a test](reference.md#a-play-function-is-a-test). |
 | `packages/addon-controls`, `addon-actions`, `addon-interactions`, `addon-docs` | Addons. Each is an `addon.ts` (a manifest, read in Node), a server file with its endpoints where it has any, and one file per panel or page with its loader and its component. They import `react`, `turbobook/manager` and `turbobook/server`, and are linked with the core. |
 | `packages/addon-outline` | An addon that is a tool: one declaration for the toolbar, and a decorator for the story page. |
@@ -51,6 +51,7 @@ Things that will bite you otherwise:
 | `outside-addon/` | An addon that is not a workspace package: no `package.json`, no dependencies, no build, its own CSS file. It proves the addon contract. |
 | `packages/component-meta/` | The seam around Storybook's own React component meta extractor. |
 | `real/` | The real Storybook over the host's story files: the other side of `pnpm compare`. |
+| `docs/` | This manual, [how each part works](reference.md), the README's diagrams as data with the program that draws them (`diagrams/`), and two documents kept as history (`history/`). |
 | `tools/` | Measurements: `measure.ts`, `profile.ts`, `shift.ts`, `docs-measure.ts`, `e2e.ts`, `state-checks.ts`, `sidebar-checks.ts`, `shell-checks.ts`, `sidebar-scale.ts`, `outside-addon.ts`, `link-time.ts`, `save-to-seen.ts`, `generate.ts`. The UI comparison: `compare.ts`, `screens.ts`. |
 
 ## Check it
@@ -138,6 +139,8 @@ Known limits: date and file inputs show in the language of your Chrome, on both 
 
 ## Measure it
 
+**The numbers in the README** are in `tools/results/readme/`, one record per day they were measured. They compare Turbobook with the real Storybook over the same story files, both as static sites from the same file server: build both (`pnpm build`, `pnpm --dir real build`), serve each with `tools/serve.ts` on a port of its own, and run `tools/profile.ts <url> --runs 7` (and with `--cpu 4`, and with `--net fast4g`) three times for each, the two sides taking turns. The README gives the middle one of the three medians. `tools/switch-compare.ts <base>` times a story switch the same way on both. When the numbers change, they change in four places, which a comment at the top of the README names.
+
 ```sh
 pnpm node tools/measure.ts http://localhost:6701 static  # HTML without JavaScript, request waves, JavaScript bytes
 pnpm node tools/profile.ts http://localhost:6701/story/example-button--primary/controls --label static --net fast4g
@@ -145,6 +148,7 @@ pnpm node tools/docs-measure.ts http://localhost:6701    # a docs page with 24 s
 pnpm node tools/link-time.ts                             # how long the manager takes to link
 pnpm node tools/save-to-seen.ts http://localhost:6700/__turbobook   # from saving an addon file to seeing it
 pnpm node tools/generate.ts 2000 && (cd generated/large && npx vite build --mode turbobook)
+pnpm node tools/switch-compare.ts http://localhost:6701                # a story switch, click to painted, the same way on Turbobook and on the real Storybook
 pnpm node tools/story-switch.ts http://localhost:6700/__turbobook    # a story switch, click to rendered: in place, or --no-navigation for a fresh page each time; --docs for a docs page
 pnpm node tools/heavy-preview.ts 1000 && (cd generated/heavy && npx vite --port 6712 --strictPort)   # a host with 1,000 modules behind its preview file, to measure against
 pnpm node tools/story-proposals.ts http://localhost:6700/__turbobook   # a story that changes its own args: typing in a controlled input, a proposal against a newer value, a drag (--video <dir> records it)

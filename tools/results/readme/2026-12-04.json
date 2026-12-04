@@ -3,15 +3,15 @@
  "main": "6b5c727",
  "machine": "Apple M5 Pro, Chrome 158, other agents running browsers at the same time",
  "targets": {
-  "turbobook": "Turbobook, the static build of host/ (pnpm build), served by tools/serve, /story/example-button--primary/controls",
-  "storybook": "Storybook 11.1.0-alpha.0 with addon-docs and addon-a11y over the same story files (pnpm --dir real build), served by tools/serve, /?path=/story/example-button--primary"
+  "turbobook": "Turbobook, the static build of host/ (pnpm build), served by tools/serve.ts, /story/example-button--primary/controls",
+  "storybook": "Storybook 11.1.0-alpha.0 with addon-docs and addon-a11y over the same story files (pnpm --dir real build), served by tools/serve.ts, /?path=/story/example-button--primary"
  },
  "conditions": {
   "local": "no throttling",
   "cpu4": "CPU 4 times slower (CDP)",
   "fast4g": "DevTools Fast 4G: 60 ms latency, 9 Mbit down, 1.5 up"
  },
- "method": "tools/profile <url> --runs 7 [--cpu 4 | --net fast4g]; a new browser context per load (empty cache); three rounds per condition, the two targets taking turns; times in ms from the start of the navigation. Each list has the median of the 7 loads of each round, and the value next to it is the middle one of the three. storyPainted is one frame after the story root got its first child, inside the frame.",
+ "method": "tools/profile.ts <url> --runs 7 [--cpu 4 | --net fast4g]; a new browser context per load (empty cache); three rounds per condition, the two targets taking turns; times in ms from the start of the navigation. Each list has the median of the 7 loads of each round, and the value next to it is the middle one of the three. storyPainted is one frame after the story root got its first child, inside the frame.",
  "results": {
   "cpu4": {
    "storybook": {
@@ -387,7 +387,7 @@
  },
  "sites": {
   "turbobook": {
-   "megabytes": 22,
+   "megabytes": 20.4,
    "files": 815,
    "build": {
     "pages": 279,
@@ -409,8 +409,9 @@
    }
   },
   "storybook": {
-   "megabytes": 8.5,
+   "megabytes": 7.8,
    "files": 120
-  }
+  },
+  "method": "the bytes of all files, in units of 1,000,000"
  }
 }

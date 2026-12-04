@@ -1,6 +1,6 @@
 // What a CSF4 story is, apart from how a renderer shows it: its annotations merged with those of
 // its meta and its preview, and the steps of its lifecycle. The semantics are Storybook's own
-// (`composeStory` and `prepareStory`); what was left out is listed in the README.
+// (`composeStory` and `prepareStory`); what was left out is listed in docs/reference.md.
 import { meets } from '../shared/conditions.ts';
 import { isOpaque, type DeclaredArgType, type ProjectFacts } from '../shared/contracts.ts';
 import { taken } from './takes.ts';

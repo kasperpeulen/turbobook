@@ -1,7 +1,7 @@
 // How long a story switch takes, measured the same way on Turbobook and on the real Storybook.
 // Usage: pnpm node tools/switch-compare.ts <base> [--rounds 5]
 //   pnpm node tools/switch-compare.ts http://localhost:6701     Turbobook, a static build
-//   pnpm node tools/switch-compare.ts http://localhost:6744     the real Storybook (`pnpm --dir real build`, served by tools/serve)
+//   pnpm node tools/switch-compare.ts http://localhost:6744     the real Storybook (`pnpm --dir real build`, served by tools/serve.ts)
 //
 // From the click on a story in the sidebar until the story's frame has painted that story. It
 // knows nothing of either protocol: it clicks the sidebar's link and watches the DOM of the frame.

@@ -1,5 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 553" width="400" height="553" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans', Helvetica, Arial, sans-serif" role="img">
-<title>Opening a story URL in Storybook today: an empty page, then the manager’s JavaScript, then the index, then the preview frame, its JavaScript, the index once more and the story. Most steps are only found by running the one before.</title>
+<title>Opening a story URL in Storybook today: an empty page, then the manager’s JavaScript, then the preview frame and the index, then the preview’s JavaScript, the index once more and the story. Most steps are only found by running the one before.</title>
 <rect x="0.5" y="0.5" width="399" height="552" rx="10" fill="#f6f8fa" stroke="#d1d9e0"/>
 <text x="12" y="27" font-size="14.5" font-weight="600" fill="#1f2328" text-anchor="start" xml:space="preserve" ><tspan>Storybook today</tspan></text>
 <text x="12" y="46" font-size="12.5" font-weight="400" fill="#59636e" text-anchor="start" xml:space="preserve" ><tspan>Most </tspan><tspan>steps </tspan><tspan>are </tspan><tspan>only </tspan><tspan>found </tspan><tspan>by </tspan><tspan>running </tspan><tspan>the </tspan><tspan>one </tspan><tspan>before.</tspan></text>
@@ -33,16 +33,16 @@
 <circle cx="21" cy="231" r="9" fill="#0969da" stroke="#f6f8fa" stroke-width="2"/>
 <text x="21" y="235" font-size="11.5" font-weight="700" fill="#f6f8fa" text-anchor="middle">3</text>
 <rect x="32" y="220" width="356" height="23" fill="#f6f8fa"/>
-<text x="37" y="235" font-size="13" font-weight="400" fill="#1f2328" text-anchor="start" xml:space="preserve" ><tspan>Fetches </tspan><tspan font-family="ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, monospace" font-size="12">index.json</tspan><tspan>, </tspan><tspan>for </tspan><tspan>the </tspan><tspan>sidebar</tspan></text>
-<line x1="200" y1="250" x2="79" y2="250" stroke="#0969da" stroke-width="2"/>
-<polygon points="72,250 81,245 81,255" fill="#0969da"/>
+<text x="37" y="235" font-size="13" font-weight="400" fill="#1f2328" text-anchor="start" xml:space="preserve" ><tspan>Renders, </tspan><tspan>and </tspan><tspan>creates </tspan><tspan>the </tspan><tspan>frame: </tspan><tspan font-family="ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, monospace" font-size="12">iframe.html</tspan></text>
+<line x1="200" y1="250" x2="321" y2="250" stroke="#0969da" stroke-width="2"/>
+<polygon points="328,250 319,245 319,255" fill="#0969da"/>
 <circle cx="200" cy="250" r="3.5" fill="#0969da"/>
 <circle cx="21" cy="276" r="9" fill="#0969da" stroke="#f6f8fa" stroke-width="2"/>
 <text x="21" y="280" font-size="11.5" font-weight="700" fill="#f6f8fa" text-anchor="middle">4</text>
 <rect x="32" y="265" width="356" height="23" fill="#f6f8fa"/>
-<text x="37" y="280" font-size="13" font-weight="400" fill="#1f2328" text-anchor="start" xml:space="preserve" ><tspan>Renders, </tspan><tspan>and </tspan><tspan>creates </tspan><tspan>the </tspan><tspan>frame: </tspan><tspan font-family="ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, monospace" font-size="12">iframe.html</tspan></text>
-<line x1="200" y1="295" x2="321" y2="295" stroke="#0969da" stroke-width="2"/>
-<polygon points="328,295 319,290 319,300" fill="#0969da"/>
+<text x="37" y="280" font-size="13" font-weight="400" fill="#1f2328" text-anchor="start" xml:space="preserve" ><tspan>Fetches </tspan><tspan font-family="ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, monospace" font-size="12">index.json</tspan><tspan>, </tspan><tspan>for </tspan><tspan>the </tspan><tspan>sidebar</tspan></text>
+<line x1="200" y1="295" x2="79" y2="295" stroke="#0969da" stroke-width="2"/>
+<polygon points="72,295 81,290 81,300" fill="#0969da"/>
 <circle cx="200" cy="295" r="3.5" fill="#0969da"/>
 <rect x="12" y="317" width="376" height="24" rx="12" fill="#f6f8fa"/>
 <rect x="12" y="317" width="376" height="24" rx="12" fill="#1a7f37" fill-opacity="0.14" stroke="#1a7f37" stroke-opacity="0.6"/>
@@ -65,7 +65,7 @@
 <text x="21" y="455" font-size="11.5" font-weight="700" fill="#f6f8fa" text-anchor="middle">7</text>
 <rect x="32" y="440" width="356" height="40" fill="#f6f8fa"/>
 <text x="37" y="455" font-size="13" font-weight="400" fill="#1f2328" text-anchor="start" xml:space="preserve" ><tspan>Says </tspan><tspan>the </tspan><tspan>story </tspan><tspan>is </tspan><tspan>prepared </tspan><tspan>(</tspan><tspan font-family="ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, monospace" font-size="12">STORY_PREPARED</tspan><tspan>): </tspan></text>
-<text x="37" y="472" font-size="13" font-weight="400" fill="#1f2328" text-anchor="start" xml:space="preserve" ><tspan>only </tspan><tspan>now </tspan><tspan>the </tspan><tspan>Controls </tspan><tspan>panel </tspan><tspan>has </tspan><tspan>its </tspan><tspan>rows</tspan></text>
+<text x="37" y="472" font-size="13" font-weight="400" fill="#1f2328" text-anchor="start" xml:space="preserve" ><tspan>only </tspan><tspan>now </tspan><tspan>the </tspan><tspan>Controls </tspan><tspan>panel </tspan><tspan>has </tspan><tspan>its </tspan><tspan>values</tspan></text>
 <line x1="328" y1="487" x2="207" y2="487" stroke="#8250df" stroke-width="2" stroke-dasharray="5 4"/>
 <polygon points="200,487 209,482 209,492" fill="#8250df"/>
 <circle cx="328" cy="487" r="3.5" fill="#8250df"/>
