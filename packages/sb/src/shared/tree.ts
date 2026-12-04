@@ -3,8 +3,8 @@
 
 /** `r`oot section, `g`roup, `c`omponent, `d`ocs page, `s`tory. */
 export type RowType = 'r' | 'g' | 'c' | 'd' | 's';
-/** [id, name, type, depth, target]. `target` of a branch is the first page below it. */
-export type Row = [id: string, name: string, type: RowType, depth: number, target: string];
+/** [id, name, type, depth]. Kept this short on purpose: every page carries the rows that are open on it. */
+export type Row = [id: string, name: string, type: RowType, depth: number];
 
 export type Sidebar = {
   rows: Row[];

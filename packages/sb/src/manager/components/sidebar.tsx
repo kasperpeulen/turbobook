@@ -51,7 +51,7 @@ export const Sidebar = memo(function Sidebar({ data, current, panel }: Props) {
   const kept = new URLSearchParams(search);
   kept.delete('args');
   const keptSearch = kept.size > 0 ? `?${kept}` : '';
-  const href = (row: Row) => (row[2] === 'd' ? `/docs/${row[4]}${keptSearch}` : `/story/${row[4]}/${panel}${keptSearch}`);
+  const href = (row: Row) => (row[2] === 'd' ? `/docs/${row[0]}${keptSearch}` : `/story/${row[0]}/${panel}${keptSearch}`);
 
   return (
     <nav className="bg-sidebar flex h-full w-[300px] shrink-0 flex-col" aria-label="Stories" data-testid="sidebar">
@@ -79,7 +79,7 @@ export const Sidebar = memo(function Sidebar({ data, current, panel }: Props) {
           const [id, name, type, depth] = row;
           if (isLeaf(row)) {
             return (
-              <Link key={id} to={href(row)} className="sb-row" data-type={type} data-depth={query ? 0 : depth} data-item-id={id} aria-current={id === current ? 'page' : undefined}>
+              <Link key={id} to={href(row)} discover="none" className="sb-row" data-type={type} data-depth={query ? undefined : depth} aria-current={id === current ? 'page' : undefined}>
                 {name}
                 {query && <span className="text-muted-foreground ml-auto truncate pl-2 text-[12px] font-normal">{id.split('--')[0]}</span>}
               </Link>
@@ -87,7 +87,7 @@ export const Sidebar = memo(function Sidebar({ data, current, panel }: Props) {
           }
           const open = toggled[id] ?? byDefault(row);
           return (
-            <button key={id} type="button" className="sb-row" data-type={type} data-depth={depth} data-item-id={id} aria-expanded={open} onClick={() => setToggled((state) => ({ ...state, [id]: !open }))}>
+            <button key={id} type="button" className="sb-row" data-type={type} data-depth={depth || undefined} aria-expanded={open} onClick={() => setToggled((state) => ({ ...state, [id]: !open }))}>
               {name}
             </button>
           );

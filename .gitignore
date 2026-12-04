@@ -5,3 +5,4 @@ hosts-generated
 .vite
 *.log
 tools/results
+generated

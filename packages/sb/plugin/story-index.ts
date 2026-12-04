@@ -220,17 +220,13 @@ export async function buildIndex(root: string, patterns: string[], resolve: Reso
     const shared = branches.findIndex((part, i) => open[i] !== part);
     for (let depth = shared === -1 ? branches.length : shared; depth < branches.length; depth++) {
       const type = depth === branches.length - 1 && branches === parts ? 'c' : depth === 0 ? 'r' : 'g';
-      rows.push([toId(branches.slice(0, depth + 1).join('/')), branches[depth], type, depth, pages[0].id]);
+      rows.push([toId(branches.slice(0, depth + 1).join('/')), branches[depth], type, depth]);
     }
     open = branches;
     for (const page of pages) {
       entries.set(page.id, page);
-      rows.push([page.id, branches === parts ? page.name : parts.at(-1)!, page.type === 'docs' ? 'd' : 's', branches.length, page.id]);
+      rows.push([page.id, branches === parts ? page.name : parts.at(-1)!, page.type === 'docs' ? 'd' : 's', branches.length]);
     }
-  }
-  // A branch points at the first page below it, which is the row right after it or after its first child.
-  for (let i = rows.length - 2; i >= 0; i--) {
-    if (rows[i][2] !== 'd' && rows[i][2] !== 's') rows[i][4] = rows[i + 1][4];
   }
   return { entries, rows };
 }
