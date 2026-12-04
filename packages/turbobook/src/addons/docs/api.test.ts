@@ -21,7 +21,7 @@ const story = (exportName: string, more: Partial<StoryEntry> = {}): StoryEntry =
   exportName,
   importPath: '/src/Button.stories.tsx',
   componentId: 'example-button',
-  tags: [],
+  tags: ['dev', 'test', 'autodocs'],
   line: 1,
   code: `export const ${exportName} = meta.story();`,
   component: { file: '/project/src/Button.tsx', exportName: 'Button', name: 'Button' },
@@ -49,6 +49,7 @@ const FILES: Record<string, string> = { '/project/src/README.md': '# Read me' };
 async function answer(
   parts?: DocsPart[],
   page: Partial<DocsEntry> = {},
+  more: StoryEntry[] = [],
 ): Promise<{ parts: ArticlePart[]; toc: TocEntry[] }> {
   const entry: DocsEntry = {
     type: 'docs',
@@ -64,13 +65,13 @@ async function answer(
   const asked: string[] = [];
   const turbobook = {
     index: async () => ({
-      entries: new Map([entry, ...stories, inline].map((item) => [item.id, item])),
+      entries: new Map([entry, ...stories, ...more, inline].map((item) => [item.id, item])),
       rows: [],
     }),
     docs: async (id: string) => (id === entry.id ? entry : undefined),
     story: async (id: string) => {
       asked.push(id);
-      const found = [...stories, inline].find((item) => item.id === id);
+      const found = [...stories, ...more, inline].find((item) => item.id === id);
       return (
         found && {
           ...found,
@@ -94,8 +95,8 @@ async function answer(
   assert.equal(response.status, 200);
   return (await response.json()) as { parts: ArticlePart[]; toc: TocEntry[] };
 }
-const article = async (parts?: DocsPart[], page: Partial<DocsEntry> = {}) =>
-  (await answer(parts, page)).parts;
+const article = async (parts?: DocsPart[], page: Partial<DocsEntry> = {}, more?: StoryEntry[]) =>
+  (await answer(parts, page, more)).parts;
 
 test('a generated page is the same blocks: title, subtitle, description, the first story, its controls, the other stories', async () => {
   const { parts, toc } = await answer();
@@ -132,6 +133,14 @@ test('a generated page is the same blocks: title, subtitle, description, the fir
     { id: 'stories', text: 'Stories', level: 2 },
     { id: 'anchor--example-button--large', text: 'Large', level: 3 },
   ]);
+});
+
+test('a generated page leaves out a story tagged !autodocs; a written page shows it', async () => {
+  const hidden = story('Hidden', { tags: ['dev', 'test'] });
+  const shows = (parts: ArticlePart[]) =>
+    parts.some((part) => part.type === 'canvas' && part.story.id === hidden.id);
+  assert.equal(shows(await article(undefined, {}, [hidden])), false);
+  assert.equal(shows((await answer([block('Stories')], {}, [hidden])).parts), true);
 });
 
 test('a docs component of the manager gets what is inside it made as the page is, and its headings are in the table of contents', async () => {

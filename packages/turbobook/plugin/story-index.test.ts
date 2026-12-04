@@ -124,3 +124,39 @@ test('a file that does not parse is an error that names the file, not a file wit
     /^Error: Broken\.stories\.tsx could not be parsed\.\n[^]*Expected `}`/,
   );
 });
+
+test("a story's tags start with Storybook's and its preview file's; !dev leaves it out of the sidebar, !autodocs off its generated page", async () => {
+  const root = realpathSync(mkdtempSync(path.join(tmpdir(), 'turbobook-index-')));
+  onTestFinished(() => rmSync(root, { recursive: true, force: true }));
+  const files: Record<string, string> = {
+    '.turbobook/preview.tsx': `export default definePreview({ tags: ['autodocs', 'kit'] });`,
+    'src/Button.stories.tsx': `import preview from '../.turbobook/preview';
+const meta = preview.meta({ title: 'Kit/Button', tags: ['!kit'] });
+export const Shown = meta.story();
+export const Hidden = meta.story({ tags: ['!dev'] });
+export const NotOnThePage = meta.story({ tags: ['!autodocs', '!test'] });
+`,
+    'src/Secret.stories.tsx': `import preview from '../.turbobook/preview';
+const meta = preview.meta({ title: 'Kit/Secret', tags: ['!dev'] });
+export const Only = meta.story();
+`,
+  };
+  for (const [file, content] of Object.entries(files)) {
+    mkdirSync(path.dirname(path.join(root, file)), { recursive: true });
+    writeFileSync(path.join(root, file), content);
+  }
+  const index = await buildIndex(root, ['src/*.stories.tsx'], async (source, importer) =>
+    path.resolve(path.dirname(importer), `${source}.tsx`),
+  );
+  const tags = (id: string) => index.entries.get(id)?.tags;
+  assert.deepEqual(tags('kit-button--shown'), ['dev', 'test', 'autodocs']);
+  assert.deepEqual(tags('kit-button--hidden'), ['test', 'autodocs']);
+  assert.deepEqual(tags('kit-button--not-on-the-page'), ['dev']);
+  // A story the sidebar leaves out still has its address, and a component whose every page is left out has no row.
+  assert.ok(index.entries.has('kit-button--hidden') && index.entries.has('kit-secret--only'));
+  assert.deepEqual(
+    index.rows.map(([id]) => id),
+    ['kit', 'kit-button', 'kit-button--docs', 'kit-button--shown', 'kit-button--not-on-the-page'],
+  );
+  assert.deepEqual(index.previews, [path.join(root, '.turbobook/preview.tsx')]);
+});

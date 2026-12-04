@@ -122,8 +122,16 @@ const canvas = async (
   };
 };
 
+/**
+ * The stories of a component. On a generated page those that ask for it, as in Storybook: a story
+ * tagged `!autodocs` is not there. A page someone wrote shows what it names.
+ */
 const storiesOf = ({ stories, page }: Context, componentId = page.of) =>
-  stories.filter((story) => story.componentId === componentId);
+  stories.filter(
+    (story) =>
+      story.componentId === componentId &&
+      (page.parts !== undefined || story.tags.includes('autodocs')),
+  );
 /** The story a block names with `of`, or without it the first story of the page's component. */
 const storyOf = (context: Context, { of }: Props) =>
   of === undefined

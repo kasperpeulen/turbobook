@@ -383,9 +383,12 @@ export function createServerApi({
         JSON.stringify([...(await getIndex()).entries.values()], (key, value) =>
           key === 'line' || key === 'code' || key === 'parts' ? undefined : value,
         );
+      // A preview file's tags are where the tags of its stories start.
       if (
-        files.some((file) =>
-          stories.some((pattern) => path.matchesGlob(path.relative(root, file), pattern)),
+        files.some(
+          (file) =>
+            stories.some((pattern) => path.matchesGlob(path.relative(root, file), pattern)) ||
+            lastIndex?.previews.includes(file),
         )
       ) {
         // A list nobody asked for yet is in no answer.
