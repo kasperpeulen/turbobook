@@ -1,0 +1,140 @@
+{
+  "linkMs": {
+    "note": "node tools/link-time.mjs: both halves and the CSS, Vite 8.4.1",
+    "firstInProcess": [
+      226,
+      235
+    ],
+    "warm": [
+      172,
+      173,
+      174,
+      176,
+      179,
+      182,
+      184,
+      186
+    ]
+  },
+  "linkMsWith800MoreModules": [
+    231,
+    244,
+    246,
+    250
+  ],
+  "linkMsInDevServer": 240,
+  "linkMsInStaticBuild": [
+    240,
+    258
+  ],
+  "viteVersions": {
+    "8.0.0": {
+      "linkMs": [
+        201,
+        227
+      ],
+      "files": 17,
+      "clientKB": 695,
+      "serverKB": 1048
+    },
+    "8.1.0": {
+      "linkMs": [
+        175,
+        198
+      ],
+      "files": 18,
+      "clientKB": 695,
+      "serverKB": 1049
+    },
+    "8.2.0": {
+      "linkMs": [
+        218,
+        246
+      ],
+      "files": 18,
+      "clientKB": 691,
+      "serverKB": 1044
+    },
+    "8.3.0": {
+      "linkMs": [
+        193,
+        201
+      ],
+      "files": 18,
+      "clientKB": 691,
+      "serverKB": 1044
+    },
+    "8.4.1": {
+      "linkMs": [
+        172,
+        186
+      ],
+      "files": 18,
+      "clientKB": 691,
+      "serverKB": 1043
+    }
+  },
+  "devStartToFirstPageMs": {
+    "prebuiltCore": [
+      581,
+      555,
+      569,
+      585,
+      550,
+      576,
+      591
+    ],
+    "linked": [
+      731,
+      669,
+      695,
+      672,
+      710,
+      681,
+      675
+    ]
+  },
+  "saveToSeenMs": {
+    "prebuiltCore": {
+      "median": 182,
+      "min": 167,
+      "max": 789,
+      "runs": [
+        167,
+        177,
+        182,
+        182,
+        185,
+        284,
+        789
+      ]
+    },
+    "linked": {
+      "median": 196,
+      "min": 186,
+      "max": 306,
+      "runs": [
+        186,
+        188,
+        192,
+        196,
+        196,
+        197,
+        229,
+        289,
+        306
+      ]
+    }
+  },
+  "deepUrlGzipKB": {
+    "prebuiltCore": 178.5,
+    "linked": 179.8,
+    "linkedWithAllDependenciesInOneFile": 177.8,
+    "linkedWithoutGroups": 179.6,
+    "linkedReactAndRouterOnly": 181
+  },
+  "docsUrlGzipKB": {
+    "prebuiltCore": 175.4,
+    "linked": 158.8
+  }
+}

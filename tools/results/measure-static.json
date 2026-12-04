@@ -1,10 +1,10 @@
 {
   "label": "static",
-  "deep": "http://localhost:6701/story/example-button--primary/controls",
+  "deep": "http://localhost:6783/story/example-button--primary/controls",
   "noJs": {
     "htmlBytes": {
-      "raw": 28128,
-      "gzip": 5141
+      "raw": 27847,
+      "gzip": 5049
     },
     "sidebarRows": [
       "Example",
@@ -24,7 +24,8 @@
     "canvasFrame": "/preview/example-button--primary",
     "panelTabs": [
       "Controls",
-      "Actions"
+      "Actions",
+      "File"
     ],
     "panel": [
       "primary False True",
@@ -56,22 +57,22 @@
           "/story/example-button--primary/controls"
         ],
         "2": [
-          "/assets/style.css",
-          "/assets/nunito-sans-regular.woff2",
-          "/assets/nunito-sans-bold.woff2",
+          "/assets/style-DncaZswX.css",
+          "/assets/nunito-sans-bold-DbnbhSlc.woff2",
+          "/assets/nunito-sans-regular-DttGaath.woff2",
           "/_data/root.json",
-          "/assets/entry-BT7_3TZ1.js",
-          "/assets/react-BSSAjCrg.js",
-          "/assets/router--jK4-Orx.js",
-          "/assets/context-CVYoIjVd-DLzQ7DCa.js",
-          "/assets/ui-BDa5uqcM.js",
-          "/assets/preview-store-DAdxwjEv-CYnyTWli.js",
-          "/assets/route-root-DsVMsdRl.js",
-          "/assets/tooltip-Bt-dyTF0-D5LDexlb.js",
-          "/assets/route-story-B5nEMgw1.js",
-          "/assets/button-8DwPh86M-C5JwIEPb.js",
-          "/assets/route-controls-CKx6n6Us.js",
-          "/assets/jsx-runtime-D0oWIDhm.js"
+          "/assets/rolldown-runtime-Dl_DZoUm.js",
+          "/assets/react-5QawtxTM.js",
+          "/assets/router-BT46Qf_8.js",
+          "/assets/root-DGs5daHK.js",
+          "/assets/tooltip-DMPibPZ7.js",
+          "/assets/ui-CJTYNYoa.js",
+          "/assets/story-CNl-OE-l.js",
+          "/assets/args-DVYn4PuW.js",
+          "/assets/button-BT9AWCQG.js",
+          "/assets/panel-DWWIkD-u.js",
+          "/assets/api-DgVgPXtL.js",
+          "/assets/client-DwKK5Xiq.js"
         ]
       },
       "preview": {
@@ -92,90 +93,90 @@
   },
   "managerJs": {
     "storybook and addons": {
-      "raw": 31795,
-      "gzip": 13221,
+      "raw": 85346,
+      "gzip": 31264,
       "files": 9
     },
     "react": {
-      "raw": 222059,
-      "gzip": 68731,
+      "raw": 218396,
+      "gzip": 67488,
       "files": 1
     },
     "router": {
-      "raw": 95394,
-      "gzip": 31445,
+      "raw": 97298,
+      "gzip": 31578,
       "files": 1
     },
     "ui library": {
-      "raw": 185401,
-      "gzip": 65027,
+      "raw": 139302,
+      "gzip": 49440,
       "files": 1
     },
     "total": {
-      "raw": 534649,
-      "gzip": 178424,
+      "raw": 540342,
+      "gzip": 179770,
       "files": 12
     },
     "list": [
       {
-        "url": "/assets/entry-BT7_3TZ1.js",
-        "raw": 5740,
-        "gzip": 2446
+        "url": "/assets/rolldown-runtime-Dl_DZoUm.js",
+        "raw": 590,
+        "gzip": 356
       },
       {
-        "url": "/assets/react-BSSAjCrg.js",
-        "raw": 222059,
-        "gzip": 68731
+        "url": "/assets/react-5QawtxTM.js",
+        "raw": 218396,
+        "gzip": 67488
       },
       {
-        "url": "/assets/router--jK4-Orx.js",
-        "raw": 95394,
-        "gzip": 31445
+        "url": "/assets/router-BT46Qf_8.js",
+        "raw": 97298,
+        "gzip": 31578
       },
       {
-        "url": "/assets/context-CVYoIjVd-DLzQ7DCa.js",
-        "raw": 124,
-        "gzip": 128
+        "url": "/assets/root-DGs5daHK.js",
+        "raw": 4187,
+        "gzip": 2069
       },
       {
-        "url": "/assets/ui-BDa5uqcM.js",
-        "raw": 185401,
-        "gzip": 65027
+        "url": "/assets/tooltip-DMPibPZ7.js",
+        "raw": 2041,
+        "gzip": 743
       },
       {
-        "url": "/assets/preview-store-DAdxwjEv-CYnyTWli.js",
-        "raw": 531,
-        "gzip": 306
+        "url": "/assets/ui-CJTYNYoa.js",
+        "raw": 139302,
+        "gzip": 49440
       },
       {
-        "url": "/assets/route-root-DsVMsdRl.js",
-        "raw": 3967,
-        "gzip": 2046
+        "url": "/assets/story-CNl-OE-l.js",
+        "raw": 57641,
+        "gzip": 19980
       },
       {
-        "url": "/assets/tooltip-Bt-dyTF0-D5LDexlb.js",
-        "raw": 1951,
-        "gzip": 713
+        "url": "/assets/args-DVYn4PuW.js",
+        "raw": 397,
+        "gzip": 302
       },
       {
-        "url": "/assets/route-story-B5nEMgw1.js",
-        "raw": 6209,
-        "gzip": 2595
+        "url": "/assets/button-BT9AWCQG.js",
+        "raw": 4189,
+        "gzip": 1696
       },
       {
-        "url": "/assets/button-8DwPh86M-C5JwIEPb.js",
-        "raw": 4513,
-        "gzip": 1881
+        "url": "/assets/panel-DWWIkD-u.js",
+        "raw": 4926,
+        "gzip": 2009
       },
       {
-        "url": "/assets/route-controls-CKx6n6Us.js",
-        "raw": 4188,
-        "gzip": 1746
+        "url": "/assets/api-DgVgPXtL.js",
+        "raw": 4622,
+        "gzip": 1373
       },
       {
-        "url": "/assets/jsx-runtime-D0oWIDhm.js",
-        "raw": 4572,
-        "gzip": 1360
+        "url": "/assets/client-DwKK5Xiq.js",
+        "raw": 6753,
+        "gzip": 2736
       }
     ]
   }

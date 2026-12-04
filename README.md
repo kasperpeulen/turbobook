@@ -2,7 +2,7 @@
 
 A prototype of what Storybook could look like if it were designed today. It is a design exploration, not planned work: its value is what it proves and what it costs. The findings are in [REPORT.md](REPORT.md).
 
-The design in one paragraph: Storybook is a Vite plugin in the user's own `vite.config.ts`. The manager is served by their dev server under `/__storybook/`, as a guest with its own React and its own router. The server answers every URL with the complete page for that URL. A story is a page of its own, shown in a frame. Addons contribute routes: a server data function and a component, in two modules.
+The design in one paragraph: Storybook is a Vite plugin in the user's own `vite.config.ts`. The manager is served by their dev server under `/__storybook/`, with its own React and its own router. It is linked on the user's machine as one graph: the core, the addons and the user's manager file go through one Vite build with a config of the plugin's own, so an addon is plain imports. The server answers every URL with the complete page for that URL. A story is a page of its own, shown in a frame. Addons contribute routes: a server data function and a component, in two modules.
 
 ## Where it is going
 
@@ -19,8 +19,8 @@ Node 24 and pnpm. System Chrome is used by the checks, and by the static build t
 
 ```sh
 pnpm install
-pnpm dev                      # builds the manager core, then dev:  http://localhost:6700/__storybook/  (the host app is at /)
-pnpm build                    # builds the manager core, then the static build into host/storybook-static
+pnpm dev                      # http://localhost:6700/__storybook/  (the host app is at /)
+pnpm build                    # the static build, into host/storybook-static
 pnpm serve                    # serves it on http://localhost:6701/ with a plain file server
 ```
 
@@ -30,11 +30,10 @@ To keep servers running after the shell is gone, use `tools/dev.sh` and `tools/s
 
 Things that will bite you otherwise:
 
-- **After a change in `packages/sb/src/manager`, run `pnpm core`.** The manager core is prebuilt into `packages/sb/dist` (not in git); the dev server serves that build and reloads the page when it changes. Addons and everything in `packages/sb/plugin` and `packages/sb/src/preview` need no build.
+- **A change in `packages/sb/src/manager` or in an addon needs nothing.** The dev server links the manager again (about 0.2 s) and reloads the page. There is no build step to run and no `dist` folder.
 - **After a change in `packages/sb/plugin`, restart the dev server.** Vite does not watch the plugin.
 - **After a static build, restart the file server** (`tools/static.sh`). It reads the list of files once.
-- Only one dev server per checkout: Vite refuses a second one for the same project.
-- If the dev server answers 500 for a chunk after `pnpm core` (the build renamed it), restart the dev server.
+- Only one dev server per checkout: Vite refuses a second one for the same project. The two scripts keep their pid files in the checkout, so they never stop another worktree's server.
 - **Icons are `@storybook/icons`, drawn on a 14 px grid.** `shadcn add` writes Lucide imports (it has no setting for this set): swap them for Storybook's names, as in `components/ui/dropdown-menu.tsx`.
 
 ## What is where
@@ -42,16 +41,17 @@ Things that will bite you otherwise:
 | Path | What |
 | -- | -- |
 | `host/` | The user's app: Vite 8, React 18.3.1, `@vitejs/plugin-react`. `storybook()` is one line in its `vite.config.ts`. Stories are CSF4. |
-| `packages/sb/plugin/` | The Vite plugin: environments, dev middleware, story index, static build. Runs on the user's machine. |
-| `packages/sb/src/manager/` | The manager core: React 19, React Router 8.5 as a library, shadcn/ui on Base UI. Prebuilt by `scripts/prebuild.ts`. |
+| `packages/sb/plugin/` | The Vite plugin: the link of the manager (`link.ts`), dev middleware, story index, static build. Runs on the user's machine. |
+| `packages/sb/src/manager/` | The manager core: React 19, React Router 8.5 as a library, shadcn/ui on Base UI. Plain source with normal dependencies; linked by `plugin/link.ts`. |
 | `packages/sb/src/manager/components/sidebar/` | The sidebar's parts: the tree, the search, the tag filter, the settings menu. `shared/tree.ts` holds what the server and the browser both do with the rows. |
 | `packages/sb/src/manager/shortcuts.ts` | The keyboard shortcuts: one table, one key listener. A component supplies what its shortcuts do. |
 | `packages/sb/src/manager/layout.ts` | The layout a browser remembers. See "The shell" below. |
 | `packages/sb/src/preview/` | The story page: CSF4 for React (`definePreview`, `preview.meta`, `meta.story`), `fn()`, and the page script. |
-| `packages/addon-controls`, `addon-actions`, `addon-docs` | Addons. Each is an `addon.ts` that declares routes, a server loader and a component. They are compiled on the user's machine. |
+| `packages/addon-controls`, `addon-actions`, `addon-docs` | Addons. Each is an `addon.ts` that declares routes, a server loader and a component. They import `react` and `sb/manager` and are linked with the core. |
+| `outside-addon/` | An addon that is not a workspace package: no `package.json`, no dependencies, no build, its own CSS file. It proves the addon contract. |
 | `packages/component-meta/` | The seam around Storybook's own React component meta extractor. |
 | `real/` | The real Storybook over the host's story files: the other side of `pnpm compare`. |
-| `tools/` | Measurements: `measure.mjs`, `profile.mjs`, `shift.mjs`, `docs-measure.mjs`, `e2e.mjs`, `state-checks.mjs`, `sidebar-checks.mjs`, `shell-checks.mjs`, `sidebar-scale.mjs`, `generate.mjs`. The UI comparison: `compare.mjs`, `screens.mjs`. |
+| `tools/` | Measurements: `measure.mjs`, `profile.mjs`, `shift.mjs`, `docs-measure.mjs`, `e2e.mjs`, `state-checks.mjs`, `sidebar-checks.mjs`, `shell-checks.mjs`, `sidebar-scale.mjs`, `outside-addon.mjs`, `link-time.mjs`, `save-to-seen.mjs`, `generate.mjs`. The UI comparison: `compare.mjs`, `screens.mjs`. |
 
 ## The shell
 
@@ -68,10 +68,11 @@ Sidebar, toolbar, canvas and addon panel. The sidebar and the panel can be dragg
 ```sh
 pnpm typecheck
 pnpm test                                            # the contracts: URL formats and the encoding, no server needed
-pnpm check                                           # against the dev server: the three ways state changes, the state checks, the sidebar checks and the shell checks
+pnpm check                                           # against the dev server: the three ways state changes, the state checks, the sidebar checks, the shell checks, the addon from outside
 node tools/e2e.mjs http://localhost:6701 --static    # the same without a server
 node tools/state-checks.mjs http://localhost:6701 --static
 node tools/shell-checks.mjs http://localhost:6700/__storybook     # the shell: remembered layout before the JavaScript, shortcuts, drags, drawers (add --static for the build)
+node tools/outside-addon.mjs http://localhost:6701
 node tools/shift.mjs http://localhost:6701 static    # layout shifts on a docs page, blank frames on a story switch
 node tools/sidebar-checks.mjs http://localhost:6700/__storybook   # search, tree keys, shortcuts (also from inside a story), tag filter, settings pages
 ```
@@ -140,6 +141,8 @@ Known limits: date and file inputs show in the language of your Chrome, on both 
 node tools/measure.mjs http://localhost:6701 static  # HTML without JavaScript, request waves, JavaScript bytes
 node tools/profile.mjs http://localhost:6701/story/example-button--primary/controls --label static --net fast4g
 node tools/docs-measure.mjs http://localhost:6701    # a docs page with 24 story frames: timing and memory
+node tools/link-time.mjs                             # how long the manager takes to link
+node tools/save-to-seen.mjs http://localhost:6700/__storybook   # from saving an addon file to seeing it
 node tools/generate.mjs 2000 && (cd generated/large && npx vite build --mode storybook)
 node tools/serve.mjs generated/large/storybook-static 6701 & node tools/sidebar-scale.mjs http://localhost:6701   # the sidebar with 2,000 stories
 ```
