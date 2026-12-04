@@ -107,6 +107,8 @@ export function createServerApi({
   const store = createReports(reportsFile);
   const parsed: Parameters<typeof buildIndex>[3] = new Map();
   const meta = new Map<string, Promise<ComponentMeta | undefined>>();
+  /** The files an answer read as text (`text`). */
+  const read = new Set<string>();
   let index: Promise<StoryIndex> | undefined;
   // A story file is often broken while it is being edited. Until every file can be read again the
   // index stays as it last was: the sidebar keeps working, and the story's own page says what is
@@ -257,6 +259,8 @@ export function createServerApi({
       async text(file) {
         if (path.relative(root, file).startsWith('..'))
           throw new Error(`${file} is not a file of the project.`);
+        touch(`file:${file}`);
+        read.add(file);
         return readFile(file, 'utf8');
       },
       async statuses() {
@@ -399,6 +403,8 @@ export function createServerApi({
       }
       const { entries } = await getIndex();
       store.prune((id) => entries.has(id));
+      // An answer that read a file as text reads it again.
+      for (const file of files) if (read.has(file)) signal.bump(`file:${file}`);
       // A docs page whose file changed may read differently now.
       for (const entry of entries.values())
         if (entry.type === 'docs' && files.includes(path.join(root, entry.importPath)))
