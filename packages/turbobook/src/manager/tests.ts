@@ -28,7 +28,7 @@ export function useTests() {
     ...data,
     pending,
     /** A run of these stories. Left out: of every story. */
-    run: (storyIds?: StoryId[]) => write(() => run.$post({ json: { storyIds } })),
+    run: (storyIds?: StoryId[]) => write(() => run.$post({ json: { storyIds, wait: false } })),
     stop: () => write(() => stop.$post()),
     watch: (watching: boolean) => write(() => watch.$post({ json: { watching } })),
   };

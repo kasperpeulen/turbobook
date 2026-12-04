@@ -63,7 +63,7 @@ export function createRunner({ stories, concurrency = 4, ...start }: Options) {
     });
   };
 
-  const run: Runner = (storyIds, { signal, reported }) => {
+  const run: Runner = (storyIds, { signal, reported, pictures = [] }) => {
     const turn = line.then(async () => {
       if (closed || signal.aborted || storyIds.length === 0) return;
       clearTimeout(idle);
@@ -90,7 +90,7 @@ export function createRunner({ stories, concurrency = 4, ...start }: Options) {
           };
           const halt = () => running.connected && running.send({ stop: run } satisfies Ask);
           signal.addEventListener('abort', halt, { once: true });
-          running.send({ run, stories: files, changed: [...changed] } satisfies Ask);
+          running.send({ run, stories: files, changed: [...changed], pictures } satisfies Ask);
           changed.clear();
         });
         // A run that was stopped before any story said a word is no run: there is nothing to run them with.

@@ -156,6 +156,21 @@
   code {
     @apply font-mono;
   }
+  /* Someone who asks for less motion gets none: a menu or a tooltip is there, or gone, at once.
+     The browser that runs a story's test asks for it too (`plugin/vitest/project.ts`), so what a
+     test sees does not depend on how fast its machine plays a fade. */
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    ::before,
+    ::after {
+      /* An animation still ends, and says so (`animationend`). A transition is 0s: every element
+         has one, of every property, so at 0.01ms each change of a size would be one. */
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0s !important;
+      scroll-behavior: auto !important;
+    }
+  }
 }
 
 @layer components {
