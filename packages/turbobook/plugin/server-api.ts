@@ -123,7 +123,7 @@ export function createServerApi({
         for (const [kind, fact] of Object.entries(facts)) {
           const status = statusOf(fact);
           if (!status) continue;
-          const kept = kinds.get(kind) ?? kinds.set(kind, { count: 0, first: {} }).get(kind)!;
+          const kept = kinds.getOrInsertComputed(kind, () => ({ count: 0, first: {} }));
           if (status === 'error' || status === 'warning') kept.count++;
           kept.first[status] ??= entry.id;
         }

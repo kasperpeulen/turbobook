@@ -78,12 +78,11 @@ export function createRevisions(client: DevEnvironment, seed: string | Promise<s
   /** The roots a change may have reached since the last settling, each with the revision it had before. */
   const touched = new Map<string, string | undefined>();
 
-  const digestOf = (node: EnvironmentModuleNode, result: TransformResult) => {
-    // The same code after a restart: without the cache keys Vite adds to the imports in it.
-    if (!compiled.has(result))
-      compiled.set(result, digest(`${node.url}\n${result.code.replace(/[?&][tv]=[\w-]+/g, '')}`));
-    return compiled.get(result)!;
-  };
+  // The same code after a restart: without the cache keys Vite adds to the imports in it.
+  const digestOf = (node: EnvironmentModuleNode, result: TransformResult) =>
+    compiled.getOrInsertComputed(result, () =>
+      digest(`${node.url}\n${result.code.replace(/[?&][tv]=[\w-]+/g, '')}`),
+    );
   /** A module that does not compile is still part of what the page loads: it counts as that. */
   const compile = (node: EnvironmentModuleNode) =>
     client.transformRequest(node.url).then(
@@ -132,7 +131,7 @@ export function createRevisions(client: DevEnvironment, seed: string | Promise<s
      * that appears or goes away can change what any import resolves to, so then it is every root.
      */
     reached({ type, file }: Change) {
-      const note = (url: string) => void (touched.has(url) || touched.set(url, given.get(url)));
+      const note = (url: string) => void touched.getOrInsertComputed(url, () => given.get(url));
       const seen = new Set<EnvironmentModuleNode>();
       const up = (node: EnvironmentModuleNode) => {
         if (seen.has(node)) return;
