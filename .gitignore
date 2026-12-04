@@ -5,3 +5,4 @@ hosts-generated
 .vite
 *.log
 generated
+compare-out

@@ -10,13 +10,16 @@
     "serve": "node tools/serve.mjs host/storybook-static ${STATIC_PORT:-6701}",
     "typecheck": "pnpm --dir packages/sb exec tsc --noEmit -p .",
     "test": "node --test \"packages/**/*.test.ts\"",
+    "compare": "node tools/compare.mjs",
     "check": "node tools/e2e.mjs http://localhost:${PORT:-6700}/__storybook && node tools/state-checks.mjs http://localhost:${PORT:-6700}/__storybook && node tools/sidebar-checks.mjs http://localhost:${PORT:-6700}/__storybook"
   },
   "devDependencies": {
-    "playwright-core": "^1.65.2",
-    "sirv": "^3.0.2",
     "@polka/compression": "^1.0.0-next.28",
-    "typescript": "^6.0.3",
-    "@types/node": "^24.0.0"
+    "@types/node": "^24.0.0",
+    "pixelmatch": "^8.0.0",
+    "playwright-core": "^1.65.2",
+    "pngjs": "^7.0.0",
+    "sirv": "^3.0.2",
+    "typescript": "^6.0.3"
   }
 }

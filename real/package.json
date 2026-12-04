@@ -1,0 +1,24 @@
+{
+  "name": "real",
+  "private": true,
+  "type": "module",
+  "description": "The real Storybook over the host's own story files: the reference that tools/compare.mjs captures.",
+  "scripts": {
+    "build": "storybook build --disable-telemetry",
+    "dev": "storybook dev --port ${REAL_PORT:-6741} --no-open --disable-telemetry"
+  },
+  "dependencies": {
+    "react": "18.3.1",
+    "react-dom": "18.3.1"
+  },
+  "devDependencies": {
+    "@storybook/addon-a11y": "11.1.0-alpha.0",
+    "@storybook/addon-docs": "11.1.0-alpha.0",
+    "@storybook/react-vite": "11.1.0-alpha.0",
+    "@types/react": "^18.3.12",
+    "@types/react-dom": "^18.3.1",
+    "storybook": "11.1.0-alpha.0",
+    "typescript": "^6.0.3",
+    "vite": "8.4.1"
+  }
+}
