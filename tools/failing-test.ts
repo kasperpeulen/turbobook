@@ -1,0 +1,42 @@
+// A test that fails, for a check that follows one from its run to what the manager shows: the
+// mark, the counts, the lines. The project has none of its own: a story that fails on purpose is
+// tagged `!test`, which has no status, and a static build does not build with a test that fails.
+// So a check against a dev server writes one, which is there for as long as the check runs.
+import { rmSync, writeFileSync } from 'node:fs';
+import path from 'node:path';
+
+import type { Row } from '../packages/turbobook/src/shared/tree.ts';
+
+/** Its id, and the text of what it throws, which a check expects in a page's console. */
+export const FAILING_TEST = 'fixture-fails-its-test--fails';
+export const FAILING_TEST_SAYS = 'This test fails';
+
+/**
+ * Writes the story file into the host app, and removes it when this process ends, also when it
+ * dies of an error or a signal. Resolves once the server at `base` lists the story.
+ */
+export async function writeAFailingTest(base: string) {
+  const file = path.join(import.meta.dirname, '../host/src/stories/FailsItsTest.stories.tsx');
+  writeFileSync(
+    file,
+    `// Written by tools/failing-test.ts for a check, and gone when the check ends.
+import preview from '../../.turbobook/preview';
+import { Notice } from './Notice';
+
+const meta = preview.meta({ title: 'Fixture/Fails Its Test', component: Notice });
+
+export const Fails = meta.story({
+  play: () => {
+    throw new Error('${FAILING_TEST_SAYS}, for a check of tools/.');
+  },
+});
+`,
+  );
+  process.on('exit', () => rmSync(file, { force: true }));
+  for (const signal of ['SIGINT', 'SIGTERM'] as const) process.once(signal, () => process.exit(1));
+  const listed = async () =>
+    ((await (await fetch(`${base}/api/sidebar.json`)).json()) as Row[]).some(
+      ([id]) => id === FAILING_TEST,
+    );
+  while (!(await listed())) await new Promise((resolve) => setTimeout(resolve, 100));
+}

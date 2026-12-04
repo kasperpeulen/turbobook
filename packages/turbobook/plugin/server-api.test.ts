@@ -194,6 +194,27 @@ test('nothing runs until someone asks, and a run someone asked for runs every st
   assert.equal((await state.api.story('thing--two'))!.status, 'error');
 });
 
+test('a story that is no test keeps the facts of its run and has no status, as in Storybook', async () => {
+  const { root, state, now } = start();
+  writeFileSync(
+    path.join(root, 'src/Fixture.stories.tsx'),
+    `const meta = preview.meta({ title: 'Fixture' });\nexport const Fails = meta.story({ tags: ['!test'] });\n`,
+  );
+  now.fails.push('fixture--fails', 'thing--two');
+  await state.api.run(['fixture--fails', 'thing--two']);
+  await state.idle();
+  const story = (await state.api.story('fixture--fails'))!;
+  assert.deepEqual(
+    [story.status, (story.reports['core/render']?.value as { status?: string }).status],
+    [undefined, 'error'],
+  );
+  // What the sidebar marks and the test widget counts, and what its lines say: the same stories.
+  assert.deepEqual(await state.api.statuses(), { 'thing--two': 'error' });
+  assert.deepEqual(await state.api.found(), {
+    'core/render': { status: 'error', count: 1, storyId: 'thing--two' },
+  });
+});
+
 test('a run of some stories runs those, and one that is gone has had its run', async () => {
   const { state, ran } = start();
   await state.api.run(['thing--two', 'no--such-story']);

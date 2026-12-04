@@ -1,8 +1,7 @@
 // Every story of the project, as its server last ran it: which failed and why, and what the
 // accessibility check found. It asks the API, so it works against a dev server and a static build.
-// A story tagged `!test` may fail: it says it is not a test (Storybook's tag, which the build reads
-// too). Any other story fails this check when it failed, or when its run did not get
-// to its end.
+// A story that is a test fails this check when it failed, or when its run did not get to its end.
+// A story tagged `!test` (Storybook's tag) may fail, and has no status to say so.
 // Usage: node tools/stories-report.ts <base>     e.g. http://localhost:6700/__turbobook
 import { a11yResult, type A11yParameters } from '../packages/addon-a11y/src/report.ts';
 import type {
@@ -68,20 +67,19 @@ for (const [id, story] of answers) {
         .join('\n') ?? (found?.status === 'error' ? 'accessibility' : 'unknown'),
   });
 }
-const mayFail = (id: string) => answers.get(id)!.tags.includes('!test');
-const unexpected = failed.filter(({ id }) => !mayFail(id));
-const notEnded = stories.filter((id) => !mayFail(id) && !ended(answers.get(id)!));
+const notEnded = stories.filter(
+  (id) => !answers.get(id)!.tags.includes('!test') && !ended(answers.get(id)!),
+);
 console.log(
   JSON.stringify(
     {
       stories: stories.length,
       notEnded,
-      failed: unexpected,
-      failedOnPurpose: failed.length - unexpected.length,
+      failed,
       a11y,
     },
     null,
     2,
   ),
 );
-process.exitCode = unexpected.length > 0 || notEnded.length > 0 ? 1 : 0;
+process.exitCode = failed.length > 0 || notEnded.length > 0 ? 1 : 0;

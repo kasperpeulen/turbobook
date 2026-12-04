@@ -12,6 +12,7 @@ import { chromium, type Page } from 'playwright-core';
 
 import type { Found, Statuses, TestRun } from '../packages/turbobook/src/shared/contracts.ts';
 import { countStatuses, storiesBelow, type Row } from '../packages/turbobook/src/shared/tree.ts';
+import { FAILING_TEST_SAYS, writeAFailingTest } from './failing-test.ts';
 
 const args = process.argv.slice(2);
 const base = args.find((arg) => arg.startsWith('http')) ?? 'http://localhost:6700/__turbobook';
@@ -38,13 +39,17 @@ async function open(colorScheme: 'light' | 'dark' = 'light') {
     /\.stories|expect\(|Failed to load resource|This story throws|The above error occurred|Expected the button to say|Unable to find/;
   page.on(
     'pageerror',
-    (error) => meant.test(error.message) || problems.push(`pageerror: ${error.message}`),
+    (error) =>
+      meant.test(error.message) ||
+      error.message.includes(FAILING_TEST_SAYS) ||
+      problems.push(`pageerror: ${error.message}`),
   );
   page.on(
     'console',
     (message) =>
       message.type() === 'error' &&
       !meant.test(message.text()) &&
+      !message.text().includes(FAILING_TEST_SAYS) &&
       problems.push(`console: ${message.text().slice(0, 300)}`),
   );
   await page.addInitScript(() => {
@@ -103,6 +108,8 @@ const over = async (ms = 90_000) => {
   return false;
 };
 
+// What a run found: a story that is a test and fails is one of it, and the project has none (`failing-test.ts`).
+if (live) await writeAFailingTest(base);
 const rows = await json<Row[]>('sidebar');
 const stories = rows.filter((row) => row[2] === 's');
 /** How many stories are tests, as in Storybook: a story tagged `!test` is not one. Asked once the stories have run, so asking runs nothing. */
@@ -259,9 +266,9 @@ if (live) {
     const found = await json<Found>('found');
     const counts = countStatuses(rows, statuses);
     await expect(
-      'the host app has stories that fail and stories with a warning',
-      () => [counts.error! > 0, counts.warning! > 0],
-      [true, true],
+      'the run found a test that fails, and stories with a warning; nothing of the stories that are no test',
+      () => [counts.error, counts.warning! > 0],
+      [1, true],
     );
     await expect(
       'the widget counts the stories with an error and those with a warning',
@@ -475,28 +482,29 @@ if (live) {
   }
 } else {
   // A static build: the counts and the dots are those of its build, and nothing asks for a run.
+  // It has no test that fails (it would not have built), so no count of errors.
   const statuses = await json<Statuses>('statuses');
   const counts = countStatuses(rows, statuses);
   await expect(
     'the widget counts what the run of the build found',
     async () => [
-      await widget.getByTestId('tests-errors').innerText(),
+      await widget.getByTestId('tests-errors').count(),
       await widget.getByTestId('tests-warnings').innerText(),
     ],
-    [String(counts.error), String(counts.warning)],
+    [counts.error ?? 0, String(counts.warning)],
   );
   await expect(
     'and offers neither a run nor watch mode',
     async () => [await widget.getByRole('button', { name: /run|Watch/i }).count(), await said()],
     [0, `Ran ${(await run()).total} tests in ${((await run()).ms! / 1000).toFixed(1)} s`],
   );
-  await widget.getByTestId('tests-errors').click();
+  await widget.getByTestId('tests-warnings').click();
   await expect(
     'a count narrows the sidebar here too',
     () => new URL(page.url()).searchParams.get('status'),
-    'error',
+    'warning',
   );
-  await widget.getByTestId('tests-errors').click();
+  await widget.getByTestId('tests-warnings').click();
   const component = page.getByRole('treeitem', { name: 'Button', exact: true, expanded: true });
   await expect(
     'a component has no menu: there is nothing to ask',
