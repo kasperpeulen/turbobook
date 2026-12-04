@@ -94,9 +94,9 @@ export const diagrams: Record<string, Diagram> = {
 
   'open-url-storybook': {
     type: 'lanes',
-    alt: 'Opening a story URL in Storybook today: an empty page, then the manager’s JavaScript, then the preview frame and the index, then the preview’s JavaScript, the index once more and the story. Most steps are only found by running the one before.',
+    alt: 'Opening a story URL in Storybook today: an empty page, then the manager’s JavaScript, then the preview frame and the index, then the preview’s JavaScript, the index once more and the story. The frame and the story are only found by running JavaScript.',
     title: 'Storybook today',
-    subtitle: 'Most steps are only found by running the one before.',
+    subtitle: 'The frame and the story are only found by running JavaScript.',
     lanes: STORYBOOK,
     steps: [
       { from: 'manager', to: 'server', text: 'Asks for the URL. The answer is the same for every URL: an empty `<div id="root">`' },

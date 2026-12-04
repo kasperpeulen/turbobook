@@ -4,7 +4,7 @@
 
 **Try it: [turbobook.vercel.app](https://turbobook.vercel.app).** A static build on a plain file host, with Turbobook's own UI components as its stories. Open it and click around.
 
-**How fast: a story is painted 81 ms after you open its URL, with nothing cached. Storybook 11.1 (alpha) takes 254 ms** for the same story files on the same machine. Both are static builds.
+**How fast: a story is painted 81 ms after you open its URL, with nothing cached. Storybook 11.1 (alpha) takes 254 ms** for the same story files on the same machine. Both are static builds; a dev server was not timed.
 
 <!-- The numbers on this page are in four places: the sentence above, the alt text of the picture below, the two tables under "How fast", and MEASURED in docs/diagrams/diagrams.ts (which draws that picture). -->
 
@@ -15,10 +15,10 @@ It is a design exploration by a core Storybook maintainer, not a product and not
 **On this page**
 
 1. [How fast](#how-fast): the numbers, and where it is not faster
-2. [The architecture](#the-architecture): the parts, and what goes between them
-3. [What happens when](#what-happens-when): the data flow, drawn
-4. [How it differs from Storybook](#how-it-differs-from-storybook), and what each choice costs
-5. [What Storybook could take from this](#what-storybook-could-take-from-this)
+2. [What Storybook could take from this](#what-storybook-could-take-from-this)
+3. [The architecture](#the-architecture): the parts, and what goes between them
+4. [What happens when](#what-happens-when): the data flow, drawn
+5. [How it differs from Storybook](#how-it-differs-from-storybook), and what each choice costs
 6. [Where it stands](#where-it-stands): built, decided, open
 7. [Run it](#run-it)
 
@@ -54,7 +54,7 @@ A switch is equal because both switch inside a frame that is already there. 32 m
 
 - On 4 December 2026, on `main` at `6b5c727`, on an Apple M5 Pro with Chrome 158. The record is [tools/results/readme/2026-12-04.json](tools/results/readme/2026-12-04.json).
 - Storybook is built from the same story files (`real/`). Turbobook has seven addons listed, an accessibility check among them.
-- Both sites are served by the same plain file server with gzip.
+- Both sites are served by the same plain file server with gzip, over HTTP/1.1. That counts against the side with more files, most of all on the Fast 4G row.
 - "Story painted" is one frame after the story's root element got its first child, inside the frame. All times are from the start of the navigation.
 - Each number is the median of 7 loads. That was done three times with the two sides taking turns, and the middle one of the three is given.
 - Other programs were using the machine. Between the three rounds "story painted" moved by at most 7 ms without a throttle (78 to 85 ms for Turbobook, 251 to 255 ms for Storybook) and by less than 3% under the two throttles. An earlier run the same morning, on a busier machine and an earlier commit, gave 92 ms against 295 ms; it is not in the record.
@@ -83,6 +83,16 @@ Four things in the design that the numbers above point at. How much each one giv
 4. **A story page loads what its story uses.** A story without a play function loads no assertion library and no Testing Library.
 
 The section [you open a URL](#you-open-a-url) draws the first two, for Storybook and for Turbobook.
+
+## What Storybook could take from this
+
+Turbobook exists to learn this. It is advice that follows from what was built and measured here. Nobody has decided any of it, and each item has the cost that its section names.
+
+1. **Put the first page in the HTML**, so the story's iframe is requested at once and the sidebar is there at the first paint. It costs: the server has to know everything a first paint shows. → [The server renders the complete page](#3-the-server-renders-the-complete-page-for-a-url)
+2. **Build the manager as one bundle, on the user's machine**, so `__REACT__` and the other globals can go, and an addon's panel costs what it imports. It costs: that build at every start, and an answer to what an addon on npm ships, which this prototype does not have. → [The manager is one build](#2-the-manager-is-one-build-on-the-users-machine)
+3. **Declare toolbar tools and panel tabs as data**, so they are in the first HTML, before any addon code loads. It costs: a menu and the decorator that reads it are in two files, and a toolbar button can only set a global. → [The toolbar and addons are declared as data](#7-the-toolbar-and-addons-are-declared-as-data)
+4. **Hand a play function all of its tools in its context**, `expect` too, so no imported module has to be patched in place. It costs: a helper outside the play function cannot import `expect`. → [A play function gets its tools from its context](#8-a-play-function-gets-its-tools-from-its-context)
+5. **Let a test runner open the same story page the manager shows**, so there is one way to run a story. This one is decided here and not built, so it is a direction, not a result. → [Where it stands](#where-it-stands)
 
 ## The architecture
 
@@ -122,7 +132,7 @@ A static build is the server frozen as files. It is not a fourth runtime.
   "turbobook": 2,
   "doc": "k3f9",
   "run": 1,
-  "storyId": "example-button--primary",
+  "storyId": "button--primary",
   "url": "/__turbobook/preview/…/",
   "type": "report",
   "kind": "core/render",
@@ -144,8 +154,6 @@ One thing is not counted as a wire, because it carries code and no state: a stor
 Wire 3 has two listeners, the two hosts: the manager's frame, and a runner. A story page does not know which one opened it.
 
 **The rule.** A story page says the same things to whoever opened it. What a runner hears becomes what the server knows about the project. What the manager's frame hears stays in that tab, and is about the page on the screen. Nothing a tab hears is ever sent on.
-
-So nothing a tab learns reaches the server.
 
 **Why a runner at all?** The server reads story files as text. Some of what the first HTML shows cannot be read that way: args that are spread, imported or computed, and how tall a story is (a docs page needs that). Only a run knows those. So something has to run stories outside the tab and keep the results.
 
@@ -172,7 +180,7 @@ Four moments, over the same three runtimes. In these pictures an arrow starts at
 ### You open a URL
 
 <p>
-<picture><source media="(prefers-color-scheme: dark)" srcset="docs/diagrams/open-url-storybook.dark.svg"><img src="docs/diagrams/open-url-storybook.light.svg" width="400" alt="Opening a story URL in Storybook today: an empty page, then the manager's JavaScript, then the preview frame and the index, then the preview's JavaScript, the index once more and the story. Most steps are only found by running the one before."></picture>
+<picture><source media="(prefers-color-scheme: dark)" srcset="docs/diagrams/open-url-storybook.dark.svg"><img src="docs/diagrams/open-url-storybook.light.svg" width="400" alt="Opening a story URL in Storybook today: an empty page, then the manager's JavaScript, then the preview frame and the index, then the preview's JavaScript, the index once more and the story. The frame and the story are only found by running JavaScript."></picture>
 <picture><source media="(prefers-color-scheme: dark)" srcset="docs/diagrams/open-url-turbobook.dark.svg"><img src="docs/diagrams/open-url-turbobook.light.svg" width="400" alt="Opening a story URL in Turbobook: the server sends the complete page, the browser fetches everything the page names in one wave, and the story page loads in that same wave."></picture>
 </p>
 
@@ -267,7 +275,8 @@ export default defineConfig({
 **Turbobook.** To change anything, a host navigates the story page to the next URL, with the Navigation API, and marks the navigation as its own:
 
 ```ts
-// packages/turbobook/src/shared/navigate.ts
+// packages/turbobook/src/shared/
+//   navigate.ts
 const MARK = { turbobook: 2 };
 …
 page.navigation.navigate(url, {
@@ -304,7 +313,9 @@ An addon defines its report once, for its panel and for its part on the story pa
 ```ts
 // packages/addon-a11y/src/report.ts
 export const a11yResult =
-  defineReport<A11yResult>('a11y/result');
+  defineReport<A11yResult>(
+    'a11y/result',
+  );
 ```
 
 <details>
@@ -349,7 +360,8 @@ createApi().get(
 Its address is `api/controls/<story id>.json`. The dev server answers there, and a static build has a file there, so `curl` and an agent read what the manager reads. The panel reads it through Hono's typed client, so a wrong address or field does not compile:
 
 ```tsx
-// packages/addon-controls/src/panel.tsx
+// packages/addon-controls/src/
+//   panel.tsx
 const { data } = useSuspenseQuery(
   controls(storyId),
 );
@@ -399,11 +411,12 @@ The two sides of an addon talk the way the architecture does: state goes down as
 **Turbobook.** Everything a play function tests with arrives in its context and belongs to that one run, `expect` too. So nothing is patched in place: the page hands out tools that stand in front of the test libraries, and each call through one is reported as a step. A story without a play function loads none of it.
 
 ```tsx
-// host/src/stories/Subscribe.stories.tsx,
-// shortened
+// host/src/stories/
+//   Subscribe.stories.tsx, shortened
 export const Subscribes = meta.story({
   play: async ({
-    args, canvas, userEvent, expect, step,
+    args, canvas, userEvent,
+    expect, step,
   }) => {
     await step('Fill in the form', …);
     …
@@ -473,23 +486,13 @@ It is [decided](#where-it-stands), and not built, that the open panel moves from
 - **React only**, in the prototype. No second renderer was tried.
 - **No compatibility** with Storybook's URLs (`?path=`), its `index.json`, its `iframe.html`, its addon API or its MDX.
 
-## What Storybook could take from this
-
-Turbobook exists to learn this. It is advice that follows from what was built and measured here. Nobody has decided any of it, and each item has the cost that its section names.
-
-1. **Put the first page in the HTML**, so the story's iframe is requested at once and the sidebar is there at the first paint. It costs: the server has to know everything a first paint shows. → [The server renders the complete page](#3-the-server-renders-the-complete-page-for-a-url)
-2. **Build the manager as one bundle, on the user's machine**, so `__REACT__` and the other globals can go, and an addon's panel costs what it imports. It costs: that build at every start, and an answer to what an addon on npm ships, which this prototype does not have. → [The manager is one build](#2-the-manager-is-one-build-on-the-users-machine)
-3. **Declare toolbar tools and panel tabs as data**, so they are in the first HTML, before any addon code loads. It costs: a menu and the decorator that reads it are in two files. → [The toolbar and addons are declared as data](#7-the-toolbar-and-addons-are-declared-as-data)
-4. **Hand a play function all of its tools in its context**, `expect` too, so no imported module has to be patched in place. It costs: a helper outside the play function cannot import `expect`. → [A play function gets its tools from its context](#8-a-play-function-gets-its-tools-from-its-context)
-5. **Let a test runner open the same story page the manager shows**, so there is one way to run a story. This one is decided here and not built, so it is a direction, not a result. → [Where it stands](#where-it-stands)
-
 ## Where it stands
 
 As of 4 December 2026.
 
 **Built, on `main`.** Everything in the ten choices above, except what they mark as not built or not solved. The runner is the server's own headless Chrome. An accessibility check runs on the story page; its panel is not built.
 
-**Decided, not built.** The first two are the product owner's own. The other four were decided in the project on that day, on reviews of the design, and he can still reverse them.
+**Decided, not built.** The first two were decided from the start. The other four were decided on 4 December 2026, on reviews of the design, and can still be reversed.
 
 - **Runs outside the tab go through Vitest**, so there is one way to run a story. Storybook's Vitest addon renders the story inside Vitest's own page, with `composeStory`. Here a Vitest browser test will open the story page itself, the same page the manager shows.
 - **Controls, Actions, Interactions and Docs move into Turbobook's core.** Today they are Turbobook addon packages that a project lists.
@@ -512,9 +515,12 @@ pnpm, and Chrome installed. `pnpm install` brings the right Node with it.
 
 ```sh
 pnpm install
-pnpm dev     # localhost:6700/__turbobook/
-pnpm build   # into host/turbobook-static
-pnpm serve   # localhost:6701
+pnpm dev
+# localhost:6700/__turbobook/
+pnpm build
+# into host/turbobook-static
+pnpm serve
+# localhost:6701
 ```
 
 ## More
