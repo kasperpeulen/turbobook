@@ -191,6 +191,8 @@ const go = async (keys, step, by) => {
   const to = neighbour(all, currentId(), step, by)[0];
   await page.keyboard.press(keys);
   await expect(`${keys} goes to the ${step > 0 ? 'next' : 'previous'} ${by}`, currentId, to);
+  // The selection follows the URL a few milliseconds later, and the next shortcut starts from the selection.
+  await tree.locator(`[aria-selected=true][href*="${to}"]`).waitFor();
 };
 await open(`/story/${start}/controls`);
 await frame().getByRole('button', { name: 'Button' }).waitFor();

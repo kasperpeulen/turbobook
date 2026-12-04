@@ -82,5 +82,28 @@ out.filterMs = await timed(
 );
 out.rows.filtered = await rows();
 
+// Typing in a control. The story follows every key, and the sidebar has no part in it, however many
+// rows it shows: per key, the time until the frame after it, and the JavaScript the page ran for it.
+{
+  await page.goto(`${origin}/story/${story}/controls`);
+  await page.waitForFunction(() => window.__sbRouter?.state.initialized && !window.__sbRouter.state.loaderData.root.partial);
+  const cdp = await context.newCDPSession(page);
+  await cdp.send('Performance.enable');
+  const scriptMs = async () => (await cdp.send('Performance.getMetrics')).metrics.find((metric) => metric.name === 'ScriptDuration').value * 1000;
+  const typing = async () => {
+    await page.getByLabel('Set label').focus();
+    const perKey = [];
+    const before = await scriptMs();
+    for (const letter of 'twelve keys.') perKey.push(await timed(() => page.keyboard.type(letter), () => true));
+    return { rows: await rows(), perKeyMs: perKey, scriptMsPerKey: Math.round(((await scriptMs()) - before) / perKey.length * 10) / 10 };
+  };
+  out.typingInAControl = { open: await typing() };
+  // A shortcut is not for someone who is typing.
+  await page.getByLabel('Set label').blur();
+  await page.keyboard.press('ControlOrMeta+Shift+ArrowDown');
+  await page.waitForFunction(() => document.querySelector('#storybook-explorer-tree').childElementCount > 2000);
+  out.typingInAControl.expanded = await typing();
+}
+
 console.log(JSON.stringify(out, null, 2));
 await browser.close();
