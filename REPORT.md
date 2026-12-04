@@ -77,7 +77,10 @@ The host page reports React 18.3.1; the manager runs 19.3.1. **[V]**
 | Selection | URL path, manager page | Same | Same |
 | Args | URL `?args=`, manager page | Same | Same. The server gets no copy except when it renders a URL. |
 | Canvas settings (globals) | URL `?bg=&grid=&zoom=&vp=&full=` | Same | Same |
-| Open and closed sidebar branches, search text | Manager memory | Same | Same. Not in the URL, so lost on reload. |
+| Open sidebar branches | Derived from the selected page: its sections and the branches that lead to it. What is opened or closed by hand on top of that is manager memory | Same | Same. The server needs no copy, and a reload returns to what the page implies. |
+| Tag filter | URL `?tags=`, so the server renders the filtered tree | Same | Same |
+| Search text | Manager memory | Same | Same |
+| Recently opened pages | Local storage of the browser. Only shown once the search field has focus, so no first paint depends on it | Same | — |
 | Action log, render report | Story page produces, manager memory consumes | Same | Same |
 | Story heights | Story page produces, manager posts to the server, server keeps a file | Measured by the build | **Differs by mode.** It is the one piece the server needs before first paint. |
 | Run state (tests, statuses) | Not built | Not built | — |
@@ -149,6 +152,8 @@ All **[V]**. The story page is React 18, the story file and a 115-line runtime.
 
 All **[V]**. The page carries only the 221 sidebar rows that are open on it; the rest arrives in parallel and replaces them without a visible change.
 
+**The sidebar at this size** (static build, `tools/sidebar-scale.mjs`, results in `tools/results/sidebar-scale-2000.json`). A deep URL paints with the selected row in the middle of the tree, also with JavaScript off: the scroll position is CSS (`scroll-initial-target`), and nothing in the sidebar moves after the first paint. The tree is not virtualized: a row is one element, and opening all 2,410 rows takes 40 to 70 ms from key press to paint. A key in the search field takes one frame; previous and next story 12 to 37 ms. **[V]**
+
 **The output folder is the real cost.** Every story times every panel is a complete page. With 10 panels this project would be about 1.2 GB. **[J]**
 
 ### A docs page with 24 stories
@@ -188,7 +193,7 @@ About 2,000 lines, without the UI components, the routes and the addons.
 - **Dependencies of addons.** The manager environment has no dependency optimizer, so an addon with a CommonJS dependency will not load in dev. **[J]**, not tested.
 - **Most of CSF**: globals, loaders, `beforeEach`, deep parameter merging, testing-library in play functions, more than one renderer.
 - **Controls for args the index cannot read** (anything that is not a literal).
-- Tests and statuses, accessibility, viewport presets, keyboard shortcuts, resizable panels, sidebar filters, search without JavaScript, MDX, a settings page, composition.
+- Tests and statuses, accessibility, viewport presets, resizable panels, search without JavaScript, MDX, composition.
 - Windows paths are untested.
 
 ## What I would do next

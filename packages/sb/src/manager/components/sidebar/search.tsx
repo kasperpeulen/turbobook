@@ -101,8 +101,11 @@ export function Search({ rows, current, href, tools, children }: Props) {
   }, [current]);
 
   const items = useMemo(() => toItems(rows), [rows]);
+  const searching = query.trim() !== '';
+  // The index is built when the first letter is typed, not on every page load.
   const fuse = useMemo(
     () =>
+      searching &&
       new Fuse(items, {
         keys: [
           { name: 'name', weight: 0.6 },
@@ -116,10 +119,9 @@ export function Search({ rows, current, href, tools, children }: Props) {
         includeScore: true,
         includeMatches: true,
       }),
-    [items],
+    [items, searching],
   );
-  const searching = query.trim() !== '';
-  const found = useMemo(() => (searching ? search(fuse, query) : []), [fuse, query, searching]);
+  const found = useMemo(() => (fuse ? search(fuse, query) : []), [fuse, query]);
   const opened = useMemo(() => recent.filter((id) => id !== current).flatMap((id) => items.find((item) => item.row[0] === id) ?? []), [recent, current, items]);
   // With the field in focus and nothing typed, the pages opened last stand in for the tree.
   const listed = searching ? found.slice(0, MAX_RESULTS) : focused ? opened : [];
@@ -159,7 +161,7 @@ export function Search({ rows, current, href, tools, children }: Props) {
               <CloseIcon />
             </Autocomplete.Clear>
           ) : (
-            <kbd>{keyCaps('search')}</kbd>
+            !focused && <kbd>{keyCaps('search')}</kbd>
           )}
           {tools}
         </Autocomplete.InputGroup>
@@ -167,7 +169,7 @@ export function Search({ rows, current, href, tools, children }: Props) {
       {showList ? (
         <div className="sb-results">
           {!searching && (
-            <div className="text-muted-foreground flex h-7 items-center justify-between pr-1 pl-2 text-[11px] font-bold tracking-[0.16em] uppercase">
+            <div className="text-muted-foreground mb-1 flex h-7 items-center justify-between text-[11px] font-bold tracking-[0.16em] uppercase">
               Recently opened
               {/* Not a tab stop, and no blur on a press: the list would be gone before the click. */}
               <button type="button" aria-label="Clear recently opened" className="sb-icon-button" tabIndex={-1} onMouseDown={(event) => event.preventDefault()} onClick={clearRecent}>

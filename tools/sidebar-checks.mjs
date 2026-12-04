@@ -114,6 +114,8 @@ expect('escape leaves the search', await tree.isVisible(), true);
 
 // The tag filter: in the URL, and rendered by the server.
 await sidebar.getByRole('button', { name: 'Tag filters' }).click();
+expect('a tag that was written on two stories is offered, with its count', await page.getByRole('menuitemcheckbox', { name: /monochrome/ }).innerText(), 'monochrome\n2');
+await page.waitForTimeout(250);
 await shot('tag-filter');
 await page.getByRole('menuitemcheckbox', { name: /Play/ }).click();
 await page.waitForURL(/tags=play-fn/);
@@ -136,6 +138,7 @@ await page.waitForTimeout(250);
 await shot('settings-menu');
 await page.getByRole('menuitem', { name: /Keyboard shortcuts/ }).click();
 await page.waitForURL(/settings\/shortcuts/);
+await page.getByRole('menu').waitFor({ state: 'detached' });
 out.settings = { shortcuts: await page.getByTestId('settings').locator('tbody tr').count() };
 await shot('settings-shortcuts', { x: 0, y: 0, width: 1440, height: 900 });
 await page.getByRole('link', { name: 'About' }).click();

@@ -52,6 +52,7 @@ export const Neutral = meta.story({ args: { color: '#737373', name: 'Neutral', h
 
 export const Stone = meta.story({ args: { color: '#78716c', name: 'Stone', height: 72 } });
 
-export const Black = meta.story({ args: { color: '#111111', name: 'Black', height: 96 } });
+// A tag somebody wrote: the sidebar's tag filter offers it.
+export const Black = meta.story({ tags: ['monochrome'], args: { color: '#111111', name: 'Black', height: 96 } });
 
-export const White = meta.story({ args: { color: '#f8f8f8', name: 'White', height: 120 } });
+export const White = meta.story({ tags: ['monochrome'], args: { color: '#f8f8f8', name: 'White', height: 120 } });

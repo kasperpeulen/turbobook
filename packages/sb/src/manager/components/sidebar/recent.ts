@@ -32,18 +32,21 @@ function subscribe(listener: () => void) {
   };
 }
 
-/** The ids of the pages opened last, newest first. */
-export function useRecent(): string[] {
-  const stored = useSyncExternalStore(subscribe, read, () => '[]');
-  return useMemo(() => {
-    try {
-      const ids: unknown = JSON.parse(stored);
-      return Array.isArray(ids) ? ids.filter((id) => typeof id === 'string') : [];
-    } catch {
-      return [];
-    }
-  }, [stored]);
+function parse(stored: string): string[] {
+  try {
+    const ids: unknown = JSON.parse(stored);
+    return Array.isArray(ids) ? ids.filter((id) => typeof id === 'string') : [];
+  } catch {
+    return [];
+  }
 }
 
-export const addRecent = (id: string) => write([id, ...(JSON.parse(read()) as string[]).filter((other) => other !== id)].slice(0, LIMIT));
+/** The ids of the pages opened last, newest first. */
+export function useRecent(): string[] {
+  // The server knows of none, and neither does the first render in the browser: nothing shows them yet.
+  const stored = useSyncExternalStore(subscribe, read, () => '[]');
+  return useMemo(() => parse(stored), [stored]);
+}
+
+export const addRecent = (id: string) => write([id, ...parse(read()).filter((other) => other !== id)].slice(0, LIMIT));
 export const clearRecent = () => write([]);

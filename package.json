@@ -10,7 +10,7 @@
     "serve": "node tools/serve.mjs host/storybook-static ${STATIC_PORT:-6701}",
     "typecheck": "pnpm --dir packages/sb exec tsc --noEmit -p .",
     "test": "node --test \"packages/**/*.test.ts\"",
-    "check": "node tools/e2e.mjs http://localhost:${PORT:-6700}/__storybook && node tools/state-checks.mjs http://localhost:${PORT:-6700}/__storybook"
+    "check": "node tools/e2e.mjs http://localhost:${PORT:-6700}/__storybook && node tools/state-checks.mjs http://localhost:${PORT:-6700}/__storybook && node tools/sidebar-checks.mjs http://localhost:${PORT:-6700}/__storybook"
   },
   "devDependencies": {
     "playwright-core": "^1.65.2",
