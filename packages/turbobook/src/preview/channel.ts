@@ -12,7 +12,7 @@ declare global {
   }
 }
 
-/** Where Storybook is served: the page's own path without `/preview/<story id>/`. */
+/** Where Turbobook is served: the page's own path without `/preview/<story id>/`. */
 export const base = location.pathname.replace(/\/preview\/[^/]+\/?$/, '');
 const here = () => location.pathname + location.search;
 

@@ -22,7 +22,7 @@ const controlsRow = (arg) => (panel) => panel.getByRole('row', { name: new RegEx
  */
 export const landmarks = {
   sidebar: [(page) => page.getByRole('banner', { name: 'Storybook' }), (page) => page.getByRole('navigation', { name: 'Stories' })],
-  'sidebar: brand': (sidebar) => sidebar.getByRole('link', { name: 'Storybook', exact: true }),
+  'sidebar: brand': [(sidebar) => sidebar.getByRole('link', { name: 'Storybook', exact: true }), (sidebar) => sidebar.getByRole('link', { name: 'Turbobook', exact: true })],
   'sidebar: settings button': [(sidebar) => sidebar.getByRole('switch', { name: 'Settings' }), (sidebar) => sidebar.getByRole('button', { name: 'Settings' })],
   'sidebar: search field': [(sidebar) => sidebar.getByRole('searchbox'), (sidebar) => sidebar.getByRole('combobox', { name: 'Find components' })],
   'sidebar: tag filter button': (sidebar) => sidebar.getByRole('button', { name: 'Tag filters' }),
@@ -51,7 +51,7 @@ export const landmarks = {
 
   canvas: [(page) => page.getByRole('main', { name: 'Main preview area' }), (page) => page.getByTestId('canvas')],
   'canvas: story frame': (canvas) => canvas.locator('iframe'),
-  'canvas: first button in the story': (canvas) => canvas.frameLocator('iframe').locator('#turbobook-root').getByRole('button'),
+  'canvas: first button in the story': (canvas) => canvas.frameLocator('iframe').locator('#storybook-root, #turbobook-root').getByRole('button'),
 
   panel: [(page) => page.getByRole('region', { name: 'Addon panel' }), (page) => page.getByRole('region', { name: 'Addons' })],
   'panel: tabs': [(panel) => panel.getByRole('tablist'), (panel) => panel.getByRole('navigation', { name: 'Addon panels' })],

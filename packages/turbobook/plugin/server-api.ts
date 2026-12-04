@@ -31,7 +31,7 @@ import { buildIndex, type Entry, type StoryEntry, type StoryIndex } from './stor
 
 type Options = {
   root: string;
-  /** Where Storybook is served, without a trailing slash. */
+  /** Where Turbobook is served, without a trailing slash. */
   base: string;
   stories: string[];
   /** The blocks modules of the addons, as files: what an MDX file imports its blocks from. */

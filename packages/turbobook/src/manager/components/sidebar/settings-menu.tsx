@@ -26,7 +26,7 @@ export function SettingsMenu({ settings, from }: Props) {
       <DropdownMenuContent className="w-auto" align="start">
         <DropdownMenuItem render={<Link {...settings('about')} state={{ from }} />}>
           <InfoIcon />
-          About your Storybook
+          About your Turbobook
         </DropdownMenuItem>
         <DropdownMenuItem render={<Link {...settings('shortcuts')} state={{ from }} />}>
           <CommandIcon />

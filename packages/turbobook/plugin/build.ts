@@ -35,7 +35,7 @@ type Options = {
 const TYPES: Record<string, string> = { '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.svg': 'image/svg+xml', '.woff2': 'font/woff2' };
 
 const redirectPage = (url: string) =>
-  `<!doctype html>\n<meta charset="utf-8">\n<title>Storybook</title>\n<link rel="canonical" href="${url}">\n<meta http-equiv="refresh" content="0;url=${url}">\n<script>location.replace(${JSON.stringify(url)} + location.search)</script>\n`;
+  `<!doctype html>\n<meta charset="utf-8">\n<title>Turbobook</title>\n<link rel="canonical" href="${url}">\n<meta http-equiv="refresh" content="0;url=${url}">\n<script>location.replace(${JSON.stringify(url)} + location.search)</script>\n`;
 
 export async function buildTurbobook(builder: ViteBuilder, { config, link, addons, declared, stories, basename, outDir, preview: previewName, collector }: Options) {
   const started = performance.now();
@@ -51,7 +51,7 @@ export async function buildTurbobook(builder: ViteBuilder, { config, link, addon
   const written = { pages: 0, storyPages: 0, storiesRun: 0, redirects: 0, answers: 0, pageBytes: 0 };
 
   // The build's data. No server and no port: the browser that runs the stories is handed the files of the build directly.
-  // `.localhost` is a secure context, as a deployed Storybook is: a story that needs one (crypto, a service worker) runs.
+  // `.localhost` is a secure context, as a deployed Turbobook is: a story that needs one (crypto, a service worker) runs.
   const origin = 'http://turbobook.localhost';
   const browser =
     collector &&

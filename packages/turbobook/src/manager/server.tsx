@@ -22,7 +22,7 @@ type Linked = Routes & {
 
 /** What the plugin gives the manager's server. */
 export type Host = {
-  /** Storybook's data, for the answer at one address of the API: `story/example-button--primary`. */
+  /** Turbobook's data, for the answer at one address of the API: `story/example-button--primary`. */
   turbobook: (path: string) => ServerApi;
   /** The files a page needs before it can run, from the latest link. */
   assets: () => Promise<Assets>;

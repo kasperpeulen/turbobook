@@ -1,4 +1,4 @@
-// The dev server half of the plugin: one middleware under the Storybook base path.
+// The dev server half of the plugin: one middleware under the base path of Turbobook.
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { getRequestListener } from '@hono/node-server';
 import sirv from 'sirv';
