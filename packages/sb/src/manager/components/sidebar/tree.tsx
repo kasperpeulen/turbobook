@@ -55,13 +55,15 @@ type Props = {
 
 export function Tree({ rows, current, isOpen, onToggle, href }: Props) {
   const tree = useRef<HTMLDivElement>(null);
-  const moved = useRef(false);
+  const placed = useRef(false);
 
   // The first page arrives with the selected row in the middle: that is CSS (`scroll-initial-target`).
+  // The same scroll from here ends the hold of that property. Without it the browser keeps the row
+  // in the middle, and a branch that opens above it would push the rows away under the pointer.
   // After that, a selection that moves out of sight (a shortcut, a search result) is brought back in.
   useEffect(() => {
-    tree.current?.querySelector('[aria-current]')?.scrollIntoView({ block: moved.current ? 'nearest' : 'center' });
-    moved.current = true;
+    tree.current?.querySelector('[aria-current]')?.scrollIntoView({ block: placed.current ? 'nearest' : 'center' });
+    placed.current = true;
   }, [current]);
 
   // The guide line that stays visible: the one the selected page shares with its siblings.

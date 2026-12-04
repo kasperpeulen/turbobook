@@ -1,7 +1,7 @@
 import { memo, useCallback, useMemo, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router';
 
-import { ancestors, filterByTags, isLeaf, neighbour, readTags, visibleRows, type Row, type Sidebar as SidebarData } from '../../shared/tree.ts';
+import { ancestors, filterByTags, neighbour, readTags, visibleRows, type Row, type Sidebar as SidebarData } from '../../shared/tree.ts';
 import { useShortcuts } from '../shortcuts.ts';
 import { Search } from './sidebar/search.tsx';
 import { SettingsMenu } from './sidebar/settings-menu.tsx';
@@ -22,8 +22,10 @@ type Props = { data: SidebarData; current?: string; panel: string };
 
 /** The branches that lead to a page, as open. */
 const leadingTo = (rows: Row[], id: string | undefined) => Object.fromEntries(ancestors(rows, id).map((branch) => [branch, true]));
+/** What "expand all" sets: every branch that was not closed by hand since. No row has this id. */
+const ALL = '*';
 /** Sections are open unless someone closed them. Everything else is closed unless something opened it. */
-const isOpenIn = (open: Record<string, boolean>) => (row: Row) => open[row[0]] ?? row[2] === 'r';
+const isOpenIn = (open: Record<string, boolean>) => (row: Row) => open[row[0]] ?? open[ALL] ?? row[2] === 'r';
 
 /**
  * The search field, the tag filter, the tree and the settings menu. The server renders the rows
@@ -48,8 +50,6 @@ export const Sidebar = memo(function Sidebar({ data, current, panel }: Props) {
   }
   const visible = useMemo(() => visibleRows(rows, isOpenIn(open)), [rows, open]);
   const toggle = useCallback((row: Row) => setOpen((before) => ({ ...before, [row[0]]: !isOpenIn(before)(row) })), []);
-  /** Every branch open, or every branch below the sections closed. */
-  const setAll = (value: boolean) => setOpen(Object.fromEntries(rows.filter((row) => !isLeaf(row) && (value || row[2] !== 'r')).map((row) => [row[0], value])));
 
   // Args belong to one story. The tag filter and the toolbar's settings travel along.
   const kept = new URLSearchParams(search);
@@ -66,8 +66,9 @@ export const Sidebar = memo(function Sidebar({ data, current, panel }: Props) {
     nextStory: () => go(neighbour(rows, current, 1, 'page')),
     prevComponent: () => go(neighbour(rows, current, -1, 'component')),
     nextComponent: () => go(neighbour(rows, current, 1, 'component')),
-    collapseAll: () => setAll(false),
-    expandAll: () => setAll(true),
+    // Nothing opened by hand is what "collapse all" means: the sections, and nothing below them.
+    collapseAll: () => setOpen({}),
+    expandAll: () => setOpen({ [ALL]: true }),
     aboutPage: () => navigate(settings('about'), { state: { from } }),
     shortcutsPage: () => navigate(settings('shortcuts'), { state: { from } }),
   });
