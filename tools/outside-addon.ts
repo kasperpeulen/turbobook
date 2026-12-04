@@ -9,14 +9,10 @@ import type { Notes } from './heard.ts';
 import { projectFile } from './project.ts';
 
 const origin = process.argv[2] ?? 'http://localhost:6700/__turbobook';
-<<<<<<< HEAD
-const url = `${origin}/story/example-button--primary/file`;
-// What the panel shows of the story (how many elements it has) is what a run of it reported.
-await askRun(origin, { storyIds: ['example-button--primary'] });
-=======
 const isStatic = process.argv.includes('--static');
 const url = `${origin}/story/example-button--primary?panel=file`;
->>>>>>> origin/main
+// What the panel shows of the story (how many elements it has) is what a run of it reported.
+await askRun(origin, { storyIds: ['example-button--primary'] });
 const browser = await chromium.launch({ channel: 'chrome' });
 const out: Notes = {};
 const problems: string[] = [];
