@@ -1,14 +1,15 @@
-// What a play function gets to act on the story with: `canvas`, `userEvent`, `expect`, `step` and
-// `mount`. Each of them says what it was asked to do, as a step of the run (`core/steps`). Nothing
-// is patched for that: these are the objects the page hands out, and each stands in front of the
-// library that does the work. Only a story that plays loads this.
-import { within } from '@testing-library/dom';
+// What a play function gets to act on the story with: `canvas`, `userEvent`, `expect`, `step`,
+// `mount`, `waitFor` and `spyOn`. Each of them says what it was asked to do, as a step of the run
+// (`core/steps`). Nothing is patched for that: these are the objects the page hands out, and each
+// stands in front of the library that does the work. Only a story that has a test loads this.
+import { waitFor, within } from '@testing-library/dom';
 import { userEvent, type UserEvent } from '@testing-library/user-event';
+import { spyOn, type Mock } from '@vitest/spy';
 import { processError } from '@vitest/utils/error';
 
-import { encodeValue, PAUSE_AFTER, reports, type ErrorInfo, type StepEntry } from '../shared/contracts.ts';
+import { encodeValue, foldSteps, PAUSE_AFTER, reports, type ErrorInfo, type StepEntry } from '../shared/contracts.ts';
 import { channel, report } from './channel.ts';
-import type { PlayContext, Story, StoryContext } from './csf.ts';
+import { runAfterEach, type PlayContext, type Story, type StoryContext } from './csf.ts';
 import { createExpect } from './expect.ts';
 import { callerOf, where, type Site } from './where.ts';
 
@@ -22,13 +23,14 @@ type Options = {
 const isThenable = (value: unknown): value is PromiseLike<unknown> => typeof (value as PromiseLike<unknown> | null)?.then === 'function';
 
 /**
- * What a story does once it can be shown: its play function, and then its `afterEach` hooks,
- * however the play function went. Resolves to the first thing that failed, and what it says.
+ * The test of a story: its play function, and then the `afterEach` hooks that take a tool, however
+ * the play function went. When it is over it says how it went and what its steps were, as one fact
+ * (`core/test`). Resolves to the first thing that failed, and what it says.
  */
 export async function play(story: Story, context: StoryContext, { mount, describe }: Options): Promise<{ error: unknown; says: ErrorInfo } | undefined> {
   const signal = context.abortSignal;
   let shown = !mount;
-  const { playing, locate, group } = playContext(context, describe, () => {
+  const { playing, locate, group, steps } = playContext(context, describe, () => {
     if (!mount) throw new Error('This story was shown before its play function ran. A play function that shows the story itself takes `mount` in its parameter: `play: async ({ mount }) => { … }`.');
     mount();
     shown = true;
@@ -49,23 +51,13 @@ export async function play(story: Story, context: StoryContext, { mount, describ
   // A play function that took `mount` and is over without the story on the page: it threw before that, or never called it.
   if (!shown) {
     const error = new Error('The play function took `mount` and did not call it, so the story was never shown.');
-    return failure ?? { error, says: describe(error) };
+    failure ??= { error, says: describe(error) };
+  } else if (story.afterEach.test.length > 0) {
+    await attempt(() => group('afterEach', [], {}, () => runAfterEach(story.afterEach.test, playing)));
+    if (signal.aborted) return;
   }
-  if (story.afterEach.length > 0) {
-    await attempt(() =>
-      group('afterEach', [], {}, async () => {
-        // Every hook runs, also after one that threw.
-        let first: { error: unknown } | undefined;
-        for (const hook of story.afterEach) {
-          if (signal.aborted) return;
-          await Promise.resolve(playing)
-            .then(hook)
-            .catch((error) => void (first ??= { error }));
-        }
-        if (first) throw first.error;
-      }),
-    );
-  }
+  const list = steps();
+  report(reports.test, { status: failure ? 'error' : 'success', count: list.length, steps: list });
   return failure;
 }
 
@@ -79,10 +71,18 @@ function playContext(context: StoryContext, describe: Options['describe'], mount
   // function ends at its next step and not at its last line. And it says nothing more: a late
   // word would be heard as the next run's.
   const signal = context.abortSignal;
-  const say = (entry: StepEntry) => signal.aborted || report(reports.steps, entry);
+  /** Everything this run said, for the list it ends with. */
+  const said: StepEntry[] = [];
+  const say = (entry: StepEntry) => {
+    if (signal.aborted) return;
+    said.push(entry);
+    report(reports.steps, entry);
+  };
   let last = 0;
   /** The `step`s the play function is inside of. */
   const inside: number[] = [];
+  /** How many `waitFor` callbacks the play function is inside of. */
+  let trying = 0;
 
   /**
    * Where an error came from: the call that threw it (`site` is the stack of that call), or else
@@ -130,6 +130,8 @@ function playContext(context: StoryContext, describe: Options['describe'], mount
    * `waits`: the step is asynchronous anyway, so the debugger can hold it before it starts.
    */
   function record<T>(name: string, args: unknown[], run: (id: number) => T, options: { site: Site; subject?: unknown; waits?: boolean }): T {
+    // A `waitFor` tries its callback again and again. What happens in there is not a step: the `waitFor` is.
+    if (trying > 0) return (signal.throwIfAborted(), run(0));
     if (options.waits) return held().then(() => record(name, args, run, { ...options, waits: false })) as T;
     signal.throwIfAborted();
     const id = ++last;
@@ -193,6 +195,37 @@ function playContext(context: StoryContext, describe: Options['describe'], mount
   const canvas = recorded('canvas', within(context.canvasElement), (method) => method.startsWith('find'));
   const step = (label: string, body: (context: PlayContext) => unknown) => group('step', [label], callerOf(step), () => body(playing));
   const mountStory = () => record('mount', [], async () => (mount(), canvas), { site: callerOf(mountStory), waits: true });
-  const playing: PlayContext = Object.assign(context, { canvas, userEvent: user(userEvent.setup()), expect: createExpect(record), step, mount: mountStory });
-  return { playing, locate, group };
+
+  /** One try of a `waitFor` callback: `trying` counts it until it is over, also when that is later. */
+  const tried = <T>(callback: () => T): T => {
+    trying++;
+    let later = false;
+    try {
+      const result = callback();
+      if (!isThenable(result)) return result;
+      later = true;
+      return Promise.resolve(result).finally(() => void trying--) as T;
+    } finally {
+      if (!later) trying--;
+    }
+  };
+  // When the time is up the error is the callback's own. Testing Library would add the whole page to its message.
+  const waitForIt: typeof waitFor = (callback, options) =>
+    record('waitFor', options ? [options] : [], () => waitFor(() => tried(callback), { onTimeout: (error) => error, ...options }), { site: callerOf(waitForIt), waits: true });
+
+  // The spy is this run's: when the run is replaced, or has failed, the method is the object's own again.
+  const spyOnIt: typeof spyOn = (...args: unknown[]) =>
+    record(
+      'spyOn',
+      args,
+      () => {
+        const spy = (spyOn as (...args: unknown[]) => Mock)(...args);
+        signal.addEventListener('abort', () => spy.mockRestore(), { once: true });
+        return spy;
+      },
+      { site: callerOf(spyOnIt) },
+    );
+
+  const playing: PlayContext = Object.assign(context, { canvas, userEvent: user(userEvent.setup()), expect: createExpect(record), step, mount: mountStory, waitFor: waitForIt, spyOn: spyOnIt });
+  return { playing, locate, group, steps: () => foldSteps(said) };
 }

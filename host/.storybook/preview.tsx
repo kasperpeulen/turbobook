@@ -1,10 +1,13 @@
-import { withOutline } from 'sb-addon-outline/preview';
+import a11y from 'sb-addon-a11y/preview';
+import outline from 'sb-addon-outline/preview';
 import { definePreview } from 'sb/react';
 
 import '../src/theme.css';
 
 // The real Storybook that `pnpm compare` builds has its own copy of this file, real/.storybook/preview.tsx: keep the two in step.
 export default definePreview({
+  // The story page's halves of the addons that have one. Their other halves are listed in vite.config.ts.
+  addons: [outline, a11y],
   parameters: {
     layout: 'padded',
   },
@@ -19,7 +22,6 @@ export default definePreview({
     return forget;
   },
   decorators: [
-    withOutline,
     // The theme menu is declared in vite.config.ts, where the server reads it. This is its other half: the story reads the global.
     (Story, { globals }) => (
       <div className={`theme theme-${globals.theme}`}>

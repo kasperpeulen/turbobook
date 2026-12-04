@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { compose, type PlayContext, type StoryContext } from './csf.ts';
+import { compose, runAfterEach, type PlayContext, type StoryContext } from './csf.ts';
 
 const context = (): StoryContext => ({ storyId: 's', args: {}, globals: {}, argTypes: {}, parameters: {}, tags: [], loaded: {}, canvasElement: undefined as never, abortSignal: new AbortController().signal });
 
@@ -84,12 +84,64 @@ test('a run that was told to stop starts no further step', async () => {
   assert.equal(ran, 0);
 });
 
-test('afterEach: the story own first, then its meta, then the preview', () => {
+test('afterEach: the story own first, then its meta, then the preview; every hook runs, and the first error counts', async () => {
   const order: string[] = [];
-  const story = compose([{ afterEach: () => void order.push('preview') }, { afterEach: [() => void order.push('meta 1'), () => void order.push('meta 2')] }, { afterEach: () => void order.push('story') }]);
-  for (const hook of story.afterEach) hook(context() as PlayContext);
+  const story = compose([
+    { afterEach: () => void order.push('preview') },
+    {
+      afterEach: [
+        () => void order.push('meta 1'),
+        () => {
+          order.push('meta 2');
+          throw new Error('meta 2');
+        },
+      ],
+    },
+    {
+      afterEach: () => {
+        order.push('story');
+        throw new Error('story');
+      },
+    },
+  ]);
+  await assert.rejects(runAfterEach([...story.afterEach.test, ...story.afterEach.rest], context()), /^Error: story$/);
   assert.deepEqual(order, ['story', 'meta 2', 'meta 1', 'preview']);
-  assert.deepEqual(compose([{ beforeEach: () => {} }, {}]).afterEach, []);
+  assert.deepEqual(compose([{ beforeEach: () => {} }, {}]).afterEach, { test: [], rest: [] });
+});
+
+test('the test of a story: its play function, and its afterEach hooks up to the last that takes a tool', () => {
+  const check = ({ parameters }: StoryContext) => parameters;
+  const asserts = ({ expect }: PlayContext) => expect;
+  const plain = () => {};
+  // No tool is taken: nothing of the test API is loaded, and the story has no steps.
+  assert.deepEqual(compose([{ afterEach: check }, { afterEach: plain }, {}]).afterEach, { test: [], rest: [plain, check] });
+  assert.equal(compose([{ afterEach: check }, {}]).tested, false);
+  // The hooks of an addon come last, so its check looks at the story after the test, and is not part of it.
+  const story = compose([{ afterEach: check }, { afterEach: asserts }, { afterEach: plain }, {}], 2);
+  assert.deepEqual(story.afterEach, { test: [plain, asserts], rest: [check] });
+  assert.equal(story.tested, true);
+  // A hook that takes its context whole may use any tool.
+  const whole = (context: PlayContext) => context;
+  assert.deepEqual(compose([{ afterEach: whole }, {}]).afterEach, { test: [whole], rest: [] });
+  assert.equal(compose([{}, { play: async () => {} }]).tested, true);
+  assert.equal(compose([{}, {}]).tested, false);
+});
+
+test('addons are the outermost levels: the preview file goes over them, and both are the project', () => {
+  const story = compose(
+    [
+      { parameters: { a11y: { test: 'todo' }, addon: true }, initialGlobals: { outline: false }, globals: { ignored: true }, tags: ['addon'] },
+      { parameters: { a11y: { test: 'error' } }, initialGlobals: { theme: 'light' }, globalTypes: { theme: { description: 'Theme' } } },
+      { globals: { theme: 'dark' } },
+      {},
+    ],
+    2,
+  );
+  assert.deepEqual(story.composed.parameters, { a11y: { test: 'error' }, addon: true });
+  assert.deepEqual(story.project, { globalTypes: { theme: { description: 'Theme' } }, initialGlobals: { outline: false, theme: 'light' }, parameters: { a11y: { test: 'error' }, addon: true } });
+  assert.deepEqual(story.globals({ outline: true }), { outline: true, theme: 'dark' });
+  assert.deepEqual(story.composed.globals, { theme: 'dark' });
+  assert.deepEqual(story.composed.tags, ['addon']);
 });
 
 test('a play function that takes mount shows the story itself; the innermost play function counts', () => {

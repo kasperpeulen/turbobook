@@ -209,6 +209,9 @@ importers:
       sb:
         specifier: workspace:*
         version: link:../packages/sb
+      sb-addon-a11y:
+        specifier: workspace:*
+        version: link:../packages/addon-a11y
       sb-addon-actions:
         specifier: workspace:*
         version: link:../packages/addon-actions
@@ -227,6 +230,16 @@ importers:
       vite:
         specifier: 8.4.1
         version: 8.4.1(@types/node@24.19.4)(esbuild@0.28.2)(jiti@2.7.0)
+
+  packages/addon-a11y:
+    dependencies:
+      axe-core:
+        specifier: ^4.14.1
+        version: 4.14.1
+    devDependencies:
+      sb:
+        specifier: workspace:*
+        version: link:../sb
 
   packages/addon-actions:
     devDependencies:

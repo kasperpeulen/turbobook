@@ -37,6 +37,7 @@ const isPlain = (value: object) => {
 const named = (name: unknown, fallback: string) => (typeof name === 'string' && name ? name : fallback);
 
 export function encodeValue(value: unknown): Encoded {
+  // It never throws: what a story hands a report is not checked first.
   // Three things end a walk early, each with a marker in place of the value:
   //   a cycle       the arrays and objects the walk is inside of are kept; meeting one again is a cycle
   //   depth         past 12 levels
@@ -75,6 +76,9 @@ export function encodeValue(value: unknown): Encoded {
       const out: { [key: string]: Json } = Object.fromEntries(Object.entries(value).map(([key, item]) => [key, encode(item)]));
       // A user object that happens to have a `$` key is wrapped, so it is never read as a tag.
       return Object.keys(out).some((key) => key.startsWith('$')) ? { $escaped: out } : out;
+    } catch {
+      // A property that throws when it is read: `Storage.prototype.length`, a getter of the user's own.
+      return { $instance: named((value as { constructor?: { name?: unknown } }).constructor?.name, 'object') };
     } finally {
       inside.delete(value);
     }
@@ -366,8 +370,13 @@ export const isUp = (data: unknown): data is Up => {
 //   3. report `core/prepared` (and `core/project` once per document)
 //   4. loaders, beforeEach, mount; report `core/render` { phase: 'rendered' }
 //      A play function that takes `mount` is called first, and the story is shown when it calls it.
-//   5. play, then afterEach; report `core/render` { phase: 'played' } or { phase: 'failed', during: 'play' }
-//      What the two do is the stream `core/steps`, as it happens. A run that failed says no step after that.
+//   5. the story's test: play, then the `afterEach` hooks that take a tool of the play context.
+//      What they do is the stream `core/steps`, as it happens. When the test is over, report
+//      `core/test`: how it went, and its steps as one list. A story without a test reports neither.
+//   6. the `afterEach` hooks that are left: those after the last one that takes a tool. An addon's
+//      check of the story is one of these (`a11y/result`), and reports a fact of its own.
+//   7. report `core/render` { phase: 'played' } or { phase: 'failed' }, with `during: 'play'` when
+//      it was the test that failed. This is the last word of a run: a host waits for it.
 //   `core/height` whenever the height changes.
 //   A render in place (the same story, other args or globals) reports nothing of its own, unless
 //   it throws: then `core/render` { phase: 'failed' }. A host that has to know what is on screen
@@ -426,37 +435,51 @@ export type RenderFact = FactFields & {
   during?: 'play';
 };
 
+/** What a step is: what was called, with what, and in which group. */
+type StepCall = {
+  /** Counts the steps of one run in the order they started, from 1. */
+  id: number;
+  /**
+   * What was called: `userEvent.click`, `canvas.findByRole`, `expect.not.toHaveTextContent`, `mount`,
+   * `waitFor`, `spyOn`. Two names are groups, with the steps that happened in them as their
+   * children: `step`, which the author named with its first argument, and `afterEach`, the hooks
+   * after the play function.
+   */
+  name: string;
+  /** The arguments of the call. Of a `step`, its name only. */
+  args: Encoded[];
+  /** The group this step happened in. */
+  parent?: number;
+  /** Of an `expect`: the value the assertion is about. */
+  subject?: Encoded;
+};
+/** How a step ended. `ms`: how long it took. */
+type StepEnd = { status: 'passed' | 'failed'; ms: number; error?: ErrorInfo };
+
 /**
  * One entry of the stream `core/steps`: something a play function or an `afterEach` did with what
  * its context gave it. A step has two entries with the same `id`: one when it starts, with what
- * was called, and one when it ends, with how. So the list is `steps[id] = { ...steps[id], ...entry }`,
- * in the order of `id`.
+ * was called, and one when it ends, with how. `foldSteps` makes the list of them.
  */
-export type StepEntry =
-  | {
-      /** Counts the steps of one run in the order they started, from 1. */
-      id: number;
-      status: 'running';
-      /**
-       * What was called: `userEvent.click`, `canvas.findByRole`, `expect.not.toHaveTextContent`, `mount`.
-       * Two names are groups, with the steps that happened in them as their children: `step`, which
-       * the author named with its first argument, and `afterEach`, the hooks after the play function.
-       */
-      name: string;
-      /** The arguments of the call. Of a `step`, its name only. */
-      args: Encoded[];
-      /** The group this step happened in. */
-      parent?: number;
-      /** Of an `expect`: the value the assertion is about. */
-      subject?: Encoded;
-    }
-  | {
-      id: number;
-      status: 'passed' | 'failed';
-      /** How long the step took. */
-      ms: number;
-      error?: ErrorInfo;
-    };
+export type StepEntry = (StepCall & { status: 'running' }) | ({ id: number } & StepEnd);
+/** A step as a list shows it. `running`: it has not ended, or the run was over before it did. */
+export type Step = StepCall & ({ status: 'running' } | StepEnd);
+
+/** The steps of a run from the entries of its stream, in the order they started. */
+export const foldSteps = (entries: StepEntry[]): Step[] => {
+  const steps = new Map<number, Step>();
+  for (const entry of entries) steps.set(entry.id, { ...steps.get(entry.id), ...entry } as Step);
+  return [...steps.values()];
+};
+
+/**
+ * How the test of a story went, said once when it is over: after the play function and the
+ * `afterEach` hooks that take a tool. It is what the stream `core/steps` said, as a fact, so the
+ * server keeps it: a page that was not there for the run has the steps, and the sidebar a status.
+ * `status` is `success` or `error`, `count` the number of steps. A story without a test (no play
+ * function, and no `afterEach` that takes a tool) does not report this.
+ */
+export type TestFact = FactFields & { steps: Step[] };
 
 /**
  * The step debugger's whole protocol is this global, set for one story (`SessionState.stories`).
@@ -478,7 +501,8 @@ export type Prepared = {
   tags: string[];
   /** Globals this story sets itself. A tool for one of these is locked. */
   globals: Record<string, Encoded>;
-  hasPlay: boolean;
+  /** The story has a test: a play function, or an `afterEach` that takes a tool. Its run reports `core/steps` and `core/test`. */
+  tested: boolean;
 };
 
 /** What only the preview file knows, and is the same for every story. */
@@ -494,11 +518,11 @@ export const reports = {
   height: defineReport<{ height: number; width: number }>('core/height'),
   project: defineReport<ProjectFacts>('core/project', { scope: 'project' }),
   steps: defineReport<StepEntry>('core/steps', { mode: 'stream' }),
+  test: defineReport<TestFact>('core/test'),
 };
-// Kinds the built-in addons are expected to define, for orientation:
+// Kinds the built-in addons define, for orientation:
 //   actions/calls        stream   one entry per call of an action
-//   a11y/result          fact     { status, count, violations }
-//   test/result          fact     { status } written by a test run
+//   a11y/result          fact     { status, count, violations, incomplete, passes } (`sb-addon-a11y/report`)
 
 /**
  * A fact as the server keeps it. Only runs the server itself started write these: its collector
@@ -725,10 +749,7 @@ export type Sb = {
 /** A module specifier, resolved from the file that declares it, as an `import` written in that file would be. */
 export type ModulePath = string;
 
-/**
- * An addon's `addon.ts`, read in Node. Its preview half is not listed: the user's preview file
- * imports it (CSF4). Every part is optional: an addon can be a tool and nothing else.
- */
+/** An addon's `addon.ts`, read in Node. Every part is optional: an addon can be a tool and nothing else. */
 export type Addon = {
   /**
    * Its endpoints: a module whose default export is a Hono app, made with `createApi()` from
@@ -748,7 +769,13 @@ export type Addon = {
   commands?: Command[];
   /** Vite plugins for the user's own graph (the story pages). The manager's graph takes none. */
   vite?: unknown[];
-  /** The module the user's preview file must import. The plugin warns when it is missing. */
+  /**
+   * Its half for the story page: a module whose default export is annotations like those of a
+   * preview file (`PreviewAddon` of `sb/preview`): decorators, hooks, parameters. Nothing puts it
+   * on a story page but the project's preview file, which imports it and lists it in `addons`
+   * (CSF4): a story carries all it needs through the imports of its own file. The plugin warns
+   * when the preview file does not import it.
+   */
   preview?: ModulePath;
 };
 

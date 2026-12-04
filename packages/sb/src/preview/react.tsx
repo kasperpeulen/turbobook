@@ -34,16 +34,29 @@ export type Meta<TComponent extends ComponentType<any>> = {
   story(input?: StoryInput<ComponentProps<TComponent>>): Story<ComponentProps<TComponent>>;
 };
 
-export type PreviewInput = Annotations & ProjectAnnotations;
+/**
+ * The story page's half of an addon, for React: annotations like those of a preview file. An addon
+ * that is no decorator needs no renderer, and types its half with `PreviewAddon` of `sb/preview`.
+ */
+export type PreviewAddon = Annotations & ProjectAnnotations;
+export type PreviewInput = PreviewAddon & {
+  /**
+   * The story page's halves of the project's addons. Each is a level of annotations outside this
+   * file's own: its decorators go around the project's, its hooks before them (and, after a story,
+   * after them), and what this file says goes over what it says.
+   */
+  addons?: PreviewAddon[];
+};
 export type Preview = {
   input: PreviewInput;
   meta<TComponent extends ComponentType<any>>(input: MetaInput<TComponent>): Meta<TComponent>;
 };
 
 export function definePreview(input: PreviewInput = {}): Preview {
+  const project: PreviewAddon[] = [...(input.addons ?? []), input];
   return {
     input,
-    meta: (metaInput) => ({ input: metaInput, story: (storyInput = {}) => defineStory([input, metaInput, storyInput], metaInput.component) }),
+    meta: (metaInput) => ({ input: metaInput, story: (storyInput = {}) => defineStory(project, [metaInput, storyInput], metaInput.component) }),
   };
 }
 
@@ -64,16 +77,17 @@ const roots = new WeakMap<HTMLElement, Root>();
 /** The components of a mounted story, by its context. */
 const mounted = new WeakMap<StoryContext, ComponentType>();
 
-/** `levels` runs from the outermost annotations (preview) to the innermost (story). */
-function defineStory(levels: [PreviewInput, ...Annotations<any>[]], component: ComponentType<any>): Story<any> {
+/** `project`: the levels of the project, outermost first: its addons, then its preview file. `own`: the meta, then the story, and what extends it. */
+function defineStory(project: PreviewAddon[], own: Annotations<any>[], component: ComponentType<any>): Story<any> {
+  const levels: PreviewAddon[] = [...project, ...own];
   const render = levels.findLast((level) => level.render)?.render ?? ((args: Args) => createComponent(component, args));
   // The story's own decorators sit closest to the component.
   const decorators = levels.toReversed().flatMap((level) => level.decorators ?? []);
 
   return {
-    ...compose(levels),
-    input: levels.at(-1)!,
-    extend: (input) => defineStory([...levels, input], component),
+    ...compose(levels, project.length),
+    input: own.at(-1)!,
+    extend: (input) => defineStory(project, [...own, input], component),
     render(target, context, onError) {
       let root = roots.get(target);
       if (!root) roots.set(target, (root = createRoot(target)));

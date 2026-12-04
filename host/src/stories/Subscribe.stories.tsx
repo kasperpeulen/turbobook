@@ -6,7 +6,7 @@ import { DRAFT, Subscribe } from './Subscribe';
 
 // A play function that is a test: it asserts, names its steps, shows the story itself when
 // something has to come first, and the stories of this form are checked once more afterwards.
-// `tools/story-page.mjs` checks each of them, and the steps they report.
+// `tools/story-page.mjs` checks each of them, the steps they report and the summary of the run.
 const meta = preview.meta({
   title: 'Fixture/Subscribe',
   component: Subscribe,
@@ -64,6 +64,25 @@ export const MountsItself = meta.story({
     localStorage.setItem(DRAFT, 'grace@example.com');
     const canvas = await mount();
     expect(canvas.getByLabelText('Email')).toHaveValue('grace@example.com');
+  },
+});
+
+/** `waitFor` waits for something that is no element, and `spyOn` watches a method the story was not given as an arg. */
+export const WaitsAndSpies = meta.story({
+  play: async ({ args, canvas, userEvent, expect, waitFor, spyOn }) => {
+    const saved = spyOn(Storage.prototype, 'setItem');
+    await userEvent.type(canvas.getByLabelText('Email'), 'ada@example.com');
+    expect(saved).toHaveBeenLastCalledWith(DRAFT, 'ada@example.com');
+    await userEvent.click(canvas.getByRole('button', { name: 'Subscribe' }));
+    await waitFor(() => expect(args.onSubscribe).toHaveBeenCalledWith('ada@example.com'));
+  },
+});
+
+/** Fails on purpose: what it waits for never comes. */
+export const FailsWaiting = meta.story({
+  play: async ({ canvas, userEvent, expect, waitFor }) => {
+    await userEvent.click(canvas.getByRole('button', { name: 'Subscribe' }));
+    await waitFor(() => expect(canvas.getByRole('alert')).toHaveTextContent('Thanks!'), { timeout: 300 });
   },
 });
 

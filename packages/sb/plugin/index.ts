@@ -11,6 +11,7 @@ import { createCollector } from './collector.ts';
 import { declare, GLOBALS, globalsModule, type Declared } from './declared.ts';
 import { createDevMiddleware } from './dev.ts';
 import { link, type Link } from './link.ts';
+import { missingHalves } from './preview-halves.ts';
 import type { Host, Server } from '../src/manager/server.tsx';
 import { createRevisions, projectSeed, type Change } from './revisions.ts';
 import { addonFile, clientEntryModule, collectAddons, serverEntryModule, type Addons } from './routes.ts';
@@ -149,6 +150,18 @@ export function storybook({ stories = ['src/**/*.stories.tsx'], addons = [], bas
       // The one crossing from the plugin's options to a story page: the globals a story starts with.
       if (id === `\0${GLOBALS}`) return globalsModule(await getDeclared());
       if (api) return loadEntry(api, id);
+    },
+
+    // An addon's half for the story page is the preview file's to import. One that it leaves out is said, every time the file is read.
+    transform: {
+      filter: { id: /\/\.storybook\/preview\.[jt]sx?$/ },
+      async handler(code, id) {
+        if (path.dirname(path.dirname(id)) !== config.root) return;
+        const missing = await missingHalves(code, (await getAddons()).previews, async (source) => (await this.resolve(source, id))?.id);
+        for (const { addon, file } of missing) {
+          this.warn(`The addon "${addon}" has a half for the story page, ${path.relative(config.root, file)}, and ${path.relative(config.root, id)} does not import it. Until that file imports it and lists it in \`addons\`, the addon does nothing in a story.`);
+        }
+      },
     },
 
     async configureServer(server) {
