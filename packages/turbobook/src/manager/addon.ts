@@ -4,7 +4,7 @@
 // alike, so the tabs and the tools are in the first HTML.
 import type { ComponentType, ReactNode } from 'react';
 
-import type { FactFields, IconName, ReportDef, Tool } from '../shared/contracts.ts';
+import type { FactFields, IconName, ReportDef, StoryId, Tool } from '../shared/contracts.ts';
 import type { LoaderArgs } from './router.tsx';
 
 /** A route's loader: it asks for what its component reads, before anything is shown, on the server as in the browser. */
@@ -30,8 +30,20 @@ export type ManagerPanel = {
 };
 /** A page of its own, next to a story's. `path` is from the base, in the router's words: `docs/$docsId`. */
 export type ManagerPage = { path: string; component: Component; loader?: Loader };
-/** A tool in the toolbar (see `Tool` in the contracts), with an icon that is a component. */
-export type ManagerTool = Tool<ToolIcon>;
+/**
+ * A tool in the toolbar: data (see `Tool` in the contracts), with an icon that is a component, which
+ * the toolbar draws as a switch or a menu; or code, a component that draws itself there, as
+ * Storybook's own tools and an addon's are. The core's background and viewport are code: what they
+ * offer is the open story's parameters. Code says who reads its value as data does, and gets the
+ * story that is open, if one is.
+ */
+export type ManagerTool = Tool<ToolIcon> | CodeTool;
+export type CodeTool = {
+  name: string;
+  reader: 'story' | 'manager';
+  /** `storyId`: the story whose parameters it offers, the open one or a docs page's first. */
+  component: ComponentType<{ storyId?: StoryId }>;
+};
 
 /** What an addon brings to the manager. Every part is optional. */
 export type ManagerAddon = {

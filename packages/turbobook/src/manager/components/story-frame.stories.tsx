@@ -30,7 +30,7 @@ export const InACanvas = meta.story({
 export const WithGlobals = meta.story({
   parameters: {
     ...NOT_IN_FRAMES,
-    ...inManager({ url: at('/', { globals: { theme: 'dark', grid: true } }) }),
+    ...inManager({ url: at('/', { globals: { theme: 'dark', backgrounds: { grid: true } } }) }),
   },
   decorators: [
     (Story) => <div className="turbobook-canvas border-border h-48 border">{Story()}</div>,

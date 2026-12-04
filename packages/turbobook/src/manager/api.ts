@@ -13,6 +13,7 @@ export type {
   ManagerAddon,
   ManagerPage,
   ManagerPanel,
+  CodeTool,
   ManagerTool,
   ToolIcon,
 } from './addon.ts';

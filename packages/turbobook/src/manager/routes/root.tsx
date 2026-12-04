@@ -14,8 +14,10 @@ import {
   ancestors,
   countStatuses,
   filterRows,
+  firstStoryOf,
   readFilter,
   shownOf,
+  type Row,
   type Sidebar as SidebarData,
 } from '../../shared/tree.ts';
 import { MARK_SVG } from '../components/brand.tsx';
@@ -34,7 +36,7 @@ import {
   toggleFullScreen,
   WIDE,
 } from '../layout.ts';
-import { api, ask, found, projectTools, sidebarRows, statuses, tests } from '../read.ts';
+import { api, ask, found, projectTools, sidebarRows, statuses, story, tests } from '../read.ts';
 import { useParams, type LoaderArgs } from '../router.tsx';
 import { onKeyDown, useShortcuts } from '../shortcuts.ts';
 
@@ -58,13 +60,27 @@ export async function loader({
     queryClient.query(tests),
     queryClient.query(found),
   ]);
+  // On a docs page the toolbar offers what its component's first story has: that story's answer.
+  const [, kind, id] = location.pathname.split('/');
+  const optionsOf = (rows: Row[]) => {
+    const first = kind === 'docs' && id ? firstStoryOf(rows, decodeURIComponent(id)) : undefined;
+    return first === undefined
+      ? undefined
+      : queryClient.query(story(first)).then(
+          () => undefined,
+          () => undefined,
+        );
+  };
   // The browser has the two lists, or waits for them here: the sidebar is made from those.
   if (!import.meta.env.SSR)
-    return Promise.all([queryClient.query(sidebarRows), queryClient.query(statuses), rest]).then(
-      () => IN_THE_LISTS,
-    );
+    return Promise.all([
+      queryClient.query(sidebarRows).then(optionsOf),
+      queryClient.query(statuses),
+      rest,
+    ]).then(() => IN_THE_LISTS);
   // Asked without the cache: what is in the cache is in the page.
   const [rows, all] = await Promise.all([ask(api().sidebar), ask(api().statuses), rest]);
+  await optionsOf(rows);
   // A page is named by the second part of its path: `/story/<id>`, `/docs/<id>`.
   return {
     ...shownOf(
@@ -206,7 +222,10 @@ export default function Root() {
           <Resizer size="--nav-width" edge="right" min={240} label="Resize the sidebar" />
         </div>
         <main className="turbobook-main">
-          <Toolbar storyId={params.storyId} />
+          <Toolbar
+            storyId={params.storyId}
+            optionsOf={params.docsId ? firstStoryOf(known, params.docsId) : undefined}
+          />
           <div className="turbobook-page">
             <Outlet />
           </div>

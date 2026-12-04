@@ -6,15 +6,21 @@ import path from 'node:path';
 
 import { parseSync } from 'vite';
 
-import type { Json, ProjectTools, SourceProblem, Tool } from '../src/shared/contracts.ts';
+import type {
+  Json,
+  ProjectTools,
+  SourceProblem,
+  Tool,
+  ToolbarParameters,
+} from '../src/shared/contracts.ts';
 
 /** A value as the title of a toolbar item: text as it is, anything else as JSON. */
 const said = (value: Json) => (typeof value === 'string' ? value : JSON.stringify(value));
 
-type Node = { type: string; start: number; end: number; [key: string]: any };
+export type Node = { type: string; start: number; end: number; [key: string]: any };
 
 /** What a literal is worth, or `undefined` and a problem where it is not one. */
-function literal(node: Node, problem: (node: Node, what: string) => void): Json | undefined {
+export function literal(node: Node, problem: (node: Node, what: string) => void): Json | undefined {
   switch (node.type) {
     case 'Literal':
       if (node.value === null || ['string', 'number', 'boolean'].includes(typeof node.value))
@@ -87,6 +93,34 @@ function previewObject(program: Node): Node | undefined {
 
 type Item = { value: Json; title?: string; icon?: Tool['icon'] };
 
+/** A property of an object literal: `key` and `'key'`, not `[key]`. */
+export const propertyOf = (object: Node | undefined, key: string): Node | undefined =>
+  object?.type === 'ObjectExpression'
+    ? object.properties.find(
+        (p: Node) => p.type === 'Property' && !p.computed && (p.key.name ?? p.key.value) === key,
+      )?.value
+    : undefined;
+
+/**
+ * The parameters the toolbar draws from, `parameters.backgrounds` and `parameters.viewport` of an
+ * object written as a literal: a preview file's, a meta's, a story's. They are read from the text,
+ * as the rest of the toolbar is, so its menus are in the first HTML. One that is not a literal is a
+ * problem, said where the tool is; parameters that are not an object literal are someone else's.
+ */
+export function readToolbarParameters(
+  object: Node | undefined,
+  problem: (node: Node, what: string) => void,
+): ToolbarParameters | undefined {
+  const parameters = propertyOf(object, 'parameters');
+  const read: Record<string, Json> = {};
+  for (const key of ['backgrounds', 'viewport']) {
+    const node = propertyOf(parameters, key);
+    const value = node && literal(node, problem);
+    if (value !== undefined) read[key] = value;
+  }
+  return Object.keys(read).length > 0 ? (read as ToolbarParameters) : undefined;
+}
+
 /**
  * The tools of a preview file, from its text, and where its globals start. `file` is where the text
  * is from, for the problems. Every global type with a `toolbar` is a tool that a story reads.
@@ -108,6 +142,7 @@ export function readProjectTools(file: string, code: string, root: string): Proj
     };
   const preview = previewObject(program as unknown as Node);
   if (!preview) return { tools: [], initialGlobals: {}, problems: [] };
+  const parameters = readToolbarParameters(preview, problem);
   const property = (key: string) =>
     preview.properties.find(
       (p: Node) => p.type === 'Property' && !p.computed && (p.key.name ?? p.key.value) === key,
@@ -131,9 +166,12 @@ export function readProjectTools(file: string, code: string, root: string): Proj
     }
   } else if (initialNode) problem(initialNode, 'not a literal');
   const typesNode = property('globalTypes');
-  if (!typesNode) return { tools: [], initialGlobals, problems };
+  if (!typesNode) return { tools: [], initialGlobals, problems, ...(parameters && { parameters }) };
   if (typesNode.type !== 'ObjectExpression')
-    return (problem(typesNode, 'not a literal'), { tools: [], initialGlobals, problems });
+    return (
+      problem(typesNode, 'not a literal'),
+      { tools: [], initialGlobals, problems, ...(parameters && { parameters }) }
+    );
 
   const tools: Tool[] = [];
   for (const entry of typesNode.properties as Node[]) {
@@ -182,27 +220,38 @@ export function readProjectTools(file: string, code: string, root: string): Proj
       ...(dynamicTitle !== undefined && { dynamicTitle }),
     });
   }
-  return { tools, initialGlobals, problems };
+  return { tools, initialGlobals, problems, ...(parameters && { parameters }) };
 }
 
 /**
- * The tags a preview file gives every story made with it, `definePreview({ tags: ['autodocs'] })`,
- * from its text. They are where every story's tags start, after Storybook's own (`DEFAULT_TAGS`),
- * so they are read as the index reads a story file: a list of strings written as a literal.
+ * What every story made with a preview file starts from, from its text: its `tags`
+ * (`definePreview({ tags: ['autodocs'] })`), which come after Storybook's own (`DEFAULT_TAGS`), and
+ * the parameters the toolbar draws from. What cannot be read there the toolbar says
+ * (`readProjectTools`); here it is left out.
  */
-export function readPreviewTags(file: string, code: string): string[] {
+export function readPreview(
+  file: string,
+  code: string,
+  root: string,
+): { tags: string[]; parameters?: ToolbarParameters; problems: SourceProblem[] } {
   const { program, errors } = parseSync(file, code, {
     lang: path.extname(file).slice(1) as 'ts' | 'tsx' | 'js' | 'jsx',
   });
   const preview = errors.length === 0 ? previewObject(program as unknown as Node) : undefined;
-  const node = preview?.properties.find(
-    (p: Node) => p.type === 'Property' && !p.computed && (p.key.name ?? p.key.value) === 'tags',
-  )?.value as Node | undefined;
-  if (!node) return [];
-  const tags = literal(node, () => {});
-  if (Array.isArray(tags) && tags.every((tag) => typeof tag === 'string')) return tags;
-  console.warn(
-    `Turbobook: ${file}, line ${code.slice(0, node.start).split('\n').length}: the tags of a preview file are read from its text, so they are a list of strings written out.`,
+  const problems: SourceProblem[] = [];
+  const parameters = readToolbarParameters(preview, (node, what) =>
+    problems.push({
+      file: path.relative(root, file),
+      line: code.slice(0, node.start).split('\n').length,
+      message: `this is ${what}`,
+    }),
   );
-  return [];
+  const node = propertyOf(preview, 'tags');
+  const tags = node ? literal(node, () => {}) : [];
+  if (Array.isArray(tags) && tags.every((tag) => typeof tag === 'string'))
+    return { tags, parameters, problems };
+  console.warn(
+    `Turbobook: ${file}, line ${code.slice(0, node!.start).split('\n').length}: the tags of a preview file are read from its text, so they are a list of strings written out.`,
+  );
+  return { tags: [], parameters, problems };
 }
