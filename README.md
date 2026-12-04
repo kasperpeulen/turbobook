@@ -80,23 +80,26 @@ pnpm compare --proto http://localhost:6701/   # against a static build
 pnpm compare --help                     # the rest: --real <url>, --out <dir>
 ```
 
-It builds and serves the real Storybook itself (a second), so the only thing to have running is the prototype. In `compare-out/` (not in git) it leaves one picture per screen, the real Storybook left and the prototype right, and `report.md`, which is also what it prints. Per screen that is a short list:
+It builds and serves the real Storybook itself (a second), so the only thing to have running is the prototype. In `compare-out/` (not in git) it leaves one picture per screen, the real Storybook left and the prototype right, and `report.md`, which is also what it prints. Per screen that is a list, here with most of its 20 lines cut:
 
 ```
 ## shell-story
 - pixels that differ: 2.6% of the screen · sidebar 7.1% · toolbar 1.7% · canvas 0.1% · panel 3.4%
-- not found in the prototype: sidebar: settings button · toolbar: zoom · panel: Interactions tab
+- not found in the prototype: sidebar: brand · sidebar: settings button · toolbar: zoom · panel: Interactions tab · …
+- sidebar: search field: y 76 → 80, w 177 → 208, h 28 → 20, background #f6f9fc → #ffffff
 - panel: Controls tab: w 109 → 81
-- panel: text control: w 820 → 250, font 13px 400 → 14px 400, family Nunito Sans → ui-monospace
+- panel: first control cell: x 585 → 581, y 680 → 686, w 855 → 859, h 57 → 49, color #8d9398 → #5c6570
 ```
 
 How to read it:
 
-- A line is a **landmark**: a named part of the UI, found on both sides, with its box, its background, and the size, weight, family and color of its text compared. The real value comes first.
+- A line is a **landmark**: a named part of the UI, found on both sides, with its box and its background compared. The real value comes first.
+- Of a part's text, the first that one can see is looked at. When both sides show the same text there, its size, weight, family and color are compared. When they do not, the line gives the two texts, `first text "Set boolean" → "False"`, and compares no more of it: the part is filled differently.
+- A part is compared where it is in both pictures. One that is scrolled out of view, or that a menu or dialog lies over, is left out for that screen.
 - **Not found** is what the locator says. The part may be there under another role or name; then give it the real one's, or add a second locator.
 - The **pixel scores** say where to look, not how alike the two are: a tree that sits 28 pixels lower scores a few percent.
 - A difference of 2 pixels or less is left out. The bar is that the UI reads as Storybook's, not that it matches to the pixel, so nothing here fails. It is a list for a person to judge by.
-- In a run of several screens, a line is given at the first screen that has it, and after that only counted. Run one screen to see all of its lines.
+- In a run of several screens, a line is given at the first screen that has it, and after that only counted. Run one screen to see all of its lines. What went wrong in a capture (a step that could not be done, an error in the page) is always given at its screen.
 
 Everything to edit is in `tools/screens.mjs`:
 

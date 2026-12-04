@@ -14,7 +14,7 @@ import { chromium } from 'playwright-core';
 import { PNG } from 'pngjs';
 import sirv from 'sirv';
 
-import { docs, landmarks, realFrame, screens, story } from './screens.mjs';
+import { docs, landmarks, popup, realFrame, screens, story } from './screens.mjs';
 
 const USAGE = `pnpm compare [name…]     only the screens whose name contains one of these
   --dark                 in the dark color scheme
@@ -113,6 +113,9 @@ async function settle(page, notes) {
   return shot;
 }
 
+/** The bar is that it reads the same, not that it is the same to the pixel: this much is not worth a line. */
+const PIXELS = 2;
+
 /** A landmark on one side: an area is found from the page, a part from its area. */
 const locate = (page, side, name) => {
   const find = (key) => [landmarks[key]].flat().at(side === 'real' ? 0 : -1);
@@ -121,25 +124,43 @@ const locate = (page, side, name) => {
   return name === areaName ? area : find(name)(area).first();
 };
 
-/** Runs in the page: how the first text one can see in the element looks. Nothing when it has no text. */
-const readText = (element) => {
-  // Text for screen readers only sits in a box of a pixel.
+/**
+ * Runs in the page. `inView`: the share of the element that is in view, not scrolled away or cut off.
+ * `inPopup`: it is part of a popup. And the first text one can see in it, as it is shown, with how that text looks.
+ */
+const look = async (element, popup) => {
+  const box = element.getBoundingClientRect();
+  const { intersectionRatio } = await new Promise((resolve) => new IntersectionObserver(([entry], observer) => resolve(entry) || observer.disconnect()).observe(element));
+  const seen = { inView: intersectionRatio, inPopup: Boolean(element.closest(popup)) };
   const texts = document.createTreeWalker(element, NodeFilter.SHOW_TEXT);
   let holder = element.matches('input, textarea') ? element : undefined;
-  while (!holder && texts.nextNode()) {
-    const { width, height } = texts.currentNode.parentElement.getBoundingClientRect();
-    if (texts.currentNode.data.trim() && width > 1 && height > 1) holder = texts.currentNode.parentElement;
+  let text = holder?.value || holder?.placeholder;
+  while (!text && texts.nextNode()) {
+    const parent = texts.currentNode.parentElement;
+    const { width, height } = parent.getBoundingClientRect();
+    // Text for screen readers only sits in a box of a pixel.
+    if (width > 1 && height > 1) [holder, text] = [parent, texts.currentNode.data.trim()];
   }
-  if (!holder) return {};
+  if (!text) return seen;
   const style = getComputedStyle(holder);
+  const shown = { uppercase: () => text.toUpperCase(), lowercase: () => text.toLowerCase(), capitalize: () => text.replace(/(?<!\p{L})\p{L}/gu, (letter) => letter.toUpperCase()) };
   // A canvas turns any way of writing a color into red, green, blue and alpha.
   const paint = document.createElement('canvas').getContext('2d', { willReadFrequently: true });
   paint.fillStyle = style.color;
   paint.fillRect(0, 0, 1, 1);
-  return { font: `${style.fontSize} ${style.fontWeight}`, family: style.fontFamily.split(',')[0].replaceAll('"', ''), ink: [...paint.getImageData(0, 0, 1, 1).data] };
+  const at = holder.getBoundingClientRect();
+  return {
+    ...seen,
+    text: (shown[style.textTransform]?.() ?? text).replace(/\s+/g, ' ').slice(0, 30),
+    font: `${style.fontSize} ${style.fontWeight}`,
+    family: style.fontFamily.split(',')[0].replaceAll('"', ''),
+    ink: [...paint.getImageData(0, 0, 1, 1).data],
+    // Where the text is, from the corner of the element.
+    textAt: { x: at.x - box.x, y: at.y - box.y, w: at.width, h: at.height },
+  };
 };
 
-/** The part of a landmark's box that is inside the picture, if it has one. */
+/** The part of a box that is inside the picture, if it has one. */
 const clip = (box, png) => {
   if (!box) return undefined;
   const x = Math.max(0, box.x);
@@ -166,30 +187,39 @@ function backgroundOf(png, box) {
   return [most >> 16, (most >> 8) & 255, most & 255];
 }
 
-/** Every landmark that is on the page: its box, its background, and how its text looks. */
+/** Every landmark that is on the page: its box, its background, and its first text with how that looks. */
 async function measure(page, side, png) {
   const measured = await Promise.all(
     Object.keys(landmarks).map(async (name) => {
       const target = locate(page, side, name);
       try {
         if (!(await target.isVisible())) return [name, undefined];
-        const [bounds, { ink, ...text }] = await Promise.all([target.boundingBox(), target.evaluate(readText)]);
-        const box = { x: Math.round(bounds.x), y: Math.round(bounds.y), w: Math.round(bounds.width), h: Math.round(bounds.height) };
+        const [bounds, { ink, textAt, ...seen }] = await Promise.all([target.boundingBox(), target.evaluate(look, popup)]);
+        const round = ({ x, y, width, height }) => ({ x: Math.round(x), y: Math.round(y), w: Math.round(width), h: Math.round(height) });
+        const box = round(bounds);
         // Colors are read from the picture, so a part has them when all of it is in the picture.
         const inPicture = box.x >= 0 && box.y >= 0 && box.x + box.w <= png.width && box.y + box.h <= png.height && box.w > 0 && box.h > 0;
         const background = inPicture && backgroundOf(png, box);
-        const color = background && ink && hex(background.map((channel, i) => (ink[i] * ink[3] + channel * (255 - ink[3])) / 255));
-        return [name, { ...box, ...text, color: color || undefined, background: background ? hex(background) : undefined }];
+        // The text lies over what is behind it, where it is: a label can sit on a pill of its own.
+        const behind = textAt && clip(round({ x: bounds.x + textAt.x, y: bounds.y + textAt.y, width: textAt.w, height: textAt.h }), png);
+        const color = behind && hex(backgroundOf(png, behind).map((channel, i) => (ink[i] * ink[3] + channel * (255 - ink[3])) / 255));
+        return [name, { ...box, ...seen, color: color || undefined, background: background ? hex(background) : undefined }];
       } catch {
         return [name, undefined];
       }
     }),
   );
-  return Object.fromEntries(measured);
+  const all = Object.fromEntries(measured);
+  // A part is seen when at least half of it is in view and no popup lies over it: a popup is on top of the rest of the page.
+  const over = all.popup;
+  const overlap = (a, b) => Math.min(a.x + a.w, b.x + b.w) - Math.max(a.x, b.x) > PIXELS && Math.min(a.y + a.h, b.y + b.h) - Math.max(a.y, b.y) > PIXELS;
+  for (const part of Object.values(all)) {
+    if (part) part.seen = part.inView >= 0.5 && !(over && !part.inPopup && overlap(part, over));
+  }
+  return all;
 }
 
 async function capture(browser, side, screen) {
-  const spec = typeof screen[side] === 'string' ? { url: screen[side] } : screen[side];
   const context = await browser.newContext({
     viewport: { width: screen.width ?? 1440, height: screen.height ?? 900 },
     deviceScaleFactor: 1,
@@ -201,16 +231,11 @@ async function capture(browser, side, screen) {
   // Nothing from outside the two sides: no version check, no news, no telemetry.
   const hosts = [new URL(base.real).hostname, new URL(base.proto).hostname];
   await context.route((url) => !hosts.includes(url.hostname), (route) => route.abort());
-  if (spec.storage) {
-    await context.addInitScript((entries) => {
-      for (const [key, value] of Object.entries(entries)) localStorage.setItem(key, value);
-    }, spec.storage);
-  }
   const page = await context.newPage();
   const notes = [];
   page.on('pageerror', (error) => notes.push(`page error: ${error.message.split('\n')[0].slice(0, 160)}`));
   try {
-    await page.goto(new URL(spec.url, base[side]).href, { waitUntil: 'load', timeout: 30_000 });
+    await page.goto(new URL(screen[side], base[side]).href, { waitUntil: 'load', timeout: 30_000 });
     // The real manager draws itself after the load event. Its frame, with its own page in it, is the sign that it has.
     if (side === 'real') await page.frameLocator(realFrame).locator('#storybook-root').waitFor({ state: 'attached', timeout: 10_000 }).catch(() => {});
     let shot = await settle(page, notes);
@@ -234,10 +259,10 @@ async function capture(browser, side, screen) {
 
 // ---- Compare ----
 
-/** The bar is that it reads the same, not that it is the same to the pixel: this much is not worth a line. */
-const PIXELS = 2;
 /** Two colors that nobody can tell apart, or that cannot be compared because one of the parts is not wholly in the picture. */
 const sameColor = (a, b) => !a || !b || [1, 3, 5].every((i) => Math.abs(parseInt(a.slice(i, i + 2), 16) - parseInt(b.slice(i, i + 2), 16)) <= 2);
+
+const quote = (text) => (text ? `"${text}"` : 'none');
 
 const NOT_FOUND = 'not found in the prototype: ';
 const ONLY_FOUND = 'found only in the prototype: ';
@@ -249,12 +274,16 @@ function compareLandmarks(real, proto) {
   for (const name of names.filter((each) => real[each] && proto[each])) {
     const a = real[name];
     const b = proto[name];
+    // A part that is not seen on a side is not in that side's picture, so there is nothing to compare.
+    if (!isArea(name) && !(a.seen && b.seen)) continue;
     const differs = ['x', 'y', 'w', 'h'].filter((key) => Math.abs(a[key] - b[key]) > PIXELS);
     if (!sameColor(a.background, b.background)) differs.push('background');
-    // An area holds other parts, and their text is theirs.
-    if (!isArea(name) && a.font && b.font) differs.push(...['font', 'family'].filter((key) => a[key] !== b[key]), ...(sameColor(a.color, b.color) ? [] : ['color']));
+    // An area holds other parts, and their text is theirs. A part's text is the first one can see in it,
+    // and how it looks is compared when both sides show the same text there.
+    const sameText = !isArea(name) && a.text === b.text;
+    if (sameText && a.text) differs.push(...['font', 'family'].filter((key) => a[key] !== b[key]), ...(sameColor(a.color, b.color) ? [] : ['color']));
     const said = differs.map((key) => `${key} ${a[key]} → ${b[key]}`);
-    if (!isArea(name) && !a.font !== !b.font) said.push(a.font ? 'text → no text' : 'no text → text');
+    if (!isArea(name) && !sameText) said.push(`first text ${quote(a.text)} → ${quote(b.text)}`);
     if (said.length > 0) lines.push(`${name}: ${said.join(', ')}`);
   }
   // "Not found" is what the locator says. The part may be there under another role or name.
@@ -313,9 +342,10 @@ async function compareScreen(browser, screen) {
   return {
     name: screen.name,
     file,
-    urls: `real \`${screen.real.url ?? screen.real}\` · prototype \`${screen.proto.url ?? screen.proto}\``,
+    urls: `real \`${screen.real}\` · prototype \`${screen.proto}\``,
     pixels: `pixels that differ: ${scores.join(' · ')}`,
-    lines: [...compareLandmarks(real.measured, proto.measured), ...notes],
+    lines: compareLandmarks(real.measured, proto.measured),
+    notes,
   };
 }
 
@@ -335,7 +365,7 @@ await Promise.all(
   Array.from({ length: 4 }, async () => {
     for (let next; (next = queue.shift()); ) {
       const [index, screen] = next;
-      results[index] = await compareScreen(browser, screen).catch((error) => ({ name: screen.name, lines: [`could not be captured: ${String(error).split('\n')[0]}`] }));
+      results[index] = await compareScreen(browser, screen).catch((error) => ({ name: screen.name, lines: [], notes: [`could not be captured: ${String(error).split('\n')[0]}`] }));
       process.stdout.write('.');
     }
   }),
@@ -343,13 +373,14 @@ await Promise.all(
 await browser.close();
 
 // A line is given on the first screen that has it. After that a screen only counts it, so that its list is what is new there.
+// A note is about the capture of one screen, so it is always given there.
 const given = new Set();
 const list = (lines) => lines.map((line) => `- ${line}`).join('\n');
-const sections = results.map(({ name, file, urls, pixels, lines }) => {
+const sections = results.map(({ name, file, urls, pixels, lines, notes }) => {
   const fresh = lines.filter((line) => !given.has(line));
   for (const line of lines) given.add(line);
   const repeated = lines.length - fresh.length;
-  const items = [...(pixels ? [pixels] : []), ...fold(fresh), ...(repeated > 0 ? [`and ${repeated} more, given at a screen above`] : [])];
+  const items = [...(pixels ? [pixels] : []), ...fold(fresh), ...(repeated > 0 ? [`and ${repeated} more, given at a screen above`] : []), ...notes];
   return [`## ${name}`, ...(file ? [`![${name}](${file})`, urls] : []), list(items)].join('\n\n');
 });
 

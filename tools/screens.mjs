@@ -4,6 +4,9 @@
 /** The real Storybook draws stories and docs pages in this frame. */
 export const realFrame = '#storybook-preview-iframe';
 
+/** What a step opened and lies over the page: a menu, a dialog, or a list of options (but not a control that is a list). */
+export const popup = '[role=menu], [role=dialog], dialog[open], [role=listbox]';
+
 /** The row of one arg in the Controls panel. */
 const controlsRow = (arg) => (panel) => panel.getByRole('row', { name: new RegExp(`^${arg}\\b`) });
 
@@ -42,8 +45,7 @@ export const landmarks = {
   'toolbar: zoom': (toolbar) => toolbar.getByRole('switch', { name: 'Change zoom level' }),
   'toolbar: full screen': (toolbar) => toolbar.getByRole('button', { name: /full screen/i }),
 
-  // What a step opened: a menu, a dialog, or a list of options (but not a control that is a list).
-  popup: (page) => page.getByRole('menu').or(page.getByRole('dialog')).or(page.locator('[role=listbox]')),
+  popup: (page) => page.locator(popup),
 
   canvas: [(page) => page.getByRole('main', { name: 'Main preview area' }), (page) => page.getByTestId('canvas')],
   'canvas: story frame': (canvas) => canvas.locator('iframe'),
@@ -106,10 +108,7 @@ const laterRows = ['date', 'file', 'inlineRadio', 'inlineCheck', 'multiSelect'];
  * sidebar's screens.
  *
  * A step runs on both sides, on a landmark: { click }, { hover }, { scrollIntoViewIfNeeded } or any
- * other action of a Playwright locator, { fill, with }, or { press: 'Escape' } for a key.
- *
- * A side can also be { url, storage }: `storage` is put in local storage before the page loads.
- * No screen needs that yet. It is there for layout state, which is moving out of the URL.
+ * other action of a Playwright locator that needs no argument, { fill, with }, or { press: 'Escape' } for a key.
  */
 export const screens = [
   { name: 'shell-story', ...story(button) },
