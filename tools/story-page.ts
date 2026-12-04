@@ -456,7 +456,7 @@ if (only.includes('play')) {
 
   // 6. A play function that throws by itself, and a query that finds nothing.
   ran = await run('fixture-deep-deeper-deepest-counter--play-fails');
-  play.throws = { during: ran.render.during, message: ran.render.error.message, at: ran.render.error.at, expectedAt: position(projectFile('src/stories/Counter.stories'), 'throw new Error(`Expected the button'), failedSteps: ran.steps.filter((step) => step.status === 'failed').length };
+  play.throws = { during: ran.render.during, message: ran.render.error.message, at: ran.render.error.at, expectedAt: position(projectFile('src/stories/Counter.stories'), 'throw new Error('), failedSteps: ran.steps.filter((step) => step.status === 'failed').length };
   // The line of the throw. Its column is where the engine made the error: at `new` as written, at `Error` once a build has minified `new` away.
   check('play throws: failed during play, no step failed, and the line of the throw', ran.render.during === 'play' && play.throws.failedSteps === 0 && play.throws.at?.file === play.throws.expectedAt.file && play.throws.at.line === play.throws.expectedAt.line, play.throws);
   ran = await run('fixture-greeting--fails-in-play');

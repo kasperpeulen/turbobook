@@ -186,6 +186,12 @@ const PLACE = (() => {
   const line = lines.findIndex((text) => text.includes("toHaveTextContent('Thanks!')"));
   return `${placeOf(file, live).slice(1)}:${line + 1}:${lines[line].indexOf('toHaveTextContent') + 1}`;
 })();
+// The line of the throw in the story that fails by itself, read from the file in the same way.
+const THROWS = (() => {
+  const file = projectFile('src/stories/Counter.stories');
+  const lines = readFileSync(path.join(project, file), 'utf8').split('\n');
+  return `${placeOf(file, live).slice(1)}:${lines.findIndex((text) => text.includes('throw new Error(')) + 1}`;
+})();
 const failedStep = () => page.locator('[data-testid=step][data-status=failed]');
 await go(FAILS);
 await expect('a failed run: the panel and the tab say so', async () => [await badge(), await tabSays()], ['FAIL', ['11', 'error']]);
@@ -209,7 +215,7 @@ const html = async (storyId: string) => (await page.request.get(at(storyId))).te
 await expect('a play function that throws outside every step: the first HTML says that it failed', async () => /data-testid="interactions" data-status="fail"/.test(await html(OUTSIDE)), true);
 await go(OUTSIDE);
 // The column of a `throw` differs between dev and a build, so the place is compared up to its line.
-await expect('and so does the page alive, with what it threw and where, under its one step', async () => [await badge(), await statuses(), await page.getByTestId('run-error').getByTestId('step-error').innerText(), (await page.getByTestId('run-error').getByTestId('place').innerText()).replace(/:\d+$/, '')], ['FAIL', ['passed'], 'Expected the button to say "Count: 2", but it says "Count: 1".', `${placeOf(projectFile('src/stories/Counter.stories'), live).slice(1)}:24`]);
+await expect('and so does the page alive, with what it threw and where, under its one step', async () => [await badge(), await statuses(), await page.getByTestId('run-error').getByTestId('step-error').innerText(), (await page.getByTestId('run-error').getByTestId('place').innerText()).replace(/:\d+$/, '')], ['FAIL', ['passed'], 'Expected the button to say "Count: 2", but it says "Count: 1".', THROWS]);
 await go('fixture-deep-deeper-deepest-counter--throws');
 await expect('a story without a test that throws while it renders has no test to show: the canvas says what it threw', async () => (await panel().innerText()).split('\n')[0], 'This story has no test');
 await go('fixture-subscribe--fails-afterwards');
