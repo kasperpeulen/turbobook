@@ -26,6 +26,13 @@ for (const [name, specifier] of Object.entries({ react: 'react', 'react-dom': 'r
 const routes = ['root', 'story'];
 // `.mjs`, so that no transform of the host app treats these files as its own source (see the plugin).
 const output = { entryFileNames: '[name].mjs', chunkFileNames: 'chunks/[name]-[hash].mjs', assetFileNames: 'assets/[name][extname]' };
+// One chunk per kind of dependency. It keeps React, the router and the UI library cacheable on their own,
+// and it is what makes "how much of the JavaScript is React" a question a file size can answer.
+const groups = [
+  { name: 'react', test: /[\\/]node_modules[\\/](react|react-dom|scheduler)[\\/]/, priority: 3 },
+  { name: 'router', test: /[\\/]node_modules[\\/](react-router|cookie|set-cookie-parser)[\\/]/, priority: 2 },
+  { name: 'ui', test: /[\\/]node_modules[\\/]/, priority: 1 },
+];
 
 await build({
   configFile: false,
@@ -36,6 +43,21 @@ await build({
   define: { 'process.env.NODE_ENV': '"production"' },
   plugins: [
     tailwindcss(),
+    process.env.SB_ANALYZE && {
+      name: 'analyze',
+      generateBundle(_options: unknown, bundle: Record<string, any>) {
+        // What each package contributes to each chunk, before minification.
+        for (const chunk of Object.values(bundle)) {
+          if (chunk.type !== 'chunk') continue;
+          const byPackage: Record<string, number> = {};
+          for (const [id, module] of Object.entries<any>(chunk.modules)) {
+            const name = /node_modules\/(?:\.pnpm\/[^/]+\/node_modules\/)?((?:@[^/]+\/)?[^/]+)/.exec(id)?.[1] ?? 'storybook';
+            byPackage[name] = (byPackage[name] ?? 0) + module.renderedLength;
+          }
+          console.log(chunk.fileName, JSON.stringify(Object.fromEntries(Object.entries(byPackage).sort((a, b) => b[1] - a[1]))));
+        }
+      },
+    },
     {
       name: 'react-to-facade',
       enforce: 'pre',
@@ -60,7 +82,7 @@ await build({
         'react-dom': facades['react-dom'],
         'jsx-runtime': facades['react/jsx-runtime'],
       },
-      output,
+      output: { ...output, codeSplitting: { groups } },
     },
   },
 });

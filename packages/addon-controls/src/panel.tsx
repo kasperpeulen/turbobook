@@ -22,13 +22,12 @@ function Control({ row, initial, onChange }: { row: Row; initial: unknown; onCha
           aria-label={label}
           value={value === undefined ? [] : [String(value)]}
           onValueChange={([next]) => next !== undefined && change(next === 'true')}
-          variant="outline"
           size="sm"
           spacing={0}
-          className="bg-secondary rounded-full p-0.5"
+          className="bg-secondary h-7 rounded-full p-0.5"
         >
           {['false', 'true'].map((option) => (
-            <ToggleGroupItem key={option} value={option} className="data-pressed:bg-background h-6 rounded-full border-0 px-3 text-[12px] font-bold capitalize data-pressed:shadow-sm">
+            <ToggleGroupItem key={option} value={option} className="text-muted-foreground data-pressed:bg-background data-pressed:text-foreground h-6 rounded-full! px-3.5 text-[12px] font-bold capitalize data-pressed:shadow-sm">
               {option}
             </ToggleGroupItem>
           ))}
@@ -113,9 +112,7 @@ function ControlsTable({ rows, wasReset, onReset }: { rows: Row[]; wasReset: boo
       <thead>
         <tr className="bg-muted text-muted-foreground text-left">
           <th className="w-[280px] px-5 py-2.5 font-bold">Name</th>
-          <th className="px-5 py-2.5 font-bold">Description</th>
-          <th className="w-[140px] px-5 py-2.5 font-bold">Default</th>
-          <th className="w-[36%] px-5 py-2.5 font-bold">
+          <th className="px-5 py-2.5 font-bold">
             <div className="flex items-center justify-between">
               Control
               <Tooltip>
@@ -132,18 +129,13 @@ function ControlsTable({ rows, wasReset, onReset }: { rows: Row[]; wasReset: boo
         {rows.map((row) => (
           <tr key={row.name}>
             <Cell className="font-bold">
-              {row.name}
+              <span title={[row.description, row.type].filter(Boolean).join('\n')}>{row.name}</span>
               {row.required && (
                 <span className="text-destructive" title="Required">
                   *
                 </span>
               )}
             </Cell>
-            <Cell>
-              {row.description && <div className="mb-1">{row.description}</div>}
-              <code className="border-border bg-muted text-muted-foreground rounded-sm border px-1 py-0.5 text-[12px]">{row.type}</code>
-            </Cell>
-            <Cell>{row.defaultValue ? <code className="border-border bg-muted text-muted-foreground rounded-sm border px-1 py-0.5 text-[12px]">{row.defaultValue}</code> : '-'}</Cell>
             <Cell>
               <Control row={row} initial={row.name in initial ? initial[row.name] : row.value} onChange={(value) => setArg(row.name, value)} />
             </Cell>

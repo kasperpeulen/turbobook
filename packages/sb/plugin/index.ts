@@ -82,6 +82,8 @@ export function storybook({ stories = ['src/**/*.stories.tsx'], addons = [], bas
                 // The pages import these chunks by name, so their exports have to survive.
                 preserveEntrySignatures: 'exports-only',
                 input: { entry: `${VIRTUAL}entry`, ...Object.fromEntries(componentRoutes.map((route) => [`route-${route.id}`, route.component!])) },
+                // React, the router and the UI library stay the separate files the core was published as.
+                output: { codeSplitting: { groups: ['react', 'router', 'ui'].map((name) => ({ name, test: new RegExp(`dist/client/chunks/${name}-`) })) } },
               },
             },
           },

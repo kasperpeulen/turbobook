@@ -11,14 +11,10 @@ export type { ClientLoaderArgs } from './client.tsx';
 export type { AddonDefinition, Block, Inline, LoaderArgs, Opaque, Prop, RouteDefinition, ServerApi, StoryEntry } from '../shared/server-api.ts';
 
 export { cn } from './lib/utils.ts';
-export { Badge } from './components/ui/badge.tsx';
 export { Button } from './components/ui/button.tsx';
 export { Input } from './components/ui/input.tsx';
-export { Switch } from './components/ui/switch.tsx';
 export { Textarea } from './components/ui/textarea.tsx';
 export { ToggleGroup, ToggleGroupItem } from './components/ui/toggle-group.tsx';
-export { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from './components/ui/select.tsx';
-export { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from './components/ui/table.tsx';
 export { Tooltip, TooltipContent, TooltipTrigger } from './components/ui/tooltip.tsx';
 
 // Icons an addon can use without bringing its own icon library.
