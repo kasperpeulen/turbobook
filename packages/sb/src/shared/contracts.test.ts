@@ -140,7 +140,7 @@ test('a property that throws when it is read does not throw the encoding', () =>
 test('the steps of a run are its entries folded: one step per id, in the order they started', () => {
   const steps = c.foldSteps([
     { id: 1, name: 'step', args: ['Fill in'], status: 'running' },
-    { id: 2, parent: 1, name: 'userEvent.type', args: [{ $element: 'input' }, 'ada'], status: 'running' },
+    { id: 2, parent: 1, name: 'userEvent.type', args: [{ $element: 'input' }, 'ada'], waits: true, status: 'running' },
     { id: 2, status: 'passed', ms: 12 },
     { id: 3, parent: 1, name: 'expect.toBe', args: [1], subject: 2, status: 'running' },
     { id: 3, status: 'failed', ms: 0, error: { message: 'expected 2 to be 1' } },
@@ -149,7 +149,7 @@ test('the steps of a run are its entries folded: one step per id, in the order t
   ]);
   assert.deepEqual(steps, [
     { id: 1, name: 'step', args: ['Fill in'], status: 'failed', ms: 14, error: { message: 'expected 2 to be 1' } },
-    { id: 2, parent: 1, name: 'userEvent.type', args: [{ $element: 'input' }, 'ada'], status: 'passed', ms: 12 },
+    { id: 2, parent: 1, name: 'userEvent.type', args: [{ $element: 'input' }, 'ada'], waits: true, status: 'passed', ms: 12 },
     { id: 3, parent: 1, name: 'expect.toBe', args: [1], subject: 2, status: 'failed', ms: 0, error: { message: 'expected 2 to be 1' } },
     // It never ended: the run was over first.
     { id: 4, name: 'canvas.findByRole', args: ['status'], status: 'running' },

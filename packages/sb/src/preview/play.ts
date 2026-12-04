@@ -127,12 +127,15 @@ function playContext(context: StoryContext, describe: Options['describe'], mount
   /**
    * Runs one step and says it twice: that it started, with what was called, and how it ended.
    * `site` is where the author called it from.
-   * `waits`: the step is asynchronous anyway, so the debugger can hold it before it starts.
+   * `waits`: the step is asynchronous anyway, so the debugger can hold it before it starts. It says so.
    */
   function record<T>(name: string, args: unknown[], run: (id: number) => T, options: { site: Site; subject?: unknown; waits?: boolean }): T {
     // A `waitFor` tries its callback again and again. What happens in there is not a step: the `waitFor` is.
     if (trying > 0) return (signal.throwIfAborted(), run(0));
-    if (options.waits) return held().then(() => record(name, args, run, { ...options, waits: false })) as T;
+    return options.waits ? (held().then(() => begin(name, args, run, options)) as T) : begin(name, args, run, options);
+  }
+
+  function begin<T>(name: string, args: unknown[], run: (id: number) => T, options: { site: Site; subject?: unknown; waits?: boolean }): T {
     signal.throwIfAborted();
     const id = ++last;
     const started = performance.now();
@@ -142,7 +145,7 @@ function playContext(context: StoryContext, describe: Options['describe'], mount
       const end = ended();
       void locate(error, options.site.stack).then((error) => say({ ...end, status: 'failed', error }));
     };
-    say({ id, ...(inside.length > 0 && { parent: inside.at(-1) }), name, args: args.map(encodeValue), ...('subject' in options && { subject: encodeValue(options.subject) }), status: 'running' });
+    say({ id, ...(inside.length > 0 && { parent: inside.at(-1) }), name, args: args.map(encodeValue), ...('subject' in options && { subject: encodeValue(options.subject) }), ...(options.waits && { waits: true as const }), status: 'running' });
     let result: T;
     try {
       result = run(id);

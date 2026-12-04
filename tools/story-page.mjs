@@ -323,6 +323,8 @@ if (only.includes('play')) {
   check('passes: a step says that it started before it says how it ended', ran.entries.length === ran.steps.length * 2 && ran.steps.every((step) => ran.entries.find((entry) => entry.value.id === step.id).value.status === 'running'));
   check('passes: a stream, in the envelope of the run', ran.entries.every((entry) => entry.mode === 'stream' && entry.scope === 'story' && entry.run === 1 && entry.storyId === 'fixture-subscribe--subscribes'));
   check('passes: an element and a spy cross as markers', ran.steps[2].args[0].$element === 'input' && ran.steps[2].args[1] === 'ada@example.com' && '$element' in ran.steps[8].subject && '$fn' in ran.steps[9].subject, [ran.steps[2], ran.steps[8], ran.steps[9]]);
+  play.passes.canWait = [...new Set(ran.steps.filter((step) => step.waits).map((step) => step.name))];
+  check('passes: a step says whether the debugger can hold before it', play.passes.canWait.join() === 'step,userEvent.type,userEvent.click,canvas.findByRole,afterEach' && ran.steps.every((step) => step.waits === true || !('waits' in step)), play.passes.canWait);
   check('passes: the group took as long as what is in it', ran.steps[6].ms >= ran.steps[7].ms && ran.steps[7].ms >= 100, [ran.steps[6].ms, ran.steps[7].ms]);
   play.passes.summary = ran.tests.map(({ value }) => ({ status: value.status, count: value.count }));
   const passedSteps = ran.steps;
@@ -395,6 +397,7 @@ if (only.includes('play')) {
     play.waits,
   );
   check('spyOn: what is spied on is named, and stays spied on while the story is there', JSON.stringify(play.waits.spied.args) === '[{"$instance":"Storage"},"setItem"]' && play.waits.spied.status === 'passed' && play.waits.stillSpied, play.waits);
+  check('the debugger can hold before a waitFor, and not before a spyOn', play.waits.waited.waits === true && !('waits' in play.waits.spied), play.waits);
   check('waitFor: it took as long as the answer', play.waits.waited.status === 'passed' && play.waits.waited.ms >= 100 && play.waits.waited.ms < 600, play.waits.waited);
   ran = await run('fixture-subscribe--fails-waiting');
   const waited = ran.steps.find((step) => step.name === 'waitFor');

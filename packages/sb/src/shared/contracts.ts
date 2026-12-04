@@ -452,6 +452,8 @@ type StepCall = {
   parent?: number;
   /** Of an `expect`: the value the assertion is about. */
   subject?: Encoded;
+  /** The step can wait, so the step debugger can hold the play function before it (`PAUSE_AFTER`), and before no other. */
+  waits?: true;
 };
 /** How a step ended. `ms`: how long it took. */
 type StepEnd = { status: 'passed' | 'failed'; ms: number; error?: ErrorInfo };
@@ -484,9 +486,10 @@ export type TestFact = FactFields & { steps: Step[] };
 /**
  * The step debugger's whole protocol is this global, set for one story (`SessionState.stories`).
  * A number n holds the play function after step n: the next step that can wait (a user event, a
- * `findBy` query, a `step`, `mount`) does not start while the global says so. Another number moves
- * the hold, `undefined` lets the play function go on, and going back is a rerun with a lower number.
- * A step that cannot wait (`getBy`, a plain `expect`) runs on to the next one that can.
+ * `findBy` query, a `step`, `mount`, a `waitFor`) does not start while the global says so. Another
+ * number moves the hold, `undefined` lets the play function go on, and going back is a rerun with a
+ * lower number. A step that cannot wait (`getBy`, a plain `expect`, `spyOn`) runs on to the next
+ * one that can. A step says which of the two it is: `waits`.
  */
 export const PAUSE_AFTER = 'pauseAfter';
 
