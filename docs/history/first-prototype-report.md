@@ -72,7 +72,7 @@ The bundler drops almost nothing today: the core already uses nearly all it ship
 - An edit to a server loader now links again and reloads the page (about 0.2 s). Before, the loader ran again without a reload. **[V]**
 - The static build finds a story's component with Vite's `createIdResolver`: the user's aliases and resolve options, but not a resolver that only exists as a plugin. **[D]**
 
-The host page reports React 18.3.1; the manager runs 19.3.1. **[V]**
+The host page reported React 18.3.1 while the manager ran 19.3.1. **[V]** at the time. Since SB-2678 the host is React 19 too, because it also shows the stories of the manager's own parts and a project has one React: nothing in the repository runs two versions any more.
 
 ### No waterfalls, and JavaScript disabled
 
@@ -180,7 +180,7 @@ On Fast 4G the prototype is slower than the plain React page of the brief (230 m
 | Current Storybook, a docs page (addon-docs) | 698 KB | 2,278 KB | 14 |
 | Prototype, a docs page with 4 story frames | 53 KB | 565 KB | 20 |
 
-All **[V]**. The story page is React 18, the story file and a 115-line runtime.
+All **[V]**, measured when the story page was React 18, the story file and a 115-line runtime.
 
 ### 2,000 stories (200 components, 10 sections, 2 panels)
 
