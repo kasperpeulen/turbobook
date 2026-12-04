@@ -1,7 +1,7 @@
-import preview from '../../../../.turbobook/preview.tsx';
 import { GridIcon } from '@storybook/icons';
 import { fn } from 'turbobook/test';
 
+import preview from '../../../../.turbobook/preview.tsx';
 import { Toggle } from './toggle.tsx';
 
 const meta = preview.meta({
@@ -28,7 +28,9 @@ export const Default = meta.story({
 export const Pressed = meta.story({ args: { defaultPressed: true } });
 export const Outline = meta.story({ args: { variant: 'outline' } });
 export const Disabled = meta.story({ args: { disabled: true } });
-export const WithIcon = meta.story({ args: { 'aria-label': 'Show the grid', children: <GridIcon /> } });
+export const WithIcon = meta.story({
+  args: { 'aria-label': 'Show the grid', children: <GridIcon /> },
+});
 
 export const Sizes = meta.story({
   render: (args) => (

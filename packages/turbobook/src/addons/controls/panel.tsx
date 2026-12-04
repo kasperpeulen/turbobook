@@ -4,9 +4,11 @@ import type server from './api.ts';
 import { StoryControls } from './story.tsx';
 
 /** The rows of a story, as the server worked them out. The loader and the panel ask for them with these words. */
-const controls = (storyId: string) => read(api<typeof server>().controls[':storyId'], { param: { storyId } });
+const controls = (storyId: string) =>
+  read(api<typeof server>().controls[':storyId'], { param: { storyId } });
 
-export const loader = ({ params, context }: LoaderArgs) => context.queryClient.fetchQuery(controls(params.storyId));
+export const loader = ({ params, context }: LoaderArgs) =>
+  context.queryClient.fetchQuery(controls(params.storyId));
 
 /** The Controls panel: the controls of the story that is open. */
 export default function ControlsPanel() {

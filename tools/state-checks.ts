@@ -17,7 +17,9 @@ const out: Notes = {};
 const frame = (page: Page) => page.frameLocator('iframe[data-story-frame]');
 
 {
-  const page = await (await browser.newContext({ viewport: { width: 1440, height: 900 } })).newPage();
+  const page = await (
+    await browser.newContext({ viewport: { width: 1440, height: 900 } })
+  ).newPage();
   const problems: string[] = [];
   page.on('pageerror', (error) => problems.push(error.message));
   await page.goto(`${base}/story/example-button--primary/controls`);
@@ -48,7 +50,10 @@ const frame = (page: Page) => page.frameLocator('iframe[data-story-frame]');
   out.typingWithLatency = {
     typed: text.length,
     valuesSeen: seen.length,
-    jumpedBack: seen.some((value: string, i: number) => i > 0 && (value.length < seen[i - 1].length || !text.startsWith(value))),
+    jumpedBack: seen.some(
+      (value: string, i: number) =>
+        i > 0 && (value.length < seen[i - 1].length || !text.startsWith(value)),
+    ),
     finalValue: seen.at(-1) === text,
     storyShows: await frame(page).getByRole('button').innerText(),
     requestsWhileTyping: requests,
@@ -68,8 +73,15 @@ const frame = (page: Page) => page.frameLocator('iframe[data-story-frame]');
   await page.waitForTimeout(400);
   out.settingsAndArgs = {
     url: decodeURIComponent(page.url().replace(base, '')),
-    story: await frame(page).locator('body').evaluate((body) => ({ background: getComputedStyle(body).backgroundColor, grid: getComputedStyle(body).backgroundImage !== 'none' })),
-    zoom: await page.locator('iframe[data-story-frame]:not([data-loading])').evaluate((element) => getComputedStyle(element).zoom),
+    story: await frame(page)
+      .locator('body')
+      .evaluate((body) => ({
+        background: getComputedStyle(body).backgroundColor,
+        grid: getComputedStyle(body).backgroundImage !== 'none',
+      })),
+    zoom: await page
+      .locator('iframe[data-story-frame]:not([data-loading])')
+      .evaluate((element) => getComputedStyle(element).zoom),
     requests,
   };
   out.typingWithLatency.problems = problems;
@@ -77,14 +89,29 @@ const frame = (page: Page) => page.frameLocator('iframe[data-story-frame]');
 }
 
 if (isStatic) {
-  const page = await (await browser.newContext({ viewport: { width: 800, height: 600 } })).newPage();
+  const page = await (
+    await browser.newContext({ viewport: { width: 800, height: 600 } })
+  ).newPage();
   const problems: string[] = [];
   page.on('pageerror', (error) => problems.push(error.message));
   page.on('console', (message) => message.type() === 'error' && problems.push(message.text()));
   // The contract's URL. Written here by hand it had no slash after the story's id, and the page asked for an `entry.js` that is not there.
   const { origin, pathname } = new URL(base);
-  await page.goto(origin + storyPageUrl(pathname.replace(/\/$/, ''), { storyId: 'example-button--primary', args: { label: 'On its own' }, globals: {} }), { waitUntil: 'networkidle' });
-  out.storyPageOnItsOwn = { renders: await page.getByRole('button').innerText(), title: await page.title(), frames: page.frames().length, problems };
+  await page.goto(
+    origin +
+      storyPageUrl(pathname.replace(/\/$/, ''), {
+        storyId: 'example-button--primary',
+        args: { label: 'On its own' },
+        globals: {},
+      }),
+    { waitUntil: 'networkidle' },
+  );
+  out.storyPageOnItsOwn = {
+    renders: await page.getByRole('button').innerText(),
+    title: await page.title(),
+    frames: page.frames().length,
+    problems,
+  };
   await page.getByRole('button').click();
   out.storyPageOnItsOwn.problemsAfterClick = problems;
 }

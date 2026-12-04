@@ -1,6 +1,6 @@
-import preview from '../../../../.turbobook/preview.tsx';
 import { fn } from 'turbobook/test';
 
+import preview from '../../../../.turbobook/preview.tsx';
 import { Checkbox } from './checkbox.tsx';
 
 const meta = preview.meta({

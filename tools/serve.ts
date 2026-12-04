@@ -1,6 +1,7 @@
 // A plain static file server with gzip, like a typical host. Usage: node tools/serve.ts <dir> <port>
 // The same server the baseline of the current Storybook was measured with.
 import http from 'node:http';
+
 import compression from '@polka/compression';
 import sirv from 'sirv';
 

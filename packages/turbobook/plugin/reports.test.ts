@@ -2,12 +2,21 @@ import assert from 'node:assert/strict';
 import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
+
 import { test } from 'vitest';
 
 import type { ServerReport } from '../src/shared/contracts.ts';
 import { createReports } from './reports.ts';
 
-const fact = (overrides: Partial<ServerReport>): ServerReport => ({ kind: 'core/height', storyId: 'a--b', value: { height: 10, width: 958 }, at: 1, by: 'collector', rev: 'one', ...overrides });
+const fact = (overrides: Partial<ServerReport>): ServerReport => ({
+  kind: 'core/height',
+  storyId: 'a--b',
+  value: { height: 10, width: 958 },
+  at: 1,
+  by: 'collector',
+  rev: 'one',
+  ...overrides,
+});
 
 test('a fact is handed out for the revision its run saw, and for no other', () => {
   const reports = createReports();
@@ -42,7 +51,10 @@ test('the facts of the project are kept apart from those of any story', () => {
 });
 
 test('facts outlive the server, and those of a story that is gone are forgotten', () => {
-  const file = path.join(mkdtempSync(path.join(tmpdir(), 'turbobook-reports-')), 'nested/reports.json');
+  const file = path.join(
+    mkdtempSync(path.join(tmpdir(), 'turbobook-reports-')),
+    'nested/reports.json',
+  );
   const first = createReports(file);
   first.put(fact({}));
   first.put(fact({ storyId: 'gone--story' }));
@@ -56,7 +68,12 @@ test('facts outlive the server, and those of a story that is gone are forgotten'
 test('everything kept for a story can be asked for, whatever its revision', () => {
   const reports = createReports();
   reports.put(fact({}));
-  reports.put(fact({ kind: 'core/render', rev: 'two', value: { phase: 'failed', status: 'error' } }));
-  assert.deepEqual(reports.kept('a--b').map((report) => report.kind), ['core/height', 'core/render']);
+  reports.put(
+    fact({ kind: 'core/render', rev: 'two', value: { phase: 'failed', status: 'error' } }),
+  );
+  assert.deepEqual(
+    reports.kept('a--b').map((report) => report.kind),
+    ['core/height', 'core/render'],
+  );
   assert.deepEqual(reports.kept('other--story'), []);
 });

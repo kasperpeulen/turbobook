@@ -67,4 +67,5 @@ const ICONS: Record<IconName, typeof GridIcon> = {
 };
 
 /** A project's tool is read from its preview file, which nothing type-checked against this list: a name that is not here has no icon. */
-export const iconOf = (name: string | undefined) => (name !== undefined && Object.hasOwn(ICONS, name) ? ICONS[name as IconName] : undefined);
+export const iconOf = (name: string | undefined) =>
+  name !== undefined && Object.hasOwn(ICONS, name) ? ICONS[name as IconName] : undefined;

@@ -20,8 +20,14 @@ type Story = { facts: Record<string, Json>; streams: Record<string, Json[]> };
 const NONE: Json[] = [];
 const NOTHING: Story = { facts: {}, streams: {} };
 /** A story with one more report: a fact takes the place of the one before it, a stream gets an entry. */
-const said = ({ facts, streams }: Story, { kind, mode }: Pick<ReportDef<unknown>, 'kind' | 'mode'>, value: Json): Story =>
-  mode === 'fact' ? { facts: { ...facts, [kind]: value }, streams } : { facts, streams: { ...streams, [kind]: [...(streams[kind] ?? NONE), value] } };
+const said = (
+  { facts, streams }: Story,
+  { kind, mode }: Pick<ReportDef<unknown>, 'kind' | 'mode'>,
+  value: Json,
+): Story =>
+  mode === 'fact'
+    ? { facts: { ...facts, [kind]: value }, streams }
+    : { facts, streams: { ...streams, [kind]: [...(streams[kind] ?? NONE), value] } };
 const frames = new Map<MessageEventSource, Frame>();
 const stories = new Map<StoryId, Story>();
 /** Facts about the project. They are the same whichever story reported them. */
@@ -44,7 +50,16 @@ function receive(event: MessageEvent) {
   // on its way out when a key is pressed still had the focus.
   if (message.type === 'key') {
     const { key, code, alt, ctrl, meta, shift } = message.key;
-    return onKeyDown(new KeyboardEvent('keydown', { key, code, altKey: alt, ctrlKey: ctrl, metaKey: meta, shiftKey: shift }));
+    return onKeyDown(
+      new KeyboardEvent('keydown', {
+        key,
+        code,
+        altKey: alt,
+        ctrlKey: ctrl,
+        metaKey: meta,
+        shiftKey: shift,
+      }),
+    );
   }
   const frame = frames.get(event.source);
   if (!frame) return;
@@ -59,7 +74,10 @@ function receive(event: MessageEvent) {
     else if (message.storyId !== frame.storyId) return;
     else {
       // What a run reports replaces what the run before it reported, all of it.
-      stories.set(message.storyId, said((!newRun && stories.get(message.storyId)) || NOTHING, message, message.value));
+      stories.set(
+        message.storyId,
+        said((!newRun && stories.get(message.storyId)) || NOTHING, message, message.value),
+      );
     }
     changed();
   }
@@ -71,11 +89,16 @@ function receive(event: MessageEvent) {
  * its newest run says. When the frame shows another story, or leaves, what it said about the last
  * one is dropped: for a story no frame shows, what the server knows counts.
  */
-export function listen(page: MessageEventSource, storyId: StoryId, onMessage: (message: Up) => void) {
+export function listen(
+  page: MessageEventSource,
+  storyId: StoryId,
+  onMessage: (message: Up) => void,
+) {
   if (!listening) {
     listening = true;
     window.addEventListener('message', receive);
-    if (window.__turbobookEarly) window.removeEventListener('message', window.__turbobookEarly.hear);
+    if (window.__turbobookEarly)
+      window.removeEventListener('message', window.__turbobookEarly.hear);
     early = window.__turbobookEarly?.splice(0) ?? [];
     // The frames the server rendered all join now, in one go. What is left then is nobody's.
     queueMicrotask(() => (early = []));
@@ -84,7 +107,10 @@ export function listen(page: MessageEventSource, storyId: StoryId, onMessage: (m
   frames.set(page, frame);
   early.filter((event) => event.source === page).forEach(receive);
   // Unless another frame shows the same story: a docs page can name a story twice.
-  const forget = () => [...frames.values()].every((other) => other === frame || other.storyId !== frame.storyId) && stories.delete(frame.storyId) && changed();
+  const forget = () =>
+    [...frames.values()].every((other) => other === frame || other.storyId !== frame.storyId) &&
+    stories.delete(frame.storyId) &&
+    changed();
   return {
     /** The document the frame was last heard from. */
     doc: () => frame.doc,
@@ -118,7 +144,10 @@ export function clearStream(def: ReportDef<unknown>, storyId: StoryId) {
 export function useReport<T>(def: ReportDef<T>, storyId?: StoryId): T | undefined {
   return useSyncExternalStore(
     subscribe,
-    () => (def.scope === 'project' ? project[def.kind] : stories.get(storyId ?? '')?.facts[def.kind]) as T | undefined,
+    () =>
+      (def.scope === 'project'
+        ? project[def.kind]
+        : stories.get(storyId ?? '')?.facts[def.kind]) as T | undefined,
     () => undefined,
   );
 }

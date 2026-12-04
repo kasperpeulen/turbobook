@@ -11,8 +11,16 @@
 import { mkdir, readFile, realpath, rm, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
+
 import tailwindcss from '@tailwindcss/vite';
-import { createBuilder, normalizePath, type Manifest, type ManifestChunk, type Rolldown, type ViteBuilder } from 'vite';
+import {
+  createBuilder,
+  normalizePath,
+  type Manifest,
+  type ManifestChunk,
+  type Rolldown,
+  type ViteBuilder,
+} from 'vite';
 
 import type { Assets } from '../src/manager/context.tsx';
 
@@ -45,13 +53,32 @@ const writeIfChanged = async (file: string, content: string) => {
   if ((await readFile(file, 'utf8').catch(() => null)) !== content) await writeFile(file, content);
 };
 
-export async function link<Exported, Server>({ pkgDir, workDir, outDir, client, server, sources, base, start, onRelink }: Options<Exported, Server>) {
+export async function link<Exported, Server>({
+  pkgDir,
+  workDir,
+  outDir,
+  client,
+  server,
+  sources,
+  base,
+  start,
+  onRelink,
+}: Options<Exported, Server>) {
   const styles = path.join(pkgDir, 'src/manager/styles.css');
   await mkdir(workDir, { recursive: true });
   // A story file stands next to the component it shows, and what it is styled with is not the product's.
   // The core's own folder holds the manager and the built-in addons.
-  const stories = [path.join(pkgDir, 'src'), ...sources].map((dir) => `@source not ${JSON.stringify(path.join(dir, '**/*.stories.*'))};`);
-  await writeIfChanged(path.join(workDir, 'client.css'), [`@import ${JSON.stringify(styles)};`, ...sources.map((dir) => `@source ${JSON.stringify(dir)};`), ...stories].join('\n'));
+  const stories = [path.join(pkgDir, 'src'), ...sources].map(
+    (dir) => `@source not ${JSON.stringify(path.join(dir, '**/*.stories.*'))};`,
+  );
+  await writeIfChanged(
+    path.join(workDir, 'client.css'),
+    [
+      `@import ${JSON.stringify(styles)};`,
+      ...sources.map((dir) => `@source ${JSON.stringify(dir)};`),
+      ...stories,
+    ].join('\n'),
+  );
   await writeIfChanged(path.join(workDir, 'client.js'), `import './client.css';\n${client}`);
   await writeIfChanged(path.join(workDir, 'server.js'), server);
 
@@ -67,9 +94,20 @@ export async function link<Exported, Server>({ pkgDir, workDir, outDir, client, 
   // further link costs the memory of Turbobook's own code only.
   // The generated entries are in a `node_modules` folder too, and they are not a package.
   const generated = normalizePath(await realpath(workDir));
-  const packages = { name: 'packages', test: (id: string) => id.includes('/node_modules/') && !id.startsWith(generated) };
-  const react = { name: 'react', test: /\/node_modules\/(react|react-dom|scheduler)\//, priority: 2 };
-  const router = { name: 'router', test: /\/node_modules\/(@tanstack|seroval|seroval-plugins|tiny-invariant|tiny-warning|isbot|cookie-es|use-sync-external-store)\//, priority: 1 };
+  const packages = {
+    name: 'packages',
+    test: (id: string) => id.includes('/node_modules/') && !id.startsWith(generated),
+  };
+  const react = {
+    name: 'react',
+    test: /\/node_modules\/(react|react-dom|scheduler)\//,
+    priority: 2,
+  };
+  const router = {
+    name: 'router',
+    test: /\/node_modules\/(@tanstack|seroval|seroval-plugins|tiny-invariant|tiny-warning|isbot|cookie-es|use-sync-external-store)\//,
+    priority: 1,
+  };
 
   // Vite reads NODE_ENV when it resolves a config, to decide whether this is a production build.
   // A dev server has set it to "development" for the whole process, and the manager is a finished
@@ -103,7 +141,10 @@ export async function link<Exported, Server>({ pkgDir, workDir, outDir, client, 
         chunkSizeWarningLimit: Infinity,
         watch: onRelink ? {} : null,
         // "use client" means nothing here: each environment is one graph that runs in one place.
-        rolldownOptions: { onwarn: (warning, warn) => void (warning.code !== 'MODULE_LEVEL_DIRECTIVE' && warn(warning)) },
+        rolldownOptions: {
+          onwarn: (warning, warn) =>
+            void (warning.code !== 'MODULE_LEVEL_DIRECTIVE' && warn(warning)),
+        },
       },
       environments: {
         client: {
@@ -115,7 +156,12 @@ export async function link<Exported, Server>({ pkgDir, workDir, outDir, client, 
             // The page lists what it needs itself (see `assets`), and all CSS is one file that the page links.
             modulePreload: false,
             cssCodeSplit: false,
-            rolldownOptions: { input: path.join(workDir, 'client.js'), output: { codeSplitting: { groups: [react, router, { ...packages, minShareCount: 2 }] } } },
+            rolldownOptions: {
+              input: path.join(workDir, 'client.js'),
+              output: {
+                codeSplitting: { groups: [react, router, { ...packages, minShareCount: 2 }] },
+              },
+            },
           },
         },
         ssr: {
@@ -125,7 +171,11 @@ export async function link<Exported, Server>({ pkgDir, workDir, outDir, client, 
             outDir: serverDir,
             rolldownOptions: {
               input: path.join(workDir, 'server.js'),
-              output: { entryFileNames: 'server.mjs', chunkFileNames: '[name]-[hash].mjs', codeSplitting: { groups: [packages] } },
+              output: {
+                entryFileNames: 'server.mjs',
+                chunkFileNames: '[name]-[hash].mjs',
+                codeSplitting: { groups: [packages] },
+              },
             },
           },
         },
@@ -139,11 +189,15 @@ export async function link<Exported, Server>({ pkgDir, workDir, outDir, client, 
   type Linked = { manifest: Manifest; server: Server };
   const load = async (): Promise<Linked> => ({
     manifest: JSON.parse(await readFile(path.join(outDir, '.vite/manifest.json'), 'utf8')),
-    server: start((await import(`${pathToFileURL(path.join(serverDir, 'server.mjs')).href}?link=${imports++}`)).default),
+    server: start(
+      (await import(`${pathToFileURL(path.join(serverDir, 'server.mjs')).href}?link=${imports++}`))
+        .default,
+    ),
   });
 
   const built: unknown[] = [];
-  for (const environment of [builder.environments.client, builder.environments.ssr]) built.push(await builder.build(environment));
+  for (const environment of [builder.environments.client, builder.environments.ssr])
+    built.push(await builder.build(environment));
 
   let linked: Promise<Linked>;
   let close = async () => {};
@@ -182,7 +236,10 @@ export async function link<Exported, Server>({ pkgDir, workDir, outDir, client, 
             if (latest) {
               // A link that fails changes nothing: the last link that worked stays. Vite has printed
               // why a bundle failed; a module that failed to load says it here.
-              if (failed === undefined) console.error(`Turbobook: the manager was linked again, and that link cannot be used. The one before stays.\n${error?.stack ?? error}`);
+              if (failed === undefined)
+                console.error(
+                  `Turbobook: the manager was linked again, and that link cannot be used. The one before stays.\n${error?.stack ?? error}`,
+                );
               settled.resolve(latest);
             } else {
               // There is no link yet. The page that asks for one shows the error.
@@ -221,7 +278,9 @@ export async function link<Exported, Server>({ pkgDir, workDir, outDir, client, 
       modules: [...seen].map((chunk) => url(chunk.file)),
       styles: chunks.filter((chunk) => chunk.file.endsWith('.css')).map((chunk) => url(chunk.file)),
       // Preloaded, because a font that arrives after the first paint is not swapped in.
-      fonts: chunks.filter((chunk) => chunk.file.endsWith('.woff2')).map((chunk) => url(chunk.file)),
+      fonts: chunks
+        .filter((chunk) => chunk.file.endsWith('.woff2'))
+        .map((chunk) => url(chunk.file)),
     };
   }
 

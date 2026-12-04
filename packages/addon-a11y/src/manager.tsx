@@ -5,5 +5,13 @@ import { a11yResult } from './report.ts';
 
 export default defineManagerAddon({
   // Its tab shows how many rules failed.
-  panels: [{ name: 'accessibility', title: 'Accessibility', component: AccessibilityPanel, loader, fact: a11yResult }],
+  panels: [
+    {
+      name: 'accessibility',
+      title: 'Accessibility',
+      component: AccessibilityPanel,
+      loader,
+      fact: a11yResult,
+    },
+  ],
 });

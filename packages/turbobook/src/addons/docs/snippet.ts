@@ -20,10 +20,28 @@ export const COLOURS: Record<Kind, [light: string, dark: string]> = {
 
 /** A value as it is written in a prop: the tokens between `=` and the next prop. `undefined` when the prop is not written at all. */
 function valueOf(value: unknown): Token[] | undefined {
-  if (value === undefined || (typeof value === 'object' && value !== null && '$undefined' in value)) return;
-  if (typeof value === 'string') return /["\n]/.test(value) ? [['plain', '{'], ['string', JSON.stringify(value)], ['plain', '}']] : [['string', `"${value}"`]];
-  if (typeof value === 'number' || typeof value === 'boolean' || value === null) return [['plain', '{'], ['constant', String(value)], ['plain', '}']];
-  if (typeof value === 'function' || (typeof value === 'object' && '$fn' in value)) return [['plain', '{() '], ['operator', '=>'], ['plain', ' {}}']];
+  if (value === undefined || (typeof value === 'object' && value !== null && '$undefined' in value))
+    return;
+  if (typeof value === 'string')
+    return /["\n]/.test(value)
+      ? [
+          ['plain', '{'],
+          ['string', JSON.stringify(value)],
+          ['plain', '}'],
+        ]
+      : [['string', `"${value}"`]];
+  if (typeof value === 'number' || typeof value === 'boolean' || value === null)
+    return [
+      ['plain', '{'],
+      ['constant', String(value)],
+      ['plain', '}'],
+    ];
+  if (typeof value === 'function' || (typeof value === 'object' && '$fn' in value))
+    return [
+      ['plain', '{() '],
+      ['operator', '=>'],
+      ['plain', ' {}}'],
+    ];
   if (isOpaque(value)) return [['plain', `{${Object.values(value as object)[0]}}`]];
   return [['plain', `{${literal(value)}}`]];
 }
@@ -31,11 +49,17 @@ function valueOf(value: unknown): Token[] | undefined {
 /** An array or an object as it is written in code: `{ name: 'Jane Doe' }`. */
 function literal(value: unknown): string {
   if (typeof value === 'string') return `'${value.replace(/\\/g, '\\\\').replace(/'/g, "\\'")}'`;
-  if (typeof value === 'function' || isOpaque(value)) return isOpaque(value) && !('$fn' in value) ? String(Object.values(value)[0]) : '() => {}';
+  if (typeof value === 'function' || isOpaque(value))
+    return isOpaque(value) && !('$fn' in value) ? String(Object.values(value)[0]) : '() => {}';
   if (Array.isArray(value)) return `[${value.map(literal).join(', ')}]`;
   if (typeof value === 'object' && value !== null) {
-    const entries = Object.entries(value).filter(([, item]) => item !== undefined && !(typeof item === 'object' && item !== null && '$undefined' in item));
-    return entries.length === 0 ? '{}' : `{ ${entries.map(([key, item]) => `${/^[A-Za-z_$][\w$]*$/.test(key) ? key : `'${key}'`}: ${literal(item)}`).join(', ')} }`;
+    const entries = Object.entries(value).filter(
+      ([, item]) =>
+        item !== undefined && !(typeof item === 'object' && item !== null && '$undefined' in item),
+    );
+    return entries.length === 0
+      ? '{}'
+      : `{ ${entries.map(([key, item]) => `${/^[A-Za-z_$][\w$]*$/.test(key) ? key : `'${key}'`}: ${literal(item)}`).join(', ')} }`;
   }
   return String(value);
 }
@@ -53,14 +77,29 @@ export function printJsx(component: string, args: Record<string, unknown>): Toke
       const value = valueOf(props[name]);
       if (!value) return [];
       // `true` is written as the name alone.
-      return [value.length === 3 && value[1][1] === 'true' ? [['attr', name]] : [['attr', name], ['operator', '='], ...value]];
+      return [
+        value.length === 3 && value[1][1] === 'true'
+          ? [['attr', name]]
+          : [['attr', name], ['operator', '='], ...value],
+      ];
     });
-  const text = typeof children === 'string' || typeof children === 'number' ? String(children) : undefined;
+  const text =
+    typeof children === 'string' || typeof children === 'number' ? String(children) : undefined;
   const many = attributes.length > 1;
-  const tokens: Token[] = [['plain', '<'], ['tag', component]];
+  const tokens: Token[] = [
+    ['plain', '<'],
+    ['tag', component],
+  ];
   for (const attribute of attributes) tokens.push(['plain', many ? '\n  ' : ' '], ...attribute);
   if (text === undefined) tokens.push(['plain', many ? '\n/>' : ' />']);
-  else tokens.push(['plain', many ? '\n>\n  ' : '>'], ['plain', text], ['plain', many ? '\n</' : '</'], ['tag', component], ['plain', '>']);
+  else
+    tokens.push(
+      ['plain', many ? '\n>\n  ' : '>'],
+      ['plain', text],
+      ['plain', many ? '\n</' : '</'],
+      ['tag', component],
+      ['plain', '>'],
+    );
   return tokens;
 }
 

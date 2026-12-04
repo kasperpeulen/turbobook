@@ -15,7 +15,15 @@ import { createHash } from 'node:crypto';
 import { existsSync } from 'node:fs';
 import { readFile } from 'node:fs/promises';
 import path from 'node:path';
-import { isCSSRequest, normalizePath, type DevEnvironment, type EnvironmentModuleNode, type ResolvedConfig, type TransformResult } from 'vite';
+
+import {
+  isCSSRequest,
+  normalizePath,
+  type DevEnvironment,
+  type EnvironmentModuleNode,
+  type ResolvedConfig,
+  type TransformResult,
+} from 'vite';
 
 /** 64 bits, as two numbers. The digests of a set of modules are combined with XOR, so no order is needed. */
 type Digest = [number, number];
@@ -23,7 +31,8 @@ const digest = (text: string | Buffer): Digest => {
   const hash = createHash('sha1').update(text).digest();
   return [hash.readUInt32LE(0), hash.readUInt32LE(4)];
 };
-const hex = ([a, b]: Digest) => (a >>> 0).toString(16).padStart(8, '0') + (b >>> 0).toString(16).padStart(8, '0');
+const hex = ([a, b]: Digest) =>
+  (a >>> 0).toString(16).padStart(8, '0') + (b >>> 0).toString(16).padStart(8, '0');
 const LOCKFILES = ['pnpm-lock.yaml', 'package-lock.json', 'yarn.lock', 'bun.lock', 'bun.lockb'];
 const FAILED: Digest = digest('failed');
 
@@ -32,14 +41,28 @@ const FAILED: Digest = digest('failed');
  * gives every module (`define`, the mode, env variables). Dependencies are not hashed file by file,
  * so an upgrade reaches a revision through the lockfile.
  */
-export async function projectSeed(config: Pick<ResolvedConfig, 'root' | 'configFile' | 'configFileDependencies' | 'define' | 'mode' | 'env'>) {
-  const files = [config.configFile, ...config.configFileDependencies].filter((file): file is string => Boolean(file));
+export async function projectSeed(
+  config: Pick<
+    ResolvedConfig,
+    'root' | 'configFile' | 'configFileDependencies' | 'define' | 'mode' | 'env'
+  >,
+) {
+  const files = [config.configFile, ...config.configFileDependencies].filter(
+    (file): file is string => Boolean(file),
+  );
   for (let dir = config.root; ; dir = path.dirname(dir)) {
     const lockfile = LOCKFILES.map((name) => path.join(dir, name)).find((file) => existsSync(file));
     if (lockfile) files.push(lockfile);
     if (lockfile || dir === path.dirname(dir)) break;
   }
-  const contents = await Promise.all(files.map((file) => readFile(file).then((content) => hex(digest(content)), () => 'missing')));
+  const contents = await Promise.all(
+    files.map((file) =>
+      readFile(file).then(
+        (content) => hex(digest(content)),
+        () => 'missing',
+      ),
+    ),
+  );
   return hex(digest(JSON.stringify([contents, config.define ?? {}, config.mode, config.env])));
 }
 
@@ -57,11 +80,16 @@ export function createRevisions(client: DevEnvironment, seed: string | Promise<s
 
   const digestOf = (node: EnvironmentModuleNode, result: TransformResult) => {
     // The same code after a restart: without the cache keys Vite adds to the imports in it.
-    if (!compiled.has(result)) compiled.set(result, digest(`${node.url}\n${result.code.replace(/[?&][tv]=[\w-]+/g, '')}`));
+    if (!compiled.has(result))
+      compiled.set(result, digest(`${node.url}\n${result.code.replace(/[?&][tv]=[\w-]+/g, '')}`));
     return compiled.get(result)!;
   };
   /** A module that does not compile is still part of what the page loads: it counts as that. */
-  const compile = (node: EnvironmentModuleNode) => client.transformRequest(node.url).then((result) => (result ? digestOf(node, result) : FAILED), () => FAILED);
+  const compile = (node: EnvironmentModuleNode) =>
+    client.transformRequest(node.url).then(
+      (result) => (result ? digestOf(node, result) : FAILED),
+      () => FAILED,
+    );
 
   async function compute(url: string) {
     let [a, b] = digest(`${await seed}\n${url}`);
@@ -69,8 +97,10 @@ export function createRevisions(client: DevEnvironment, seed: string | Promise<s
     const root = await client.moduleGraph.getModuleByUrl(url);
     const seen = new Set(root ? [root] : []);
     // Level by level: what Vite has not compiled (again) yet is compiled together, and the rest is a walk without a wait.
-    for (let level = [...seen]; level.length > 0; ) {
-      const digests = level.every((node) => node.transformResult) ? level.map((node) => digestOf(node, node.transformResult!)) : await Promise.all(level.map(compile));
+    for (let level = [...seen]; level.length > 0;) {
+      const digests = level.every((node) => node.transformResult)
+        ? level.map((node) => digestOf(node, node.transformResult!))
+        : await Promise.all(level.map(compile));
       const next: EnvironmentModuleNode[] = [];
       level.forEach((node, i) => {
         a ^= digests[i][0];

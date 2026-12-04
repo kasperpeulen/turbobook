@@ -6,15 +6,24 @@
 // for. The routes are the fixture's: the one the story names, and no table of the manager's own,
 // so what the manager's route table does (its redirects, its loaders in order) is not in a story.
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { createMemoryHistory, createRootRouteWithContext, createRoute, createRouter, defaultStringifySearch, Outlet, RouterProvider, type AnyRouter } from '@tanstack/react-router';
+import {
+  createMemoryHistory,
+  createRootRouteWithContext,
+  createRoute,
+  createRouter,
+  defaultStringifySearch,
+  Outlet,
+  RouterProvider,
+  type AnyRouter,
+} from '@tanstack/react-router';
 import { createContext, use, type ReactNode } from 'react';
-import type { Decorator, StoryContext } from '../../react/src/index.tsx';
 
+import type { Decorator, StoryContext } from '../../react/src/index.tsx';
+import type { Loader, ManagerTool } from '../src/manager/addon.ts';
 import { Failed, Missing } from '../src/manager/components/error-page.tsx';
-import { WIDE } from '../src/manager/layout.ts';
 import { TooltipProvider } from '../src/manager/components/ui/tooltip.tsx';
 import type { Context, DocsComponents, Panel } from '../src/manager/context.tsx';
-import type { Loader, ManagerTool } from '../src/manager/addon.ts';
+import { WIDE } from '../src/manager/layout.ts';
 import { answerWith } from '../src/manager/read.ts';
 import { listen, record } from '../src/manager/reports.ts';
 import type { Found, ProjectTools, ReportDef, TestRun } from '../src/shared/contracts.ts';
@@ -48,7 +57,9 @@ export type Manager = {
  * data: an answer of a story would keep the fields its meta's answer has. So this is not a plain
  * object, which a merge replaces.
  */
-export const inManager = (manager: Manager): { manager: Manager } => ({ manager: Object.assign(Object.create(null), manager) });
+export const inManager = (manager: Manager): { manager: Manager } => ({
+  manager: Object.assign(Object.create(null), manager),
+});
 
 /**
  * For a story that shows a story page in a frame: the accessibility check stays out of the frame.
@@ -64,7 +75,8 @@ export const NOT_IN_FRAMES = { a11y: { options: { iframes: false } } };
 export const isWide = () => matchMedia(WIDE).matches;
 
 /** A URL of the manager with a query, as its router writes one: text as it is, anything else as JSON. */
-export const at = (pathname: string, search: Record<string, unknown>) => `${pathname}${defaultStringifySearch(search)}`;
+export const at = (pathname: string, search: Record<string, unknown>) =>
+  `${pathname}${defaultStringifySearch(search)}`;
 
 /** What a story's play function finds in `loaded.manager`. */
 export type Loaded = { router: AnyRouter; queryClient: QueryClient };
@@ -82,17 +94,43 @@ const Slot = () => {
 };
 
 /** The base this Turbobook is served from: a frame in a story shows a story page of the same build. */
-const basename = () => location.pathname.slice(0, Math.max(0, location.pathname.indexOf('/preview/')));
+const basename = () =>
+  location.pathname.slice(0, Math.max(0, location.pathname.indexOf('/preview/')));
 
 /** Before the story is shown: its manager is made and has arrived at its URL, so the first render is the whole story. */
 export async function loader({ parameters }: StoryContext): Promise<{ manager: Loaded }> {
-  const { url = '/', path = '/', page: inside, loader, answers = {}, panels = [], tools = [], live = false, components = {} }: Manager = parameters.manager ?? {};
-  const queryClient = new QueryClient({ defaultOptions: { queries: { staleTime: Infinity, retry: false } } });
+  const {
+    url = '/',
+    path = '/',
+    page: inside,
+    loader,
+    answers = {},
+    panels = [],
+    tools = [],
+    live = false,
+    components = {},
+  }: Manager = parameters.manager ?? {};
+  const queryClient = new QueryClient({
+    defaultOptions: { queries: { staleTime: Infinity, retry: false } },
+  });
   // The key of a read is its address.
-  for (const [address, answer] of Object.entries({ tools: PROJECT_TOOLS, tests: TESTS, found: FOUND, ...answers })) queryClient.setQueryData(address.split('/'), answer);
-  answerWith((address) => Response.json({ message: `There is no answer at ${address.slice(1)}.` }, { status: 404 }));
+  for (const [address, answer] of Object.entries({
+    tools: PROJECT_TOOLS,
+    tests: TESTS,
+    found: FOUND,
+    ...answers,
+  }))
+    queryClient.setQueryData(address.split('/'), answer);
+  answerWith((address) =>
+    Response.json({ message: `There is no answer at ${address.slice(1)}.` }, { status: 404 }),
+  );
 
-  const page: Context['page'] = { basename: basename(), live: live && { epoch: 'story', at: 0 }, search: '', assets: { entry: '', modules: [], styles: [], fonts: [] } };
+  const page: Context['page'] = {
+    basename: basename(),
+    live: live && { epoch: 'story', at: 0 },
+    search: '',
+    assets: { entry: '', modules: [], styles: [], fonts: [] },
+  };
   const context: Context = { queryClient, panels, tools, page, components };
   const root = createRootRouteWithContext<Context>()({
     component: () => (
@@ -103,11 +141,26 @@ export async function loader({ parameters }: StoryContext): Promise<{ manager: L
   });
   // The story is shown wherever its router goes: a link in it that is followed changes the URL, and the story is still there to say so.
   const routes = [...new Set([path, '/', '$'])].map((at) => {
-    const route = createRoute({ getParentRoute: () => root, path: at, component: Slot, loader: async (args) => void (await loader?.(args)) });
-    return inside && at === path ? route.addChildren([createRoute({ getParentRoute: () => route, path: '/', component: inside })]) : route;
+    const route = createRoute({
+      getParentRoute: () => root,
+      path: at,
+      component: Slot,
+      loader: async (args) => void (await loader?.(args)),
+    });
+    return inside && at === path
+      ? route.addChildren([
+          createRoute({ getParentRoute: () => route, path: '/', component: inside }),
+        ])
+      : route;
   });
   // As in the manager, a problem takes the place of the part that has it.
-  const router = createRouter({ routeTree: root.addChildren(routes), history: createMemoryHistory({ initialEntries: [url] }), context, defaultErrorComponent: Failed, defaultNotFoundComponent: Missing });
+  const router = createRouter({
+    routeTree: root.addChildren(routes),
+    history: createMemoryHistory({ initialEntries: [url] }),
+    context,
+    defaultErrorComponent: Failed,
+    defaultNotFoundComponent: Missing,
+  });
   await router.load();
   return { manager: { router, queryClient } };
 }
@@ -116,7 +169,9 @@ export async function loader({ parameters }: StoryContext): Promise<{ manager: L
 export function beforeEach({ parameters }: StoryContext) {
   const { reports = [] }: Manager = parameters.manager ?? {};
   // A frame that shows the story joins, and never says anything: what is known is what is recorded here.
-  const frames = [...new Set(reports.map((report) => report.storyId))].map((storyId) => listen(new MessageChannel().port1, storyId, () => {}));
+  const frames = [...new Set(reports.map((report) => report.storyId))].map((storyId) =>
+    listen(new MessageChannel().port1, storyId, () => {}),
+  );
   for (const { def, storyId, value } of reports) record(def, storyId, value);
   return () => frames.forEach((frame) => frame.leave());
 }

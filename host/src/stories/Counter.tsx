@@ -11,7 +11,11 @@ export interface CounterProps {
 export const Counter = ({ label = 'Count', start = 0 }: CounterProps) => {
   const [count, setCount] = useState(start);
   return (
-    <button type="button" style={{ font: '14px system-ui', padding: '6px 12px' }} onClick={() => setCount(count + 1)}>
+    <button
+      type="button"
+      style={{ font: '14px system-ui', padding: '6px 12px' }}
+      onClick={() => setCount(count + 1)}
+    >
       {label}: {count}
     </button>
   );

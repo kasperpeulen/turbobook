@@ -1,24 +1,44 @@
 import assert from 'node:assert/strict';
 import { EventEmitter } from 'node:events';
 import type { IncomingMessage, ServerResponse } from 'node:http';
+
 import { test } from 'vitest';
 
 import type { ChangeSignal } from '../src/shared/contracts.ts';
 import { createSignal } from './signal.ts';
 
 /** A manager's connection: what it was sent, as the events it would see. `seen` is what it says it has: a page in its URL, a browser that connects again in a header. */
-function connect(signal: ReturnType<typeof createSignal>, seen: { after?: string; lastEventId?: string } = {}) {
-  const request = Object.assign(new EventEmitter(), { url: `/_events${seen.after ? `?after=${seen.after}` : ''}`, headers: seen.lastEventId ? { 'last-event-id': seen.lastEventId } : {} });
+function connect(
+  signal: ReturnType<typeof createSignal>,
+  seen: { after?: string; lastEventId?: string } = {},
+) {
+  const request = Object.assign(new EventEmitter(), {
+    url: `/_events${seen.after ? `?after=${seen.after}` : ''}`,
+    headers: seen.lastEventId ? { 'last-event-id': seen.lastEventId } : {},
+  });
   let sent = '';
-  signal.connect(request as unknown as IncomingMessage, { writeHead() {}, write: (chunk: string) => void (sent += chunk), end() {} } as unknown as ServerResponse);
+  signal.connect(
+    request as unknown as IncomingMessage,
+    {
+      writeHead() {},
+      write: (chunk: string) => void (sent += chunk),
+      end() {},
+    } as unknown as ServerResponse,
+  );
   return {
-    events: () => [...sent.matchAll(/id: (.*)\ndata: (.*)\n\n/g)].map(([, id, data]) => ({ id, ...(JSON.parse(data) as ChangeSignal) })),
+    events: () =>
+      [...sent.matchAll(/id: (.*)\ndata: (.*)\n\n/g)].map(([, id, data]) => ({
+        id,
+        ...(JSON.parse(data) as ChangeSignal),
+      })),
     drop: () => request.emit('close'),
   };
 }
 const keys = (events: ChangeSignal[]) => events.map((event) => event.key);
 /** A page made now: it has seen every signal so far. */
-const page = (signal: ReturnType<typeof createSignal>) => ({ after: `${signal.epoch}:${signal.at()}` });
+const page = (signal: ReturnType<typeof createSignal>) => ({
+  after: `${signal.epoch}:${signal.at()}`,
+});
 
 test('every open manager hears a key that changed, with the answers that were computed from it', () => {
   const signal = createSignal();
@@ -62,7 +82,10 @@ test('a manager that lost its connection gets what it missed, and only that', ()
   signal.bump('story:a--b');
   signal.bump('project');
   // The browser says the last event it saw. That counts, and not where the page once started.
-  assert.deepEqual(keys(connect(signal, { ...page(signal), lastEventId: seen }).events()), ['story:a--b', 'project']);
+  assert.deepEqual(keys(connect(signal, { ...page(signal), lastEventId: seen }).events()), [
+    'story:a--b',
+    'project',
+  ]);
 });
 
 test('an answer that was asked for after a key changed is named when a manager catches up', () => {

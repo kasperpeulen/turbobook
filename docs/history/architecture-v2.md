@@ -28,11 +28,11 @@ Evidence tags: **[ran]** I ran it this round, **[reviewer ran]** the reviewer's 
 
 ### Runtimes
 
-| Runtime | Job | Owns |
-|---|---|---|
-| Server (Node, in the user's Vite) | Derive data from source. Run stories in its own background browser and keep what they report. | Index, component meta, the report cache, revisions |
-| Manager (top page, own React, own build) | Show the UI and hold the session | Page state |
-| Story page (frame, the user's React and Vite) | Run one story at a time | Nothing that outlives it |
+| Runtime                                       | Job                                                                                           | Owns                                               |
+| --------------------------------------------- | --------------------------------------------------------------------------------------------- | -------------------------------------------------- |
+| Server (Node, in the user's Vite)             | Derive data from source. Run stories in its own background browser and keep what they report. | Index, component meta, the report cache, revisions |
+| Manager (top page, own React, own build)      | Show the UI and hold the session                                                              | Page state                                         |
+| Story page (frame, the user's React and Vite) | Run one story at a time                                                                       | Nothing that outlives it                           |
 
 A static build is the server frozen as files. The collector, a test run and a visual test service are other hosts of the same story page.
 
@@ -45,12 +45,12 @@ A static build is the server frozen as files. The collector, a test run and a vi
 
 ### What crosses
 
-| From → to | What | How |
-|---|---|---|
-| Server → manager | Answers of the API | HTML, and JSON at `<base>/api/<path>.json`. A change signal `{epoch, key, paths}` names the answers to ask again. |
-| Manager → server | Writes | `POST` to an endpoint, dev only. None exists yet. |
-| Manager → story page | Page state | `frame.contentWindow.navigation.navigate(url, { history: 'replace', info: { turbobook: 2 } })`, at most 15 a second |
-| Story page → its host | Reports, proposals, key presses | `window.parent.postMessage` |
+| From → to             | What                            | How                                                                                                                 |
+| --------------------- | ------------------------------- | ------------------------------------------------------------------------------------------------------------------- |
+| Server → manager      | Answers of the API              | HTML, and JSON at `<base>/api/<path>.json`. A change signal `{epoch, key, paths}` names the answers to ask again.   |
+| Manager → server      | Writes                          | `POST` to an endpoint, dev only. None exists yet.                                                                   |
+| Manager → story page  | Page state                      | `frame.contentWindow.navigation.navigate(url, { history: 'replace', info: { turbobook: 2 } })`, at most 15 a second |
+| Story page → its host | Reports, proposals, key presses | `window.parent.postMessage`                                                                                         |
 
 ### Rules
 
@@ -66,6 +66,7 @@ A static build is the server frozen as files. The collector, a test run and a vi
 ### 2.1 One protocol for a fresh page and a switch in place
 
 **Down is a navigation that the host marks, and there is no message.**
+
 - The manager navigates the frame to the next story page URL with the Navigation API, and puts a mark in the navigation's `info`: `{ turbobook: 2 }`.
 - The story page listens to its own `navigate` event and intercepts a navigation that carries the mark, and no other. What it then does, in this order:
   - A reload: it runs the story again with the state it has. That is "rerun", which the manager sends as `navigation.reload({ info: { turbobook: 2 } })`.
@@ -84,38 +85,39 @@ A static build is the server frozen as files. The collector, a test run and a vi
 
 What I ran, in Chrome:
 
-| Case | Result |
-|---|---|
-| Parent replaces the frame's location, other story | Handled in place, same document, top page's history unchanged |
-| Same URL again | Handler fires again. So the handler itself must do nothing for a state it already has. |
-| A slow navigation followed by a fast one | The first gets an abort signal; the last wins |
-| 300 navigations in a row | Median 0 ms, 95th percentile 0.1 ms per navigation. Only because Playwright starts Chrome with its navigation limit off: see the next table. |
-| Page does not intercept | Fresh document, history unchanged |
-| `iframe.src` instead | Works, but adds a history entry. So it is not used. |
-| Manager on another origin | Fresh document every time. It degrades; nothing breaks. |
+| Case                                              | Result                                                                                                                                       |
+| ------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
+| Parent replaces the frame's location, other story | Handled in place, same document, top page's history unchanged                                                                                |
+| Same URL again                                    | Handler fires again. So the handler itself must do nothing for a state it already has.                                                       |
+| A slow navigation followed by a fast one          | The first gets an abort signal; the last wins                                                                                                |
+| 300 navigations in a row                          | Median 0 ms, 95th percentile 0.1 ms per navigation. Only because Playwright starts Chrome with its navigation limit off: see the next table. |
+| Page does not intercept                           | Fresh document, history unchanged                                                                                                            |
+| `iframe.src` instead                              | Works, but adds a history entry. So it is not used.                                                                                          |
+| Manager on another origin                         | Fresh document every time. It degrades; nothing breaks.                                                                                      |
 
 What the review ran, in Chrome 158 and WebKit 27.2, with the browser's limit on:
 
-| Case | Result |
-|---|---|
-| The parent's marked navigation, and a marked reload | Handled in place in both engines |
-| The story's own `replaceState`, `pushState`, hash link, GET form, `location.reload()` | Left alone under the marked rule. Under the first rule each one reran the story. |
-| 250 navigations at slider-drag speed | 200 handled, no exception, the story stuck on value 200. One more a second later: dropped too. |
-| 260 navigations at 17 a second, over 15 s | All arrived, in both engines |
+| Case                                                                                  | Result                                                                                         |
+| ------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------- |
+| The parent's marked navigation, and a marked reload                                   | Handled in place in both engines                                                               |
+| The story's own `replaceState`, `pushState`, hash link, GET form, `location.reload()` | Left alone under the marked rule. Under the first rule each one reran the story.               |
+| 250 navigations at slider-drag speed                                                  | 200 handled, no exception, the story stuck on value 200. One more a second later: dropped too. |
+| 260 navigations at 17 a second, over 15 s                                             | All arrived, in both engines                                                                   |
 
 What was measured while correcting, for the top page's own URL, which the session writes [ran, 4 December]:
 
-| Case | Result |
-|---|---|
+| Case                                                 | Result                                                                                                      |
+| ---------------------------------------------------- | ----------------------------------------------------------------------------------------------------------- |
 | `history.replaceState` 250 times, as fast as it goes | Chrome: 200 applied, the rest dropped silently. WebKit: 100, then a `SecurityError` on every call for 10 s. |
-| The same at 15 a second | Chrome: all applied. WebKit: throws from the 101st, because its limit is 10 a second. |
-| Two writers that each keep 8 a second | WebKit throws at the 101st write, after 6.4 s. The limit is the window's, not the writer's. |
+| The same at 15 a second                              | Chrome: all applied. WebKit: throws from the 101st, because its limit is 10 a second.                       |
+| Two writers that each keep 8 a second                | WebKit throws at the 101st write, after 6.4 s. The limit is the window's, not the writer's.                 |
 
 So the manager's own URL has a slower gap than a frame: 8 writes a second (`MANAGER_GAP_MS`), through one place, the session. A control writes through it, and so does a shortcut that repeats while its key is held. React Router, the manager's router at the time, turns a push that throws into a full page load, and does not catch a replace that throws [read]. What has to move faster than a gap, such as the text in a control while it is typed, is the session's state in the tab. Controls and frames read that state, and both URLs follow it.
 
 The Navigation API has been Baseline since January 2026 [docs]. Chrome and WebKit ran; Firefox did not. Where a browser does not fire the event for a navigation started by the parent, the result is a fresh page each time: slower, not broken.
 
 **Up is `window.parent.postMessage`.**
+
 - Every message carries the document id, a run number, the story id and the page's own URL at the moment it is sent. So a message says which args and globals the page had, and a host sees a story that rewrote its own URL.
 - A render in place reports nothing of its own, unless it throws. A host that has to know what is on screen loads a fresh page for that state, as the collector does.
 - A proposal names a story, args or globals. Args are all the overrides of that story, whole: `undefined` is a real arg value, so leaving a key out is the only way to drop it, and `{}` resets. Globals are a change by key to the session-wide globals, where `undefined` takes a key out.
@@ -131,6 +133,7 @@ The Navigation API has been Baseline since January 2026 [docs]. Chrome and WebKi
 **Writers.** The collector is the build's Chrome run, kept alive in dev. It and a test run are the only writers of shared reports. No POST from a tab, and no clean-run rule. A collector run uses the story's own args, so it is clean by construction.
 
 **Validity.** This answers the other architect's point that I had conceded and left open.
+
 - A story has a revision. It changes when any module its story file reaches changes.
 - The server reads that from Vite's client module graph: the importers of the changed file. It runs no user code.
 - A stylesheet counts by what it compiles to, not by the files it was compiled from. With `@tailwindcss/vite` every file Tailwind scans is a dependency of the stylesheet, so every save, even of a Markdown note, reached every story and ended every report. [review ran]
@@ -164,12 +167,12 @@ The Navigation API has been Baseline since January 2026 [docs]. Chrome and WebKi
 
 **What an author writes: MDX.** The split runs through the page, one rule, applied from the top down:
 
-| In the file | Where it renders |
-|---|---|
-| Markdown | Manager, as data |
+| In the file                                                                                          | Where it renders                                                                 |
+| ---------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------- |
+| Markdown                                                                                             | Manager, as data                                                                 |
 | An element imported from a blocks module (title, description, canvas, controls, source, props table) | Manager. Its props must be data: literals, a story reference, an imported asset. |
-| Any other JSX or expression | An **inline story**: an unnamed story made from that piece, in a story frame |
-| `import` and `export` lines | Module code, shared by the file's inline stories |
+| Any other JSX or expression                                                                          | An **inline story**: an unnamed story made from that piece, in a story frame     |
+| `import` and `export` lines                                                                          | Module code, shared by the file's inline stories                                 |
 
 - Neighbouring pieces of the author's JSX are one inline story, so one frame.
 - An inline story is a story. It has an id (`<docs id>-inline-1`), a story page, an entry module, a height report, and the tag `inline` that keeps it out of the sidebar. Nothing new is needed for it.
@@ -186,13 +189,14 @@ The Navigation API has been Baseline since January 2026 [docs]. Chrome and WebKi
 
 **The default `Configure.mdx` under this rule** [ran]:
 
-| Piece | Lands in |
-|---|---|
-| `<Meta>` | Manager, and the index |
-| The inline `RightArrow` component and 14 image imports | Module code, shared |
+| Piece                                                                                     | Lands in                                                                                       |
+| ----------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------- |
+| `<Meta>`                                                                                  | Manager, and the index                                                                         |
+| The inline `RightArrow` component and 14 image imports                                    | Module code, shared                                                                            |
 | Four `<div>` sections (77 HTML elements, 14 uses of `RightArrow`) and the `<style>` block | **One frame.** They are neighbours, so the styles sit in the same document as what they style. |
 
 **Cost.** I use the reviewer's numbers for a preview file with 300 to 1,000 modules behind it, in dev.
+
 - A fresh frame costs 62 to 97 ms. A switch in place costs 16 ms.
 - Twenty fresh frames cost 1.1 to 2.6 s.
 - So frames load only near the viewport, and the pool reuses live frames as you scroll and as you move between pages.
@@ -206,11 +210,11 @@ The Navigation API has been Baseline since January 2026 [docs]. Chrome and WebKi
 
 **Weak spots, and what I would do**
 
-| Weak spot | What happens | What I would do | As built |
-|---|---|---|---|
-| The author's JSX inside a sentence | The whole paragraph becomes an inline story. It costs a frame for a line of text. The frame page loads the docs text styles so it reads the same. | Allow it, with a warning that names the cost. No special case. | So. The server warns, with the line. Only what Markdown made is styled on the story page, element by element, so nothing of the app's is touched. The text there is in the system's font, not the manager's own. |
-| The author's component wrapping a docs block | The block would sit inside a frame, where the manager cannot render. | A clear error. Inside your own JSX you can render the story itself, since a CSF4 story is a component. | The page says it where the piece stands, with the line, and shows the rest. The same for a block in a sentence or a list, and for a prop that is not data. A story here has no component to render yet. |
-| A docs component the author writes and wants in the manager | It must be written for the manager: its React, its UI kit. | Allow it as what it is: a local addon that declares a block. The split rule does not change, because the element comes from a blocks module. | Half. A manifest names its blocks module (`blocks`), so the split sends such an element to the manager. Only the docs addon's own blocks are drawn there: how another addon brings the two halves of a block is not built. |
+| Weak spot                                                   | What happens                                                                                                                                      | What I would do                                                                                                                              | As built                                                                                                                                                                                                                   |
+| ----------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| The author's JSX inside a sentence                          | The whole paragraph becomes an inline story. It costs a frame for a line of text. The frame page loads the docs text styles so it reads the same. | Allow it, with a warning that names the cost. No special case.                                                                               | So. The server warns, with the line. Only what Markdown made is styled on the story page, element by element, so nothing of the app's is touched. The text there is in the system's font, not the manager's own.           |
+| The author's component wrapping a docs block                | The block would sit inside a frame, where the manager cannot render.                                                                              | A clear error. Inside your own JSX you can render the story itself, since a CSF4 story is a component.                                       | The page says it where the piece stands, with the line, and shows the rest. The same for a block in a sentence or a list, and for a prop that is not data. A story here has no component to render yet.                    |
+| A docs component the author writes and wants in the manager | It must be written for the manager: its React, its UI kit.                                                                                        | Allow it as what it is: a local addon that declares a block. The split rule does not change, because the element comes from a blocks module. | Half. A manifest names its blocks module (`blocks`), so the split sends such an element to the manager. Only the docs addon's own blocks are drawn there: how another addon brings the two halves of a block is not built. |
 
 So "the docs components" can include ones users write, as addon blocks. The app's own components never run in the manager.
 
@@ -226,14 +230,14 @@ So "the docs components" can include ones users write, as addon blocks. The app'
 
 ### 2.6 Overlaps removed
 
-| The reviewer's overlap | Now |
-|---|---|
-| `Command{global}` against a `globalTypes` toolbar entry | One `Tool` shape |
-| Three read paths | Two sources: server answers and the live frame. `badge` is gone; a tab shows the `count` of a fact. Which fact is not decided: nothing shows a count yet. |
-| `styles` still in the shape | Removed. CSS is part of the manager's graph. |
-| `useWrite().pending` | Removed. A write returns a promise; pending is the caller's React transition [docs]. |
-| `perStory` meaning two things | Two hooks: a session global is in the URL, a story global is not |
-| A command cannot run manager code | A command's label is data. Its `run` is a small module loaded on first use. |
+| The reviewer's overlap                                  | Now                                                                                                                                                       |
+| ------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `Command{global}` against a `globalTypes` toolbar entry | One `Tool` shape                                                                                                                                          |
+| Three read paths                                        | Two sources: server answers and the live frame. `badge` is gone; a tab shows the `count` of a fact. Which fact is not decided: nothing shows a count yet. |
+| `styles` still in the shape                             | Removed. CSS is part of the manager's graph.                                                                                                              |
+| `useWrite().pending`                                    | Removed. A write returns a promise; pending is the caller's React transition [docs].                                                                      |
+| `perStory` meaning two things                           | Two hooks: a session global is in the URL, a story global is not                                                                                          |
+| A command cannot run manager code                       | A command's label is data. Its `run` is a small module loaded on first use.                                                                               |
 
 ### 2.7 How the manager reads the server
 
@@ -252,40 +256,40 @@ What is still ours here: the call of the typed client as query options (`read`),
 
 ## 3. The review, change by change
 
-| The reviewer's change | Taken? |
-|---|---|
-| 1. Decide who fills the cache | Yes. The collector, on demand and in the background. |
-| 2. A validity rule | Yes. Revisions from the module graph (2.2). |
-| 3. Fill the contract holes | Yes. See section 4. |
-| 4. Do not say "20 frames take 100 ms" | Yes. That number is gone; the reviewer's table is used. |
-| 5. Finish the addendum | Yes. The server render is linked by the same build (2.5). |
-| Narrower evidence on running stories in Node | Accepted. With a DOM shim three of my four lines pass. The conclusion stands: a fake DOM is a second runtime. |
-| The `1rem` row was an artifact, the MSW row had a wrong alias | Accepted. Neither changes a decision. |
-| Give `Down` a `type` field | Went further: no message down. A reserved shape is in the contract. |
-| An id per tab and per document | In every message up (`doc`), and in the session (`tab`). |
-| The Navigation API "worth a spike" | Run, and adopted. |
-| Server components are not stable enough | Agreed [docs: "experimental and subject to breaking changes in minor/patch releases"]. Not used: see 2.7. |
-| Keep the `MessagePort` (listed as already modern) | **Not taken.** See 2.1. |
+| The reviewer's change                                         | Taken?                                                                                                        |
+| ------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------- |
+| 1. Decide who fills the cache                                 | Yes. The collector, on demand and in the background.                                                          |
+| 2. A validity rule                                            | Yes. Revisions from the module graph (2.2).                                                                   |
+| 3. Fill the contract holes                                    | Yes. See section 4.                                                                                           |
+| 4. Do not say "20 frames take 100 ms"                         | Yes. That number is gone; the reviewer's table is used.                                                       |
+| 5. Finish the addendum                                        | Yes. The server render is linked by the same build (2.5).                                                     |
+| Narrower evidence on running stories in Node                  | Accepted. With a DOM shim three of my four lines pass. The conclusion stands: a fake DOM is a second runtime. |
+| The `1rem` row was an artifact, the MSW row had a wrong alias | Accepted. Neither changes a decision.                                                                         |
+| Give `Down` a `type` field                                    | Went further: no message down. A reserved shape is in the contract.                                           |
+| An id per tab and per document                                | In every message up (`doc`), and in the session (`tab`).                                                      |
+| The Navigation API "worth a spike"                            | Run, and adopted.                                                                                             |
+| Server components are not stable enough                       | Agreed [docs: "experimental and subject to breaking changes in minor/patch releases"]. Not used: see 2.7.     |
+| Keep the `MessagePort` (listed as already modern)             | **Not taken.** See 2.1.                                                                                       |
 
 ## 4. The contract holes
 
-| Hole | In `contracts.ts` |
-|---|---|
-| Report envelope: URL and document id | `Run` |
-| Fact or stream, story or project | `ReportMode`, `ReportScope`, on every report message |
-| The `prepared` type | `Prepared` |
-| `Index`, `Story`, `ComponentMeta` | Section 5 |
-| Who merges argTypes with component meta | The server, once, inside `Turbobook.story()`: `MergeArgTypes` |
-| Key scheme of the change signal, and which answers a key hits | `ChangeKey`, `ChangeSignal`: a signal names the addresses |
-| The input a view's read receives | Gone with views. A route's loader gets the parameters of its path, and asks an endpoint with them. |
-| Both URL formats, as code | `storyPageUrl`, `parseStoryPageUrl`, `storyEntryUrl`, `managerHref`, `parseManagerHref` |
-| A command's input, a write's result | `CommandInput`, `CommandContext`. A write is an endpoint: its result is that endpoint's answer. |
-| A host that is not the manager | Section 3 of the file |
-| The user's manager file | Needs none. The brand is a plugin option. |
-| Project tags | Plugin option `tags` |
-| What a hot update does | Section 3 of the file |
-| An outside addon is registered twice | Kept. `Addon.preview` lets the plugin warn when the preview import is missing. Built that way (SB-2663): the half is annotations, the preview file lists it in `addons`, and the plugin reads the preview file's imports each time it compiles it. |
-| `vite` does not say which graph | The user's graph only. The manager's graph takes no plugins. |
+| Hole                                                          | In `contracts.ts`                                                                                                                                                                                                                                  |
+| ------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Report envelope: URL and document id                          | `Run`                                                                                                                                                                                                                                              |
+| Fact or stream, story or project                              | `ReportMode`, `ReportScope`, on every report message                                                                                                                                                                                               |
+| The `prepared` type                                           | `Prepared`                                                                                                                                                                                                                                         |
+| `Index`, `Story`, `ComponentMeta`                             | Section 5                                                                                                                                                                                                                                          |
+| Who merges argTypes with component meta                       | The server, once, inside `Turbobook.story()`: `MergeArgTypes`                                                                                                                                                                                      |
+| Key scheme of the change signal, and which answers a key hits | `ChangeKey`, `ChangeSignal`: a signal names the addresses                                                                                                                                                                                          |
+| The input a view's read receives                              | Gone with views. A route's loader gets the parameters of its path, and asks an endpoint with them.                                                                                                                                                 |
+| Both URL formats, as code                                     | `storyPageUrl`, `parseStoryPageUrl`, `storyEntryUrl`, `managerHref`, `parseManagerHref`                                                                                                                                                            |
+| A command's input, a write's result                           | `CommandInput`, `CommandContext`. A write is an endpoint: its result is that endpoint's answer.                                                                                                                                                    |
+| A host that is not the manager                                | Section 3 of the file                                                                                                                                                                                                                              |
+| The user's manager file                                       | Needs none. The brand is a plugin option.                                                                                                                                                                                                          |
+| Project tags                                                  | Plugin option `tags`                                                                                                                                                                                                                               |
+| What a hot update does                                        | Section 3 of the file                                                                                                                                                                                                                              |
+| An outside addon is registered twice                          | Kept. `Addon.preview` lets the plugin warn when the preview import is missing. Built that way (SB-2663): the half is annotations, the preview file lists it in `addons`, and the plugin reads the preview file's imports each time it compiles it. |
+| `vite` does not say which graph                               | The user's graph only. The manager's graph takes no plugins.                                                                                                                                                                                       |
 
 ## 5. The cut
 
@@ -293,50 +297,50 @@ What is still ours here: the call of the typed client as query options (`read`),
 
 **In flight: what each owns**
 
-| Builder | Owns | Note |
-|---|---|---|
-| One graph | `plugin/index.ts`, `modules.ts`, `routes.ts`, `scripts/prebuild.ts`, `src/manager/client.tsx`, `server.tsx`, and the manager parts of `plugin/dev.ts` and `build.ts` | Scope grows by the server render bundle (2.5). Until it merges, nobody else edits `index.ts`, `dev.ts` or `build.ts`. |
-| Shell | `routes/root.tsx`, `routes/story.tsx`, `components/toolbar.tsx`, layout, `styles.css`, `components/ui/*` | Gives the sidebar one mount point. Does not touch `routes.ts`. |
-| Sidebar | `components/sidebar.tsx`, `shared/tree.ts`, the root's loader | Exports a component. Does not edit `root.tsx`. |
-| Controls | `packages/addon-controls`, and the session: `src/manager/session.ts` (replaces `args.ts`) | The session is args per story, globals and the URL, using the contract's functions. |
-| UI comparison tool | `tools/` | A tool for the others, not a gate. |
+| Builder            | Owns                                                                                                                                                                 | Note                                                                                                                  |
+| ------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------- |
+| One graph          | `plugin/index.ts`, `modules.ts`, `routes.ts`, `scripts/prebuild.ts`, `src/manager/client.tsx`, `server.tsx`, and the manager parts of `plugin/dev.ts` and `build.ts` | Scope grows by the server render bundle (2.5). Until it merges, nobody else edits `index.ts`, `dev.ts` or `build.ts`. |
+| Shell              | `routes/root.tsx`, `routes/story.tsx`, `components/toolbar.tsx`, layout, `styles.css`, `components/ui/*`                                                             | Gives the sidebar one mount point. Does not touch `routes.ts`.                                                        |
+| Sidebar            | `components/sidebar.tsx`, `shared/tree.ts`, the root's loader                                                                                                        | Exports a component. Does not edit `root.tsx`.                                                                        |
+| Controls           | `packages/addon-controls`, and the session: `src/manager/session.ts` (replaces `args.ts`)                                                                            | The session is args per story, globals and the URL, using the contract's functions.                                   |
+| UI comparison tool | `tools/`                                                                                                                                                             | A tool for the others, not a gate.                                                                                    |
 
 **Can start the moment the contracts file is on `main`**
 
-| Piece | Owns |
-|---|---|
-| Story page | `src/preview/*`, `plugin/story-page.ts`, `components/story-frame.tsx`, and the manager's report store `src/manager/reports.ts` (replaces `preview-store.ts`) |
+| Piece          | Owns                                                                                                                                                                                                                                                                               |
+| -------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Story page     | `src/preview/*`, `plugin/story-page.ts`, `components/story-frame.tsx`, and the manager's report store `src/manager/reports.ts` (replaces `preview-store.ts`)                                                                                                                       |
 | Server reports | New files first: `plugin/reports.ts`, `collector.ts` (takes over `measure.ts` and `heights.ts`), `revisions.ts`, `signal.ts`. Also `story-index.ts`, `server-api.ts`, `packages/component-meta`. It wires into `dev.ts` and `build.ts` in one small commit after One graph merges. |
 
 **After Story page and Server reports**
 
-| Piece | Owns | Also needs |
-|---|---|---|
-| Toolbar tools and globals | The shell builder continues | Session |
-| Actions, Interactions, `turbobook/test` | `packages/addon-actions`, a new interactions addon, `src/preview/test.ts` | |
-| Statuses, tests, accessibility | New addons; status icons together with Sidebar | |
-| Docs | `packages/addon-docs`, `plugin/mdx.ts` (the MDX split, which took the place of `plugin/markdown.ts`), and the pool policy | Session |
+| Piece                                   | Owns                                                                                                                      | Also needs |
+| --------------------------------------- | ------------------------------------------------------------------------------------------------------------------------- | ---------- |
+| Toolbar tools and globals               | The shell builder continues                                                                                               | Session    |
+| Actions, Interactions, `turbobook/test` | `packages/addon-actions`, a new interactions addon, `src/preview/test.ts`                                                 |            |
+| Statuses, tests, accessibility          | New addons; status icons together with Sidebar                                                                            |            |
+| Docs                                    | `packages/addon-docs`, `plugin/mdx.ts` (the MDX split, which took the place of `plugin/markdown.ts`), and the pool policy | Session    |
 
 **Done (SB-2653):** how the manager reads (2.7): `src/server/api.ts`, `src/manager/read.ts` and `router.tsx`, the addon manifests, the generator in `routes.ts`. The loader modules are gone.
 
 **Collisions resolved**
 
-| Collision | Resolution |
-|---|---|
-| `build.ts` and `dev.ts` | One graph first. Server reports writes new files and wires in after. |
-| The generated entry | One graph owns it. |
-| The frame component | Story page only. Others use `<StoryFrame>` and `useReport`. |
-| `root.tsx` | Shell only. |
-| Docs listed as "start today" | Corrected: it starts after Story page, Server reports and Session. |
-| The manager's report store had no owner | Story page. |
+| Collision                               | Resolution                                                           |
+| --------------------------------------- | -------------------------------------------------------------------- |
+| `build.ts` and `dev.ts`                 | One graph first. Server reports writes new files and wires in after. |
+| The generated entry                     | One graph owns it.                                                   |
+| The frame component                     | Story page only. Others use `<StoryFrame>` and `useReport`.          |
+| `root.tsx`                              | Shell only.                                                          |
+| Docs listed as "start today"            | Corrected: it starts after Story page, Server reports and Session.   |
+| The manager's report store had no owner | Story page.                                                          |
 
 ## 6. For the product owner
 
 1. **Do toolbar menus move to Node too?** Today they are `globalTypes` in the preview file, so the server learns them only after a story ran.
-   - Move them to the plugin options, next to story order. The toolbar is then right on first paint always, even without Chrome, and there is one way to declare a tool. The list of values is then written apart from the decorator that uses it. *Recommended.*
+   - Move them to the plugin options, next to story order. The toolbar is then right on first paint always, even without Chrome, and there is one way to declare a tool. The list of values is then written apart from the decorator that uses it. _Recommended._
    - Keep them in the preview file. Nothing changes for authors. The toolbar depends on the collector.
 2. **Chrome on the dev machine.** The collector needs a browser.
-   - Use the system's Chrome when it is there, and fall back to late values. *This is the default.*
+   - Use the system's Chrome when it is there, and fall back to late values. _This is the default._
    - Download a browser with Storybook, about 150 MB. First paint is then final for everyone.
 3. **Stories share a document when you switch** (the pool and in-place switching). Global side effects can leak between stories, as in today's Storybook. `parameters.isolate` gives a story a fresh page. The alternative is a fresh page by default with sharing as the opt-in, at 62 to 97 ms per switch behind a heavy preview file.
 4. **The author's JSX inside a sentence costs a frame for that paragraph.** Allow it with a warning (recommended), or make it an error.
@@ -346,24 +350,24 @@ What is still ours here: the call of the typed client as query options (`read`),
 
 ## 7. Still uncertain
 
-| Uncertain | Test |
-|---|---|
-| The parent's navigation reaching the page's handler in Firefox and in Safari itself | It works in Chrome 158 and in Playwright's WebKit 27.2 [review ran]. Run the navigation script in the other two. The fallback is a fresh page. |
-| A story's own controlled input, typed in fast | Each key press is a proposal, and the answer comes down at most 15 times a second. Type fast in such a story and look for lost characters. |
-| A kept Chrome on a heavy project | Memory, and time to collect 2,000 stories at a real preview weight. |
-| Leaks when stories share a document | Switch through stories with CSS-in-JS, portals and global listeners; compare with a fresh page. |
-| The server render from the linked bundle | Render a page with it; check hydration against the browser bundle. |
-| Revisions after a restart | Edit a fixture while the server is down; the story's reports must be invalid at start. |
-| The first load of a docs page with many visible frames | Measure at 300 and 1,000 modules, with heights from the cache. Measured on the light example project (2.4): 24 frames, stories shown at 183 ms. The heavy case is open. |
-| The height of a frame whose story is shown and not played | The server's browser measures a run that played, so a story that grows while it plays has a docs frame taller than what it shows (12 of 68 here). Decide with the question of where a frame's height comes from. |
-| The step debugger on state alone | Build it on a story global. If it needs an event, the reserved `Down` shape is there. **The page's side is built that way (SB-2654):** the global `pauseAfter` holds a play function after step n, moves the hold and lets go, and going back is a rerun. No event was needed. **The controls are built too (SB-2667),** in the Interactions panel: a step says whether it can wait (`waits`), the debugger stands only before such a step, and the panel derives "holding" from the global, the steps and a run that is not over. Open: the page does not say that it holds, so between two steps the panel says it a moment early. |
-| An addon's check on a large page | The accessibility check runs axe on the story page's own thread, after the browser has made a frame of the story and its test is over. On the example stories that is 2 to 13 ms once axe is in the page. Next to a table of 2,000 rows it is 0.8 s, and a frame shares that thread with the manager. Decide with a real project whether the check should wait for idle time, run in a worker's copy of the page, or wait until someone asks. |
+| Uncertain                                                                           | Test                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
+| ----------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| The parent's navigation reaching the page's handler in Firefox and in Safari itself | It works in Chrome 158 and in Playwright's WebKit 27.2 [review ran]. Run the navigation script in the other two. The fallback is a fresh page.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
+| A story's own controlled input, typed in fast                                       | Each key press is a proposal, and the answer comes down at most 15 times a second. Type fast in such a story and look for lost characters.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
+| A kept Chrome on a heavy project                                                    | Memory, and time to collect 2,000 stories at a real preview weight.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
+| Leaks when stories share a document                                                 | Switch through stories with CSS-in-JS, portals and global listeners; compare with a fresh page.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
+| The server render from the linked bundle                                            | Render a page with it; check hydration against the browser bundle.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
+| Revisions after a restart                                                           | Edit a fixture while the server is down; the story's reports must be invalid at start.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
+| The first load of a docs page with many visible frames                              | Measure at 300 and 1,000 modules, with heights from the cache. Measured on the light example project (2.4): 24 frames, stories shown at 183 ms. The heavy case is open.                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
+| The height of a frame whose story is shown and not played                           | The server's browser measures a run that played, so a story that grows while it plays has a docs frame taller than what it shows (12 of 68 here). Decide with the question of where a frame's height comes from.                                                                                                                                                                                                                                                                                                                                                                                                                     |
+| The step debugger on state alone                                                    | Build it on a story global. If it needs an event, the reserved `Down` shape is there. **The page's side is built that way (SB-2654):** the global `pauseAfter` holds a play function after step n, moves the hold and lets go, and going back is a rerun. No event was needed. **The controls are built too (SB-2667),** in the Interactions panel: a step says whether it can wait (`waits`), the debugger stands only before such a step, and the panel derives "holding" from the global, the steps and a run that is not over. Open: the page does not say that it holds, so between two steps the panel says it a moment early. |
+| An addon's check on a large page                                                    | The accessibility check runs axe on the story page's own thread, after the browser has made a frame of the story and its test is over. On the example stories that is 2 to 13 ms once axe is in the page. Next to a table of 2,000 rows it is 0.8 s, and a frame shares that thread with the manager. Decide with a real project whether the check should wait for idle time, run in a worker's copy of the page, or wait until someone asks.                                                                                                                                                                                        |
 
 ## 8. Files
 
-| File | What |
-|---|---|
-| [`packages/turbobook/src/shared/contracts.ts`](../../packages/turbobook/src/shared/contracts.ts) | The contracts. It type-checks under the repository's own settings (`pnpm typecheck`, TypeScript 6.0.3, `strict`). |
+| File                                                                                                       | What                                                                                                                                                 |
+| ---------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
+| [`packages/turbobook/src/shared/contracts.ts`](../../packages/turbobook/src/shared/contracts.ts)           | The contracts. It type-checks under the repository's own settings (`pnpm typecheck`, TypeScript 6.0.3, `strict`).                                    |
 | [`packages/turbobook/src/shared/contracts.test.ts`](../../packages/turbobook/src/shared/contracts.test.ts) | The 15 round-trip checks of the URL formats and the encoding, and one test per fault the reviews found in the code: 22 tests. `pnpm test` runs them. |
 
 The four spikes behind the **[ran]** tags are not in the repository: the navigation spike (`nav.mjs`), the browser and server bundles with `createBuilder` (`link-both.mjs`), revisions from the module graph (`graph.mjs`) and the default `Configure.mdx` under the split rule (`split.mjs`). They are one-off scripts with paths of the architect's machine in them, and they changed nothing in either repository.
@@ -374,57 +378,57 @@ The contracts were corrected on 4 December 2026. The first review ran the naviga
 
 **The way down**
 
-| Decision | Why |
-|---|---|
-| The page intercepts only a navigation whose `info` is `{ turbobook: 2 }` | The story's own navigations and Vite's reload must stay the browser's |
-| `focusReset: 'manual', scroll: 'manual'` | The defaults scroll to the top and drop the focus on every args change |
-| Rerun is `navigation.reload({ info: { turbobook: 2 } })`. The state a page already has does nothing. | Otherwise every repeated send, such as the last one of a throttle, runs play again |
-| A marked navigation to a page whose run failed starts a new run | A failed run has nothing to render again |
-| A frame gets at most one navigation every 66 ms, and always the last one. Its frame component keeps the gap. | The browser's limit: 200 in 10 s, per frame |
-| The manager's own URL gets at most one write every 125 ms, and always the last one. The session keeps the gap, for everything that can repeat. | The limit is the window's, not the writer's: 200 in 10 s in Chrome, and 100 in WebKit, which throws |
-| The session's state is in the tab. Controls and frames read it, and both URLs follow it. | A URL cannot be written per key press, and a frame fed from the manager's URL would get 8 updates a second |
-| The host catches the two promises of `navigation.navigate` | Their rejection would be reported in the story page as the story's error |
-| The page aborts a run with its own signal, not `event.signal` | The story's own `pushState` aborts `event.signal` |
-| A host that hears nothing two seconds after `load` sends its URL once more with `location.replace`, and only then calls the page failed | A story that pushed its own path and was then reloaded sits on the app's page at that path |
+| Decision                                                                                                                                       | Why                                                                                                        |
+| ---------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------- |
+| The page intercepts only a navigation whose `info` is `{ turbobook: 2 }`                                                                       | The story's own navigations and Vite's reload must stay the browser's                                      |
+| `focusReset: 'manual', scroll: 'manual'`                                                                                                       | The defaults scroll to the top and drop the focus on every args change                                     |
+| Rerun is `navigation.reload({ info: { turbobook: 2 } })`. The state a page already has does nothing.                                           | Otherwise every repeated send, such as the last one of a throttle, runs play again                         |
+| A marked navigation to a page whose run failed starts a new run                                                                                | A failed run has nothing to render again                                                                   |
+| A frame gets at most one navigation every 66 ms, and always the last one. Its frame component keeps the gap.                                   | The browser's limit: 200 in 10 s, per frame                                                                |
+| The manager's own URL gets at most one write every 125 ms, and always the last one. The session keeps the gap, for everything that can repeat. | The limit is the window's, not the writer's: 200 in 10 s in Chrome, and 100 in WebKit, which throws        |
+| The session's state is in the tab. Controls and frames read it, and both URLs follow it.                                                       | A URL cannot be written per key press, and a frame fed from the manager's URL would get 8 updates a second |
+| The host catches the two promises of `navigation.navigate`                                                                                     | Their rejection would be reported in the story page as the story's error                                   |
+| The page aborts a run with its own signal, not `event.signal`                                                                                  | The story's own `pushState` aborts `event.signal`                                                          |
+| A host that hears nothing two seconds after `load` sends its URL once more with `location.replace`, and only then calls the page failed        | A story that pushed its own path and was then reloaded sits on the app's page at that path                 |
 
 **The way up**
 
-| Decision | Why |
-|---|---|
-| `url` in a message is the page's own URL when the message is sent | The URL the run started with is stale after the first args change |
-| A render in place reports nothing of its own, unless it throws | A report with the new URL can be overtaken by one of the old render, so it would not prove what is on screen. A host that must know loads a fresh page. |
-| A proposal's `args` are all the overrides of the story, whole | `undefined` is a real arg value, so a patch could never drop an override. `{}` is reset. The cost: built from the page's state, it can overwrite a control's newer value of another arg within one gap. |
-| A proposal's `globals` are a change by key to the session-wide globals, always; `undefined` takes a key out | Globals are separate settings of separate tools. What the session keeps for one story is not touched and stays on top. |
-| A proposal's values are encoded, like everything else that crosses | A function or an `undefined` does not survive every way a host reads a message |
-| `isUp` checks the version, the whole envelope and the type, and not what the message carries | It tells a story page's message from anyone else's. A page of this version sends the rest right. |
-| The caller of `report()` encodes the fields that hold a user's value | Only a report's definition knows which fields those are. `Encoded` names the type. |
-| A failed render carries `status: 'error'`; a render that worked carries no status | A status is read from `status` alone, and a story that merely rendered has nothing to show in the sidebar |
+| Decision                                                                                                    | Why                                                                                                                                                                                                     |
+| ----------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `url` in a message is the page's own URL when the message is sent                                           | The URL the run started with is stale after the first args change                                                                                                                                       |
+| A render in place reports nothing of its own, unless it throws                                              | A report with the new URL can be overtaken by one of the old render, so it would not prove what is on screen. A host that must know loads a fresh page.                                                 |
+| A proposal's `args` are all the overrides of the story, whole                                               | `undefined` is a real arg value, so a patch could never drop an override. `{}` is reset. The cost: built from the page's state, it can overwrite a control's newer value of another arg within one gap. |
+| A proposal's `globals` are a change by key to the session-wide globals, always; `undefined` takes a key out | Globals are separate settings of separate tools. What the session keeps for one story is not touched and stays on top.                                                                                  |
+| A proposal's values are encoded, like everything else that crosses                                          | A function or an `undefined` does not survive every way a host reads a message                                                                                                                          |
+| `isUp` checks the version, the whole envelope and the type, and not what the message carries                | It tells a story page's message from anyone else's. A page of this version sends the rest right.                                                                                                        |
+| The caller of `report()` encodes the fields that hold a user's value                                        | Only a report's definition knows which fields those are. `Encoded` names the type.                                                                                                                      |
+| A failed render carries `status: 'error'`; a render that worked carries no status                           | A status is read from `status` alone, and a story that merely rendered has nothing to show in the sidebar                                                                                               |
 
 **Data**
 
-| Decision | Why |
-|---|---|
-| The sidebar's statuses are `Statuses`, from `Turbobook.statuses()`, change key `statuses` | The index stays what the source says; a status changes with every run |
-| `Turbobook.story(id)` answers `undefined` for an id that does not exist | `Turbobook.component()` does the same, and a story can be gone between the list and the call |
-| Every manager location has `globals`, a settings or addon page too | They are the session's, and the toolbar is on every page |
-| `CommandContext.go` takes a `Place`: a location without args and globals | A command cannot know the session's part. The session fills it in. |
-| `parseManagerHref` answers `null` for a URL outside the base; neither parser throws | `parseStoryPageUrl` did so already. A broken id is a page the router does not find. |
+| Decision                                                                                                                                             | Why                                                                                                                |
+| ---------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------ |
+| The sidebar's statuses are `Statuses`, from `Turbobook.statuses()`, change key `statuses`                                                            | The index stays what the source says; a status changes with every run                                              |
+| `Turbobook.story(id)` answers `undefined` for an id that does not exist                                                                              | `Turbobook.component()` does the same, and a story can be gone between the list and the call                       |
+| Every manager location has `globals`, a settings or addon page too                                                                                   | They are the session's, and the toolbar is on every page                                                           |
+| `CommandContext.go` takes a `Place`: a location without args and globals                                                                             | A command cannot know the session's part. The session fills it in.                                                 |
+| `parseManagerHref` answers `null` for a URL outside the base; neither parser throws                                                                  | `parseStoryPageUrl` did so already. A broken id is a page the router does not find.                                |
 | `encodeValue` ends a walk at a cycle, past 12 levels, and past 10,000 arrays and objects, each with a marker. An object used twice is encoded twice. | A cycle is endless. Objects that point at each other have no end of paths: twelve mutual friends encoded to 51 MB. |
-| An invalid date encodes as `{ $date: 'Invalid Date' }` and decodes to an invalid date | It stays a date, so a date control can show it as empty |
-| An inline story's id is `<docs id>-inline-<n>`, with one `--` | It is then made like any story id: the title before `--`, the name after |
-| A control for an arg that no prop describes is inferred from the story's own value of it | No new field on a declared argType |
-| `StoryEntry.description` is the doc comment above the story's export | `main` has it today, and the index is where text from the source lives |
-| `Prop.kind` is a list of names, those of Storybook's component meta | The control is inferred from it |
-| A `ModulePath` is resolved from the file that declares it, like an import there | No second rule for finding a module |
-| The change signal's address is a function, `eventsUrl(base)` | The story page's URLs are functions too |
+| An invalid date encodes as `{ $date: 'Invalid Date' }` and decodes to an invalid date                                                                | It stays a date, so a date control can show it as empty                                                            |
+| An inline story's id is `<docs id>-inline-<n>`, with one `--`                                                                                        | It is then made like any story id: the title before `--`, the name after                                           |
+| A control for an arg that no prop describes is inferred from the story's own value of it                                                             | No new field on a declared argType                                                                                 |
+| `StoryEntry.description` is the doc comment above the story's export                                                                                 | `main` has it today, and the index is where text from the source lives                                             |
+| `Prop.kind` is a list of names, those of Storybook's component meta                                                                                  | The control is inferred from it                                                                                    |
+| A `ModulePath` is resolved from the file that declares it, like an import there                                                                      | No second rule for finding a module                                                                                |
+| The change signal's address is a function, `eventsUrl(base)`                                                                                         | The story page's URLs are functions too                                                                            |
 
 **Left as it was, and why**
 
-| Point | Why |
-|---|---|
-| How a view reads: `View`, `Read`, `Write`, `ServerPart`, `WriteResult`, `Answer`, `ManagerHooks`, the `read:` key, the address of a read's answer and of a write | No longer left: all of them are gone from the file since SB-2653. Section 2.7 says what there is instead. |
-| Toolbar menus: `scope: 'project'`, `ProjectFacts`, `Project.facts`, `storyId: null` | Question 1 of section 6 is the product owner's. If the menus move to the plugin options, all four go. |
-| A proposal cannot link to a docs page | Nothing needs it yet |
-| The type of the docs article the server sends the manager | No longer left (SB-2668). What the split says of a file is `DocsPart`, in the contracts, because the core writes it and an addon reads it. What the manager is sent is the docs addon's own: its endpoint writes it and its page reads it. |
-| A page's own query parameters are not in a `ManagerLocation` | No page has one yet, and a page changes its own parameter on the URL in place |
-| Args in the URL have a size limit, about 16 KB on a fresh page | Stated in the file. A switch in place does not ask the server. |
+| Point                                                                                                                                                            | Why                                                                                                                                                                                                                                        |
+| ---------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| How a view reads: `View`, `Read`, `Write`, `ServerPart`, `WriteResult`, `Answer`, `ManagerHooks`, the `read:` key, the address of a read's answer and of a write | No longer left: all of them are gone from the file since SB-2653. Section 2.7 says what there is instead.                                                                                                                                  |
+| Toolbar menus: `scope: 'project'`, `ProjectFacts`, `Project.facts`, `storyId: null`                                                                              | Question 1 of section 6 is the product owner's. If the menus move to the plugin options, all four go.                                                                                                                                      |
+| A proposal cannot link to a docs page                                                                                                                            | Nothing needs it yet                                                                                                                                                                                                                       |
+| The type of the docs article the server sends the manager                                                                                                        | No longer left (SB-2668). What the split says of a file is `DocsPart`, in the contracts, because the core writes it and an addon reads it. What the manager is sent is the docs addon's own: its endpoint writes it and its page reads it. |
+| A page's own query parameters are not in a `ManagerLocation`                                                                                                     | No page has one yet, and a page changes its own parameter on the URL in place                                                                                                                                                              |
+| Args in the URL have a size limit, about 16 KB on a fresh page                                                                                                   | Stated in the file. A switch in place does not ask the server.                                                                                                                                                                             |
