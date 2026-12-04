@@ -4,7 +4,7 @@
   "private": true,
   "type": "module",
   "exports": { "./addon": "./addon.ts", "./preview": "./src/preview.ts", "./report": "./src/report.ts", "./package.json": "./package.json" },
-  "dependencies": { "axe-core": "^4.14.1" },
+  "dependencies": { "@storybook/icons": "^2.2.0", "axe-core": "^4.14.1" },
   "peerDependencies": { "turbobook": "workspace:*" },
-  "devDependencies": { "turbobook": "workspace:*" }
+  "devDependencies": { "turbobook": "workspace:*", "@types/react": "^19.3.3" }
 }

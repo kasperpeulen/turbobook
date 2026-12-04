@@ -245,10 +245,16 @@ importers:
 
   packages/addon-a11y:
     dependencies:
+      '@storybook/icons':
+        specifier: ^2.2.0
+        version: 2.2.0(react@19.3.1)
       axe-core:
         specifier: ^4.14.1
         version: 4.14.1
     devDependencies:
+      '@types/react':
+        specifier: ^19.3.3
+        version: 19.3.3
       turbobook:
         specifier: workspace:*
         version: link:../turbobook

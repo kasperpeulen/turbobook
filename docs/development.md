@@ -41,13 +41,13 @@ Things that will bite you otherwise:
 | `packages/turbobook/plugin/` | The Vite plugin: the link of the manager (`link.ts`), dev middleware, story index, static build, and the reports (`collector.ts`, `revisions.ts`, `reports.ts`, `signal.ts`). Runs on the user's machine. |
 | `packages/turbobook/src/manager/` | The manager core: React 19, TanStack Router and TanStack Query as libraries, shadcn/ui on Base UI. Plain source with normal dependencies; linked by `plugin/link.ts`. `router.tsx` is the route table, `read.ts` the typed client, `server.tsx` and `client.tsx` the two sides. |
 | `packages/turbobook/src/server/api.ts` | The JSON API: the core's endpoints, and what an addon's server file imports as `turbobook/server`. A Hono app. See [The manager's data](reference.md#the-managers-data). |
-| `packages/turbobook/src/manager/components/sidebar/` | The sidebar's parts: the tree, the search, the tag filter, the settings menu. `shared/tree.ts` holds what the server and the browser both do with the rows. |
+| `packages/turbobook/src/manager/components/sidebar/` | The sidebar's parts: the tree with the status of its rows, the menu of a story, the search, the filter, the settings menu. `shared/tree.ts` holds what the server and the browser both do with the rows. |
 | `packages/turbobook/src/manager/shortcuts.ts` | The keyboard shortcuts: one table, one key listener. A component supplies what its shortcuts do. |
 | `packages/turbobook/src/manager/layout.ts` | The layout a browser remembers. See [The shell](reference.md#the-shell). |
 | `packages/turbobook/src/preview/` | The story page: its script and what it says to its host, CSF4 and its lifecycle, how React shows a story, and what a play function tests with. See [The story page](reference.md#the-story-page) and [A play function is a test](reference.md#a-play-function-is-a-test). |
 | `packages/addon-controls`, `addon-actions`, `addon-interactions`, `addon-docs` | Addons. Each is an `addon.ts` (a manifest, read in Node), a server file with its endpoints where it has any, and one file per panel or page with its loader and its component. They import `react`, `turbobook/manager` and `turbobook/server`, and are linked with the core. The docs addon also has the blocks of a docs page: see [Docs pages](reference.md#docs-pages). |
 | `packages/addon-outline` | An addon that is a tool: one declaration for the toolbar, and a decorator for the story page. |
-| `packages/addon-a11y` | Accessibility: the story page's half checks every story with axe once it has run, and reports what it found. See [An addon on the story page](reference.md#an-addon-on-the-story-page) and [Accessibility](reference.md#accessibility). Its panel is not built. |
+| `packages/addon-a11y` | Accessibility: the story page's half checks every story with axe once it has run, and reports what it found. See [An addon on the story page](reference.md#an-addon-on-the-story-page) and [Accessibility](reference.md#accessibility). Its panel lists what was found and highlights it in the story: [The Accessibility panel](reference.md#the-accessibility-panel). |
 | `outside-addon/` | An addon that is not a workspace package: no `package.json`, no dependencies, no build, its own CSS file. It proves the addon contract. |
 | `packages/component-meta/` | The seam around Storybook's own React component meta extractor. |
 | `real/` | The real Storybook over the host's story files: the other side of `pnpm compare`. |
@@ -58,8 +58,8 @@ Things that will bite you otherwise:
 
 ```sh
 pnpm typecheck
-pnpm test                                            # the contracts, revisions, the report store, the change signal, argTypes, the rules of the sidebar tree, the rows and the debugger of the Interactions panel, the split of an MDX file: no browser needed
-pnpm check                                           # against the dev server: the three ways state changes, the state checks, the sidebar checks, the shell checks, the addon from outside, the story page, the Interactions panel, the accessibility addon, docs pages
+pnpm test                                            # the contracts, revisions, the report store, the change signal, argTypes, the rules of the sidebar tree and its statuses, the rows and the debugger of the Interactions panel, the split of an MDX file: no browser needed
+pnpm check                                           # against the dev server: the three ways state changes, the state checks, the sidebar checks, the shell checks, the addon from outside, the story page, the Interactions panel, the accessibility addon and its panel, the sidebar's statuses, docs pages
 pnpm check:static                                    # the same against the static build that `pnpm serve` serves, as far as it needs no server
 pnpm node tools/reports-check.ts http://localhost:6700/__turbobook   # values in the first HTML, a save reaches exactly its stories, a dropped connection
 pnpm node tools/e2e.ts http://localhost:6701 --static    # the same without a server
@@ -74,7 +74,9 @@ pnpm node tools/session-check.ts http://localhost:6701 --static   # args per sto
 pnpm node tools/story-page.ts http://localhost:6700/__turbobook   # the story page and its protocol: alone, play functions that test, in the manager, hot updates (--static for the build, --browser webkit, --no-navigation, --only alone,play,manager,hot)
 pnpm node tools/toolbar-check.ts http://localhost:6701 --static   # the toolbar on every page before any script ran, and every tool against the story, the session and both URLs
 pnpm node tools/a11y-check.ts http://localhost:6700/__turbobook   # the accessibility addon on the story page: what it reports, `parameters.a11y`, the highlight by URL, the first paint, the same result from the server's browser (the static build's address for the build, --browser webkit)
-pnpm node tools/interactions-check.ts http://localhost:6700/__turbobook   # the Interactions panel: the steps in the first HTML, how they read, a failure, the tab, the step debugger against the story (--static, --browser webkit)
+pnpm node tools/interactions-check.ts http://localhost:6700/__turbobook   # the Interactions panel: the steps in the first HTML, how they read, a failure, the tab, the step debugger against the story, a press in the manager while a play function types (--static, --browser webkit)
+pnpm node tools/a11y-panel-check.ts http://localhost:6700/__turbobook   # the Accessibility panel: the findings in the first HTML, a rule and its elements, the tab, the highlight against the story, a story that changed (--static, --browser webkit)
+pnpm node tools/statuses-check.ts http://localhost:6700/__turbobook   # the sidebar's statuses: the marks in the first HTML, the filter by status, the menu of a story, statuses that arrive later (--static, --browser webkit)
 pnpm node tools/docs-check.ts http://localhost:6700/__turbobook   # docs pages in MDX: the first HTML, the author's JSX on a story page, blocks that work, a save that shows without a reload (--static for the build)
 ```
 

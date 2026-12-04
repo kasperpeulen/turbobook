@@ -15,11 +15,14 @@ import type { AddressInfo } from 'node:net';
 import * as playwright from 'playwright-core';
 import type { Page } from 'playwright-core';
 
-import { ALL, countTags, DOCS_TAG, filterByTags, isLeaf, isOpenIn, leadingTo, neighbour, visibleRows, type Open, type Row } from '../packages/turbobook/src/shared/tree.ts';
+import { ALL, countTags, DOCS_TAG, filterRows, isLeaf, isOpenIn, leadingTo, neighbour, visibleRows, type Open, type Row } from '../packages/turbobook/src/shared/tree.ts';
 import type { Notes } from './heard.ts';
 
-/** What this script keeps on the manager's page: where the tree was after every frame, and how often a link of the sidebar changed. */
-declare const window: Window & typeof globalThis & { __frames: [began: number, top: number][]; __links: number };
+/** What the tag filter leaves of some rows. */
+const filterByTags = (rows: Row[], tags: string[]) => filterRows(rows, { tags, statuses: [] }, {});
+
+/** What this script keeps on the manager's page: where the tree was after every frame, how often a link of the sidebar changed, and the stories whose run in this tab is over. */
+declare const window: Window & typeof globalThis & { __frames: [began: number, top: number][]; __links: number; __ended: string[] };
 
 const option = (name: string) => (process.argv.includes(name) ? process.argv[process.argv.indexOf(name) + 1] : undefined);
 const origin = process.argv[2]?.startsWith('http') ? process.argv[2] : 'http://localhost:6700/__turbobook';
@@ -28,6 +31,12 @@ const shots = option('--shots');
 if (shots) mkdirSync(shots, { recursive: true });
 const browser = await playwright[engine].launch(engine === 'chromium' ? { channel: 'chrome' } : {});
 const context = await browser.newContext({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: shots ? 2 : 1 });
+// The stories whose run in this tab has said its last word, as the manager hears it.
+await context.addInitScript(() => {
+  if (window.top !== window) return;
+  window.__ended = [];
+  addEventListener('message', ({ data }) => data?.turbobook === 2 && data.kind === 'core/render' && /played|failed/.test(data.value?.phase) && window.__ended.push(data.storyId));
+});
 const page = await context.newPage();
 const problems: string[] = [];
 const watch = (page: Page) => {
@@ -289,6 +298,10 @@ await page.keyboard.press('Enter');
 await expect('arrow down and enter open the second result', () => second!.endsWith(pathname()), true);
 await expect('the field is empty after choosing', () => search.inputValue(), '');
 await tree.getByRole('treeitem', { selected: true }).waitFor();
+// The story that was opened may play, and a play function that clicks takes the focus into the
+// story, also from a field in the manager that someone is typing in. So the search is used again
+// once that run is over. (This check failed two times in five when it did not wait.)
+await page.waitForFunction((id) => window.__ended.includes(id), currentId());
 await search.fill('zzzz');
 await sidebar.getByText('No components found').waitFor();
 await shot('search-nothing');

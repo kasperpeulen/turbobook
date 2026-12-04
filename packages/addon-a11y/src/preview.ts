@@ -7,6 +7,7 @@
 // It is an `afterEach` that takes no tool of a play function, so it is not part of the story's
 // test and loads none of what a test needs. A story or the project sets `parameters.a11y`.
 import type { AxeResults, Result } from 'axe-core';
+import type { PageState } from 'turbobook/contracts';
 import { channel, type PreviewAddon, type StoryContext } from 'turbobook/preview';
 
 import { a11yResult, HIGHLIGHT, NODES, type A11yHighlight, type A11yList, type A11yParameters, type A11yResult, type A11yRule } from './report.ts';
@@ -68,21 +69,35 @@ const resultOf = ({ violations, incomplete, passes }: AxeResults, test: A11yPara
 /** The check itself did not work: axe did not load, or it was given something it cannot read. */
 const failed = (error: unknown): A11yResult => ({ status: 'error', count: 0, violations: [], incomplete: [], passes: [], error: { message: String((error as Error)?.message ?? error) } });
 
-/** What the last check found, and in which story: a highlight is drawn from it. */
-let found: { storyId: string; result: A11yResult } | undefined;
+/**
+ * What a check is of: the args and globals the page had, in an order of their own, so that the same
+ * ones set in another order are the same. The highlight is not part of it: it changes nothing in the story.
+ */
+const stateOf = ({ args, globals: { [HIGHLIGHT]: _, ...globals } }: PageState) => JSON.stringify([args, globals].map((values) => Object.entries(values).sort(([a], [b]) => a.localeCompare(b))));
 
-async function afterEach({ storyId, parameters, abortSignal }: StoryContext) {
+/**
+ * What the last check found, in which run and which state of the story. `changed`: what the page
+ * has said about whether the story is still in that state, and nothing yet for a check that was
+ * not reported.
+ */
+let found: { run: number; state: string; result: A11yResult; changed?: boolean } | undefined;
+
+async function afterEach({ parameters, abortSignal }: StoryContext) {
   const a11y: A11yParameters = parameters.a11y ?? {};
   if (a11y.test === 'off') return;
   await painted(abortSignal);
-  const checked = checking.then(() => (abortSignal.aborted ? undefined : check(a11y).then((results) => resultOf(results, a11y.test)).catch(failed)));
+  const checked = checking.then(() => {
+    if (abortSignal.aborted) return undefined;
+    // The state as the check starts: args that arrive while axe reads the page are not what it found.
+    const state = stateOf(channel.state());
+    return check(a11y).then((results) => resultOf(results, a11y.test), failed).then((result) => ({ state, result }));
+  });
   checking = checked;
   // A story that is replaced does not wait for its check, and what that finds is nobody's.
-  const result = await Promise.race([checked, new Promise<void>((resolve) => abortSignal.addEventListener('abort', () => resolve(), { once: true }))]);
-  if (!result || abortSignal.aborted) return;
-  found = { storyId, result };
-  channel.report(a11yResult, result);
-  highlight();
+  const last = await Promise.race([checked, new Promise<void>((resolve) => abortSignal.addEventListener('abort', () => resolve(), { once: true }))]);
+  if (!last || abortSignal.aborted) return;
+  found = { run: channel.run(), ...last };
+  show();
 }
 
 const COLOURS: Record<A11yList, string> = { violations: '#d43900', incomplete: '#955b1e', passes: '#2a7d2e' };
@@ -90,15 +105,30 @@ const COLOURS: Record<A11yList, string> = { violations: '#d43900', incomplete: '
 const sheet = new CSSStyleSheet();
 document.adoptedStyleSheets.push(sheet);
 
-function highlight() {
-  const { storyId, globals } = channel.state();
-  const { list, rule } = (globals[HIGHLIGHT] ?? {}) as Partial<A11yHighlight>;
-  const nodes = (list && found?.storyId === storyId && found.result[list]?.find(({ id }) => id === rule)?.nodes) || [];
+/**
+ * Says what the last check found, and draws the highlight the page's state asks for from it. Other
+ * args or globals are shown and not checked again: what was found is then of what the story was
+ * before, a selector of then could find anything now, and so nothing is drawn. The page says that
+ * with the fact itself (`changed`), and takes it back when the story is as it was checked.
+ */
+function show() {
+  const state = channel.state();
+  // A run that starts says nothing of the one before, and gets no line from what that found.
+  const last = found?.run === channel.run() ? found : undefined;
+  const changed = last !== undefined && last.state !== stateOf(state);
+  if (last && last.changed !== changed) {
+    last.changed = changed;
+    channel.report(a11yResult, changed ? { ...last.result, changed } : last.result);
+  }
+  const { list, rule } = (state.globals[HIGHLIGHT] ?? {}) as Partial<A11yHighlight>;
+  const rules = (list && last && !changed && last.result[list]) || [];
+  // Without a rule: every rule of the list.
+  const nodes = rules.filter(({ id }) => rule === undefined || id === rule).flatMap(({ nodes }) => nodes);
   // An element inside a shadow tree or a frame has a selector per tree, and a style sheet of the page reaches the first tree only.
   const selectors = nodes.flatMap(({ target }) => (target.length === 1 ? target : []));
   // A rule per element: a selector the page cannot read then leaves the others their line.
   sheet.replaceSync(selectors.map((selector) => `${selector} { outline: 2px solid ${COLOURS[list!]} !important; outline-offset: 2px !important; box-shadow: 0 0 0 5px rgb(255 255 255 / 0.7) !important; }`).join('\n'));
 }
-channel.onState(highlight);
+channel.onState(show);
 
 export default { afterEach } satisfies PreviewAddon;

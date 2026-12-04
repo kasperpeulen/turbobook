@@ -45,32 +45,67 @@
   .turbobook-tree:focus-within .turbobook-row::after {
     opacity: 1;
   }
-  /*
-   * Two things a row can carry in its background, each a layer of its own. The line the open page
-   * shares with its siblings is always there, so the selection has a place. And a story that has
-   * something to say about itself (it failed, something warns) has a mark at the end of its row.
-   */
+  /* The line the open page shares with its siblings is always there, so the selection has a place. */
   .turbobook-row[data-line]:not([aria-selected='true']) {
-    --line: linear-gradient(var(--border), var(--border));
+    background: linear-gradient(var(--border), var(--border)) calc(var(--line-depth) * 20px - 7px) 0 / 1px 100% no-repeat;
   }
-  .turbobook-row[data-story-status] {
-    --mark: radial-gradient(circle, var(--status) 3.5px, transparent 4px);
-    padding-right: 24px;
+  .turbobook-row[data-line]:not([aria-selected='true']):hover {
+    background-color: var(--hover);
   }
-  .turbobook-row[data-story-status='error'] {
+
+  /*
+   * The mark at the end of a row: how the story's last run went, and on a component or a group
+   * the worst of what is below. Its place is kept on every row that can have one, so a name is cut
+   * off at the same place before and after a result arrives.
+   *
+   * The three signs are Storybook's own (`StatusFailIcon`, `StatusWarnIcon`, `StatusPassIcon`),
+   * drawn as a mask, so a row stays one element. An error and a warning show at all times. A story
+   * that passed is quiet: its check shows while the pointer or the keyboard is on the row, and so
+   * does the menu's sign on a story nothing is known of. A story's mark opens its menu.
+   */
+  .turbobook-row:is([data-type='s'], [data-type='c'], [data-type='g']) {
+    padding-right: 28px;
+  }
+  .turbobook-mark {
+    @apply absolute top-1 right-1 size-5 rounded-sm;
+    /* The menu's sign, three dots: what a story's mark is while nothing is known of its run. */
+    --mark: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 14 14'%3E%3Cpath d='M4 7a1.5 1.5 0 11-3 0 1.5 1.5 0 013 0zM13 7a1.5 1.5 0 11-3 0 1.5 1.5 0 013 0zM7 8.5a1.5 1.5 0 100-3 1.5 1.5 0 000 3z'/%3E%3C/svg%3E");
+    opacity: 0;
+  }
+  .turbobook-mark::before {
+    content: '';
+    @apply absolute inset-[3px];
+    background-color: var(--status, currentColor);
+    mask: var(--mark) center / 14px no-repeat;
+  }
+  .turbobook-mark[data-status='error'] {
     --status: var(--destructive);
+    --mark: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 14 14'%3E%3Cpath d='M9.147 4.146a.5.5 0 11.707.707L7.707 7l2.147 2.146a.5.5 0 11-.707.707L7 7.707 4.854 9.853a.5.5 0 01-.707-.707L6.293 7 4.147 4.853a.5.5 0 11.707-.707L7 6.293l2.147-2.147z' fill-rule='evenodd'/%3E%3C/svg%3E");
   }
-  .turbobook-row[data-story-status='warning'] {
-    --status: var(--warning, #e69d00);
+  .turbobook-mark[data-status='warning'] {
+    --status: var(--warning);
+    --mark: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 14 14'%3E%3Cpath d='M7.206 3.044a.498.498 0 01.23.212l3.492 5.985a.494.494 0 01.006.507.497.497 0 01-.443.252H3.51a.499.499 0 01-.437-.76l3.492-5.984a.497.497 0 01.642-.212zM7 4.492L4.37 9h5.26L7 4.492z' fill-rule='evenodd'/%3E%3C/svg%3E");
   }
-  .turbobook-row[data-story-status][aria-selected='true'] {
+  .turbobook-mark[data-status='success'] {
+    --status: var(--positive);
+    --mark: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 14 14'%3E%3Cpath d='M10.854 4.146a.5.5 0 010 .708l-5 5a.5.5 0 01-.708 0l-2-2a.5.5 0 11.708-.708L5.5 8.793l4.646-4.647a.5.5 0 01.708 0z' fill-rule='evenodd'/%3E%3C/svg%3E");
+  }
+  .turbobook-mark:is([data-status='error'], [data-status='warning'], [data-open]),
+  .turbobook-row:is(:hover, :focus-visible) > .turbobook-mark {
+    opacity: 1;
+  }
+  [data-type='s'] > .turbobook-mark:is(:hover, [data-open]) {
+    background-color: color-mix(in srgb, currentColor 14%, transparent);
+  }
+  .turbobook-row[aria-selected='true'] > .turbobook-mark {
     --status: currentColor;
   }
-  .turbobook-row:is([data-line], [data-story-status]) {
-    background-image: var(--mark, none), var(--line, none);
-    background-size: 8px 8px, 1px 100%;
-    background-position: right 9px center, calc(var(--line-depth) * 20px - 7px) 0;
-    background-repeat: no-repeat;
+  /* As in Storybook, the name of a row with an error or a warning has the colour of it. */
+  .turbobook-row:not([aria-selected='true']):has(> .turbobook-mark[data-status='error']) {
+    color: var(--destructive);
+  }
+  .turbobook-row:not([aria-selected='true']):has(> .turbobook-mark[data-status='warning']) {
+    color: var(--warning-foreground);
   }
   .turbobook-row[aria-selected='true']::after {
     display: none;
