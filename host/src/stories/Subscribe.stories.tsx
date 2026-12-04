@@ -1,4 +1,4 @@
-import { fn } from 'turbobook/test';
+import { expect, fn, spyOn, userEvent, waitFor, within } from 'turbobook/test';
 
 import preview from '../../.turbobook/preview';
 import { DRAFT, Subscribe } from './Subscribe';
@@ -74,9 +74,13 @@ export const MountsItself = meta.story({
   },
 });
 
-/** `waitFor` waits for something that is no element, and `spyOn` watches a method the story was not given as an arg. */
+/**
+ * `waitFor` waits for something that is no element, and `spyOn` watches a method the story was not
+ * given as an arg. Written as for Storybook: the tools are imported, and report their steps all the same.
+ */
 export const WaitsAndSpies = meta.story({
-  play: async ({ args, canvas, userEvent, expect, waitFor, spyOn }) => {
+  play: async ({ args, canvasElement }) => {
+    const canvas = within(canvasElement);
     const saved = spyOn(Storage.prototype, 'setItem');
     await userEvent.type(canvas.getByLabelText('Email'), 'ada@example.com');
     expect(saved).toHaveBeenLastCalledWith(DRAFT, 'ada@example.com');

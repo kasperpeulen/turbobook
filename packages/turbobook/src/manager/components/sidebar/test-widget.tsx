@@ -85,7 +85,10 @@ export function TestWidget({ counts }: Props) {
         ? `Ran ${tests(total)} in ${duration(ms)}`
         : watching
           ? 'Watching for file changes'
-          : 'Not run');
+          : // The server keeps what runs found, also from before it started again.
+            Object.keys(known).length > 0
+            ? 'From an earlier run'
+            : 'Not run');
   // A ring that fills as the run gets further. With nothing done yet it turns.
   const RING = 2 * Math.PI * 11;
 
