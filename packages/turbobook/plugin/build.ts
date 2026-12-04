@@ -7,7 +7,7 @@ import path from 'node:path';
 import { createIdResolver, type ResolvedConfig, type Rolldown, type ViteBuilder } from 'vite';
 
 import type { Host, Server } from '../src/manager/server.tsx';
-import { reports, storyPageUrl, type FactFields, type RenderFact, type ServerReport, type Status } from '../src/shared/contracts.ts';
+import { isInline, reports, storyPageUrl, type FactFields, type RenderFact, type ServerReport, type Status } from '../src/shared/contracts.ts';
 import { createCollector } from './collector.ts';
 import type { Link } from './link.ts';
 import type { Declared } from './declared.ts';
@@ -95,6 +95,7 @@ export async function buildTurbobook(builder: ViteBuilder, { config, link, addon
     root: config.root,
     base: basename,
     stories,
+    blocks: async () => (await addons()).blocks,
     declared,
     resolve: (source, importer) => resolve(builder.environments[previewName], source, importer),
     // Every report of a build is collected from that build, so there is one revision.
@@ -156,7 +157,8 @@ export async function buildTurbobook(builder: ViteBuilder, { config, link, addon
   const pathnames = ['/', ...pages.filter((page) => !page.path.includes('$')).map((page) => `/${page.path}`)];
   for (const page of entries.values()) {
     if (page.type === 'docs') pathnames.push(`/docs/${page.id}`);
-    else pathnames.push(`/story/${page.id}`, ...panels.map((panel) => `/story/${page.id}/${panel.path}`));
+    // An inline story of a docs page has a story page and no page in the manager.
+    else if (!isInline(page)) pathnames.push(`/story/${page.id}`, ...panels.map((panel) => `/story/${page.id}/${panel.path}`));
   }
   await time('render', async () => {
     for (const pathname of pathnames) {

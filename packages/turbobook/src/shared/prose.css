@@ -1,0 +1,34 @@
+/*
+ * How Markdown looks, once, for the two places it is shown. On a docs page in the manager it is
+ * everything inside `.turbobook-prose`. On a story page it is the elements that Markdown made in a piece
+ * of the author's own JSX, each marked `.turbobook-md` by the split: there nothing else is touched, so
+ * the author's components look as the app makes them look.
+ * The colours are the manager's theme in the manager. On a story page they are the same two sets,
+ * and the page's own colour scheme says which: an app that goes dark says so with `color-scheme`.
+ */
+.turbobook-md {
+  --turbobook-prose-border: light-dark(rgb(38 74 115 / 0.15), rgb(255 255 255 / 0.1));
+  --turbobook-prose-muted: light-dark(#f6f9fc, #1b1c1d);
+  --turbobook-prose-link: light-dark(#006deb, #0079ff);
+  font-family: 'Nunito Sans', -apple-system, system-ui, 'Segoe UI', 'Helvetica Neue', Helvetica, Arial, sans-serif;
+  color: light-dark(#2e3338, #c9cccf);
+}
+/* A piece of the author's JSX holds the margins of what is in it, so its frame is as tall as it looks. The page around the frame keeps the distance to the text. */
+.turbobook-inline { display: flow-root; }
+.turbobook-inline > .turbobook-md:first-child { margin-top: 0; }
+.turbobook-inline > .turbobook-md:last-child { margin-bottom: 0; }
+:is(.turbobook-prose h1, h1.turbobook-md) { margin: 0 0 16px; font-size: 32px; line-height: 40px; font-weight: 700; }
+:is(.turbobook-prose h2, h2.turbobook-md) { margin: 40px 0 16px; padding-bottom: 8px; border-bottom: 1px solid var(--turbobook-prose-border); font-size: 24px; line-height: 32px; font-weight: 700; }
+:is(.turbobook-prose h3, h3.turbobook-md) { margin: 32px 0 12px; font-size: 20px; line-height: 28px; font-weight: 700; }
+:is(.turbobook-prose :is(h4, h5, h6), :is(h4, h5, h6).turbobook-md) { margin: 24px 0 8px; font-size: 16px; line-height: 24px; font-weight: 700; }
+:is(.turbobook-prose :is(p, ul, ol, blockquote), :is(p, ul, ol, blockquote).turbobook-md) { margin: 16px 0; font-size: 14px; line-height: 24px; }
+:is(.turbobook-prose ul, ul.turbobook-md) { padding-left: 24px; list-style: disc; }
+:is(.turbobook-prose ol, ol.turbobook-md) { padding-left: 24px; list-style: decimal; }
+:is(.turbobook-prose blockquote, blockquote.turbobook-md) { padding-left: 16px; border-left: 4px solid var(--turbobook-prose-border); }
+:is(.turbobook-prose blockquote > *, blockquote.turbobook-md > *) { margin: 0; }
+:is(.turbobook-prose a, a.turbobook-md) { color: var(--turbobook-prose-link); text-decoration: none; }
+:is(.turbobook-prose a, a.turbobook-md):hover { text-decoration: underline; }
+:is(.turbobook-prose :not(pre) > code, :not(pre) > code.turbobook-md) { padding: 2px 4px; border: 1px solid var(--turbobook-prose-border); border-radius: 3px; background: var(--turbobook-prose-muted); font-family: ui-monospace, Menlo, Monaco, 'Lucida Console', 'Liberation Mono', 'Courier New', monospace; font-size: 12px; }
+:is(.turbobook-prose pre, pre.turbobook-md) { margin: 16px 0; padding: 16px; overflow: auto; border: 1px solid var(--turbobook-prose-border); border-radius: 6px; background: var(--turbobook-prose-muted); font-family: ui-monospace, Menlo, Monaco, 'Lucida Console', 'Liberation Mono', 'Courier New', monospace; font-size: 13px; line-height: 20px; }
+:is(.turbobook-prose hr, hr.turbobook-md) { margin: 32px 0; border: 0; border-top: 1px solid var(--turbobook-prose-border); }
+:is(.turbobook-prose img, img.turbobook-md) { max-width: 100%; }

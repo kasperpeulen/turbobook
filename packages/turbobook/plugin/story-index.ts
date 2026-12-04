@@ -1,23 +1,29 @@
-// The story index: the list of stories, read from the story files without running them. CSF4 only:
-// `const meta = preview.meta({...})` and `export const Name = meta.story({...})`.
-// It holds what the text says for certain: ids, titles, names, tags. What a story's code makes
+// The story index: the list of stories and docs pages, read from their files without running them.
+// A story file is CSF4 only: `const meta = preview.meta({...})` and `export const Name = meta.story({...})`.
+// A docs page is an MDX file (`mdx.ts` splits it), or the page a component gets for the tag `autodocs`.
+// The index holds what the text says for certain: ids, titles, names, tags. What a story's code makes
 // (its args, argTypes and parameters) is known once it has run, and comes from its reports.
 import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 import { glob } from 'node:fs/promises';
 import { parseAstAsync } from 'vite';
 
+import { INLINE_TAG, inlineStoryId, isInline, type BlockProp, type DocsPart, type ImportRef } from '../src/shared/contracts.ts';
 import type * as contracts from '../src/shared/contracts.ts';
 import type { Row } from '../src/shared/tree.ts';
-import { parseDocsPage, type Block } from './markdown.ts';
+import { splitMdx } from './mdx.ts';
 
-/** The contracts' entry, and two more things the text says: the doc comment above the story, and the line it is on. */
-export type StoryEntry = contracts.StoryEntry & { description?: string; line: number };
-/** The contracts' entry, and the article of a hand-written page, which today is read as data with the index. */
-export type DocsEntry = contracts.DocsEntry & { blocks?: Block[] };
+/** The contracts' entry, and what else the text says: the doc comment above the story, the line it is on, and the story as it is written. */
+export type StoryEntry = contracts.StoryEntry & { description?: string; line: number; code?: string };
+/** A docs page with its parts. */
+export type DocsEntry = contracts.DocsPage;
 
 export type Entry = StoryEntry | DocsEntry;
 export type StoryIndex = { entries: Map<string, Entry>; rows: Row[] };
+
+/** An MDX file as it was read. What its page is called, and whose it is, is known next to the stories. */
+type DocsFile = { importPath: string; parts: DocsPart[]; inline: number[]; title?: string; of?: string };
+type Parsed = StoryEntry[] | DocsFile;
 
 type Node = { type: string; start: number; end: number; [key: string]: any };
 type Resolve = (source: string, importer: string) => Promise<string | undefined>;
@@ -79,7 +85,7 @@ export async function parseStoryFile(file: string, root: string, resolve: Resolv
   const imports = new Map<string, { source: string; imported: string }>();
   let metaName: string | undefined;
   let metaInput: Node | undefined;
-  const stories: { exportName: string; input?: Node; base?: string; start: number }[] = [];
+  const stories: { exportName: string; input?: Node; base?: string; start: number; end: number }[] = [];
 
   for (const statement of program.body) {
     if (statement.type === 'ImportDeclaration') {
@@ -101,7 +107,7 @@ export async function parseStoryFile(file: string, root: string, resolve: Resolv
         metaName = id.name;
         metaInput = input;
       } else if (statement.type === 'ExportNamedDeclaration' && (method === 'story' || method === 'extend')) {
-        stories.push({ exportName: id.name, input, base: method === 'extend' ? call.callee.object.name : undefined, start: statement.start });
+        stories.push({ exportName: id.name, input, base: method === 'extend' ? call.callee.object.name : undefined, start: statement.start, end: statement.end });
       }
     }
   }
@@ -132,6 +138,7 @@ export async function parseStoryFile(file: string, root: string, resolve: Resolv
       tags: [...new Set([...base.tags, ...((value(story.input, 'tags') as string[] | undefined) ?? []), ...(property(story.input, 'play') ? ['play-fn'] : [])])],
       description: docComment(code, story.start),
       line: code.slice(0, story.start).split('\n').length,
+      code: code.slice(story.start, story.end),
       component,
     });
   }
@@ -141,44 +148,94 @@ export async function parseStoryFile(file: string, root: string, resolve: Resolv
 const autoTitle = (importPath: string) =>
   importPath
     .replace(/^\/(src\/)?/, '')
-    .replace(/\.stories\.\w+$/, '')
+    .replace(/\.(stories\.\w+|mdx)$/, '')
     .split('/')
     .filter((part, i, parts) => part !== parts[i - 1])
     .join('/');
 
-/** The index of a project: every story, a docs page per documented component, and the sidebar rows. */
-export async function buildIndex(root: string, patterns: string[], resolve: Resolve, cache = new Map<string, Promise<Entry[]>>()): Promise<StoryIndex> {
+/**
+ * An MDX file. `<Meta title="…">` names its page, and `<Meta of={Stories}>` makes it the page of
+ * those stories' component, where `Stories` is a story file the MDX file imports whole.
+ */
+export async function parseDocsFile(file: string, root: string, resolve: Resolve, blocks: string[]): Promise<DocsFile> {
+  const importPath = `/${path.relative(root, file).split(path.sep).join('/')}`;
+  const { parts, inline, warnings } = await splitMdx(await readFile(file, 'utf8'), file, { blocks, resolve });
+  for (const warning of warnings) console.warn(`Turbobook: ${importPath}, ${warning}`);
+  const meta = parts.find((part) => part.type === 'block' && part.name === 'Meta');
+  const { title, of } = (meta?.type === 'block' ? meta.props : {}) as { title?: string; of?: Partial<ImportRef> };
+  if (of !== undefined && of.$import?.name !== '*') parts.unshift({ type: 'problem', message: `<Meta of> takes a story file that this file imports whole: \`import * as ButtonStories from './Button.stories'\`, and then \`of={ButtonStories}\`.` });
+  return { importPath, parts, inline, title: typeof title === 'string' ? title : undefined, of: of?.$import?.name === '*' ? of.$import.file : undefined };
+}
+
+/** The index of a project: every story, the docs pages, and the sidebar rows. */
+export async function buildIndex(root: string, patterns: string[], resolve: Resolve, cache = new Map<string, Promise<Parsed>>(), blocks: string[] = []): Promise<StoryIndex> {
   const files: string[] = [];
   for await (const file of glob(patterns, { cwd: root, exclude: (name) => name === 'node_modules' })) files.push(path.join(root, file));
   files.sort();
 
   const perFile = await Promise.all(
     files.map((file) => {
-      if (!cache.has(file)) cache.set(file, file.endsWith('.md') ? parseDocsPage(file, root).then((page) => [page]) : parseStoryFile(file, root, resolve));
+      if (!cache.has(file)) cache.set(file, file.endsWith('.mdx') ? parseDocsFile(file, root, resolve, blocks) : parseStoryFile(file, root, resolve));
       return cache.get(file)!;
     }),
   );
   for (const file of cache.keys()) if (!files.includes(file)) cache.delete(file);
 
-  const entries = new Map<string, Entry>();
   const byTitle = new Map<string, Entry[]>();
-  for (const entry of perFile.flat()) {
-    const list = byTitle.get(entry.title) ?? [];
-    // A component tagged `autodocs` gets a generated docs page, listed before its stories.
-    if (entry.type === 'story' && list.length === 0 && entry.tags.includes('autodocs')) {
-      list.push({ type: 'docs', id: `${entry.componentId}--docs`, title: entry.title, name: 'Docs', importPath: entry.importPath, tags: [], of: entry.componentId });
+  const under = (title: string) => byTitle.get(title) ?? byTitle.set(title, []).get(title)!;
+  const stories = perFile.filter((parsed): parsed is StoryEntry[] => Array.isArray(parsed)).flat();
+
+  // A prop that names an import names a story or a story file, where the import is one.
+  const link = (prop: BlockProp): BlockProp => {
+    if (Array.isArray(prop)) return prop.map(link);
+    if (typeof prop !== 'object' || prop === null) return prop;
+    if (!('$import' in prop) || typeof prop.$import !== 'object' || prop.$import === null) return Object.fromEntries(Object.entries(prop).map(([key, value]) => [key, link(value)]));
+    const { file, name } = (prop as ImportRef).$import;
+    const from = stories.filter((story) => path.join(root, story.importPath) === file);
+    const story = from.find((story) => story.exportName === name);
+    return story ? { $story: story.id } : name === '*' && from.length > 0 ? { $stories: from[0].componentId } : prop;
+  };
+
+  // The written pages first: a page of a component stands before its stories, and takes the place of a generated one.
+  const written = new Map<string, DocsEntry>();
+  for (const docs of perFile.filter((parsed): parsed is DocsFile => !Array.isArray(parsed))) {
+    const documented = docs.of ? stories.find((story) => path.join(root, story.importPath) === docs.of) : undefined;
+    const title = documented?.title ?? docs.title ?? autoTitle(docs.importPath);
+    // A page that names a title which has stories is the page of those too.
+    const of = documented?.componentId ?? (stories.some((story) => story.title === title) ? toId(title) : undefined);
+    const page: DocsEntry = { type: 'docs', id: `${toId(title)}--docs`, title, name: of ? 'Docs' : title.split('/').at(-1)!, importPath: docs.importPath, tags: [], of };
+    const parts = (page.parts = docs.parts.map((part) => (part.type === 'block' ? { ...part, props: link(part.props) as Record<string, BlockProp> } : part)));
+    // A page has one file. A second file that says it is the same page is not taken, and the page says so.
+    const first = written.get(page.id);
+    if (first) {
+      first.parts = [{ type: 'problem', message: `${docs.importPath.slice(1)} says it is this page too. A page has one file, and this is ${first.importPath.slice(1)}.` }, ...first.parts!];
+      continue;
     }
-    list.push(entry);
-    byTitle.set(entry.title, list);
+    written.set(page.id, page);
+    if (docs.of && !documented) parts.unshift({ type: 'problem', message: `<Meta of> names ${path.relative(root, docs.of)}, and no story of the project is in that file.` });
+    under(title).push(
+      page,
+      // The author's own JSX: stories that the sidebar leaves out (`contracts.ts`).
+      ...docs.inline.map((line, i): StoryEntry => ({ type: 'story', id: inlineStoryId(page.id, i + 1), title, name: `${page.name} inline ${i + 1}`, exportName: `Inline${i + 1}`, importPath: docs.importPath, componentId: toId(title), tags: [INLINE_TAG], line })),
+    );
+  }
+  for (const story of stories) {
+    const list = under(story.title);
+    // A component tagged `autodocs` gets a generated docs page, listed before its stories, unless a page was written for it.
+    if (list.length === 0 && story.tags.includes('autodocs')) {
+      list.unshift({ type: 'docs', id: `${story.componentId}--docs`, title: story.title, name: 'Docs', importPath: story.importPath, tags: [], of: story.componentId });
+    }
+    list.push(story);
   }
 
   // Rows in reading order: titles sorted, each path segment a branch, pages as leaves.
+  const entries = new Map<string, Entry>();
   const rows: Row[] = [];
   let open: string[] = [];
   for (const title of [...byTitle.keys()].sort((a, b) => a.localeCompare(b))) {
     const pages = byTitle.get(title)!;
     const parts = title.split('/');
-    // A hand-written page is a leaf at its own title; a component is a branch with its pages below.
+    // A page on its own is a leaf at its own title; a component is a branch with its pages below.
     const branches = pages[0].type === 'docs' && !pages[0].of ? parts.slice(0, -1) : parts;
     const shared = branches.findIndex((part, i) => open[i] !== part);
     for (let depth = shared === -1 ? branches.length : shared; depth < branches.length; depth++) {
@@ -188,6 +245,7 @@ export async function buildIndex(root: string, patterns: string[], resolve: Reso
     open = branches;
     for (const page of pages) {
       entries.set(page.id, page);
+      if (page.type === 'story' && isInline(page)) continue;
       const row: Row = [page.id, branches === parts ? page.name : parts.at(-1)!, page.type === 'docs' ? 'd' : 's', branches.length];
       // What the tag filter offers: the tags someone wrote, and `play-fn`. `autodocs` asks for a page, it says nothing about the story.
       // Neither does a tag that takes one of Storybook's own away (`!test`: this story is not a test).

@@ -7,12 +7,12 @@
 import { Hono } from 'hono';
 import { ssgParams } from 'hono/ssg';
 
-import type { FactFields } from '../shared/contracts.ts';
+import { isInline, type FactFields } from '../shared/contracts.ts';
 import type { ServerApi } from '../shared/server-api.ts';
 
 export { ssgParams } from 'hono/ssg';
 export type { ServerApi };
-export type { Block, DocsEntry, Entry, Inline, Prop, StoryEntry } from '../shared/server-api.ts';
+export type { BlockProp, DocsEntry, DocsPart, Entry, ImportRef, Prop, StoryEntry } from '../shared/server-api.ts';
 
 /** `c.var.turbobook` is Turbobook's own data: the index, a story with what its last run reported, component meta. */
 export type Env = { Variables: { turbobook: ServerApi } };
@@ -23,8 +23,11 @@ export type Env = { Variables: { turbobook: ServerApi } };
  */
 export const createApi = () => new Hono<Env>();
 
-/** For a route with `:storyId` in its path: a static build writes its answer for every story. */
-export const everyStory = ssgParams<Env>(async (c) => [...(await c.var.turbobook.index()).entries.values()].filter((entry) => entry.type === 'story').map((story) => ({ storyId: story.id })));
+/**
+ * For a route with `:storyId` in its path: a static build writes its answer for every story that
+ * has a page in the manager. An inline story of a docs page has none: its docs page says all of it.
+ */
+export const everyStory = ssgParams<Env>(async (c) => [...(await c.var.turbobook.index()).entries.values()].filter((entry) => entry.type === 'story' && !isInline(entry)).map((story) => ({ storyId: story.id })));
 
 /** The same for `:docsId` and every docs page. */
 export const everyDocsPage = ssgParams<Env>(async (c) => [...(await c.var.turbobook.index()).entries.values()].filter((entry) => entry.type === 'docs').map((page) => ({ docsId: page.id })));
