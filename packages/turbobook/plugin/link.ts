@@ -17,7 +17,7 @@ import { createBuilder, normalizePath, type Manifest, type ManifestChunk, type R
 import type { Assets } from '../src/manager/context.tsx';
 
 type Options<Exported, Server> = {
-  /** The Storybook package: the root of the link, and where its React is resolved from. */
+  /** The Turbobook package: the root of the link, and where its React is resolved from. */
   pkgDir: string;
   /** Where the generated entries and the server's module go. */
   workDir: string;
@@ -59,11 +59,11 @@ export async function link<Exported, Server>({ pkgDir, workDir, outDir, client, 
   const serverDir = path.join(workDir, 'server');
   await Promise.all([outDir, serverDir].map((dir) => rm(dir, { recursive: true, force: true })));
 
-  // Code from packages is kept apart from Storybook's own, because it changes less often. A file's
+  // Code from packages is kept apart from Turbobook's own, because it changes less often. A file's
   // name only changes when its content does. For the browser that is React, the router, and the rest
-  // that at least two pages share: a new version of Storybook that keeps its React does not make a
+  // that at least two pages share: a new version of Turbobook that keeps its React does not make a
   // browser download React again. For the server it is one file, which Node imports once, so each
-  // further link costs the memory of Storybook's own code only.
+  // further link costs the memory of Turbobook's own code only.
   // The generated entries are in a `node_modules` folder too, and they are not a package.
   const generated = normalizePath(await realpath(workDir));
   const packages = { name: 'packages', test: (id: string) => id.includes('/node_modules/') && !id.startsWith(generated) };
@@ -87,8 +87,8 @@ export async function link<Exported, Server>({ pkgDir, workDir, outDir, client, 
       logLevel: 'warn',
       // Vite fills this in when it bundles, which is after NODE_ENV has been put back.
       define: { 'process.env.NODE_ENV': '"production"' },
-      // One React and one Storybook for everything in the graph, wherever an addon lives and whatever
-      // the host app has installed: both are found from this package, Storybook through its own `exports`.
+      // One React and one Turbobook for everything in the graph, wherever an addon lives and whatever
+      // the host app has installed: both are found from this package, Turbobook through its own `exports`.
       resolve: { dedupe: ['react', 'react-dom', 'turbobook'] },
       // Nor does a file's place on disk decide how it is compiled: not the tsconfig next to it, not a PostCSS config above it.
       tsconfig: path.join(pkgDir, 'tsconfig.json'),
@@ -97,7 +97,7 @@ export async function link<Exported, Server>({ pkgDir, workDir, outDir, client, 
       build: {
         emptyOutDir: false,
         target: 'esnext',
-        // Sizes are Storybook's to watch, not something to report to the user on every link.
+        // Sizes are Turbobook's to watch, not something to report to the user on every link.
         reportCompressedSize: false,
         chunkSizeWarningLimit: Infinity,
         watch: onRelink ? {} : null,

@@ -52,12 +52,12 @@ const initScript = () => {
     window.addEventListener('DOMContentLoaded', attach, true);
   };
   if (perf.isTop) {
-    watch(() => document.querySelector('#turbobook-explorer-tree [data-item-id], #turbobook-explorer-tree .turbobook-row'), 'sidebarTree');
+    watch(() => document.querySelector('#storybook-explorer-tree [data-item-id], #turbobook-explorer-tree .turbobook-row'), 'sidebarTree');
   } else {
     const watchStory = () =>
       watch(
         () => {
-          const root = document.querySelector('#turbobook-root');
+          const root = document.querySelector('#storybook-root, #turbobook-root');
           const docs = document.querySelector('#storybook-docs');
           return (root && root.childElementCount > 0) || (docs && docs.childElementCount > 0);
         },

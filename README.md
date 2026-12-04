@@ -15,7 +15,7 @@ Import the contracts as `turbobook/contracts`, in the plugin, the manager, the s
 
 ## Run it
 
-Node 24 and pnpm. System Chrome is used by the checks, and by the dev server and the static build to run every story once (see [Reports](#reports-what-a-story-says-once-it-has-run)).
+pnpm. `pnpm install` brings Node 26 with it (`devEngines.runtime` in `package.json`), and everything started through pnpm runs on that Node: a tool by hand is `pnpm node tools/<script>`. System Chrome is used by the checks, and by the dev server and the static build to run every story once (see [Reports](#reports-what-a-story-says-once-it-has-run)).
 
 ```sh
 pnpm install
