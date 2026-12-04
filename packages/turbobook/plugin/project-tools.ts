@@ -109,24 +109,26 @@ export const propertyOf = (object: Node | undefined, key: string): Node | undefi
 export function readGlobals(
   object: Node | undefined,
   problem: (node: Node, what: string) => void,
-): Record<string, Json> | undefined {
+): { read: Record<string, Json>; unread: string[] | 'all' } | undefined {
   const node = propertyOf(object, 'globals');
   if (!node) return undefined;
-  if (node.type !== 'ObjectExpression') return (problem(node, 'not a literal'), undefined);
+  // What cannot be read is not known: its tool is not locked on a value from elsewhere.
+  if (node.type !== 'ObjectExpression')
+    return (problem(node, 'not a literal'), { read: {}, unread: 'all' });
   const read: Record<string, Json> = {};
+  const unread: string[] = [];
   for (const entry of node.properties as Node[]) {
     const key =
       entry.type === 'Property' && !entry.computed
         ? (entry.key.name ?? entry.key.value)
         : undefined;
-    if (typeof key !== 'string') {
-      problem(entry, 'a spread or a computed key');
-      continue;
-    }
+    if (typeof key !== 'string')
+      return (problem(entry, 'a spread or a computed key'), { read, unread: 'all' });
     const value = literal(entry.value, problem);
     if (value !== undefined) read[key] = value;
+    else unread.push(key);
   }
-  return read;
+  return { read, unread };
 }
 
 /**

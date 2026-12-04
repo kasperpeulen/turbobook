@@ -72,9 +72,20 @@ export function SwitchView({
   return (
     <Tool
       label={locked ? lockedLabel(title) : title}
-      className={cn(on && 'bg-accent text-primary', !icon && 'w-auto px-2 text-[12px] font-bold')}
+      className={cn(
+        on && 'bg-accent text-primary',
+        !icon && 'w-auto px-2 text-[12px] font-bold',
+        'aria-disabled:opacity-50',
+      )}
     >
-      <button type="button" role="switch" aria-checked={on} onClick={onToggle} disabled={locked}>
+      {/* Locked, it stays in the tab order and keeps its tooltip, which says why: as Storybook's does. */}
+      <button
+        type="button"
+        role="switch"
+        aria-checked={on}
+        aria-disabled={locked || undefined}
+        onClick={locked ? undefined : onToggle}
+      >
         {icon ?? title}
       </button>
     </Tool>
@@ -119,23 +130,29 @@ export function MenuView({
   const shownIcon = unknown !== undefined ? <AlertIcon /> : (shown?.icon ?? icon);
   const text = shown?.title ?? (!shownIcon && title);
   // What is on screen is part of the name: "Theme: Dark".
-  const label =
+  const label = `${
     unknown !== undefined
       ? `${title}: "${unknown}" is none of the options`
-      : `${shown ? `${title}: ${shown.title}` : title}${locked ? `. ${lockedLabel(title)}` : ''}`;
+      : shown
+        ? `${title}: ${shown.title}`
+        : title
+  }${locked ? `. ${lockedLabel(title)}` : ''}`;
   return (
     <DropdownMenu>
       <Tooltip>
         <TooltipTrigger
           render={
             <DropdownMenuTrigger
+              disabled={locked}
               render={
                 <Button
                   variant="ghost"
                   size="icon-sm"
                   aria-label={label}
-                  disabled={locked}
+                  // Locked, it stays in the tab order and keeps its tooltip, which says why: as Storybook's does.
+                  focusableWhenDisabled
                   className={cn(
+                    'aria-disabled:opacity-50',
                     unknown !== undefined
                       ? 'text-destructive'
                       : changed

@@ -195,7 +195,8 @@ export const Unread = meta.story({ globals: { theme: chosen } });
   );
   assert.deepEqual(plain.globals, { theme: 'dark', backgrounds: { value: 'dark' } });
   assert.deepEqual(own.globals, { theme: 'light', backgrounds: { value: 'dark' } });
-  assert.deepEqual(unread.globals, { theme: 'dark', backgrounds: { value: 'dark' } });
+  // What the server cannot read is not known: the meta's value for it is not the story's, and locks nothing.
+  assert.deepEqual(unread.globals, { backgrounds: { value: 'dark' } });
   assert.deepEqual(
     unread.problems?.map(({ line, message }) => [line, message]),
     [[5, 'this is not a literal']],

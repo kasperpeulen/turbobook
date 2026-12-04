@@ -144,13 +144,20 @@ export const LockedByTheStory = meta.story({
     const theme = await canvas.findByRole('button', {
       name: /Theme: Dark\. Theme is set by the story/,
     });
-    expect(theme).toBeDisabled();
-    expect(canvas.getByRole('switch', { name: 'Grid is set by the story' })).toBeDisabled();
+    // It stays in the tab order, and its tooltip says why it cannot be changed.
+    expect(theme).toHaveAttribute('aria-disabled', 'true');
+    expect(canvas.getByRole('switch', { name: 'Grid is set by the story' })).toHaveAttribute(
+      'aria-disabled',
+      'true',
+    );
     expect(canvas.getByRole('switch', { name: 'Grid is set by the story' })).toHaveAttribute(
       'aria-checked',
       'true',
     );
-    expect(canvas.getByRole('button', { name: /Background: dark\./ })).toBeDisabled();
+    expect(canvas.getByRole('button', { name: /Background: dark\./ })).toHaveAttribute(
+      'aria-disabled',
+      'true',
+    );
     // What the story does not set is the session's, as before.
     expect(canvas.getByRole('button', { name: 'Zoom: 100%' })).toBeEnabled();
   },

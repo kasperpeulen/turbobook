@@ -249,8 +249,12 @@ export async function parseStoryFile(
     return { parameters, globals, problems };
   };
   // A story that plays says so with a tag, as in Storybook. A play function on the meta is every story's.
+  const metaToolbar = toolbarOf(metaInput);
   const meta = {
-    ...toolbarOf(metaInput),
+    parameters: metaToolbar.parameters,
+    // What of the meta's globals cannot be read is not known, and locks nothing.
+    globals: metaToolbar.globals?.read,
+    problems: metaToolbar.problems,
     tags: [
       ...((value(metaInput, 'tags') as string[] | undefined) ?? []),
       ...(property(metaInput, 'play') ? ['play-fn'] : []),
@@ -265,8 +269,16 @@ export async function parseStoryFile(
     const own = toolbarOf(story.input);
     const parameters = mergeParameters<ToolbarParameters>(base.parameters, own.parameters);
     const problems = [...(base.problems ?? []), ...own.problems];
-    // A story's own globals go over its meta's, key by key, as on the story page.
-    const globals = base.globals || own.globals ? { ...base.globals, ...own.globals } : undefined;
+    // A story's own globals go over its meta's, key by key, as on the story page. One it writes and
+    // the server cannot read is not known, so neither is its meta's value for it: it is not locked.
+    const unread = own.globals?.unread ?? [];
+    const kept =
+      unread === 'all'
+        ? {}
+        : Object.fromEntries(
+            Object.entries(base.globals ?? {}).filter(([key]) => !unread.includes(key)),
+          );
+    const globals = base.globals || own.globals ? { ...kept, ...own.globals?.read } : undefined;
     const name = (value(story.input, 'name') as string | undefined) ?? startCase(story.exportName);
     byExport.set(story.exportName, {
       type: 'story',
