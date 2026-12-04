@@ -310,7 +310,7 @@ if (only.includes('play')) {
   check(
     'passes: every call is a step, in order, inside the step it happened in',
     named(ran.steps).join() ===
-      'step(Fill in the form),1>canvas.getByLabelText,1>userEvent.type,1>step(Send it),4>canvas.getByRole,4>userEvent.click,step(The form says thanks),7>canvas.findByRole,7>expect.toHaveTextContent,7>expect.toHaveBeenCalledWith,7>canvas.queryByRole,7>expect.not.toBeInTheDocument,canvas.queryAllByRole,canvas.queryAllByRole,expect.toBeLessThanOrEqual',
+      'step(Fill in the form),1>canvas.getByLabelText,1>userEvent.type,1>step(Send it),4>canvas.getByRole,4>userEvent.click,step(The form says thanks),7>canvas.findByRole,7>expect.toHaveTextContent,7>expect.toHaveBeenCalledWith,7>canvas.queryByRole,7>expect.not.toBeInTheDocument,afterEach,13>canvas.queryAllByRole,13>canvas.queryAllByRole,13>expect.toBeLessThanOrEqual',
     named(ran.steps),
   );
   check('passes: every step passed, and says how long it took', ran.steps.every((step) => step.status === 'passed' && typeof step.ms === 'number'), ran.steps);
@@ -336,7 +336,8 @@ if (only.includes('play')) {
   check('fails: where in the story file', JSON.stringify(ran.render.error.at) === JSON.stringify(expectedAt), [ran.render.error.at, expectedAt]);
   check('fails: the step that failed says the same', failedStep?.name === 'expect.toHaveTextContent' && JSON.stringify(failedStep.error) === JSON.stringify(ran.render.error) && ran.steps.filter((step) => step.status === 'failed').length === 1, failedStep);
   check('fails: the step is reported before the run', ran.messages.findLastIndex((message) => message.kind === 'core/steps' && message.value.status === 'failed') < ran.messages.findLastIndex((message) => message.kind === 'core/render'));
-  check('fails: afterEach still ran', play.fails.after.join() === 'canvas.queryAllByRole,canvas.queryAllByRole,expect.toBeLessThanOrEqual', play.fails.after);
+  check('fails: afterEach still ran, as a group of its own', play.fails.after.join() === 'afterEach,8>canvas.queryAllByRole,8>canvas.queryAllByRole,8>expect.toBeLessThanOrEqual', play.fails.after);
+  check('fails: the step says how long it took, not how long its place took to find', failedStep?.ms < 50, failedStep?.ms);
   check('fails: the story stays, and the page says why under it', play.fails.storyStays && /^expect\(element\)\.toHaveTextContent\(\) \| Expected element .* \| at \/src\/stories\/Subscribe\.stories\.tsx:\d+:\d+$/s.test(play.fails.page), play.fails.page);
   await page.screenshot({ path: process.env.SHOTS ? `${process.env.SHOTS}/play-fails-alone.png` : undefined }).catch(() => {});
 
@@ -351,12 +352,19 @@ if (only.includes('play')) {
   ran = await run('fixture-subscribe--default');
   play.clean = { draft: await page.getByLabel('Email').inputValue(), steps: named(ran.steps), phase: ran.render.phase };
   check('beforeEach of the project: the next story starts without the draft', play.clean.draft === '', play.clean);
-  check('afterEach of the meta runs for a story without a play function', play.clean.phase === 'played' && play.clean.steps.join() === 'canvas.queryAllByRole,canvas.queryAllByRole,expect.toBeLessThanOrEqual', play.clean);
+  check('afterEach of the meta runs for a story without a play function', play.clean.phase === 'played' && play.clean.steps.join() === 'afterEach,1>canvas.queryAllByRole,1>canvas.queryAllByRole,1>expect.toBeLessThanOrEqual', play.clean);
 
-  // 5. An afterEach that fails is a failed run too.
+  // 5. An afterEach that fails is a failed run too. Its play function made a `userEvent` of its own, whose steps are reported like any.
   ran = await run('fixture-subscribe--fails-afterwards');
-  play.failsAfterwards = { phase: ran.render.phase, during: ran.render.during, message: ran.render.error?.message, at: ran.render.error?.at, expectedAt: position(stories, '.toBeLessThanOrEqual(1)', 1) };
+  play.failsAfterwards = { phase: ran.render.phase, during: ran.render.during, message: ran.render.error?.message, at: ran.render.error?.at, expectedAt: position(stories, '.toBeLessThanOrEqual(1)', 1), steps: named(ran.steps), failed: ran.steps.filter((step) => step.status === 'failed').map((step) => step.name) };
   check('afterEach fails: a failed run, with the place of the hook', ran.render.phase === 'failed' && ran.render.during === 'play' && ran.render.error.message === 'expected 2 to be less than or equal to 1' && JSON.stringify(ran.render.error.at) === JSON.stringify(play.failsAfterwards.expectedAt), play.failsAfterwards);
+  check('afterEach fails: the assertion and the group it is in', play.failsAfterwards.failed.join() === 'afterEach,expect.toBeLessThanOrEqual', play.failsAfterwards.failed);
+  check('a userEvent made with setup reports its steps', play.failsAfterwards.steps.slice(0, 2).join() === 'canvas.getByRole,userEvent.click', play.failsAfterwards.steps);
+
+  // 5b. An assertion that compares two values says both in full.
+  ran = await run('fixture-subscribe--fails-with-diff');
+  play.diff = ran.render.error.message;
+  check('a comparison that fails says both values, as a diff', /^expected \{ email: 'ada@example\.com', …\(2\) \} to deeply equal .*\n\n- Expected\n\+ Received\n\n {2}\{\n {4}"button": "Subscribe",\n- {3}"email": "grace@example\.com",/.test(play.diff) && !play.diff.includes('\u001b'), play.diff);
 
   // 6. A play function that throws by itself, and a query that finds nothing.
   ran = await run('fixture-deep-deeper-deepest-counter--play-fails');
@@ -366,6 +374,39 @@ if (only.includes('play')) {
   ran = await run('fixture-greeting--fails-in-play');
   play.queryFails = { step: named(ran.steps), status: ran.steps[0].status, message: ran.render.error.message.split('\n')[0], at: ran.render.error.at };
   check('a query that finds nothing is the step that failed', ran.steps[0].name === 'canvas.getByRole' && ran.steps[0].status === 'failed' && /Unable to find an accessible element with the role "button"/.test(play.queryFails.message) && ran.render.error.at?.file === '/src/stories/Greeting.stories.tsx', play.queryFails);
+
+  // 6b. A story that plays is shown without waiting for what it plays with.
+  const tools = /\/(play-[\w-]+\.js|preview\/play\.ts)/;
+  await page.route(tools, async (route) => {
+    await new Promise((resolve) => setTimeout(resolve, 1000));
+    await route.continue();
+  });
+  ran = await run('fixture-subscribe--subscribes');
+  play.shownFirst = { renderedMs: ran.messages.find((message) => message.value?.phase === 'rendered').value.ms, playedMs: ran.render.ms };
+  check('a story that plays is shown before its tools have arrived', play.shownFirst.renderedMs < 700 && play.shownFirst.playedMs >= 1000, play.shownFirst);
+  await page.unroute(tools);
+
+  // 6c. Something nobody caught while a play function runs: the story failed, not its test, and the play function stops there.
+  await page.goto(origin + pageUrl('fixture-greeting--plays-on'));
+  await page.getByRole('button', { name: /Clicked [3-9]/ }).waitFor();
+  await page.evaluate(() => void setTimeout(() => { throw new Error('Nobody caught this.'); }));
+  await page.waitForFunction(ended);
+  await settle(page, 400);
+  play.uncaught = await page.evaluate(() => {
+    const failed = window.__heard.findIndex((message) => message.value?.phase === 'failed');
+    return { fact: (({ phase, during, error }) => ({ phase, during: during ?? null, message: error.message }))(window.__heard[failed].value), saidAfterwards: window.__heard.slice(failed + 1).map((message) => message.kind), storyStays: !document.getElementById('storybook-root').hidden };
+  });
+  check('uncaught while playing: failed, not during play, the story stays and its play function says no more', play.uncaught.fact.phase === 'failed' && play.uncaught.fact.during === null && play.uncaught.fact.message === 'Nobody caught this.' && play.uncaught.storyStays && !play.uncaught.saidAfterwards.includes('core/steps') && !play.uncaught.saidAfterwards.includes('core/render'), play.uncaught);
+
+  // 6d. A build: a source map that never answers does not keep a failed run from ending.
+  if (isStatic) {
+    await page.route('**/*.map', () => {});
+    const started = Date.now();
+    ran = await run('fixture-subscribe--fails-an-assertion');
+    play.noMap = { phase: ran.render.phase, during: ran.render.during, at: ran.render.error.at ?? null, afterMs: Date.now() - started };
+    check('a source map that never answers: the run still fails, without a place', ran.render.phase === 'failed' && ran.render.during === 'play' && play.noMap.at === null && play.noMap.afterMs < 4000, play.noMap);
+    await page.unroute('**/*.map');
+  }
 
   // 7. A story that throws while it renders is not a failed play function.
   ran = await run('fixture-greeting--throws');
@@ -396,7 +437,7 @@ if (only.includes('play')) {
     await show(pageUrl('fixture-subscribe--subscribes'));
     await page.waitForFunction(ended);
     play.pause.released = { phase: await phaseNow(), steps: (await stepsNow()).length, runs: await page.evaluate(() => window.__heard.at(-1).run), sameDocument: await page.evaluate(() => window.__mark === 'same document') };
-    check('pause: another number moves the hold, none lets the play function finish, all in one run', play.pause.after6.phase === 'rendered' && play.pause.after6.steps === 6 && play.pause.released.phase === 'played' && play.pause.released.steps === 15 && play.pause.released.runs === 1 && play.pause.released.sameDocument, play.pause);
+    check('pause: another number moves the hold, none lets the play function finish, all in one run', play.pause.after6.phase === 'rendered' && play.pause.after6.steps === 6 && play.pause.released.phase === 'played' && play.pause.released.steps === 16 && play.pause.released.runs === 1 && play.pause.released.sameDocument, play.pause);
     // Going back is a rerun with a lower number.
     await show(pageUrl('fixture-subscribe--subscribes', { globals: { pauseAfter: 1 } }));
     await page.evaluate(() => void window.navigation.reload({ info: { sb: 2 } }).finished.catch(() => {}));
@@ -540,7 +581,7 @@ if (only.includes('manager')) {
   await frame().getByRole('status').waitFor();
   await page.waitForFunction(() => window.__heard.some((message) => message.storyId === 'fixture-subscribe--subscribes' && message.value?.phase === 'played'));
   manager.passes = { status: await page.getByTestId('story-status').count(), steps: await page.evaluate(() => new Set(window.__heard.filter((message) => message.kind === 'core/steps' && message.storyId === 'fixture-subscribe--subscribes').map((message) => message.value.id)).size) };
-  check('manager: a play function that passes has no failure, and its steps reach the manager', manager.passes.status === 0 && manager.passes.steps === 15, manager.passes);
+  check('manager: a play function that passes has no failure, and its steps reach the manager', manager.passes.status === 0 && manager.passes.steps === 16, manager.passes);
   await page.screenshot({ path: process.env.SHOTS ? `${process.env.SHOTS}/play-passes-manager.png` : undefined }).catch(() => {});
 
   // 7. A flood: a control that changes an arg every 6 ms, 400 times, as a slider that is dragged does.

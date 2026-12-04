@@ -302,6 +302,9 @@ importers:
       '@vitest/spy':
         specifier: 5.1.2
         version: 5.1.2
+      '@vitest/utils':
+        specifier: 5.1.2
+        version: 5.1.2
       class-variance-authority:
         specifier: ^0.7.1
         version: 0.7.1

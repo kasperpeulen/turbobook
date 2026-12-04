@@ -4,8 +4,9 @@
  * can only be read from its source, which is how Vitest and Playwright find a test's fixtures too.
  */
 export function takesMount(play: (...args: never[]) => unknown) {
-  // An arrow function without brackets has a `=` before its first bracket.
-  const [, rest] = /^[^(=]*\(\s*\{(.*)$/s.exec(play.toString()) ?? [];
+  // Without its comments: Vite's dev server leaves them in. An arrow function without brackets has a `=` before its first bracket.
+  const source = play.toString().replace(/\/\*[^]*?\*\/|\/\/.*$/gm, '');
+  const [, rest] = /^[^(=]*\(\s*\{(.*)$/s.exec(source) ?? [];
   if (rest === undefined) return false;
   const names = [''];
   let depth = 0;

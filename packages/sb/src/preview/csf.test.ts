@@ -84,14 +84,18 @@ test('a run that was told to stop starts no further step', async () => {
   assert.equal(ran, 0);
 });
 
-test('afterEach: the story own first, then its meta, then the preview; a story plays when it has a play function or an afterEach', async () => {
+test('afterEach: the story own first, then its meta, then the preview', () => {
   const order: string[] = [];
-  const story = compose([{ afterEach: () => void order.push('preview') }, { afterEach: [() => void order.push('meta 1'), async () => void order.push('meta 2')] }, { afterEach: () => void order.push('story') }]);
-  await story.afterEach(context() as PlayContext);
+  const story = compose([{ afterEach: () => void order.push('preview') }, { afterEach: [() => void order.push('meta 1'), () => void order.push('meta 2')] }, { afterEach: () => void order.push('story') }]);
+  for (const hook of story.afterEach) hook(context() as PlayContext);
   assert.deepEqual(order, ['story', 'meta 2', 'meta 1', 'preview']);
-  assert.equal(story.plays, true);
-  assert.equal(compose([{}, { play: () => {} }]).plays, true);
-  assert.equal(compose([{ beforeEach: () => {} }, {}]).plays, false);
+  assert.deepEqual(compose([{ beforeEach: () => {} }, {}]).afterEach, []);
+});
+
+test('a play function that takes mount shows the story itself; the innermost play function counts', () => {
+  assert.equal(compose([{}, { play: async ({ mount }) => void mount }]).mountsItself, true);
+  assert.equal(compose([{}, { play: async ({ mount }) => void mount }, { play: async ({ canvas }) => void canvas }]).mountsItself, false);
+  assert.equal(compose([{}, {}]).mountsItself, false);
 });
 
 test('a spy among the args is named after its arg, and a run starts with it never called', async () => {

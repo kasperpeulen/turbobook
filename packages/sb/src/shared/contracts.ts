@@ -370,7 +370,7 @@ export const isUp = (data: unknown): data is Up => {
 //   4. loaders, beforeEach, mount; report `core/render` { phase: 'rendered' }
 //      A play function that takes `mount` is called first, and the story is shown when it calls it.
 //   5. play, then afterEach; report `core/render` { phase: 'played' } or { phase: 'failed', during: 'play' }
-//      What the play function does is the stream `core/steps`, as it happens.
+//      What the two do is the stream `core/steps`, as it happens. A run that failed says no step after that.
 //   `core/height` whenever the height changes.
 //   A render in place (the same story, other args or globals) reports nothing of its own, unless
 //   it throws: then `core/render` { phase: 'failed' }. A host that has to know what is on screen
@@ -407,7 +407,10 @@ export const STATUS_ORDER: Status[] = ['error', 'warning', 'pending', 'success']
 /** Any fact may carry these. The sidebar and a panel's tab read nothing else of an addon's fact. */
 export type FactFields = { status?: Status; count?: number };
 
-/** Where in the author's code. `file` is root-relative, as a browser imports it: `/src/Button.stories.tsx`. */
+/**
+ * Where in the author's code. `file` is as a browser imports it from the dev server: root-relative
+ * (`/src/Button.stories.tsx`), or `/@fs/…` for a file outside the root. `line` and `column` count from 1.
+ */
 export type SourceLocation = { file: string; line: number; column: number };
 /** `at`: the place in the author's own code that the error came from, when the page could tell. */
 export type ErrorInfo = { message: string; stack?: string; at?: SourceLocation };
@@ -419,39 +422,44 @@ export type RenderFact = FactFields & {
   ms?: number;
   error?: ErrorInfo;
   /**
-   * With `failed`: the story rendered and is still on the page, and its play function or an
-   * `afterEach` threw. That is a test that failed. Without it there is no story on the page: it did
-   * not load or it threw while rendering, and the error is where the story would be.
+   * With `failed`: what failed is the story's test. Its play function or an `afterEach` threw.
+   * Without it the story itself failed: it did not load, it threw while rendering, or it threw
+   * something nobody caught.
    */
   during?: 'play';
 };
 
 /**
- * One entry of the stream `core/steps`: something a play function did with what its context gave
- * it. A step that takes time has two entries with the same `id`: the first when it starts
- * (`running`, with what was called), the second when it ends (the outcome only). A step that is
- * over at once has one entry with both. So the list is `steps[id] = { ...steps[id], ...entry }`,
+ * One entry of the stream `core/steps`: something a play function or an `afterEach` did with what
+ * its context gave it. A step has two entries with the same `id`: one when it starts, with what
+ * was called, and one when it ends, with how. So the list is `steps[id] = { ...steps[id], ...entry }`,
  * in the order of `id`.
  */
-export type StepEntry = {
-  /** Counts the steps of one run in the order they started, from 1. */
-  id: number;
-  /** The `step` this one happened inside of. */
-  parent?: number;
-  /**
-   * What was called: `userEvent.click`, `canvas.findByRole`, `expect.not.toHaveTextContent`, `mount`.
-   * `step` is a group the author named; its name is its first argument.
-   */
-  name?: string;
-  /** The arguments of the call, without functions of a `step`. */
-  args?: Encoded[];
-  /** Of an `expect`: the value the assertion is about. */
-  subject?: Encoded;
-  status: 'running' | 'passed' | 'failed';
-  /** With `passed` and `failed`: how long the step took. */
-  ms?: number;
-  error?: ErrorInfo;
-};
+export type StepEntry =
+  | {
+      /** Counts the steps of one run in the order they started, from 1. */
+      id: number;
+      status: 'running';
+      /**
+       * What was called: `userEvent.click`, `canvas.findByRole`, `expect.not.toHaveTextContent`, `mount`.
+       * Two names are groups, with the steps that happened in them as their children: `step`, which
+       * the author named with its first argument, and `afterEach`, the hooks after the play function.
+       */
+      name: string;
+      /** The arguments of the call. Of a `step`, its name only. */
+      args: Encoded[];
+      /** The group this step happened in. */
+      parent?: number;
+      /** Of an `expect`: the value the assertion is about. */
+      subject?: Encoded;
+    }
+  | {
+      id: number;
+      status: 'passed' | 'failed';
+      /** How long the step took. */
+      ms: number;
+      error?: ErrorInfo;
+    };
 
 /**
  * The step debugger's whole protocol is this global, set for one story (`SessionState.stories`).

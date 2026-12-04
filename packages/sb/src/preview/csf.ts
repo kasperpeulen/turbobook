@@ -3,6 +3,7 @@
 // (`composeStory` and `prepareStory`); what was left out is listed in the README.
 import { meets } from '../shared/conditions.ts';
 import { isOpaque, type DeclaredArgType, type ProjectFacts } from '../shared/contracts.ts';
+import { takesMount } from './takes-mount.ts';
 
 export type Args = Record<string, any>;
 export type Globals = Record<string, any>;
@@ -62,7 +63,11 @@ export type Annotations<TArgs = Args> = {
   /** Runs before the story is shown. What it returns runs when the story goes away. */
   beforeEach?: OneOrMore<(context: StoryContext<TArgs>) => void | Cleanup | Promise<void | Cleanup>>;
   play?: (context: PlayContext<TArgs>) => unknown;
-  /** Runs after the play function, with the story still on the page, also when the play function failed. */
+  /**
+   * Runs after the play function, with the story still on the page, also when the play function
+   * failed. Not when the story was never shown or the run was stopped: what has to be undone in
+   * any case is what a `beforeEach` returns.
+   */
   afterEach?: OneOrMore<(context: PlayContext<TArgs>) => unknown>;
 };
 
@@ -96,16 +101,19 @@ export function compose(levels: [ProjectAnnotations, ...Annotations<any>[]]) {
   // A spy (`fn()` of `sb/test`) is named after the arg it is passed as.
   const spies = Object.entries(composed.args).filter(([, value]) => value?._isMockFunction);
   for (const [name, spy] of spies) spy.mockName(name);
+  const play = levels.findLast((level) => level.play)?.play;
   const loaders = levels.map((level) => [level.loaders ?? []].flat());
   const beforeEach = all((level) => level.beforeEach);
-  // The story's own first: what was set up last is looked at first.
-  const afterEach = all((level) => level.afterEach).reverse();
 
   return {
     composed,
     /** What only the preview file knows. It is the same for every story. */
     project: { globalTypes: project.globalTypes ?? {}, initialGlobals: project.initialGlobals ?? {}, parameters: project.parameters ?? {} },
-    play: levels.findLast((level) => level.play)?.play,
+    play,
+    /** The play function shows the story itself, so it is called before the story is on the page. */
+    mountsItself: Boolean(play && takesMount(play)),
+    /** The hooks that run after the play function, the story's own first: what was set up last is looked at first. */
+    afterEach: all((level) => level.afterEach).reverse(),
 
     /**
      * The args a story is shown with. A marker for a value that could not leave the page is not an
@@ -133,21 +141,12 @@ export function compose(levels: [ProjectAnnotations, ...Annotations<any>[]]) {
     },
     /** One after the other, outermost first. Every cleanup is handed over as soon as it exists, so a hook that throws leaves none behind. */
     async beforeEach(context: StoryContext, cleanups: Cleanup[]) {
-      // A run starts with spies that were never called.
+      // A run starts with spies that were never called. What a spy was taught to answer, it keeps.
       for (const [, spy] of spies) spy.mockClear();
       for (const hook of beforeEach) {
         if (context.abortSignal.aborted) return;
         const cleanup = await hook(context);
         if (typeof cleanup === 'function') cleanups.push(cleanup);
-      }
-    },
-    /** Whether a run of this story has something to do once the story is shown. */
-    plays: levels.some((level) => level.play || level.afterEach),
-    /** One after the other, innermost first. */
-    async afterEach(context: PlayContext) {
-      for (const hook of afterEach) {
-        if (context.abortSignal.aborted) return;
-        await hook(context);
       }
     },
   };

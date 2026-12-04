@@ -217,7 +217,7 @@ A story is a page: `<base>/preview/<story id>/?args=…&globals=…`. Its URL is
 
 **While the next story is on its way, the one before it stays on the page**, so the canvas is never empty. It takes no input in that time (`inert`), and what it still asks for or throws is not taken for the next story's.
 
-**One run of a story** reports `core/render` `loading`, then `core/prepared` (the story's real args, argTypes, parameters, tags and globals) and `core/project` (what only the preview file knows), then `rendered` and `core/height`, then `played`. Every run that does not fail ends with `played`, with or without a play function, so a host waits for one phase. A failure is `failed` with `status: 'error'` and the error, which the page also shows. A play function or an `afterEach` that fails is `failed` with `during: 'play'`: the story is on the page and stays there, with the error under it. Without `during` there is no story on the page, and the error is where it would be. Other args or globals for the same story are shown again and are not a run: the component keeps its state and play does not run again. That also holds after a play function failed, since the story is still there. A run that left nothing on the page (it did not load, or it threw while rendering, also later) runs again with its next state.
+**One run of a story** reports `core/render` `loading`, then `core/prepared` (the story's real args, argTypes, parameters, tags and globals) and `core/project` (what only the preview file knows), then `rendered` and `core/height`, then `played`. Every run that does not fail ends with `played`, with or without a play function, so a host waits for one phase. A failure is `failed` with `status: 'error'` and the error, which the page also shows. A play function or an `afterEach` that fails is `failed` with `during: 'play'`: it is the story's test that failed. Without `during` the story itself failed: it did not load, it threw while rendering, or it threw something nobody caught. A story that got as far as the page stays there, with the error under it; otherwise the error is where the story would be. A run that failed is over: a play function that is still running stops at its next step. Other args or globals for the same story are shown again and are not a run: the component keeps its state and play does not run again. That also holds after a play function failed, since the story is still there. A run that left nothing on the page (it did not load, or it threw while rendering, also later) runs again with its next state.
 
 **What a story can ask.** `updateArgs({ name })` and `updateGlobals({ theme })` change the session, and `showStory(id)` goes to another story with an entry in the history. The page shows what it asked for at once and the host's navigation follows: an input that shows an arg would otherwise lose keys while the answer is on its way. Args cross whole, as the contracts say, built from the state the page has. That state can be one gap behind the session, so a proposal sent within 66 ms of a change to another arg in the manager undoes that change (`tools/story-proposals.mjs` shows it). Without a host (the page opened alone) the page navigates itself, and Back returns to the story before a link.
 
@@ -236,7 +236,7 @@ A story is a page: `<base>/preview/<story id>/?args=…&globals=…`. Its URL is
 | Decorators: the story's own closest to the component | `spyOn`, and mocking a module |
 | `play` with `canvas` (Testing Library, bound to the story), `userEvent`, `expect`, `step`, `mount`, and an `abortSignal` | |
 | `mount`: a play function that takes it in its parameter runs before the story is shown, and shows it itself | |
-| `afterEach`: after the play function, the story's own first. Unlike Storybook's, also after a play function that failed | |
+| `afterEach`: after the play function, the story's own first, every hook also after one that threw. Unlike Storybook's, also after a play function that failed | |
 | A story that changes ends the run before it: every tool of the play context throws from then on | |
 
 **In dev** `entry.js` accepts its own hot updates. An edit to the story's file or to the preview file runs the story again in place. An edit to a component under it is Fast Refresh: shown again, not a run. An edit to the file of a story that is not on screen is there when that story is shown. A file that does not load fails the run with Vite's reason, and runs again once it is fixed.
@@ -296,36 +296,46 @@ beforeEach() {
 
 **The libraries.** `expect` is Vitest's (`@vitest/expect`: Jest's matchers on Chai) with Testing Library's matchers for the DOM (`@testing-library/jest-dom`). `fn()` is Vitest's spy (`@vitest/spy`), which also reports each call to the Actions panel. `canvas` and `userEvent` are Testing Library's. Ours is the glue `@vitest/expect` asks for, and the stand-ins below.
 
-**Steps.** Nothing is patched to learn what a play function did. The page hands out the tools, and what it hands out stands in front of the library: a call goes through it, and is reported as a step of the run. That is the stream `core/steps` (`StepEntry` in the contracts). A step has two entries with the same `id`, one when it starts and one when it ends:
+**Steps.** Nothing is patched to learn what a play function did. The page hands out the tools, and what it hands out stands in front of the library: a call goes through it, and is reported as a step of the run. That is the stream `core/steps` (`StepEntry` in the contracts). A step has two entries with the same `id`, one when it starts and one when it ends. From `FailsAnAssertion`:
 
 ```json
-{ "id": 3, "parent": 1, "name": "userEvent.type", "args": [{ "$element": "input" }, "ada@example.com"], "status": "running" }
-{ "id": 3, "status": "passed", "ms": 69 }
-{ "id": 9, "parent": 7, "name": "expect.toHaveTextContent", "args": ["Thanks!"], "subject": { "$element": "p" }, "status": "running" }
-{ "id": 9, "status": "failed", "ms": 2, "error": { "message": "…", "stack": "…", "at": { "file": "/src/stories/Subscribe.stories.tsx", "line": 46, "column": 39 } } }
+{ "id": 3, "parent": 1, "name": "userEvent.type", "args": [{ "$element": "input" }, "ada at example"], "status": "running" }
+{ "id": 3, "ms": 82, "status": "passed" }
+{ "id": 7, "name": "expect.toHaveTextContent", "args": ["Thanks!"], "subject": { "$element": "p" }, "status": "running" }
+{ "id": 7, "ms": 0, "status": "failed", "error": { "message": "expect(element).toHaveTextContent()\n\nExpected element to have text content:\n  Thanks!\nReceived:\n  Enter an email address.", "stack": "…", "at": { "file": "/src/stories/Subscribe.stories.tsx", "line": 46, "column": 39 } } }
 ```
 
-So a list is `steps[id] = { ...steps[id], ...entry }`. `name` is what was called (`canvas.findByRole`, `expect.not.toBeInTheDocument`, `mount`), and `step` is a group the author named, with its name as its first argument. `parent` is the group a step happened in. Arguments are in the contracts' encoding, where an element is `{ $element: 'button#save.primary' }` and a function `{ $fn }`. A stream is kept in the tab; the server keeps none.
+So a list is `steps[id] = { ...steps[id], ...entry }`. `name` is what was called (`canvas.findByRole`, `expect.not.toBeInTheDocument`, `mount`). Two names are groups: `step`, which the author named with its first argument, and `afterEach`, the hooks after the play function. `parent` is the group a step happened in. Arguments are in the contracts' encoding, where an element is `{ $element: 'button#save.primary' }` and a function `{ $fn }`. A stream is kept in the tab; the server keeps none.
 
-**A failure** is a failed run: `core/render` `failed`, `status: 'error'`, `during: 'play'`, with the same error as the step that failed. The message is the library's, without the colour codes Chrome is given. `at` is the place in the author's file: the call that threw, found from the stack and taken back to the source through the script's source map (Vite's own in dev, and a `.map` next to each script of a static build, which no page loads until a play function fails). The page shows the story with the error under it, the manager's canvas says "Story failed" as for any failed run, and the server's collector keeps the fact, so the story's status is `error`.
+**A failure** is a failed run: `core/render` `failed`, `status: 'error'`, `during: 'play'`, with the same error as the step that failed. The message is the library's, without the colour codes Chrome is given, and with the two values as a diff where an assertion compared two (Vitest's own `processError`). `at` is the place in the author's file: the call that threw, found from the stack and taken back to the source through the script's source map (Vite's own in dev, and a `.map` next to each script of a static build, which holds no source text and which no page loads until a play function fails). The page shows the story with the error under it, the manager's canvas says "Story failed" as for any failed run, and the server's collector keeps the fact, so the story's status is `error`.
 
-**A spy among the args** is named after its arg, and a run starts with it never called.
+**A story that plays is shown as soon as one that does not.** What it plays with is on its way while its loaders run, and the play function starts when that has arrived. Only a play function that takes `mount` has to wait for it before the story is shown.
 
-**The step debugger is a global**, `pauseAfter`, set for one story. A number n holds the play function after step n: the next step that can wait (a user event, a `findBy` query, a `step`, `mount`) does not start. Another number moves the hold, taking the global away lets the play function finish, and going back is a rerun with a lower number. No message goes down for it. A step that cannot wait (`getBy`, a plain `expect`) runs on to the next one that can. Nothing in the manager sets the global yet.
+**A spy among the args** is named after its arg, and a run starts with it never called. What a play function taught it to answer (`mockReturnValue`), it keeps.
+
+**The step debugger is a global**, `pauseAfter`, set for one story. A number n holds the play function after step n: the next step that can wait (a user event, a `findBy` query, a `step`, `mount`) does not start. Another number moves the hold, taking the global away lets the play function finish, and going back is a rerun with a lower number. No message goes down for it. A step that cannot wait (`getBy`, a plain `expect`) runs on to the next one that can, and the page does not say that it is holding: a host knows from the global, the last step and the run that is not over. Nothing in the manager sets the global yet.
+
+**To know.**
+
+- `afterEach` is part of the test, not a cleanup. It does not run when the story was never shown (it threw while rendering, or a play function never called `mount`) or when the run was stopped. What has to be undone in any case is what a `beforeEach` returns.
+- Steps that run at the same time (`Promise.all` of two `step`s) are not told apart: a step is put in the group that started last. The real Storybook has the same.
+- `mount` is found in the play function's source, as Vitest and Playwright find a test's fixtures: it has to be taken in the parameter, `({ mount }) => …`. Called without that, it fails and says so.
+- The place of a failure is the first frame of the stack. An error that a dependency threw, with no step around it, has none.
+- `Prepared.hasPlay` says whether there is a play function. A story with only an `afterEach` has steps too.
 
 **What it costs** a story page of the static build, in JavaScript, against `main` before this (`tools/story-page.mjs` prints these as `play.loads`):
 
 | A story | Before | Now | |
 | -- | -- | -- | -- |
-| without a spy or a play function | 52.7 KB gzip, 7 scripts | 53.1 KB, 7 scripts | None of the test API. The 0.4 KB is the run itself: `mount`, `afterEach`, the element marker. |
-| with `fn()` and no play function | 53.3 KB, 9 scripts | 56.1 KB, 10 scripts | Vitest's spy in place of 38 lines of our own |
-| that plays | 104.0 KB, 9 scripts | 165.7 KB, 10 scripts | The assertions: Chai, `@vitest/expect`, the DOM matchers, and the reader of source maps |
+| without a spy or a play function | 52.7 KB gzip, 7 scripts | 53.3 KB, 7 scripts | None of the test API. The 0.6 KB is the run itself: `mount` and how it is found, `afterEach`, the element marker. |
+| with `fn()` and no play function | 53.3 KB, 9 scripts | 56.3 KB, 10 scripts | Vitest's spy in place of our own ten lines |
+| that plays | 104.0 KB, 9 scripts | 166.3 KB, 10 scripts | The assertions: Chai, `@vitest/expect`, the DOM matchers, and the reader of source maps |
 
-A project that declares an `afterEach` in its preview file makes every story a story that plays. The source maps add 2.4 MB of files to this build's 12 MB; a page asks for one when a play function fails.
+A story that plays is not shown later for it: the 62 KB arrive after the story is on the page. A project that declares an `afterEach` in its preview file makes every story a story that plays. The source maps add 0.9 MB of files to this build's 12 MB; a page asks for one when a play function fails. In dev the plugin has Vite prepare the test libraries when it starts, so the first story that plays does not make Vite load the page again.
 
 What is not there: `waitFor`, `spyOn`, `expect.soft` and `expect.poll`, mounting something other than the story, an Interactions panel and the debugger's buttons, and a status that says "passed" for a story whose play function passed (a failed run has `status: 'error'`, a passed one has none).
 
-`host/src/stories/Subscribe.stories.tsx` has a story for each of these, two of them failing on purpose. `tools/story-page.mjs --only play` checks them, in dev and with `--static`.
+`host/src/stories/Subscribe.stories.tsx` has a story for each of these, three of them failing on purpose. `tools/story-page.mjs --only play` checks them, in dev and with `--static`.
 
 ## Compare it with the real Storybook
 

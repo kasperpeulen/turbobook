@@ -12,6 +12,12 @@ test('a play function that takes mount in its parameter shows the story itself',
       return [canvas, mount];
     },
     { async play({ mount }: any) {} }.play,
+    // Comments, as a dev server leaves them in.
+    async ({ canvas, /* shows the story */ mount }) => [canvas, mount],
+    async ({
+      canvas, // the story's element
+      mount,
+    }) => [canvas, mount],
   ];
   const leaves: ((...args: any[]) => unknown)[] = [
     () => {},
@@ -22,6 +28,7 @@ test('a play function that takes mount in its parameter shows the story itself',
     (context) => context.mount(),
     async (context) => context.step({ mount: 1 }),
     (context) => (({ mount }) => mount)(context),
+    async ({ canvas /* , mount */ }) => canvas,
   ];
   assert.deepEqual(takes.map(takesMount), takes.map(() => true));
   assert.deepEqual(leaves.map(takesMount), leaves.map(() => false));

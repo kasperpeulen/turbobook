@@ -91,30 +91,28 @@ function describe(reason: unknown): ErrorInfo {
   return { message: plain(String(message)), ...(stack && { stack: plain(stack) }) };
 }
 
-/** As the page shows it: the message, the place in the author's file, and the stack without the message it starts with. */
+/** As the page shows it: the message, the place in the author's file, and the frames of the stack. */
 const errorText = ({ message, stack = '', at }: ErrorInfo) =>
-  [message, at && `at ${at.file}:${at.line}:${at.column}`, stack.slice(stack.includes(message) ? stack.indexOf(message) + message.length : 0).replace(/^\n+/, '')].filter(Boolean).join('\n\n');
+  [message, at && `at ${at.file}:${at.line}:${at.column}`, stack.split('\n').filter((line) => /^\s*at |@.*:\d+/.test(line)).join('\n')].filter(Boolean).join('\n\n');
 
 /**
- * The first failure of a run is its end. `cover` puts the error where the story would be. Without
- * it the story is on the page and stays there: what failed is its play function, and the error is
- * shown under the story. `told` is what the error says once it is known where it came from.
+ * The first failure of a run is its end: what is still playing stops at its next step. `cover`
+ * puts the error where the story would be. Without it the story is on the page and stays there,
+ * with the error under it. `test` is what the error says when it is the story's test that failed:
+ * its play function or an `afterEach`.
  */
-function fail(run: Run, reason: unknown, cover: boolean, told = Promise.resolve(describe(reason))) {
+function fail(run: Run, reason: unknown, cover: boolean, test?: ErrorInfo) {
   if (run !== current || run.failed) return;
   run.failed = run.done = true;
   run.error = reason;
+  run.abort.abort();
+  const error = test ?? describe(reason);
+  report(reports.render, { phase: 'failed', status: 'error', error, ...(test && { during: 'play' as const }) });
   if (cover) run.mounted = false;
-  errorElement.textContent = errorText(describe(reason));
+  errorElement.textContent = errorText(error);
   errorElement.classList.toggle('under', !cover);
   errorElement.hidden = false;
   root.hidden = cover;
-  // A run that was replaced meanwhile says nothing.
-  void told.then((error) => {
-    if (run !== current) return;
-    report(reports.render, { phase: 'failed', status: 'error', error, ...(!cover && { during: 'play' as const }) });
-    errorElement.textContent = errorText(error);
-  });
 }
 
 /** How tall the story is. A frame cannot size itself to its content, so the page says it. */
@@ -165,6 +163,10 @@ async function execute(run: Run, previous: Run | undefined) {
   // A story that shares its document with nothing gets a fresh one, unless this one still is.
   if (story.composed.parameters.isolate && previous) return fresh();
 
+  // What a story does once it is shown, a story that does something then loads. It is on its way while the loaders run.
+  const playing = story.play || story.afterEach.length > 0 ? import('./play.ts') : undefined;
+  playing?.catch(() => {});
+
   document.title = `${entry.title} / ${story.input.name ?? entry.name}`;
   report(reports.prepared, prepare(story, entry.name));
   const facts = encodeValue(story.project) as ProjectFacts;
@@ -206,17 +208,15 @@ async function execute(run: Run, previous: Run | undefined) {
     report(reports.render, { phase: 'rendered', ms: ms() });
     measure();
   };
-  // What a story does once it can be shown, a story that does something then loads: its play function and what follows it.
-  const { play } = story.plays ? await import('./play.ts') : {};
-  if (signal.aborted) return;
-  if (!play) mount();
-  else {
-    const failure = await play(story, context, { mount, describe });
+  // A play function that takes `mount` goes first, and shows the story when it is ready to.
+  if (!story.mountsItself) mount();
+  if (playing) {
+    const { play } = await playing;
     if (signal.aborted) return;
-    if (failure) return fail(run, failure.error, !run.mounted, failure.told);
+    const failure = await play(story, context, { describe, mount: story.mountsItself ? mount : undefined });
+    if (signal.aborted) return;
+    if (failure) return fail(run, failure.error, !run.mounted, failure.says);
   }
-  // What nobody caught while the play function ran has failed the run already.
-  if (run.failed) return;
   // Every run that did not fail ends here, with or without a play function: a host waits for one phase.
   // What play did to the height is said before the run is said to be over.
   measure();
@@ -233,7 +233,7 @@ function start(state: PageState) {
   const run: Run = (current = { state, abort: new AbortController(), mounted: false, failed: false, done: false, ended: Promise.resolve() });
   startRun(state);
   run.ended = execute(run, previous).catch((error) => {
-    // What a run throws after it was told to stop is the stopping. A story that is on the page stays: its play function failed, not the story.
+    // What a run throws after it was told to stop is the stopping.
     if (!run.abort.signal.aborted) fail(run, error, !run.mounted);
   });
 }

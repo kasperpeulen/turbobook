@@ -133,7 +133,7 @@ The Navigation API has been Baseline since January 2026 [docs]. Chrome and WebKi
 - The collector costs 188 ms to launch once and 22 ms per story in dev, on light stories [reviewer ran].
 - After a restart, revisions are rebuilt from stored file hashes. [reasoned]
 
-**Facts and streams.** A fact is replaced by the next one: render state, prepared values, height, play result, accessibility result. A stream is appended to and lives only in the tab: action calls, interaction steps. The message says which, so a host needs no registry.
+**Facts and streams.** A fact is replaced by the next one: render state (which says whether it was the play function that failed), prepared values, height, accessibility result. A stream is appended to and lives only in the tab: action calls, interaction steps. The message says which, so a host needs no registry.
 
 **Story and project.** A report is about one story or about the project. The message says which.
 

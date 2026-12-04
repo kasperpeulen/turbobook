@@ -17,9 +17,10 @@
         "7>expect.toHaveBeenCalledWith",
         "7>canvas.queryByRole",
         "7>expect.not.toBeInTheDocument",
-        "canvas.queryAllByRole",
-        "canvas.queryAllByRole",
-        "expect.toBeLessThanOrEqual"
+        "afterEach",
+        "13>canvas.queryAllByRole",
+        "13>canvas.queryAllByRole",
+        "13>expect.toBeLessThanOrEqual"
       ],
       "statuses": [
         "passed"
@@ -35,7 +36,7 @@
           "ada@example.com"
         ],
         "status": "passed",
-        "ms": 67
+        "ms": 66
       },
       "asserted": {
         "id": 10,
@@ -80,9 +81,10 @@
         "column": 39
       },
       "after": [
-        "canvas.queryAllByRole",
-        "canvas.queryAllByRole",
-        "expect.toBeLessThanOrEqual"
+        "afterEach",
+        "8>canvas.queryAllByRole",
+        "8>canvas.queryAllByRole",
+        "8>expect.toBeLessThanOrEqual"
       ],
       "page": "expect(element).toHaveTextContent() | Expected element to have text content:\n  Thanks!\nReceived:\n  Enter an email address. | at /src/stories/Subscribe.stories.tsx:46:39",
       "storyStays": true
@@ -97,11 +99,13 @@
         "mount",
         "canvas.getByLabelText",
         "expect.toHaveValue",
-        "canvas.queryAllByRole",
-        "canvas.queryAllByRole",
-        "expect.toBeLessThanOrEqual"
+        "afterEach",
+        "4>canvas.queryAllByRole",
+        "4>canvas.queryAllByRole",
+        "4>expect.toBeLessThanOrEqual"
       ],
       "statuses": [
+        "passed",
         "passed",
         "passed",
         "passed",
@@ -114,9 +118,10 @@
     "clean": {
       "draft": "",
       "steps": [
-        "canvas.queryAllByRole",
-        "canvas.queryAllByRole",
-        "expect.toBeLessThanOrEqual"
+        "afterEach",
+        "1>canvas.queryAllByRole",
+        "1>canvas.queryAllByRole",
+        "1>expect.toBeLessThanOrEqual"
       ],
       "phase": "played"
     },
@@ -133,8 +138,21 @@
         "file": "/src/stories/Subscribe.stories.tsx",
         "line": 16,
         "column": 92
-      }
+      },
+      "steps": [
+        "canvas.getByRole",
+        "userEvent.click",
+        "afterEach",
+        "3>canvas.queryAllByRole",
+        "3>canvas.queryAllByRole",
+        "3>expect.toBeLessThanOrEqual"
+      ],
+      "failed": [
+        "afterEach",
+        "expect.toBeLessThanOrEqual"
+      ]
     },
+    "diff": "expected { email: 'ada@example.com', \u2026(2) } to deeply equal { email: 'grace@example.com', \u2026(2) }\n\n- Expected\n+ Received\n\n  {\n    \"button\": \"Subscribe\",\n-   \"email\": \"grace@example.com\",\n-   \"says\": \"Thanks! A confirmation is on its way to grace@example.com.\",\n+   \"email\": \"ada@example.com\",\n+   \"says\": \"Thanks! A confirmation is on its way to ada@example.com.\",\n  }",
     "throws": {
       "during": "play",
       "message": "Expected the button to say \"Count: 2\", but it says \"Count: 1\".",
@@ -162,6 +180,19 @@
         "column": 12
       }
     },
+    "shownFirst": {
+      "renderedMs": 12,
+      "playedMs": 1283
+    },
+    "uncaught": {
+      "fact": {
+        "phase": "failed",
+        "during": null,
+        "message": "Nobody caught this."
+      },
+      "saidAfterwards": [],
+      "storyStays": true
+    },
     "renderFails": {
       "phase": "failed",
       "during": null,
@@ -183,7 +214,7 @@
       },
       "released": {
         "phase": "played",
-        "steps": 15,
+        "steps": 16,
         "runs": 1,
         "sameDocument": true
       },
@@ -201,20 +232,20 @@
     },
     "loads": {
       "plain": {
-        "scripts": 27,
-        "bytes": 3491558,
-        "gzip": 875026
+        "scripts": 28,
+        "bytes": 3494669,
+        "gzip": 877180
       },
       "spyOnly": {
-        "scripts": 32,
-        "bytes": 3565297,
-        "gzip": 897977,
+        "scripts": 33,
+        "bytes": 3568421,
+        "gzip": 900131,
         "spy": true
       },
       "plays": {
-        "scripts": 40,
-        "bytes": 6839064,
-        "gzip": 1603728,
+        "scripts": 42,
+        "bytes": 6846256,
+        "gzip": 1609519,
         "assertions": true,
         "domMatchers": true,
         "userEvents": true,
@@ -222,9 +253,9 @@
         "sourceMaps": true
       },
       "fails": {
-        "scripts": 40,
-        "bytes": 6839368,
-        "gzip": 1603790,
+        "scripts": 42,
+        "bytes": 6846560,
+        "gzip": 1609620,
         "assertions": true,
         "domMatchers": true,
         "userEvents": true,

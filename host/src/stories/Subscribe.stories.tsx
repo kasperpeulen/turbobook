@@ -47,6 +47,17 @@ export const FailsAnAssertion = meta.story({
   },
 });
 
+/** Fails on purpose, with two values to compare: the message says both in full, as a diff. */
+export const FailsWithDiff = meta.story({
+  play: async ({ canvas, userEvent, expect }) => {
+    const email = canvas.getByLabelText<HTMLInputElement>('Email');
+    await userEvent.type(email, 'ada@example.com');
+    await userEvent.click(canvas.getByRole('button', { name: 'Subscribe' }));
+    const status = await canvas.findByRole('status');
+    expect({ email: email.value, button: 'Subscribe', says: status.textContent }).toEqual({ email: 'grace@example.com', button: 'Subscribe', says: 'Thanks! A confirmation is on its way to grace@example.com.' });
+  },
+});
+
 /** Does something before the story is shown: it saves a draft, and the form then opens with it. */
 export const MountsItself = meta.story({
   play: async ({ mount, expect }) => {
@@ -64,7 +75,9 @@ export const FailsAfterwards = meta.story({
       <p role="status">Saved.</p>
     </>
   ),
+  // A `userEvent` of the play function's own making reports its steps like the one it was made from.
   play: async ({ canvas, userEvent }) => {
-    await userEvent.click(canvas.getByRole('button', { name: 'Subscribe' }));
+    const user = userEvent.setup({ skipHover: true });
+    await user.click(canvas.getByRole('button', { name: 'Subscribe' }));
   },
 });
