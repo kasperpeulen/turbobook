@@ -1,6 +1,6 @@
 // Generates a project with many stories, to see what the design does at scale.
 // Usage: node tools/generate.ts [stories=2000]   ->  generated/large  (10 stories per component, 20 components per section)
-import { cpSync, mkdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { cpSync, mkdirSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 
 const total = Number(process.argv[2] ?? 2000);
@@ -8,17 +8,16 @@ const root = path.join(import.meta.dirname, '..');
 const out = path.join(root, 'generated/large');
 rmSync(out, { recursive: true, force: true });
 mkdirSync(path.join(out, 'src'), { recursive: true });
-for (const file of ['vite.config.ts', 'tsconfig.json', 'package.json', 'index.html', '.turbobook'])
+// With the project's own addon: the config imports it, and the preview file its preview entry.
+for (const file of [
+  'vite.config.ts',
+  'tsconfig.json',
+  'package.json',
+  'index.html',
+  '.turbobook',
+  'addons',
+])
   cpSync(path.join(root, 'host', file), path.join(out, file), { recursive: true });
-// The copy is one folder deeper than the host, and so is the way to the addon outside the workspace:
-// the config imports its Node half, the preview file its story page's half.
-for (const file of ['vite.config.ts', '.turbobook/preview.tsx']) {
-  const copy = path.join(out, file);
-  writeFileSync(
-    copy,
-    readFileSync(copy, 'utf8').replaceAll(/'((?:\.\.\/)+)outside-addon\//g, "'../$1outside-addon/"),
-  );
-}
 // The preview file imports the theme's stylesheet.
 cpSync(path.join(root, 'host/src/theme.css'), path.join(out, 'src/theme.css'));
 writeFileSync(

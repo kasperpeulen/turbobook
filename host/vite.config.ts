@@ -5,8 +5,8 @@ import react from '@vitejs/plugin-react';
 import { turbobook } from 'turbobook/vite';
 import { defineConfig } from 'vite';
 
-// Not a package: a folder outside the workspace, with no dependencies and no build.
-import file from '../outside-addon/addon.ts';
+// The project's own addon, in a folder of it: not a package, and its imports are found from here.
+import file from './addons/file/addon.ts';
 
 export default defineConfig({
   // A story of a package is shown with this project's React, whichever React that package would find by itself.

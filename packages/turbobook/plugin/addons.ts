@@ -2,10 +2,13 @@
 // halves as `vite.config.ts` gives them, checks them, and writes the two modules that tie the
 // manager to their manager entries: the browser's entry and the server render's. Those two are what
 // the link bundles (`link.ts`). The panels, pages and tools are in the entries, and are checked
-// where the linked graph is loaded (`linkAddons`); the endpoints are loaded by `apis.ts`.
+// where the linked graph is loaded (`linkAddons`). The endpoints are apps already: `vite.config.ts`
+// imported them, and they run in Node as it does (`src/server/app.ts`).
 import { existsSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+
+import type { Hono } from 'hono';
 
 import { CORE_ADDRESSES } from '../src/server/app.ts';
 import type { Addon, ModuleUrl } from '../src/shared/contracts.ts';
@@ -17,24 +20,24 @@ export type Addons = {
   names: string[];
   /** The manager entries, in the order of the addons: the order of the tabs and the tools. */
   managers: Half[];
-  /** The modules of the endpoints. They run in Node (`apis.ts`), and are no part of the link. */
-  apis: Half[];
-  /** The preview entries. A preview file imports them; the plugin says when the project's does not. */
-  previews: Half[];
+  /** The endpoints, each an app with the name of its addon. They run in Node, and are no part of the link. */
+  apis: { name: string; app: Hono<any, any, any> }[];
   /** The folders of the manager entries: their source uses the manager's Tailwind classes. */
   sources: string[];
 };
 
-/** A module as a file, from the address its declaration gives. It has to be there now. */
-function fileOf(addon: string, what: string, address: ModuleUrl) {
+/** The manager entry as a file, from the address its declaration gives. It has to be there now. */
+function managerFileOf(addon: string, address: ModuleUrl) {
   if (!(address instanceof URL) || address.protocol !== 'file:') {
     throw new Error(
-      `The addon "${addon}" names its ${what} as ${JSON.stringify(String(address))}. Give the address the file that declares it has: \`new URL('./${what === 'api' ? 'api.ts' : `${what}.tsx`}', import.meta.url)\`.`,
+      `The addon "${addon}" names its manager entry as ${JSON.stringify(String(address))}. Give the address the file that declares it has: \`new URL('./manager.tsx', import.meta.url)\`.`,
     );
   }
   const file = fileURLToPath(address);
   if (!existsSync(file))
-    throw new Error(`The addon "${addon}" names its ${what} ${file}, and there is no such file.`);
+    throw new Error(
+      `The addon "${addon}" names its manager entry ${file}, and there is no such file.`,
+    );
   return file;
 }
 
@@ -44,7 +47,7 @@ function fileOf(addon: string, what: string, address: ModuleUrl) {
  * and so does a name that is no first part of an address, or one the core answers at.
  */
 export function collectAddons(addons: Addon[]): Addons {
-  const found: Addons = { names: [], managers: [], apis: [], previews: [], sources: [] };
+  const found: Addons = { names: [], managers: [], apis: [], sources: [] };
   for (const addon of addons) {
     const { name } = addon ?? {};
     if (typeof name !== 'string' || !/^[a-z0-9][a-z0-9-]*$/.test(name)) {
@@ -62,13 +65,18 @@ export function collectAddons(addons: Addon[]): Addons {
       );
     found.names.push(name);
     if (addon.manager) {
-      const file = fileOf(name, 'manager', addon.manager);
+      const file = managerFileOf(name, addon.manager);
       found.managers.push({ addon: name, file });
       if (!found.sources.includes(path.dirname(file))) found.sources.push(path.dirname(file));
     }
-    if (addon.api) found.apis.push({ addon: name, file: fileOf(name, 'api', addon.api) });
-    if (addon.preview)
-      found.previews.push({ addon: name, file: fileOf(name, 'preview', addon.preview) });
+    if (addon.api) {
+      const app = addon.api;
+      if (typeof app.request !== 'function' || !Array.isArray(app.routes))
+        throw new Error(
+          `The addon "${name}" gives as its api something that is not an app. Give it the app itself, made with \`createApi()\` of "turbobook/server": \`import api from './api.ts'\`.`,
+        );
+      found.apis.push({ name, app });
+    }
   }
   return found;
 }

@@ -275,7 +275,7 @@ A renderer adds how a story is shown (`render`, `renderToCanvas`, Storybook's na
 
 - The manager has no hot module replacement: after that build the page reloads.
 - The dev server's memory grows with every such build, to about 2 GB after 200 saves.
-- Only local addons are tried: packages of this workspace, and a folder outside the project. Turbobook is not on npm, and its packages export TypeScript, which Node does not run inside `node_modules`.
+- Only local addons are tried: packages of this workspace, and a folder of the project. Turbobook is not on npm, and its packages export TypeScript, which Node does not run inside `node_modules`.
 
 ### 3. The server renders the complete page for a URL
 
@@ -399,17 +399,14 @@ const { data } = useSuspenseQuery(controls(storyId));
 
 **Storybook today.** A project lists its addons as strings in `.storybook/main.ts`, and each addon has a preset, a manager entry and a preview entry, found by convention. The manager entry registers panels and toolbar buttons with code that runs in the browser. A project declares toolbar menus in the preview file, as `globalTypes`, which the manager learns once the preview has loaded (`SET_GLOBALS`).
 
-**Turbobook.** Everything is declared with real imports, the way CSF4 does: a wrong name fails where it is written, and go-to-definition and a rename work. An addon lives in up to three runtimes, so it has up to three halves, and none imports another runtime's code:
+**Turbobook.** Everything is declared with real imports, the way CSF4 does: a wrong name fails where it is written, and go-to-definition and a rename work. An addon lives in up to three runtimes, so it has up to three halves, and each is declared where its runtime is:
 
 ```ts
-// packages/addon-a11y/addon.ts: Node. A function, as a Vite plugin is. Types only.
+// packages/addon-a11y/addon.ts: Node. A function, as a Vite plugin is.
+import api from './src/api.ts';
+
 export default function a11y(): Addon {
-  return {
-    name: 'a11y',
-    manager: new URL('./src/manager.tsx', import.meta.url),
-    api: new URL('./src/api.ts', import.meta.url),
-    preview: new URL('./src/preview.ts', import.meta.url),
-  };
+  return { name: 'a11y', manager: new URL('./src/manager.tsx', import.meta.url), api };
 }
 
 // packages/addon-a11y/src/manager.tsx: the manager's graph
@@ -423,14 +420,14 @@ export default defineManagerAddon({
 export default () => definePreviewAddon<A11yTypes>({ afterEach });
 ```
 
-A project lists it in two places: `turbobook({ addons: [a11y()] })` in `vite.config.ts`, and `definePreview({ addons: [a11y()] })` in its preview file, which then checks `parameters.a11y`. The plugin links every addon's manager entry into the one manager build, so the tabs and the tools are in the first HTML. The endpoints run in Node. A project's own toolbar menus stay CSF's `globalTypes` and `initialGlobals` in its preview file, which the server reads as text without running it.
+A project lists it in two places: `turbobook({ addons: [a11y()] })` in `vite.config.ts`, and `definePreview({ addons: [a11y()] })` in its preview file, which imports the preview entry and then checks `parameters.a11y`. That import is the preview entry's one declaration: the Node half does not name it. The plugin links every addon's manager entry into the one manager build, so the tabs and the tools are in the first HTML. The endpoints are a Hono app that the Node half imports, and they run in Node with the rest of `vite.config.ts`. A project's own toolbar menus stay CSF's `globalTypes` and `initialGlobals` in its preview file, which the server reads as text without running it.
 
 **It costs.**
 
-- An addon names the files of its other runtimes by address (`new URL(…, import.meta.url)`): no import can stand there, because Node must not load a panel. A file that is not there stops the server, naming the addon. Astro, Nuxt and Vitest's browser providers do the same.
+- An addon names its manager entry by address (`new URL(…, import.meta.url)`): no import can stand there, because Node must not load a panel. A file that is not there stops the server, naming the addon. Astro, Nuxt and Vitest's browser providers do the same. Nothing else is an address.
 - A project's own toolbar menus are literals, and so are the `backgrounds` and `viewport` of a project's, a component's and a story's `parameters`. One that is not is said in the toolbar, with its line, and is not shown.
-- An addon is listed twice: in `vite.config.ts`, and in the preview file for its part on the story page. Nothing is injected into a story page.
-- A change to an addon's Node file needs the dev server to start again, as for a Vite plugin. Its manager entry and its endpoints are loaded again on save.
+- An addon is listed twice: in `vite.config.ts`, and in the preview file for its part on the story page. Nothing is injected into a story page, and nothing warns when the preview file leaves an addon out: its panel says so where it is empty.
+- The endpoints are part of the config, so a change to them starts the dev server again, as a change to `vite.config.ts` does (under a second). That is so for an addon in a folder of the project, which Vite bundles with the config. For an addon that is a package, Vite does not follow its files, as for any Vite plugin from a package: start the dev server again by hand. Its manager entry is linked again on save.
 
 A tool in a manager entry is data, a switch or a menu that sets one value, or code, a component that draws itself in the toolbar, as in Storybook. The core's background and viewport are code: what they offer is the open story's parameters.
 
