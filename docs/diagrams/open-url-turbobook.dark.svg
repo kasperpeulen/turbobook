@@ -1,0 +1,57 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 468" width="400" height="468" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans', Helvetica, Arial, sans-serif" role="img">
+<title>Opening a story URL in Turbobook: the server sends the complete page, the browser fetches everything the page names in one wave, and the story page loads in that same wave.</title>
+<rect x="0.5" y="0.5" width="399" height="467" rx="10" fill="#151b23" stroke="#3d444d"/>
+<text x="12" y="27" font-size="14.5" font-weight="600" fill="#f0f6fc" text-anchor="start" xml:space="preserve" ><tspan>Turbobook</tspan></text>
+<text x="12" y="46" font-size="12.5" font-weight="400" fill="#9198a1" text-anchor="start" xml:space="preserve" ><tspan>The </tspan><tspan>first </tspan><tspan>HTML </tspan><tspan>is </tspan><tspan>the </tspan><tspan>whole </tspan><tspan>page, </tspan><tspan>and </tspan><tspan>names </tspan><tspan>all </tspan><tspan>it </tspan></text>
+<text x="12" y="62" font-size="12.5" font-weight="400" fill="#9198a1" text-anchor="start" xml:space="preserve" ><tspan>needs.</tspan></text>
+<rect x="12" y="76" width="120" height="42" rx="6" fill="#3fb950" fill-opacity="0.12" stroke="#3fb950" stroke-opacity="0.55"/>
+<text x="72" y="94" font-size="13.5" font-weight="600" fill="#3fb950" text-anchor="middle" xml:space="preserve" ><tspan>Server</tspan></text>
+<text x="72" y="110" font-size="11.5" font-weight="400" fill="#9198a1" text-anchor="middle" xml:space="preserve" ><tspan>in the app's Vite</tspan></text>
+<rect x="140" y="76" width="120" height="42" rx="6" fill="#4493f8" fill-opacity="0.12" stroke="#4493f8" stroke-opacity="0.55"/>
+<text x="200" y="94" font-size="13.5" font-weight="600" fill="#4493f8" text-anchor="middle" xml:space="preserve" ><tspan>Manager</tspan></text>
+<text x="200" y="110" font-size="11.5" font-weight="400" fill="#9198a1" text-anchor="middle" xml:space="preserve" ><tspan>the top page</tspan></text>
+<rect x="268" y="76" width="120" height="42" rx="6" fill="#ab7df8" fill-opacity="0.12" stroke="#ab7df8" stroke-opacity="0.55"/>
+<text x="328" y="94" font-size="13.5" font-weight="600" fill="#ab7df8" text-anchor="middle" xml:space="preserve" ><tspan>Story page</tspan></text>
+<text x="328" y="110" font-size="11.5" font-weight="400" fill="#9198a1" text-anchor="middle" xml:space="preserve" ><tspan>in a frame</tspan></text>
+<line x1="72" y1="124" x2="72" y2="456" stroke="#3d444d" stroke-width="1.5"/>
+<line x1="200" y1="124" x2="200" y2="456" stroke="#3d444d" stroke-width="1.5"/>
+<line x1="328" y1="124" x2="328" y2="456" stroke="#3d444d" stroke-width="1.5"/>
+<circle cx="21" cy="140" r="9" fill="#4493f8" stroke="#151b23" stroke-width="2"/>
+<text x="21" y="144" font-size="11.5" font-weight="700" fill="#151b23" text-anchor="middle">1</text>
+<rect x="32" y="129" width="356" height="57" fill="#151b23"/>
+<text x="37" y="144" font-size="13" font-weight="400" fill="#f0f6fc" text-anchor="start" xml:space="preserve" ><tspan>Asks </tspan><tspan>for </tspan><tspan>the </tspan><tspan>URL. </tspan><tspan>The </tspan><tspan>answer </tspan><tspan>is </tspan><tspan>the </tspan><tspan>complete </tspan></text>
+<text x="37" y="161" font-size="13" font-weight="400" fill="#f0f6fc" text-anchor="start" xml:space="preserve" ><tspan>page: </tspan><tspan>sidebar, </tspan><tspan>toolbar, </tspan><tspan>the </tspan><tspan>panel </tspan><tspan>with </tspan><tspan>its </tspan></text>
+<text x="37" y="178" font-size="13" font-weight="400" fill="#f0f6fc" text-anchor="start" xml:space="preserve" ><tspan>values, </tspan><tspan>the </tspan><tspan>frame</tspan></text>
+<line x1="200" y1="193" x2="79" y2="193" stroke="#4493f8" stroke-width="2"/>
+<polygon points="72,193 81,188 81,198" fill="#4493f8"/>
+<circle cx="200" cy="193" r="3.5" fill="#4493f8"/>
+<circle cx="21" cy="219" r="9" fill="#4493f8" stroke="#151b23" stroke-width="2"/>
+<text x="21" y="223" font-size="11.5" font-weight="700" fill="#151b23" text-anchor="middle">2</text>
+<rect x="32" y="208" width="356" height="40" fill="#151b23"/>
+<text x="37" y="223" font-size="13" font-weight="400" fill="#f0f6fc" text-anchor="start" xml:space="preserve" ><tspan>One </tspan><tspan>wave: </tspan><tspan>the </tspan><tspan>scripts, </tspan><tspan>the </tspan><tspan>stylesheet, </tspan><tspan>the </tspan><tspan>fonts </tspan></text>
+<text x="37" y="240" font-size="13" font-weight="400" fill="#f0f6fc" text-anchor="start" xml:space="preserve" ><tspan>and </tspan><tspan>the </tspan><tspan>sidebar's </tspan><tspan>list, </tspan><tspan>all </tspan><tspan>named </tspan><tspan>in </tspan><tspan>the </tspan><tspan>HTML</tspan></text>
+<line x1="200" y1="255" x2="79" y2="255" stroke="#4493f8" stroke-width="2"/>
+<polygon points="72,255 81,250 81,260" fill="#4493f8"/>
+<circle cx="200" cy="255" r="3.5" fill="#4493f8"/>
+<circle cx="21" cy="281" r="9" fill="#ab7df8" stroke="#151b23" stroke-width="2"/>
+<text x="21" y="285" font-size="11.5" font-weight="700" fill="#151b23" text-anchor="middle">3</text>
+<rect x="32" y="270" width="356" height="40" fill="#151b23"/>
+<text x="37" y="285" font-size="13" font-weight="400" fill="#f0f6fc" text-anchor="start" xml:space="preserve" ><tspan>In </tspan><tspan>that </tspan><tspan>same </tspan><tspan>wave: </tspan><tspan>the </tspan><tspan>story </tspan><tspan>page, </tspan><tspan>whose </tspan><tspan>head </tspan></text>
+<text x="37" y="302" font-size="13" font-weight="400" fill="#f0f6fc" text-anchor="start" xml:space="preserve" ><tspan>preloads </tspan><tspan>every </tspan><tspan>module </tspan><tspan>of </tspan><tspan>its </tspan><tspan>story</tspan></text>
+<line x1="328" y1="317" x2="79" y2="317" stroke="#ab7df8" stroke-width="2"/>
+<polygon points="72,317 81,312 81,322" fill="#ab7df8"/>
+<circle cx="328" cy="317" r="3.5" fill="#ab7df8"/>
+<rect x="12" y="339" width="376" height="24" rx="12" fill="#151b23"/>
+<rect x="12" y="339" width="376" height="24" rx="12" fill="#3fb950" fill-opacity="0.14" stroke="#3fb950" stroke-opacity="0.6"/>
+<text x="200" y="355" font-size="13" font-weight="600" fill="#3fb950" text-anchor="middle" xml:space="preserve" ><tspan>The manager is painted, complete</tspan></text>
+<rect x="12" y="379" width="376" height="24" rx="12" fill="#151b23"/>
+<rect x="12" y="379" width="376" height="24" rx="12" fill="#3fb950" fill-opacity="0.14" stroke="#3fb950" stroke-opacity="0.6"/>
+<text x="200" y="395" font-size="13" font-weight="600" fill="#3fb950" text-anchor="middle" xml:space="preserve" ><tspan>The story is painted</tspan></text>
+<circle cx="21" cy="423" r="9" fill="#ab7df8" stroke="#151b23" stroke-width="2"/>
+<text x="21" y="427" font-size="11.5" font-weight="700" fill="#151b23" text-anchor="middle">4</text>
+<rect x="32" y="412" width="356" height="23" fill="#151b23"/>
+<text x="37" y="427" font-size="13" font-weight="400" fill="#f0f6fc" text-anchor="start" xml:space="preserve" ><tspan>Reports </tspan><tspan>its </tspan><tspan>run </tspan><tspan>to </tspan><tspan>its </tspan><tspan>host: </tspan><tspan font-family="ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, monospace" font-size="12">postMessage</tspan></text>
+<line x1="328" y1="442" x2="207" y2="442" stroke="#ab7df8" stroke-width="2" stroke-dasharray="5 4"/>
+<polygon points="200,442 209,437 209,447" fill="#ab7df8"/>
+<circle cx="328" cy="442" r="3.5" fill="#ab7df8"/>
+</svg>

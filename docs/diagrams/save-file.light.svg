@@ -1,0 +1,50 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 381" width="400" height="381" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans', Helvetica, Arial, sans-serif" role="img">
+<title>Saving a file in dev: Vite updates the story page in place, the server learns from Vite’s module graph which stories load the file, and tells every open manager which answers to ask again.</title>
+<rect x="0.5" y="0.5" width="399" height="380" rx="10" fill="#f6f8fa" stroke="#d1d9e0"/>
+<rect x="12" y="12" width="120" height="42" rx="6" fill="#1a7f37" fill-opacity="0.12" stroke="#1a7f37" stroke-opacity="0.55"/>
+<text x="72" y="30" font-size="13.5" font-weight="600" fill="#1a7f37" text-anchor="middle" xml:space="preserve" ><tspan>Server</tspan></text>
+<text x="72" y="46" font-size="11.5" font-weight="400" fill="#59636e" text-anchor="middle" xml:space="preserve" ><tspan>in the app's Vite</tspan></text>
+<rect x="140" y="12" width="120" height="42" rx="6" fill="#0969da" fill-opacity="0.12" stroke="#0969da" stroke-opacity="0.55"/>
+<text x="200" y="30" font-size="13.5" font-weight="600" fill="#0969da" text-anchor="middle" xml:space="preserve" ><tspan>Manager</tspan></text>
+<text x="200" y="46" font-size="11.5" font-weight="400" fill="#59636e" text-anchor="middle" xml:space="preserve" ><tspan>the top page</tspan></text>
+<rect x="268" y="12" width="120" height="42" rx="6" fill="#8250df" fill-opacity="0.12" stroke="#8250df" stroke-opacity="0.55"/>
+<text x="328" y="30" font-size="13.5" font-weight="600" fill="#8250df" text-anchor="middle" xml:space="preserve" ><tspan>Story page</tspan></text>
+<text x="328" y="46" font-size="11.5" font-weight="400" fill="#59636e" text-anchor="middle" xml:space="preserve" ><tspan>in a frame</tspan></text>
+<line x1="72" y1="60" x2="72" y2="369" stroke="#c8d1da" stroke-width="1.5"/>
+<line x1="200" y1="60" x2="200" y2="369" stroke="#c8d1da" stroke-width="1.5"/>
+<line x1="328" y1="60" x2="328" y2="369" stroke="#c8d1da" stroke-width="1.5"/>
+<circle cx="21" cy="76" r="9" fill="#1a7f37" stroke="#f6f8fa" stroke-width="2"/>
+<text x="21" y="80" font-size="11.5" font-weight="700" fill="#f6f8fa" text-anchor="middle">1</text>
+<rect x="32" y="65" width="356" height="57" fill="#f6f8fa"/>
+<text x="37" y="80" font-size="13" font-weight="400" fill="#1f2328" text-anchor="start" xml:space="preserve" ><tspan>Vite's </tspan><tspan>own </tspan><tspan>hot </tspan><tspan>update. </tspan><tspan>A </tspan><tspan>component: </tspan><tspan>Fast </tspan></text>
+<text x="37" y="97" font-size="13" font-weight="400" fill="#1f2328" text-anchor="start" xml:space="preserve" ><tspan>Refresh. </tspan><tspan>A </tspan><tspan>story </tspan><tspan>file: </tspan><tspan>the </tspan><tspan>story </tspan><tspan>runs </tspan><tspan>again </tspan><tspan>in </tspan></text>
+<text x="37" y="114" font-size="13" font-weight="400" fill="#1f2328" text-anchor="start" xml:space="preserve" ><tspan>place</tspan></text>
+<line x1="72" y1="129" x2="321" y2="129" stroke="#1a7f37" stroke-width="2"/>
+<polygon points="328,129 319,124 319,134" fill="#1a7f37"/>
+<circle cx="72" cy="129" r="3.5" fill="#1a7f37"/>
+<rect x="12" y="151" width="376" height="24" rx="12" fill="#f6f8fa"/>
+<rect x="12" y="151" width="376" height="24" rx="12" fill="#1a7f37" fill-opacity="0.14" stroke="#1a7f37" stroke-opacity="0.6"/>
+<text x="200" y="167" font-size="13" font-weight="600" fill="#1a7f37" text-anchor="middle" xml:space="preserve" ><tspan>The story shows the change</tspan></text>
+<circle cx="21" cy="195" r="9" fill="#1a7f37" stroke="#f6f8fa" stroke-width="2"/>
+<text x="21" y="199" font-size="11.5" font-weight="700" fill="#f6f8fa" text-anchor="middle">2</text>
+<rect x="32" y="184" width="356" height="40" fill="#f6f8fa"/>
+<text x="37" y="199" font-size="13" font-weight="400" fill="#1f2328" text-anchor="start" xml:space="preserve" ><tspan>Learns </tspan><tspan>from </tspan><tspan>Vite's </tspan><tspan>module </tspan><tspan>graph </tspan><tspan>which </tspan><tspan>stories </tspan></text>
+<text x="37" y="216" font-size="13" font-weight="400" fill="#1f2328" text-anchor="start" xml:space="preserve" ><tspan>load </tspan><tspan>that </tspan><tspan>file</tspan></text>
+<rect x="67" y="225" width="10" height="12" rx="3" fill="#1a7f37"/>
+<circle cx="21" cy="257" r="9" fill="#1a7f37" stroke="#f6f8fa" stroke-width="2"/>
+<text x="21" y="261" font-size="11.5" font-weight="700" fill="#f6f8fa" text-anchor="middle">3</text>
+<rect x="32" y="246" width="356" height="40" fill="#f6f8fa"/>
+<text x="37" y="261" font-size="13" font-weight="400" fill="#1f2328" text-anchor="start" xml:space="preserve" ><tspan>Tells </tspan><tspan>every </tspan><tspan>open </tspan><tspan>manager </tspan><tspan>which </tspan><tspan>answers </tspan><tspan>to </tspan><tspan>ask </tspan></text>
+<text x="37" y="278" font-size="13" font-weight="400" fill="#1f2328" text-anchor="start" xml:space="preserve" ><tspan>again</tspan></text>
+<line x1="72" y1="293" x2="193" y2="293" stroke="#1a7f37" stroke-width="2" stroke-dasharray="5 4"/>
+<polygon points="200,293 191,288 191,298" fill="#1a7f37"/>
+<circle cx="72" cy="293" r="3.5" fill="#1a7f37"/>
+<circle cx="21" cy="319" r="9" fill="#0969da" stroke="#f6f8fa" stroke-width="2"/>
+<text x="21" y="323" font-size="11.5" font-weight="700" fill="#f6f8fa" text-anchor="middle">4</text>
+<rect x="32" y="308" width="356" height="40" fill="#f6f8fa"/>
+<text x="37" y="323" font-size="13" font-weight="400" fill="#1f2328" text-anchor="start" xml:space="preserve" ><tspan>Asks </tspan><tspan>again </tspan><tspan>for </tspan><tspan>the </tspan><tspan>ones </tspan><tspan>it </tspan><tspan>holds: </tspan></text>
+<text x="37" y="340" font-size="13" font-weight="400" fill="#1f2328" text-anchor="start" xml:space="preserve" ><tspan font-family="ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, monospace" font-size="12">api/controls/&lt;id&gt;.json</tspan></text>
+<line x1="200" y1="355" x2="79" y2="355" stroke="#0969da" stroke-width="2"/>
+<polygon points="72,355 81,350 81,360" fill="#0969da"/>
+<circle cx="200" cy="355" r="3.5" fill="#0969da"/>
+</svg>
