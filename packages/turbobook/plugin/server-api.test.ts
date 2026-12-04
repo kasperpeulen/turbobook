@@ -95,8 +95,8 @@ test('the toolbar of the preview file comes with any story that ran', async () =
 test('the background fill runs what has no run, and says what failed', async () => {
   const { state, now, ran } = start();
   now.fails.push('thing--two');
-  assert.deepEqual(await state.fill(), { ran: 2, failed: [{ id: 'thing--two', message: 'It broke.' }], missed: [] });
-  assert.deepEqual(await state.fill(), { ran: 0, failed: [], missed: [] });
+  assert.deepEqual(await state.fill(), { ran: 2, failed: [{ id: 'thing--two', message: 'It broke.' }] });
+  assert.deepEqual(await state.fill(), { ran: 0, failed: [] });
   assert.deepEqual(ran.sort(), ['thing--one', 'thing--two']);
   assert.deepEqual(await state.api.statuses(), { 'thing--two': 'error' });
   assert.equal((await state.api.story('thing--two'))!.status, 'error');

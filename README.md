@@ -693,7 +693,7 @@ What the server can say, and which keys each depends on (in `plugin/server-api.t
 | `component(ref)`: a component's props and description | `component:<file>` |
 | `declared()`: the toolbar's tools and the initial globals, declared in Node | nothing: it changes when the server starts again |
 
-`turbobook({ collector: false })` turns the background browser off; `collector: { concurrency: 2 }` runs fewer stories at a time (4 by default, 8 in a build). `strict: true` makes the static build stop when a story fails as it runs, when one does not run, or when no browser starts: without it each of those is a warning. A story tagged `!test` may fail, as in Storybook: it is not a test.
+`turbobook({ collector: false })` turns the background browser off; `collector: { concurrency: 2 }` runs fewer stories at a time (4 by default, 8 in a build). `strict: true` makes the static build fail when a story does not pass its run (it fails, it does not run to its end, or it reports an error) or when no browser starts; the build is written whole all the same. Without it a story that fails is a warning. A story tagged `!test` may do any of those, as in Storybook: it is not a test.
 
 What is not there yet:
 

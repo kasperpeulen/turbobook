@@ -76,7 +76,7 @@ A script in `tools/` is a `.ts` file that Node 26 runs as it is: `pnpm node tool
 
 Its piece, end to end: the solution, the build, a draft pull request against `main`, a review, the merge, and a green `main` afterwards.
 
-* Before merging, `pnpm typecheck`, `pnpm test`, `pnpm check` and `pnpm check:static` pass. Nothing else runs them: there is no CI yet. The type check is also what keeps JavaScript out.
+* Before merging, `pnpm check` and `pnpm check:static` pass, by hand: CI runs the type check, the unit tests and the static build (the next section), and not yet these checks in a browser. The type check is also what keeps JavaScript out.
 * Before merging, the whole diff and the pull request description are reviewed by one fresh subagent on Fable at high effort, given the diff and the goal, not the builder's conclusions.
 * Builders merge into `main` themselves, as the next section says, and rebase with care for each other's work.
 * The product owner looks at two servers that run from the main checkout: dev on `http://localhost:6700/__turbobook/` and the static build on `http://localhost:6701/`. After a merge the builder brings them to the new `main`: `git pull --ff-only origin main`, `pnpm install --frozen-lockfile`, `tools/dev.sh`, `pnpm build`, `tools/static.sh`. For its own work a builder picks other ports and leaves 6700, 6701 and 6740 alone.
@@ -87,20 +87,20 @@ Its piece, end to end: the solution, the build, a draft pull request against `ma
 
 Nothing reaches `main` without a pull request and a green `check`. That holds for everyone, the product owner included (the ruleset `main` on GitHub). Nobody pushes to `main`.
 
-* **The job `check`** of `.github/workflows/ci.yml` is `pnpm typecheck`, `pnpm test`, `pnpm build`, on a machine of its own with Chrome, in about a minute. It runs on every push to a pull request, a draft too, and on `main` after every merge. Run the three yourself before you push. The browser checks (`pnpm check`, `pnpm check:static`) are not in it yet: run the ones your piece touches by hand.
-* **It checks your branch merged with `main`**, not your branch alone. A pull request that conflicts with `main` gets no run at all and shows `check` as waiting: merge `main` first.
+* **The job `check`** of `.github/workflows/ci.yml` is `pnpm typecheck`, `pnpm test`, `pnpm build`, on a machine of its own with Chrome, in about a minute. It runs on every push to a pull request, a draft too, and on `main` after every merge. Run the three yourself before you push.
+* **It checks your branch merged with `main`**, not your branch alone, and it runs when you push. So a pull request shows `check` as waiting, without end, when it was opened before 4 December 2026 and has not been pushed to since, or when it conflicts with `main` (GitHub then has nothing to run): merge `main` and push.
 * **To merge**: `gh pr ready <number>`, then `gh pr merge <number> --squash --auto`. GitHub merges when `check` is green and deletes the branch. Squash is the only way in: one pull request is one commit on `main`.
 * A pull request need not be up to date with `main` to merge. So `main` can break although every pull request was green, and that is why **the builder that merged stays until the run of CI on `main` that holds its merge is green**: `gh run list --branch main --workflow CI`. Runs on `main` go one after another, and when merges come fast one run can stand for several of them.
-* **A red `main` is the first job of the builder whose merge made it red**: fix it forward or revert, through a pull request like any other. `check` red on your pull request and also red on `main` is `main`'s problem: wait for it, do not fix it in your branch.
+* **A red `main` is the first job of the builder whose merge made it red**: fix it forward or revert, through a pull request like any other. `check` red on your pull request and also red on `main` is `main`'s problem: do not fix it in your branch. Wait until `main` is green, then merge `main` and push: running the old run again checks the old `main` again.
 * **A unit test** is a `*.test.ts` under `packages/` and imports `test` from `vitest`. A test that still imports it from `node:test` fails with "No test suite found": change the import (`t.after` is `onTestFinished`, `after` is `afterAll`).
-* **A story is a test**: the static build is strict (`strict: true` in `host/vite.config.ts`), so it fails when a story fails, when one does not run, or when no browser starts, and it names the story. A story that fails on purpose says so with Storybook's own tag: `tags: ['!test']`.
+* **A story is a test**: the static build is strict (`strict: true` in `host/vite.config.ts`). It fails when a story fails, when one does not run to its end within ten seconds, when one reports an error (an accessibility finding in a story that says `a11y: { test: 'error' }`), or when no browser starts, and it names the story and says why. A story that does one of those on purpose says so with Storybook's own tag: `tags: ['!test']`. The build is written whole all the same, so a failed `pnpm build` leaves a folder that can be served.
 
 ## The demo
 
 `https://turbobook.vercel.app` is public and is the static build of the repository's one Turbobook. The second job of the workflow, `deploy`, uploads the very files `check` built to the Vercel project `turbobook`, which is not connected to Git and builds nothing itself.
 
 * **Every pull request gets a preview** of its own build, linked on the pull request as its deployment. It is behind the product owner's Vercel login.
-* **`main` does not deploy yet.** Its build is only the example stories until the one Turbobook of everything is on `main` (pull request 19), and the demo must never go back to showing only those. Until then that builder deploys by hand. The pull request that makes `main`'s build the demo changes one line of the `deploy` job, as the comment above that line says.
+* **`main` does not deploy yet.** Its build is only the example stories until the one Turbobook of everything is on `main` (pull request 19), and the demo must never go back to showing only those. Until then the builder of that pull request (SB-2678) deploys its branch by hand, with the Vercel CLI. The pull request that makes `main`'s build the demo changes one line of the `deploy` job, as the comment above that line says.
 * `deploy` is not required for a merge. When it is red (Vercel is down, the token has expired), say so to the product owner and do not wait for it.
 
 ## A branch with scripts from before TypeScript only

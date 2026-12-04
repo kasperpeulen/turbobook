@@ -146,19 +146,18 @@ export function createServerApi({ root, base, stories, declared, resolve, rev, s
   let quiet: NodeJS.Timeout | undefined;
   /**
    * Runs every story that has no run of its current revision, a few at a time, behind whatever a
-   * page asks for. Resolves to how many it ran, which of those failed, and which still have no run.
+   * page asks for. Resolves to how many it ran, and which of those failed.
    */
   async function fill() {
     const fill = ++fills;
     const waiting = [...(await getIndex()).entries.values()].filter((entry) => entry.type === 'story');
-    const result = { ran: 0, failed: [] as { id: string; message: string }[], missed: [] as string[] };
+    const result = { ran: 0, failed: [] as { id: string; message: string }[] };
     await Promise.all(
       Array.from({ length: collector?.concurrency ?? 0 }, async () => {
         // A newer fill starts from the top again, so this one stops.
         for (let story = waiting.shift(); story && fill === fills; story = waiting.shift()) {
           const render = await collect(story, true).catch(() => undefined);
           if (render) result.ran++;
-          else if (!store.valid(story.id, await rev(story))[defs.render.kind]) result.missed.push(story.id);
           if (render?.phase === 'failed') result.failed.push({ id: story.id, message: render.error?.message ?? 'It failed.' });
         }
       }),

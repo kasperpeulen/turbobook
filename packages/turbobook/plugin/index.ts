@@ -36,9 +36,10 @@ export type TurbobookOptions = {
    */
   collector?: boolean | { concurrency?: number };
   /**
-   * The static build stops when a story fails as it runs, when one does not run, or when no browser
-   * starts. Without it each of those is a warning, and the build is made of what there is. A story
-   * tagged `!test` is not a test, as in Storybook: it may fail.
+   * The static build fails when a story does not pass its run: it fails, it does not run to its
+   * end, or it reports an error (an accessibility finding that counts as one). Or when no browser
+   * starts. The build is written whole all the same. Without `strict` a story that fails is a
+   * warning. A story tagged `!test` is not a test, as in Storybook: it may do any of those.
    */
   strict?: boolean;
   // The toolbar's tools of the project, and the globals a story starts with: as the contract has them.

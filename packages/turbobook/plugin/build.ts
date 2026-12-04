@@ -7,7 +7,7 @@ import path from 'node:path';
 import { createIdResolver, type ResolvedConfig, type Rolldown, type ViteBuilder } from 'vite';
 
 import type { Host, Server } from '../src/manager/server.tsx';
-import { storyPageUrl } from '../src/shared/contracts.ts';
+import { reports, storyPageUrl, type FactFields, type RenderFact, type ServerReport, type Status } from '../src/shared/contracts.ts';
 import { createCollector } from './collector.ts';
 import type { Link } from './link.ts';
 import type { Declared } from './declared.ts';
@@ -30,9 +30,24 @@ type Options = {
   preview: string;
   /** The browser that runs every story of the build once. */
   collector: false | { concurrency?: number };
-  /** A story that fails or does not run stops the build. */
+  /** A story that does not pass its run, or no browser to run them in, fails the build. */
   strict: boolean;
 };
+
+/**
+ * Why a story did not pass its run, or nothing when it did: it ran to its end, and nothing it
+ * reported is an error. A story tagged `!test` is not a test, as in Storybook, and passes whatever it did.
+ */
+export function shortfall({ tags, reports: facts, status }: { tags: string[]; reports: Record<string, ServerReport>; status?: Status }): string | undefined {
+  if (tags.includes('!test')) return;
+  const render = facts[reports.render.kind]?.value as RenderFact | undefined;
+  if (!render) return 'it did not run';
+  if (render.phase === 'failed') return `it failed: ${(render.error?.message ?? 'no message').split('\n')[0]}`;
+  if (render.phase !== 'played') return `it did not run to its end: it got as far as "${render.phase}"`;
+  if (status !== 'error') return;
+  const kinds = Object.values(facts).filter((fact) => (fact.value as FactFields | null)?.status === 'error');
+  return `it reported an error (${kinds.map((fact) => fact.kind).join(', ')})`;
+}
 
 const TYPES: Record<string, string> = { '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.svg': 'image/svg+xml', '.woff2': 'font/woff2' };
 
@@ -115,18 +130,19 @@ export async function buildTurbobook(builder: ViteBuilder, { config, link, addon
   // 3. What a story reports once it runs (its values, its height) is part of the answers and the
   // pages made next. So every story page that was just written runs once, and the reports are
   // frozen with the build.
+  /** With `strict`: what is wrong with this build. It is written whole all the same, and fails at its end. */
+  const wrong: string[] = [];
   await time('run stories', async () => {
-    const { ran, failed, missed } = await fill();
+    const { ran, failed } = await fill();
     written.storiesRun = ran;
     for (const { id, message } of failed) config.logger.warn(`Turbobook: the story "${id}" failed when it ran. ${message}`);
     if (browser) await browser.close();
     if (!strict) return;
-    const count = [...entries.values()].filter((entry) => entry.type === 'story').length;
-    if (noBrowser) throw new Error(`The static build is strict, and no browser ran its ${count} stories: ${noBrowser}.`);
-    if (missed.length > 0) throw new Error(`The static build is strict, and ${missed.length} of its ${count} stories did not run: ${missed.join(', ')}.`);
-    // A story that shows what a failure looks like says that it is not a test, with Storybook's own tag.
-    const tests = failed.filter(({ id }) => !entries.get(id)?.tags.includes('!test'));
-    if (tests.length > 0) throw new Error(`The static build is strict, and ${tests.length} of its ${count} stories failed: ${tests.map(({ id }) => id).join(', ')}. What each one said is above. A story that fails on purpose is tagged \`!test\`.`);
+    if (noBrowser) return void wrong.push(`no browser ran its stories (${noBrowser})`);
+    for (const entry of entries.values()) {
+      const short = entry.type === 'story' && shortfall((await api.story(entry.id))!);
+      if (short) wrong.push(`${entry.id}: ${short}`);
+    }
   });
 
   // 4. Every answer of the API is a file at its own address: what the browser fetches when it
@@ -171,4 +187,5 @@ export async function buildTurbobook(builder: ViteBuilder, { config, link, addon
   await writeFile(path.join(out, 'build-report.json'), JSON.stringify({ ...written, timingsMs: timings }, null, 2));
   config.logger.info(`\nTurbobook: ${written.pages} pages, ${written.storyPages} story pages, ${written.redirects} redirects and ${written.answers} answers in ${outDir} (${(timings.total / 1000).toFixed(1)} s)`);
   config.logger.info(`  ${Object.entries(timings).map(([name, ms]) => `${name} ${ms} ms`).join(', ')}`);
+  if (wrong.length > 0) throw new Error(`The static build is strict, and it is not right:\n${wrong.map((line) => `  ${line}`).join('\n')}${noBrowser ? '' : '\nA story that does this on purpose is tagged `!test`.'}`);
 }
