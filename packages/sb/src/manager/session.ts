@@ -5,37 +5,36 @@
 // page write its URL only so often. And the URL is read whenever the router arrives somewhere: a
 // page that was just loaded, a link, back and forward. So a link is the whole state, and the
 // server renders the page from it.
+//
+// The router is used in two places here: `useUrl` reads where it is, and `update` writes the query.
+import { useSuspenseQuery } from '@tanstack/react-query';
+import { defaultParseSearch, useLocation, useRouter, type AnyRouter } from '@tanstack/react-router';
 import { useMemo, useSyncExternalStore } from 'react';
-import { useLocation, useNavigate, useRouteLoaderData, type NavigateFunction } from 'react-router';
 
 import { sameArg } from '../shared/conditions.ts';
-import { decodeValue, encodeValue, MANAGER_GAP_MS, pageStateFor, type Args, type Globals, type PageState, type SessionState, type StoryId } from '../shared/contracts.ts';
-import type { RootData } from './routes/root.loader.ts';
+import { decodeValue, encodeValue, MANAGER_GAP_MS, pageStateFor, type Args, type Encoded, type Globals, type PageState, type SessionState, type StoryId } from '../shared/contracts.ts';
+import { declared } from './read.ts';
 
-type Url = { pathname: string; search: string };
+/**
+ * A query as the router has it: every value that is JSON is parsed, the rest is text. That is the
+ * contract's format for `args` and `globals` (`managerHref`), so the router reads and writes them.
+ */
+export type Search = Record<string, unknown>;
+/** A place in the manager: the path from its base, and the query. */
+type Url = { pathname: string; search: Search };
 /** The session's two parameters of the manager's URL. Every other parameter belongs to someone else and is left as it is. */
 type Name = 'args' | 'globals';
 
-// The contract writes these two parameters in `managerHref`, for a URL that has nothing else in its
-// query and no panel in its path. The manager's URL has both today, so they are read and written
-// here, one at a time, with the contract's encoding.
-function read(search: string, name: Name): Record<string, unknown> {
-  try {
-    const value = decodeValue(JSON.parse(new URLSearchParams(search).get(name) ?? '{}'));
-    return typeof value === 'object' && value !== null && !Array.isArray(value) ? (value as Record<string, unknown>) : {};
-  } catch {
-    // A link someone edited by hand.
-    return {};
-  }
+function read(search: Search, name: Name): Record<string, unknown> {
+  const value = decodeValue((search[name] ?? {}) as Encoded);
+  // Anything else is a link someone edited by hand.
+  return typeof value === 'object' && value !== null && !Array.isArray(value) ? (value as Record<string, unknown>) : {};
 }
 
-function put(params: URLSearchParams, name: Name, value: Record<string, unknown>) {
-  if (Object.keys(value).length > 0) params.set(name, JSON.stringify(encodeValue(value)));
-  else params.delete(name);
-}
+const put = (search: Search, name: Name, value: Record<string, unknown>): Search => ({ ...search, [name]: Object.keys(value).length > 0 ? encodeValue(value) : undefined });
 
-/** The story a manager URL shows, if it shows one: `<base>/story/<id>/<panel>`. */
-const storyOf = ({ pathname }: Url, basename: string): StoryId | undefined => /^\/story\/([^/]+)/.exec(pathname.slice(basename.length))?.[1];
+/** The story a manager URL shows, if it shows one: `/story/<id>/<panel>`. */
+const storyOf = ({ pathname }: Url): StoryId | undefined => /^\/story\/([^/]+)/.exec(pathname)?.[1];
 
 /** A session in which a story has these args. A story without any is not in it. */
 function withArgs(session: SessionState, storyId: StoryId, args: Args): SessionState {
@@ -44,19 +43,15 @@ function withArgs(session: SessionState, storyId: StoryId, args: Args): SessionS
 }
 
 /** The session after arriving at a URL: the globals are the URL's, and so are the args of the story it shows. */
-function arrive(session: SessionState, url: Url, basename: string): SessionState {
-  const storyId = storyOf(url, basename);
+function arrive(session: SessionState, url: Url): SessionState {
+  const storyId = storyOf(url);
   const next = { ...session, globals: read(url.search, 'globals') };
   return storyId ? withArgs(next, storyId, read(url.search, 'args')) : next;
 }
 
 /** A query with the session written into it: the globals, and the args of the story the link leads to. */
-function project(search: string, { globals, stories }: SessionState, storyId?: StoryId): string {
-  const params = new URLSearchParams(search);
-  put(params, 'args', (storyId && stories[storyId]?.args) || {});
-  put(params, 'globals', globals);
-  return params.size > 0 ? `?${params}` : '';
-}
+const project = (search: Search, { globals, stories }: SessionState, storyId?: StoryId): Search =>
+  put(put(search, 'args', (storyId && stories[storyId]?.args) || {}), 'globals', globals);
 
 /** `tab` is made once per page load, and nothing reads it yet. (Not `crypto.randomUUID`: a dev server opened from a phone is not a secure context.) */
 const EMPTY: SessionState = { tab: Math.random().toString(36).slice(2), globals: {}, stories: {} };
@@ -71,18 +66,26 @@ let settling: ReturnType<typeof setTimeout> | undefined;
 const listeners = new Set<() => void>();
 
 /** What a URL says about the session, as text: the same text is the same story, args and globals. */
-function said(url: Url) {
-  const params = new URLSearchParams(url.search);
-  return JSON.stringify([storyOf(url, window.__sb.basename), params.get('args'), params.get('globals')]);
-}
+const said = (url: Url) => JSON.stringify([storyOf(url), url.search.args, url.search.globals]);
+
+/** Where the browser is, read as the router reads it. */
+const here = (): Url => ({ pathname: location.pathname.slice(window.__sb.basename.length), search: defaultParseSearch(location.search) });
 
 function current(): SessionState {
   if (!session) {
-    session = arrive(EMPTY, location, window.__sb.basename);
-    at = said(location);
+    session = rendered = arrive(EMPTY, here());
+    at = said(here());
   }
   return session;
 }
+
+/**
+ * The session the page was rendered with on the server: what the URL said when the tab first read
+ * it. A part of the page that comes to life later than the rest (React does that, part by part)
+ * starts from this one, and so from the HTML it finds, and follows the tab's memory from there.
+ */
+let rendered: SessionState | undefined;
+const asRendered = () => (current(), rendered!);
 
 function subscribe(listener: () => void) {
   listeners.add(listener);
@@ -100,14 +103,14 @@ if (typeof navigation !== 'undefined') {
   navigation.addEventListener('currententrychange', () => {
     if (!session) return;
     const before = at;
-    at = said(location);
+    const url = here();
+    at = said(url);
     // This tab's own write coming back, which may be older than what has been typed since.
     if (at === written) return void (written = undefined);
     // A URL that says what the last one said (another panel, another tag filter) was not made to change the session.
     if (at === before) return;
     // A link made from the session, as the sidebar's are, says nothing the session does not hold already.
-    const { pathname, search } = location;
-    if (at !== said({ pathname, search: project(search, session, storyOf(location, window.__sb.basename)) })) change(arrive(session, location, window.__sb.basename));
+    if (at !== said({ ...url, search: project(url.search, session, storyOf(url)) })) change(arrive(session, url));
   });
 }
 
@@ -117,26 +120,34 @@ if (typeof navigation !== 'undefined') {
  * changes the session thirty to sixty times a second. So two writes are never closer than the
  * contract's gap, and the last value is always written.
  */
-function update(next: (session: SessionState) => SessionState, navigate: NavigateFunction) {
+function update(next: (session: SessionState) => SessionState, router: AnyRouter) {
   change(next(current()));
   clearTimeout(settling);
   settling = setTimeout(() => {
     // Whatever page is open by now: its URL gets what the session says of it.
-    const search = project(location.search, current(), storyOf(location, window.__sb.basename));
-    const text = said({ pathname: location.pathname, search });
+    const url = here();
+    const search = project(url.search, current(), storyOf(url));
+    const text = said({ ...url, search });
     if (text === at) return;
     written = text;
-    navigate({ search }, { replace: true, preventScrollReset: true });
+    void router.navigate({ to: '.', search, hash: true, replace: true, resetScroll: false });
   }, MANAGER_GAP_MS);
 }
 
 // ─────────────────────────────────────────── For components ───────────────────────────────────────────
 
+/** Where the router is. The query is the same object for as long as it says the same. */
+function useUrl(): Url {
+  const pathname = useLocation({ select: (location) => location.pathname });
+  const search = useLocation({ select: (location) => location.search as Search });
+  return useMemo(() => ({ pathname, search }), [pathname, search]);
+}
+
 export function useSession(): SessionState {
-  const { pathname, search } = useLocation();
-  const asked = useMemo(() => arrive(EMPTY, { pathname, search }, ''), [pathname, search]);
+  const url = useUrl();
+  const asked = useMemo(() => arrive(EMPTY, url), [url]);
   // The browser starts from the URL the server rendered, so the first render is the same on both.
-  return useSyncExternalStore(subscribe, current, typeof window === 'undefined' ? () => asked : current);
+  return useSyncExternalStore(subscribe, current, typeof window === 'undefined' ? () => asked : asRendered);
 }
 
 /** What a frame of this story is given: the globals and the story's args. */
@@ -145,26 +156,25 @@ export const usePageState = (storyId: StoryId): PageState => pageStateFor(useSes
 /** The args that replace a story's own, a way to set some, and a way to take some of them, or all, out again. */
 export function useArgs(storyId: StoryId): [args: Args, setArgs: (patch: Args) => void, resetArgs: (names?: string[]) => void] {
   const { args } = usePageState(storyId);
-  const navigate = useNavigate();
-  const replace = (next: (args: Args) => Args) => update((session) => withArgs(session, storyId, next(session.stories[storyId]?.args ?? {})), navigate);
+  const router = useRouter();
+  const replace = (next: (args: Args) => Args) => update((session) => withArgs(session, storyId, next(session.stories[storyId]?.args ?? {})), router);
   return [args, (patch) => replace((args) => ({ ...args, ...patch })), (names) => replace((args) => (names ? Object.fromEntries(Object.entries(args).filter(([name]) => !names.includes(name))) : {}))];
 }
 
 /**
  * What a global is while the session does not hold it: the project's own value. The root's loader
- * has them, and everything that reads a global is drawn under the root.
+ * has asked for them, and everything that reads a global is drawn under the root.
  */
-const useInitialGlobals = (): Globals => useRouteLoaderData<RootData>('root')!.declared.initialGlobals;
+const useInitialGlobals = (): Globals => useSuspenseQuery(declared).data.initialGlobals;
 
 /**
  * The globals the session holds. Whoever reads only these does not render when an arg changes,
  * which is at every key in a control: a change of args keeps the object the globals are in.
  */
 function useHeldGlobals(): Globals {
-  const { pathname, search } = useLocation();
-  const asked = useMemo(() => arrive(EMPTY, { pathname, search }, '').globals, [pathname, search]);
-  const held = () => current().globals;
-  return useSyncExternalStore(subscribe, held, typeof window === 'undefined' ? () => asked : held);
+  const url = useUrl();
+  const asked = useMemo(() => arrive(EMPTY, url).globals, [url]);
+  return useSyncExternalStore(subscribe, () => current().globals, typeof window === 'undefined' ? () => asked : () => asRendered().globals);
 }
 
 /** Every global as a story sees it: the project's own, with the session's on top. */
@@ -192,13 +202,13 @@ export function useGlobal<T>(key: string): [value: T | undefined, setGlobal: (va
  */
 export function useSetGlobals(): (patch: Globals) => void {
   const initial = useInitialGlobals();
-  const navigate = useNavigate();
+  const router = useRouter();
   const differs = ([key, value]: [string, unknown]) => value !== undefined && !sameArg(value, initial[key]);
-  return (patch) => update(({ globals, ...session }) => ({ ...session, globals: Object.fromEntries(Object.entries({ ...globals, ...patch }).filter(differs)) }), navigate);
+  return (patch) => update(({ globals, ...session }) => ({ ...session, globals: Object.fromEntries(Object.entries({ ...globals, ...patch }).filter(differs)) }), router);
 }
 
 /**
- * The query of a link from this page to another: the globals and everything that is not the
+ * The query of a link from this page to another, as a link takes it (`<Link search={…}>`): the globals and everything that is not the
  * session's travel along. Args belong to one story: a link to a story has the args that story has.
  *
  * Whoever makes links renders along with everything a link can say, except the args of the story
@@ -206,17 +216,17 @@ export function useSetGlobals(): (patch: Globals) => void {
  * they are read at the moment a link is made, and the URL, which follows them within one gap,
  * renders the links again.
  */
-export function useLinkSearch(): (storyId?: StoryId) => string {
-  const { pathname, search } = useLocation();
-  const asked = useMemo(() => arrive(EMPTY, { pathname, search }, ''), [pathname, search]);
+export function useLinkSearch(): (storyId?: StoryId) => Search {
+  const url = useUrl();
+  const asked = useMemo(() => arrive(EMPTY, url), [url]);
   const session = () => (typeof window === 'undefined' ? asked : current());
-  const open = storyOf({ pathname, search }, '') ?? '';
+  const open = storyOf(url) ?? '';
   // As text, so that it is the same value for as long as it says the same.
   const others = () => {
     const { globals, stories: { [open]: _, ...stories } } = session();
     return JSON.stringify(encodeValue([globals, stories]));
   };
   useSyncExternalStore(subscribe, others, others);
-  const bare = project(search, session());
-  return (storyId) => (storyId && session().stories[storyId] ? project(search, session(), storyId) : bare);
+  const bare = project(url.search, session());
+  return (storyId) => (storyId && session().stories[storyId] ? project(url.search, session(), storyId) : bare);
 }

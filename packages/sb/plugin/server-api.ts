@@ -1,4 +1,4 @@
-// What loaders get as `context`: the list of stories, component meta, and each story with the
+// What an endpoint of the API gets as `c.var.sb`: the list of stories, component meta, and each story with the
 // facts of its last run. It is the same in dev and in a static build; what differs is handed in:
 // how a revision is found, and whether a browser is there to run stories.
 import path from 'node:path';
@@ -21,11 +21,10 @@ import {
   type Statuses,
   type Tool,
 } from '../src/shared/contracts.ts';
-import type { Keys, ServerApi } from '../src/shared/server-api.ts';
+import type { ServerApi } from '../src/shared/server-api.ts';
 import type { Collector, Fact } from './collector.ts';
 import type { Declared } from './declared.ts';
 import { createReports } from './reports.ts';
-import type { Route } from './routes.ts';
 import type { Signal } from './signal.ts';
 import { buildIndex, type Entry, type StoryEntry, type StoryIndex } from './story-index.ts';
 
@@ -34,7 +33,6 @@ type Options = {
   /** Where Storybook is served, without a trailing slash. */
   base: string;
   stories: string[];
-  routes: () => Promise<Route[]>;
   declared: () => Promise<Declared>;
   resolve: (source: string, importer: string) => Promise<string | undefined>;
   /** The revision of what a story's page loads. `null` asks for that of the preview file. */
@@ -60,7 +58,7 @@ const worst = (facts: ServerReport[]): Status | undefined => STATUS_ORDER.find((
 const toolsOf = (facts: ProjectFacts | undefined): Tool[] =>
   Object.entries(facts?.globalTypes ?? {}).flatMap(([global, type]) => (type.toolbar ? [{ ...type.toolbar, title: type.toolbar.title ?? type.description ?? global, global }] : []));
 
-export function createServerApi({ root, base, stories, routes, declared, resolve, rev, signal, collector, reportsFile, live }: Options) {
+export function createServerApi({ root, base, stories, declared, resolve, rev, signal, collector, reportsFile, live }: Options) {
   const store = createReports(reportsFile);
   const parsed = new Map<string, Promise<Entry[]>>();
   const meta = new Map<string, Promise<ComponentMeta | undefined>>();
@@ -81,8 +79,11 @@ export function createServerApi({ root, base, stories, routes, declared, resolve
 
   const getIndex = () => (index ??= readIndex());
 
+  /** Every page asks for the statuses, and working them out looks at every story. So they are kept until one may be another. */
+  let statuses: Promise<Statuses> | undefined;
   let statusesDue: NodeJS.Timeout | undefined;
   const statusesChanged = () => {
+    statuses = undefined;
     statusesDue ??= setTimeout(() => {
       statusesDue = undefined;
       signal.bump('statuses');
@@ -133,8 +134,13 @@ export function createServerApi({ root, base, stories, routes, declared, resolve
     return work;
   }
 
-  /** A read that needs a run waits for it a short time, and answers without it after that. */
-  const collectSoon = (story: StoryEntry) => (live ? Promise.race([collect(story), delay(COLLECT_WAIT_MS, undefined, { ref: false })]) : collect(story));
+  /**
+   * A read that needs a run waits for it a short time, and answers without it after that. The time
+   * starts when the browser is up and warm: the first page after a cold start waits for that, so
+   * it is as complete as every later one.
+   */
+  const collectSoon = (story: StoryEntry) =>
+    live && collector ? Promise.race([collect(story), collector.ready().then(() => delay(COLLECT_WAIT_MS, undefined, { ref: false }))]) : collect(story);
 
   let fills = 0;
   let quiet: NodeJS.Timeout | undefined;
@@ -186,12 +192,15 @@ export function createServerApi({ root, base, stories, routes, declared, resolve
       },
       async statuses() {
         touch('statuses');
-        const statuses: Statuses = {};
-        for (const entry of (await api.index()).entries.values()) {
-          const status = entry.type === 'story' && worst(Object.values(store.valid(entry.id, await rev(entry))));
-          if (status) statuses[entry.id] = status;
-        }
-        return statuses;
+        const { entries } = await api.index();
+        return (statuses ??= (async () => {
+          const found: Statuses = {};
+          for (const entry of entries.values()) {
+            const status = entry.type === 'story' && worst(Object.values(store.valid(entry.id, await rev(entry))));
+            if (status) found[entry.id] = status;
+          }
+          return found;
+        })());
       },
       declared,
       async project() {
@@ -213,12 +222,6 @@ export function createServerApi({ root, base, stories, routes, declared, resolve
         }
         return meta.get(key)!;
       },
-      async href(id) {
-        const entry = (await api.index()).entries.get(id);
-        if (entry?.type === 'docs') return `/docs/${id}`;
-        const [panel] = (await routes()).filter((route) => route.parent === 'story' && route.title);
-        return `/story/${id}${panel ? `/${panel.path}` : ''}`;
-      },
     };
     return api;
   };
@@ -227,15 +230,10 @@ export function createServerApi({ root, base, stories, routes, declared, resolve
     api: make(() => {}),
 
     /**
-     * The api for one answer, and the keys that answer is computed from once it is there. A key has
-     * the version it had when it was first read: a change during the read then still overtakes it.
+     * The api for the answer at one address. The change signal learns every key the answer is
+     * computed from, at the moment it is read: a change during the read then names the answer too.
      */
-    track(...always: ChangeKey[]) {
-      const keys: Keys = {};
-      const touch = (key: ChangeKey) => void (keys[key] ??= signal.version(key));
-      always.forEach(touch);
-      return { api: make(touch), keys };
-    },
+    answering: (path: string) => make((key) => signal.depends(key, path)),
 
     fill,
 
@@ -248,10 +246,12 @@ export function createServerApi({ root, base, stories, routes, declared, resolve
       const list = async () => JSON.stringify([...(await getIndex()).entries.values()], (key, value) => (key === 'line' ? undefined : value));
       if (files.some((file) => stories.some((pattern) => path.matchesGlob(path.relative(root, file), pattern)))) {
         // A list nobody asked for yet is in no answer.
-        const before = index && (await list().catch(() => undefined));
+        // `null`: it was asked for and could not be read. That is in the answers too, as their failure.
+        const before = index && (await list().catch(() => null));
         for (const file of files) parsed.delete(file);
         index = undefined;
-        if (before !== undefined && before !== (await list())) signal.bump('index');
+        statuses = undefined;
+        if (before !== undefined && before !== (await list().catch(() => null))) signal.bump('index');
       }
       const { entries } = await getIndex();
       store.prune((id) => entries.has(id));

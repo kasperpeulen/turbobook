@@ -1,171 +1,83 @@
-import { useEffect, type ComponentType } from 'react';
+// The browser's side of the manager: the page the server made comes to life, and from then on it
+// hears from the server what changed.
+import type { Query } from '@tanstack/react-query';
+import { RouterClient } from '@tanstack/react-router/ssr/client';
+import { useEffect } from 'react';
 import { hydrateRoot } from 'react-dom/client';
-import { createBrowserRouter, data, generatePath, matchRoutes, redirect, type LoaderFunction, type LoaderFunctionArgs, type RouteObject } from 'react-router';
-import { RouterProvider } from 'react-router/dom';
 
 import { eventsUrl, type ChangeSignal } from '../shared/contracts.ts';
-import { LIVE_HEADER, type Keys, type Live } from '../shared/server-api.ts';
-import { ManagerContext } from './context.tsx';
-import { ErrorPage } from './components/error-page.tsx';
-
-export type ClientLoaderArgs = Pick<LoaderFunctionArgs, 'params' | 'request'> & { serverLoader: <T = unknown>() => Promise<T> };
-export type RouteModule = { default?: ComponentType; clientLoader?: (args: ClientLoaderArgs) => unknown };
-
-export type ClientRoute = {
-  id: string;
-  parent?: string;
-  path?: string;
-  index?: boolean;
-  /** Full path pattern from the root, e.g. `/story/:storyId/controls`. */
-  pattern: string;
-  title?: string;
-  /** The route has a server data function. */
-  hasLoader: boolean;
-  /** The page carries only part of this route's data, so the rest is loaded right after hydration. */
-  hydrate?: boolean;
-  load?: () => Promise<RouteModule>;
-};
+import type { Page } from './context.tsx';
+import { pathOf } from './read.ts';
+import { createAppRouter, type Routes } from './router.tsx';
 
 declare global {
   interface Window {
-    __sb: { basename: string; live: false | Live; search: string };
-    __staticRouterHydrationData?: { loaderData?: Record<string, unknown> };
+    __sb: Page;
   }
 }
 
-export async function hydrate(routes: ClientRoute[]) {
+export function start(routes: Routes) {
   const { basename, live, search } = window.__sb;
-
-  // The server rendered the routes of this URL, so their modules have to be here before hydration.
-  // The page preloads their files next to this one: these imports wait for no request of their own.
-  const skeleton = (parent?: string): RouteObject[] =>
-    routes.filter((route) => route.parent === parent).map((route) => ({ id: route.id, path: route.path, index: route.index, ...(!route.index && { children: skeleton(route.id) }) }) as RouteObject);
-  const byId = new Map(routes.map((route) => [route.id, route]));
-  const preloaded: Record<string, RouteModule> = {};
-  await Promise.all(
-    (matchRoutes(skeleton(), location, basename) ?? []).map(async ({ route }) => {
-      const module = await byId.get(route.id!)!.load?.();
-      if (module) preloaded[route.id!] = module;
-    }),
-  );
-
-  /**
-   * The client half of a server data function: one GET per route to a URL that is a plain file
-   * path. The dev server answers it by running the loader, a static build with a file written at
-   * build time. An answer is kept until the server says that something it was computed from has
-   * changed (its `keys`), so a loader can run again (after an edit to a control, after a message
-   * from the story) without a request.
-   */
-  const answers = new Map<string, { data: Promise<unknown>; keys?: Keys }>();
-  /** The newest version the change signal gave for each key. */
-  const signalled = new Map<string, number>();
-  const overtaken = (keys: Keys = {}) => Object.entries(keys).some(([key, version]) => (version ?? 0) < (signalled.get(key) ?? 0));
-  /** Asks again for what is on screen. A save can overtake many answers at once; they are asked for together. */
-  let asking = false;
-  const askAgain = () => {
-    if (asking) return;
-    asking = true;
-    setTimeout(() => {
-      asking = false;
-      router.revalidate();
-    });
-  };
-  const dataUrl = (route: ClientRoute, params: LoaderFunctionArgs['params']) => {
-    const pathname = generatePath(route.pattern, params);
-    return `${basename}/_data/${route.id}${pathname === '/' ? '' : pathname}.json`;
-  };
-  const serverData = (url: string) => {
-    let answer = answers.get(url);
-    if (!answer) {
-      const asked: { data: Promise<unknown>; keys?: Keys } = {
-        data: fetch(url).then(async (response) => {
-          if (!response.ok) throw data(await response.text(), { status: response.status });
-          const from: Partial<Live> = JSON.parse(decodeURIComponent(response.headers.get(LIVE_HEADER) ?? '%7B%7D'));
-          // An answer of another server than the one that made this page: everything is asked for again.
-          if (live && from.epoch !== live.epoch) return void location.reload();
-          asked.keys = from.keys;
-          // A signal that came in while this was on its way may be newer than it.
-          if (overtaken(asked.keys) && answers.get(url) === asked) {
-            answers.delete(url);
-            askAgain();
-          }
-          return response.json();
-        }),
-      };
-      answers.set(url, (answer = asked));
-      asked.data.catch(() => answers.get(url) === asked && answers.delete(url));
-    }
-    return answer.data.then((body: any) => {
-      if (body?.$redirect) throw redirect(body.$redirect);
-      if (body?.$error) throw data(body.$error.message, { status: body.$error.status });
-      return body;
-    });
-  };
-
-  const toRouteObjects = (parent?: string): RouteObject[] =>
-    routes
-      .filter((route) => route.parent === parent)
-      .map((route) => {
-        const module = preloaded[route.id];
-        const loader: LoaderFunction = async ({ params, request }) => {
-          const answer = serverData(dataUrl(route, params));
-          answer.catch(() => {});
-          const { clientLoader } = module ?? (await route.load?.()) ?? {};
-          return clientLoader ? clientLoader({ params, request, serverLoader: () => answer as Promise<any> }) : answer;
-        };
-        loader.hydrate = route.hydrate || Boolean(module?.clientLoader);
-        return {
-          id: route.id,
-          path: route.path,
-          index: route.index,
-          loader: route.hasLoader ? loader : undefined,
-          ...(module ? { Component: module.default } : route.load && { lazy: { Component: async () => (await route.load!()).default } }),
-          ErrorBoundary: ErrorPage,
-          ...(!route.index && { children: toRouteObjects(route.id) }),
-        } as RouteObject;
-      });
 
   // A static file is the same for every query string. Hydrate at the URL the server rendered, then move to the real one.
   const actual = location.pathname + location.search + location.hash;
   if (location.search !== search) history.replaceState(history.state, '', location.pathname + search + location.hash);
 
-  // The page already holds these answers. They are in place before the router runs its first loader.
-  const routeObjects = toRouteObjects();
-  const rendered = window.__staticRouterHydrationData?.loaderData ?? {};
-  for (const match of matchRoutes(routeObjects, location, basename) ?? []) {
-    const route = byId.get(match.route.id!)!;
-    // The page says which keys it was computed from as a whole. Each of its answers is kept under all of them.
-    if (route.hasLoader && !route.hydrate && match.route.id! in rendered) answers.set(dataUrl(route, match.params), { data: Promise.resolve(rendered[match.route.id!]), keys: live ? live.keys : undefined });
-  }
-  const router = createBrowserRouter(routeObjects, { basename });
+  const { router, queryClient } = createAppRouter(routes, window.__sb);
 
   function Hydrated() {
     useEffect(() => {
-      if (location.pathname + location.search + location.hash !== actual) router.navigate(actual.slice(basename.length), { replace: true });
+      // For the checks in `tools/`: the page has come to life.
+      Object.assign(window, { __sbHydrated: true });
+      if (location.pathname + location.search + location.hash !== actual) void router.navigate({ href: actual, replace: true });
       if (!live) return;
-      // The change signal. An answer that a signal overtakes is forgotten, and the routes on screen
-      // ask again. After a dropped connection the browser connects again by itself and the server
-      // sends what was missed.
+      // The change signal names the answers that changed. The ones this tab holds are asked for
+      // again: at once when they are on screen, and otherwise when they are next shown. After a
+      // dropped connection the browser connects again by itself and the server sends what was missed.
       let events: EventSource;
       let again: ReturnType<typeof setTimeout>;
+      /** The place of the last signal this tab heard. A page starts where the signal was when it was made. */
+      let seen = `${live.epoch}:${live.at}`;
       const listen = () => {
-        events = new EventSource(eventsUrl(basename));
+        events = new EventSource(`${eventsUrl(basename)}?after=${seen}`);
         events.onmessage = heard;
         // After an answer that is no event stream (a proxy's error page while the server restarts)
         // the browser gives up. Then this asks again.
         events.onerror = () => events.readyState === EventSource.CLOSED && (again = setTimeout(listen, 1000));
       };
+      /** The addresses the signals of one moment name. One save can name an answer several times, and it is asked for once. */
+      let named = new Set<string>();
+      let due = false;
       const heard = (event: MessageEvent<string>) => {
-        const { epoch, key, version } = JSON.parse(event.data) as ChangeSignal;
+        seen = event.lastEventId || seen;
+        const { epoch, key, paths } = JSON.parse(event.data) as ChangeSignal;
         // Another server than the one that made this page, or the manager's own files were linked
         // again: everything is asked for again, the page's scripts included.
-        if (epoch !== live.epoch || (key === 'link' && version > (live.keys.link ?? 0))) return location.reload();
-        signalled.set(key, version);
-        for (const [url, answer] of answers) {
-          if (!overtaken(answer.keys)) continue;
-          answers.delete(url);
-          askAgain();
+        if (epoch !== live.epoch || key === 'link') return location.reload();
+        for (const path of paths) named.add(path);
+        if (!due) setTimeout(askAgain);
+        due = true;
+      };
+      const askAgain = () => {
+        const paths = named;
+        named = new Set();
+        due = false;
+        const isNamed = (query: Query) => paths.has(pathOf(query.queryKey));
+        const failed = (match: { status: string }) => match.status !== 'success';
+        const held = queryClient.getQueryCache().findAll({ predicate: isNamed });
+        // Nothing this tab holds is named, and nothing waits to be tried again.
+        if (held.length === 0 && !router.state.matches.some(failed)) return;
+        // An answer that is on its way to a loader may still be the one of before, and its arrival
+        // would make it look new. So it is asked for again once it is here.
+        for (const query of held) {
+          const restarts = query.isActive() && query.state.data !== undefined;
+          if (query.state.fetchStatus === 'fetching' && !restarts) void query.promise?.catch(() => {}).then(() => queryClient.invalidateQueries({ queryKey: query.queryKey, exact: true }));
         }
+        void queryClient.invalidateQueries({ predicate: isNamed });
+        // The loaders of the open page run again. An answer that is gone now (its story was removed)
+        // becomes the problem of its route, and a route that had nothing to show (a file was
+        // broken, on a page the server could not make) tries again.
+        void router.invalidate({ filter: failed });
       };
       listen();
       return () => {
@@ -177,13 +89,13 @@ export async function hydrate(routes: ClientRoute[]) {
   }
 
   const recoverable: string[] = [];
-  Object.assign(window, { __sbRouter: router, __sbRecoverable: recoverable });
-  hydrateRoot(
-    document.getElementById('root')!,
-    <ManagerContext value={{ panels: routes.filter((route) => route.parent === 'story' && route.title).map((route) => ({ id: route.id, path: route.path!, title: route.title! })), basename }}>
-      <RouterProvider router={router} />
+  Object.assign(window, { __sbRouter: router, __sbQueries: queryClient, __sbRecoverable: recoverable });
+  // Inside the router, so its effect runs when the page the server made has come to life, and not while it waits for its modules.
+  router.options.InnerWrap = ({ children }) => (
+    <>
+      {children}
       <Hydrated />
-    </ManagerContext>,
-    { onRecoverableError: (error) => recoverable.push(String(error)) },
+    </>
   );
+  hydrateRoot(document, <RouterClient router={router} />, { onRecoverableError: (error) => recoverable.push(String(error)) });
 }

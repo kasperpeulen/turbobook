@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { useLocation, useNavigate } from 'react-router';
+import { useLocation, useNavigate } from '@tanstack/react-router';
 
 import { decodeValue, FRAME_GAP_MS, reports, storyPageUrl, type Args, type Up } from '../../shared/contracts.ts';
 import { rerunPage, showPage } from '../../shared/navigate.ts';
@@ -148,7 +148,7 @@ export function StoryFrame({ storyId, title, reruns = 0, height: known, classNam
  */
 function useProposals(storyId: string) {
   const navigate = useNavigate();
-  const { pathname } = useLocation();
+  const pathname = useLocation({ select: (location) => location.pathname });
   const linkSearch = useLinkSearch();
   const [args, setArgs, resetArgs] = useArgs(storyId);
   const setGlobals = useSetGlobals();
@@ -156,7 +156,7 @@ function useProposals(storyId: string) {
     if (state.storyId && state.storyId !== storyId) {
       // On a story, the panel that is open stays open.
       const next = pathname.startsWith(`/story/${storyId}`) ? pathname.replace(`/story/${storyId}`, `/story/${state.storyId}`) : `/story/${state.storyId}`;
-      return navigate({ pathname: next, search: linkSearch(state.storyId) }, { replace: history === 'replace' });
+      return void navigate({ to: next, search: linkSearch(state.storyId), replace: history === 'replace' });
     }
     if (state.globals) setGlobals(decodeValue(state.globals) as Args);
     if (state.args) {

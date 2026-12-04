@@ -80,11 +80,20 @@ export function createCollector({ url, serve, concurrency = 4, patience = 10_000
   let closed = false;
   let unavailable = false;
   let idling: NodeJS.Timeout | undefined;
+  /** Resolved once a browser that was started has run a story: its first run is slower than every later one, nothing is loaded or compiled yet. */
+  let warm = Promise.withResolvers<void>();
+
+  /** The browser is gone: whoever waits for it to be warm waits no longer, and the next one starts cold. */
+  const cool = () => {
+    warm.resolve();
+    warm = Promise.withResolvers<void>();
+  };
 
   /** The browser goes. A run that comes in from here on starts a new one. */
   const stop = async () => {
     const stopping = context;
     context = undefined;
+    cool();
     idle.length = 0;
     await (await stopping)?.browser()?.close().catch(() => {});
   };
@@ -99,6 +108,7 @@ export function createCollector({ url, serve, concurrency = 4, patience = 10_000
         browser.on('disconnected', () => {
           if (context !== launched) return;
           context = undefined;
+          cool();
           idle.length = 0;
         });
         const created = await browser.newContext({ viewport: { width: REPORT_WIDTH, height: 800 }, ignoreHTTPSErrors: true });
@@ -114,6 +124,7 @@ export function createCollector({ url, serve, concurrency = 4, patience = 10_000
       } catch (error) {
         // Asked once. A machine without Chrome does not get one while the server runs.
         unavailable = true;
+        warm.resolve();
         onUnavailable?.(firstLine(error));
         return null;
       }
@@ -181,6 +192,7 @@ export function createCollector({ url, serve, concurrency = 4, patience = 10_000
       const storyId = queue.shift()!;
       running++;
       void work(storyId).then((facts) => {
+        warm.resolve();
         running--;
         jobs.get(storyId)?.resolve(facts);
         jobs.delete(storyId);
@@ -202,6 +214,13 @@ export function createCollector({ url, serve, concurrency = 4, patience = 10_000
     concurrency,
 
     /**
+     * Resolves when the browser has run its first story since it started, or when it is known that
+     * there is none. A read that waits a short time for a run it asked for starts counting here: a
+     * browser that starts, and loads everything for the first time, is not the story being slow.
+     */
+    ready: async () => void (closed || unavailable || (await warm.promise)),
+
+    /**
      * Runs a story and resolves to the facts it reported, the latest of each kind. That is an empty
      * list when the story did not come up, and `null` when there is no browser to run it in.
      * A story that is already waiting or running is not run twice.
@@ -221,6 +240,7 @@ export function createCollector({ url, serve, concurrency = 4, patience = 10_000
     /** Ends every run, also the ones under way, and closes the browser. */
     async close() {
       closed = true;
+      warm.resolve();
       clearTimeout(idling);
       queue.length = 0;
       for (const job of jobs.values()) job.resolve(null);

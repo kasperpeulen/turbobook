@@ -41,7 +41,7 @@ await page.addInitScript(() => {
 await page.goto(`${origin}/story/${story}/controls`, { waitUntil: 'commit' });
 await page.waitForFunction(() => window.__firstPaint !== undefined);
 const atFirstPaint = await page.evaluate(inView);
-await page.waitForFunction(() => window.__sbRouter?.state.initialized && !window.__sbRouter.state.loaderData.root.partial);
+await page.waitForFunction(() => window.__sbHydrated && window.__sbQueries.getQueryData(['sidebar']));
 await page.waitForTimeout(1500);
 out.deepUrl = { firstPaintMs: await page.evaluate(() => window.__firstPaint), atFirstPaint, afterTheFullList: await page.evaluate(inView), movesInBetween: await page.evaluate(() => window.__moves) };
 
@@ -88,7 +88,7 @@ out.rows.filtered = await rows();
 // rows it shows: per key, the time until the frame after it, and the JavaScript the page ran for it.
 {
   await page.goto(`${origin}/story/${story}/controls`);
-  await page.waitForFunction(() => window.__sbRouter?.state.initialized && !window.__sbRouter.state.loaderData.root.partial);
+  await page.waitForFunction(() => window.__sbHydrated && window.__sbQueries.getQueryData(['sidebar']));
   const cdp = await context.newCDPSession(page);
   await cdp.send('Performance.enable');
   const scriptMs = async () => (await cdp.send('Performance.getMetrics')).metrics.find((metric) => metric.name === 'ScriptDuration').value * 1000;

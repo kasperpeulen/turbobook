@@ -1,12 +1,17 @@
 import { Fragment, useState } from 'react';
-import { Button, useLoaderData } from 'sb/manager';
+import { api, Button, read, useParams, useSuspenseQuery, type LoaderArgs } from 'sb/manager';
 
+import type server from './api.ts';
 import './panel.css';
-import type { FileData } from './panel.loader.ts';
+
+const file = (storyId: string) => read(api<typeof server>().file[':storyId'], { param: { storyId } });
+
+export const loader = ({ params, context }: LoaderArgs) => context.queryClient.fetchQuery(file(params.storyId));
 
 /** Where a story comes from. The classes are Tailwind's, compiled when the manager is linked. */
 export default function FilePanel() {
-  const { path, rows } = useLoaderData() as FileData;
+  const { storyId } = useParams();
+  const { path, rows } = useSuspenseQuery(file(storyId)).data;
   const [copied, setCopied] = useState(false);
 
   return (

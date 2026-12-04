@@ -1,102 +1,85 @@
-// Routes are only known on the user's machine: the core's own, plus what each addon declares.
-// This file turns them into the two modules that tie the core to them: the browser's entry and the
-// server's. Those two are what the link bundles (see `link.ts`).
+// What is only known on the user's machine: which addons there are, and what each brings. This
+// file reads their manifests and writes the two modules that tie the core to them: the browser's
+// entry and the server's. Those two are what the link bundles (see `link.ts`).
 import { realpathSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 
-import type { Tool } from '../src/shared/contracts.ts';
-import type { AddonDefinition, RouteDefinition } from '../src/shared/server-api.ts';
+import type { Addon, Tool } from '../src/shared/contracts.ts';
 
-export type Route = RouteDefinition & { pattern: string };
+/** A page or a panel: its path in the manager, and the module that is its route. */
+type Route = { path: string; title?: string; file: string };
+export type Addons = {
+  /** Every page besides a story's, the core's own settings pages first. */
+  pages: Route[];
+  /** The panels under a story, in the order of their tabs. */
+  panels: (Route & { title: string })[];
+  /** The server files: each exports a Hono app. */
+  servers: string[];
+  tools: Tool[];
+};
 
 const core = (file: string) => path.join(import.meta.dirname, '../src/manager', file);
-const CORE_ROUTES: RouteDefinition[] = [
-  { id: 'root', path: '/', component: core('routes/root.tsx'), loader: core('routes/root.loader.ts') },
-  { id: 'home', parent: 'root', index: true, loader: core('routes/home.loader.ts') },
-  { id: 'story', parent: 'root', path: 'story/:storyId', component: core('routes/story.tsx'), loader: core('routes/story.loader.ts') },
-  { id: 'story-index', parent: 'story', index: true, loader: core('routes/story-index.loader.ts') },
-  { id: 'about', parent: 'root', path: 'settings/about', component: core('routes/about.tsx') },
-  { id: 'shortcuts', parent: 'root', path: 'settings/shortcuts', component: core('routes/shortcuts.tsx') },
+const CORE_PAGES: Route[] = [
+  { path: 'settings/about', file: core('routes/about.tsx') },
+  { path: 'settings/shortcuts', file: core('routes/shortcuts.tsx') },
 ];
 
-/** Where an addon's definition file really is. A package exports it as `<package>/addon`; a local addon is a path to it. */
+/** Where an addon's manifest really is. A package exports it as `<package>/addon`; a local addon is a path to it. */
 export const addonFile = (root: string, addon: string) =>
   realpathSync(addon.startsWith('.') ? path.resolve(root, addon) : createRequire(path.join(root, 'package.json')).resolve(`${addon}/addon`));
 
-const readAddon = async (root: string, addon: string) => {
-  const file = addonFile(root, addon);
-  return { file, definition: ((await import(pathToFileURL(file).href)) as { default: AddonDefinition }).default };
-};
-
-/** The tools the addons declare, in the order the addons are listed. */
-export const collectTools = async (root: string, addons: string[]): Promise<Tool[]> =>
-  (await Promise.all(addons.map((addon) => readAddon(root, addon)))).flatMap(({ definition }) => definition.tools ?? []);
-
-export async function collectRoutes(root: string, addons: string[]): Promise<Route[]> {
-  const routes = [...CORE_ROUTES];
+export async function collectAddons(root: string, addons: string[]): Promise<Addons> {
+  const found: Addons = { pages: [...CORE_PAGES], panels: [], servers: [], tools: [] };
   for (const addon of addons) {
-    const { file, definition } = await readAddon(root, addon);
-    // A route names its two modules by their path from the addon's definition file.
-    const absolute = (specifier?: string) => specifier && path.resolve(path.dirname(file), specifier);
-    routes.push(...(definition.routes ?? []).map((route) => ({ ...route, component: absolute(route.component), loader: absolute(route.loader) })));
+    const file = addonFile(root, addon);
+    const { default: manifest } = (await import(pathToFileURL(file).href)) as { default: Addon };
+    // A manifest names its modules by their path from itself, as an import in it would.
+    const absolute = (specifier: string) => path.resolve(path.dirname(file), specifier);
+    found.pages.push(...(manifest.pages ?? []).map(({ path, route }) => ({ path, file: absolute(route) })));
+    found.panels.push(...(manifest.panels ?? []).map(({ path, title, route }) => ({ path, title, file: absolute(route) })));
+    if (manifest.server) found.servers.push(absolute(manifest.server));
+    found.tools.push(...(manifest.tools ?? []));
   }
-  const byId = new Map(routes.map((route) => [route.id, route]));
-  return routes.map((route) => {
-    const segments: string[] = [];
-    for (let current: RouteDefinition | undefined = route; current; current = byId.get(current.parent!)) segments.unshift(current.path ?? '');
-    return { ...route, pattern: path.posix.join('/', ...segments) };
-  });
+  return found;
 }
-
-export const panelsOf = (routes: Route[]) =>
-  routes.filter((route) => route.parent === 'story' && route.title).map(({ id, path, title }) => ({ id, path: path!, title: title! }));
-
-/** The component modules of these routes: what a page that shows them imports lazily. */
-export const componentsOf = (routes: Route[], ids: string[]) => routes.filter((route) => route.component && ids.includes(route.id)).map((route) => route.component!);
 
 const js = JSON.stringify;
 
 /**
- * The browser's entry: the core, the user's manager file, and the route table. A route's component
- * is a dynamic import, so the bundler gives every page and panel a chunk of its own. Loaders stay
- * on the server.
+ * The route table, for both entries: every route with its module. The modules are imported with
+ * the rest and not when a page first needs them. A route's loader is in its module, so a module
+ * that arrives late would be one request before the data it asks for, and all of them together
+ * are a few kilobytes.
  */
-export function clientEntryModule(routes: Route[], managerFile?: string) {
-  const entries = routes.map(
-    (route) => `{
-  id: ${js(route.id)}, parent: ${js(route.parent)}, path: ${js(route.path)}, index: ${js(route.index)}, pattern: ${js(route.pattern)},
-  title: ${js(route.title)}, hasLoader: ${Boolean(route.loader)}, hydrate: ${route.id === 'root'},
-  ${route.component ? `load: () => import(${js(route.component)}),` : ''}
+const routes = ({ pages, panels }: Addons) => {
+  const all = [...pages, ...panels];
+  return {
+    imports: all.map((route, i) => `import * as route${i} from ${js(route.file)};`).join('\n'),
+    table: `{
+  pages: [${pages.map((page, i) => `{ path: ${js(page.path)}, module: route${i} }`).join(', ')}],
+  panels: [${panels.map((panel, i) => `{ path: ${js(panel.path)}, title: ${js(panel.title)}, module: route${pages.length + i} }`).join(', ')}],
 }`,
-  );
-  return `import { hydrate } from ${js(core('client.tsx'))};
+  };
+};
+
+/** The browser's entry: the core, the user's manager file, and the route table. */
+export function clientEntryModule(addons: Addons, managerFile?: string) {
+  const { imports, table } = routes(addons);
+  return `import { start } from ${js(core('client.tsx'))};
 ${managerFile ? `import ${js(managerFile)};` : ''}
-hydrate([${entries.join(',\n')}]);
+${imports}
+start(${table});
 `;
 }
 
-/** The server's route table: components and loaders, as React Router route objects. */
-export function serverEntryModule(routes: Route[], basename: string) {
-  const name = (prefix: string, route: Route) => `${prefix}_${route.id.replace(/\W/g, '_')}`;
-  const nested = (parent?: string): string =>
-    `[${routes
-      .filter((route) => route.parent === parent)
-      .map(
-        (route) => `{
-  id: ${js(route.id)}, ${route.index ? 'index: true,' : `path: ${js(route.path)}, children: ${nested(route.id)},`}
-  ${route.component ? `Component: ${name('C', route)},` : ''} ${route.loader ? `loader: ${name('L', route)},` : ''}
-}`,
-      )
-      .join(',')}]`;
-  return `import { createHandler } from ${js(core('server.tsx'))};
-${routes
-  .flatMap((route) => [
-    route.component && `import ${name('C', route)} from ${js(route.component)};`,
-    route.loader && `import { loader as ${name('L', route)} } from ${js(route.loader)};`,
-  ])
-  .filter(Boolean)
-  .join('\n')}
-export default createHandler({ routes: ${nested()}, panels: ${js(panelsOf(routes))}, basename: ${js(basename)} });`;
+/** The server's entry: the same route table, and the endpoints of the addons. */
+export function serverEntryModule(addons: Addons, basename: string) {
+  const { imports, table } = routes(addons);
+  return `import { serve } from ${js(core('server.tsx'))};
+${imports}
+${addons.servers.map((file, i) => `import api${i} from ${js(file)};`).join('\n')}
+export default serve({ ...${table}, apis: [${addons.servers.map((_, i) => `api${i}`).join(', ')}], basename: ${js(basename)} });
+`;
 }

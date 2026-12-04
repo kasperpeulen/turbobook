@@ -140,6 +140,8 @@ for (const [name, remembered, expected] of [
   await page.getByRole('button', { name: 'Open addon panel' }).click();
   await page.goBack();
   await page.waitForURL('**/example-button--primary/**');
+  // The URL is there before the page is: the router shows a page once its answers have arrived.
+  await page.waitForFunction(() => !document.documentElement.dataset.drawer, null, { timeout: 2000 }).catch(() => {});
   expect('narrow, another page closes the panel drawer', await page.evaluate(() => document.documentElement.dataset.drawer ?? null), null);
   await page.goto(`${base}/docs/example-button--docs`);
   expect('narrow, no panel button on a page without a panel', await page.getByRole('button', { name: 'Open addon panel' }).isVisible(), false);
@@ -156,7 +158,7 @@ if (!isStatic) {
   await page.getByTestId('canvas').waitFor();
   expect('unknown story, hydration errors', await page.evaluate(() => window.__sbRecoverable), []);
   // The same when the browser gets there by itself, as after a click on a row whose story is gone.
-  await page.evaluate(() => window.__sbRouter.navigate('/story/nope--nope/controls'));
+  await page.evaluate(() => window.__sbRouter.navigate({ to: '/story/nope--nope/controls' }));
   expect('unknown story after a navigation, the message', await page.getByRole('alert').innerText(), 'There is no story "nope--nope".');
   await page.context().close();
 }

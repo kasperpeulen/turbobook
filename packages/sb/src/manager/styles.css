@@ -196,12 +196,6 @@
   .sb-prose pre { @apply border-border bg-muted my-4 overflow-auto rounded-md border p-4 text-[13px] leading-5; }
 }
 
-@layer base {
-  #root {
-    height: 100%;
-  }
-}
-
 /*
  * How far a drawer is closed. It is a property of its own so that opening and closing are animated,
  * and the change of layout when the window crosses the breakpoint is not.

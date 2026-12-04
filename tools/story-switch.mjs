@@ -45,7 +45,7 @@ if (args.includes('--docs')) {
       await page.evaluate(async (docsId) => {
         window.__heard.length = 0;
         const started = performance.now();
-        window.__sbRouter.navigate(`/docs/${docsId}`);
+        window.__sbRouter.navigate({ to: `/docs/${docsId}` });
         // Every frame of the new page that had a page alive in it has shown its story.
         await new Promise((resolve) => {
           const poll = () => {

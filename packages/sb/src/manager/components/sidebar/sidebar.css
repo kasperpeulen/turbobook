@@ -45,11 +45,31 @@
   .sb-tree:focus-within .sb-row::after {
     opacity: 1;
   }
-  /* The line the open page shares with its siblings is always there, so the selection has a place. */
+  /*
+   * Two things a row can carry in its background, each a layer of its own. The line the open page
+   * shares with its siblings is always there, so the selection has a place. And a story that has
+   * something to say about itself (it failed, something warns) has a mark at the end of its row.
+   */
   .sb-row[data-line]:not([aria-selected='true']) {
-    background-image: linear-gradient(var(--border), var(--border));
-    background-size: 1px 100%;
-    background-position: calc(var(--line-depth) * 20px - 7px) 0;
+    --line: linear-gradient(var(--border), var(--border));
+  }
+  .sb-row[data-story-status] {
+    --mark: radial-gradient(circle, var(--status) 3.5px, transparent 4px);
+    padding-right: 24px;
+  }
+  .sb-row[data-story-status='error'] {
+    --status: var(--destructive);
+  }
+  .sb-row[data-story-status='warning'] {
+    --status: var(--warning, #e69d00);
+  }
+  .sb-row[data-story-status][aria-selected='true'] {
+    --status: currentColor;
+  }
+  .sb-row:is([data-line], [data-story-status]) {
+    background-image: var(--mark, none), var(--line, none);
+    background-size: 8px 8px, 1px 100%;
+    background-position: right 9px center, calc(var(--line-depth) * 20px - 7px) 0;
     background-repeat: no-repeat;
   }
   .sb-row[aria-selected='true']::after {

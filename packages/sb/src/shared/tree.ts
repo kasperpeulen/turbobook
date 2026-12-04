@@ -5,9 +5,10 @@
 export type RowType = 'r' | 'g' | 'c' | 'd' | 's';
 /**
  * [id, name, type, depth, tags]. Kept this short on purpose: every page carries the rows that are
- * open on it. Only a page has tags, and only the ones the tag filter offers.
+ * open on it. Only a page has tags, and only the ones the tag filter offers. (`null`: what JSON
+ * has for a place in a list that holds nothing.)
  */
-export type Row = [id: string, name: string, type: RowType, depth: number, tags?: string[]];
+export type Row = [id: string, name: string, type: RowType, depth: number, tags?: string[] | null];
 
 export type Sidebar = {
   rows: Row[];
@@ -54,8 +55,8 @@ export const isOpenIn = (open: Open) => (row: Row) => open[row[0]] ?? open[ALL] 
 
 /** The tag filter's name for "every docs page". It is a kind of page, not a tag someone wrote. */
 export const DOCS_TAG = '_docs';
-/** The search parameter that holds the tag filter, as a comma-separated list. */
-export const readTags = (search: URLSearchParams) => search.get('tags')?.split(',').filter(Boolean) ?? [];
+/** The tag filter of a query, as the router has parsed it: the parameter `tags` holds a comma-separated list. */
+export const readTags = (search: { tags?: unknown }) => String(search.tags ?? '').split(',').filter(Boolean);
 
 const hasTag = (row: Row, tag: string) => (tag === DOCS_TAG ? row[2] === 'd' : Boolean(row[4]?.includes(tag)));
 

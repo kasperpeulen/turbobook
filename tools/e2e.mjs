@@ -12,6 +12,9 @@ const page = await (await browser.newContext({ viewport: { width: 1440, height: 
 const problems = [];
 page.on('pageerror', (e) => problems.push(`pageerror: ${e.message}`));
 page.on('console', (m) => m.type() === 'error' && problems.push(`console: ${m.text()}`));
+/** The answers the server said it does not have. */
+const missing = [];
+page.on('response', (response) => response.status() === 404 && missing.push(response.url().replace(origin, '')));
 const out = {};
 const frame = () => page.frameLocator('iframe[data-story-frame]');
 const median = (values) => values.toSorted((a, b) => a - b)[Math.floor(values.length / 2)];
@@ -101,6 +104,11 @@ if (!isStatic) {
   }
   await page.getByTestId('sidebar').getByRole('treeitem', { name: 'Renamed' }).waitFor({ state: 'detached' });
   out.serverChange.removedAgain = true;
+  // The page that is open shows a story that is gone. It asks again, hears that there is none, and says so.
+  out.serverChange.pageOfTheRemovedStory = await page.getByTestId('error-page').innerText();
+  out.serverChange.askedAgain = [...new Set(missing)];
+  // The browser logs an answer of 404. These are the ones that were asked for on purpose.
+  for (const _ of missing) problems.splice(problems.findIndex((problem) => problem.includes('404')), 1);
   out.serverChange.documentReloaded = (await page.evaluate(() => window.__marker)) !== 'same document';
 }
 

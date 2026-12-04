@@ -1,4 +1,4 @@
-import type { AddonDefinition } from 'sb/manager';
+import type { Addon } from 'sb/contracts';
 
 /**
  * Outline: a line around every element of the story. The whole manager half is this declaration:
@@ -7,4 +7,4 @@ import type { AddonDefinition } from 'sb/manager';
  */
 export default {
   tools: [{ global: 'outline', title: 'Outline', icon: 'outline' }],
-} satisfies AddonDefinition;
+} satisfies Addon;

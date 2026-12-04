@@ -1,8 +1,10 @@
 import { memo, useCallback, useMemo, useState } from 'react';
-import { useLocation, useNavigate } from 'react-router';
+import { useLocation, useNavigate } from '@tanstack/react-router';
 
+import type { Statuses } from '../../shared/contracts.ts';
 import { ALL, filterByTags, isOpenIn, leadingTo, neighbour, readTags, visibleRows, type Row, type Sidebar as SidebarData } from '../../shared/tree.ts';
-import { useLinkSearch } from '../session.ts';
+import { pathTo } from '../router.tsx';
+import { useLinkSearch, type Search as Query } from '../session.ts';
 import { useShortcuts } from '../shortcuts.ts';
 import { Brand } from './brand.tsx';
 import { Search } from './sidebar/search.tsx';
@@ -10,17 +12,22 @@ import { SettingsMenu } from './sidebar/settings-menu.tsx';
 import { TagFilter } from './sidebar/tag-filter.tsx';
 import { Tree } from './sidebar/tree.tsx';
 
-type Props = { data: SidebarData; current?: string; panel: string };
+type Props = { data: SidebarData; statuses: Statuses; current?: string; panel?: string };
+
+/** Where a row leads, as a link takes it. */
+export type To = { to: string; search: Query };
 
 /**
  * The search field, the tag filter, the tree and the settings menu. The server renders the rows
  * that are open for the current page; the full list arrives next to the scripts and replaces them
  * without a visible change.
  */
-export const Sidebar = memo(function Sidebar({ data, current, panel }: Props) {
-  const { pathname, search, state } = useLocation();
+export const Sidebar = memo(function Sidebar({ data, statuses, current, panel }: Props) {
+  const pathname = useLocation({ select: (location) => location.pathname });
+  const href = useLocation({ select: (location) => location.href });
+  const cameFrom = useLocation({ select: (location) => location.state.from });
   const navigate = useNavigate();
-  const tags = readTags(new URLSearchParams(search)).join(',');
+  const tags = useLocation({ select: (location) => readTags(location.search).join(',') });
   // What the server sent for a page is filtered already. The full list is filtered here.
   const rows = useMemo(() => (data.partial ? data.rows : filterByTags(data.rows, tags.split(',').filter(Boolean))), [data, tags]);
 
@@ -39,11 +46,11 @@ export const Sidebar = memo(function Sidebar({ data, current, panel }: Props) {
 
   // The globals, the tag filter and the toolbar's settings travel along. Args belong to one story: a link to a story has the args that story has.
   const linkSearch = useLinkSearch();
-  const href = (row: Row) => (row[2] === 'd' ? `/docs/${row[0]}${linkSearch()}` : `/story/${row[0]}/${panel}${linkSearch(row[0])}`);
-  const go = (row: Row | undefined) => row && navigate(href(row));
-  const settings = (page: string) => ({ pathname: `/settings/${page}`, search: linkSearch() });
+  const link = (row: Row): To => ({ to: pathTo(row, panel), search: linkSearch(row[2] === 's' ? row[0] : undefined) });
+  const go = (row: Row | undefined) => row && navigate(link(row));
+  const settings = (page: string): To => ({ to: `/settings/${page}`, search: linkSearch() });
   // A settings page goes back to the page it was opened from.
-  const from: string | undefined = pathname.startsWith('/settings/') ? state?.from : pathname + search;
+  const from = pathname.startsWith('/settings/') ? cameFrom : href;
 
   useShortcuts({
     prevStory: () => go(neighbour(rows, current, -1, 'page')),
@@ -54,8 +61,8 @@ export const Sidebar = memo(function Sidebar({ data, current, panel }: Props) {
     collapseAll: () => setOpen({}),
     // Expand all is one entry, so it also holds for rows that arrive later.
     expandAll: () => setOpen({ [ALL]: true }),
-    aboutPage: () => navigate(settings('about'), { state: { from } }),
-    shortcutsPage: () => navigate(settings('shortcuts'), { state: { from } }),
+    aboutPage: () => navigate({ ...settings('about'), state: { from } }),
+    shortcutsPage: () => navigate({ ...settings('shortcuts'), state: { from } }),
   });
 
   return (
@@ -63,8 +70,8 @@ export const Sidebar = memo(function Sidebar({ data, current, panel }: Props) {
       <Brand>
         <SettingsMenu settings={settings} from={from} />
       </Brand>
-      <Search rows={rows} current={current} href={href} tools={<TagFilter rows={data.rows} />}>
-        <Tree rows={visible} current={current} isOpen={isOpenIn(open)} onToggle={toggle} href={href} />
+      <Search rows={rows} current={current} link={link} tools={<TagFilter rows={data.rows} />}>
+        <Tree rows={visible} statuses={statuses} current={current} isOpen={isOpenIn(open)} onToggle={toggle} link={link} />
       </Search>
     </nav>
   );

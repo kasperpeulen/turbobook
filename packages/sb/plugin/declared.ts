@@ -5,7 +5,7 @@ import type { Json, StorybookOptions, Tool } from '../src/shared/contracts.ts';
 
 /**
  * Nothing here was reported by a run. That is the difference with the contract's `Project`
- * (`context.project()`), whose `tools` are the menus a preview file declares, known once a story
+ * (`sb.project()`), whose `tools` are the menus a preview file declares, known once a story
  * has run. The toolbar is drawn from this one.
  */
 export type Declared = { tools: Tool[]; initialGlobals: Record<string, Json> };

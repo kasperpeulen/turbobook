@@ -97,7 +97,7 @@ function RangeControl({ label, control, value, onChange, disabled }: ControlProp
   return (
     <div className="flex h-8 items-center gap-2.5 text-[12px] tabular-nums">
       <span>{min}</span>
-      <Slider aria-label={label} min={min} max={max} step={step} disabled={disabled} value={[typeof value === 'number' ? value : min]} onValueChange={([next]) => onChange(next)} />
+      <Slider aria-label={label} min={min} max={max} step={step} disabled={disabled} value={[typeof value === 'number' ? value : min]} onValueChange={(next) => onChange(typeof next === 'number' ? next : next[0])} />
       {/* As wide as it can get, so the slider keeps its width while it is dragged. */}
       <span className="shrink-0 text-right whitespace-nowrap" style={{ minWidth: `${(String(max).length + (decimals && decimals + 1)) * 2 + 3}ch` }}>
         {typeof value === 'number' ? value.toFixed(decimals) : '--'} / {max}

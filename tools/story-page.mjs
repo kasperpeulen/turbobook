@@ -617,7 +617,7 @@ if (only.includes('manager')) {
   manager.silentPage = { backAfterMs: Date.now() - started, shows: await frame().locator('p').first().innerText() };
 
   // 10. Docs: the frames of a page are a pool. On the next page they show other stories, and those that had loaded are not loaded again.
-  const docs = (id) => page.evaluate((id) => void window.__sbRouter.navigate(`/docs/${id}`), id);
+  const docs = (id) => page.evaluate((id) => void window.__sbRouter.navigate({ to: `/docs/${id}` }), id);
   const docFrames = () =>
     page.evaluate(() =>
       [...document.querySelectorAll('iframe[data-story-frame]')].map((frame) => ({
@@ -693,7 +693,7 @@ if (only.includes('hot') && !isStatic && browserName === 'chrome') {
     await frame().getByText('Good day, Storybook!').waitFor();
 
     // The story's file while another story is on screen: the edit is there when it is shown again.
-    const go = (to) => page.evaluate((to) => void window.__sbRouter.navigate(to), to);
+    const go = (to) => page.evaluate((to) => void window.__sbRouter.navigate({ to }), to);
     await go('/story/example-button--primary/controls');
     await frame().getByRole('button', { name: 'Button' }).waitFor();
     before = await runs();

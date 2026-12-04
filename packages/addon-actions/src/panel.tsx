@@ -1,19 +1,27 @@
-import { actionCalls, Button, clearStream, useLoaderData, useParams, useReport, useStream } from 'sb/manager';
+import { actionCalls, api, Button, clearStream, read, useParams, useReport, useStream, useSuspenseQuery, type LoaderArgs } from 'sb/manager';
 import { reports } from 'sb/contracts';
 
 import { handlersOf } from './handlers.ts';
-import type { ActionsData } from './panel.loader.ts';
 
 const show = (value: unknown) => (typeof value === 'string' ? value : JSON.stringify(value));
 
+/**
+ * The story as the server has it, with what its last run reported: which of its args are
+ * functions is read from that. It is the core's own answer, the one the story's page asks for too,
+ * so this panel costs no request.
+ */
+const story = (storyId: string) => read(api().story[':storyId'], { param: { storyId } });
+
+export const loader = ({ params, context }: LoaderArgs) => context.queryClient.fetchQuery(story(params.storyId));
+
 export default function ActionsPanel() {
-  const data = useLoaderData() as ActionsData;
   const { storyId } = useParams();
+  const { data } = useSuspenseQuery(story(storyId));
   // The story page of this tab reports the story too, and what it says is the newest.
   const reported = useReport(reports.prepared, storyId);
-  const handlers = reported ? handlersOf(reported) : data.handlers;
+  const handlers = handlersOf(reported ?? data.prepared);
   // What the story page of this tab reported: the calls of its newest run, and how that run went.
-  const actions = useStream(actionCalls, storyId!);
+  const actions = useStream(actionCalls, storyId);
   const renderedMs = useReport(reports.render, storyId)?.ms;
 
   return (
@@ -52,7 +60,7 @@ export default function ActionsPanel() {
       </ol>
       {actions.length > 0 && (
         <div className="px-5 py-2">
-          <Button variant="outline" size="xs" onClick={() => clearStream(actionCalls, storyId!)}>
+          <Button variant="outline" size="xs" onClick={() => clearStream(actionCalls, storyId)}>
             Clear
           </Button>
         </div>

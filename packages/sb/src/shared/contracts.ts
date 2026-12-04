@@ -6,13 +6,10 @@
 // erasable syntax, so it loads as it is in Node, in Vite and in a browser build.
 // The reasons are in ARCHITECTURE.md at the root. The checks are next to this file: `pnpm test`.
 //
-// SETTLED      sections 1 to 8. Builders code against these today.
-// PROVISIONAL  section 9 (views, and how a view reads). Two spikes decide it: server components
-//              with React Router as a library, and a route module plugin. Do not build on section 9
-//              beyond what a piece already has; the change will be mechanical.
-//              Since 4 December also how a read is answered and a write is called: `Answer`, `Read`,
-//              `Write`, `ServerPart`, `WriteResult` and the `read:` change key. A spike checks whether
-//              plain React Router loaders and actions replace them.
+// Sections 1 to 8 are settled: builders code against these today. How the manager reads the server
+// is not a shape of our own any more, so it is not in this file: an endpoint is a route of a Hono
+// app, the manager calls it through Hono's typed client, and TanStack Query keeps the answer.
+// Section 7 says what an endpoint is handed, and section 8 how an addon declares its part.
 
 // ───────────────────────────── 1. Values ─────────────────────────────
 
@@ -671,38 +668,42 @@ export type Project = {
  *   story:<id>         that story's revision, or one of its server reports, changed
  *   statuses           the status of some story changed (`Statuses`)
  *   component:<file>   the meta of a component in that file changed
- *   read:<name>        an addon called `sb.stale(name)`
  *   link               the manager itself was linked again: reload the page
  */
-export type ChangeKey = 'index' | 'project' | 'statuses' | 'link' | `story:${string}` | `component:${string}` | `read:${string}`;
+export type ChangeKey = 'index' | 'project' | 'statuses' | 'link' | `story:${string}` | `component:${string}`;
 
-/** Where a manager listens for the signal: server-sent events, one `ChangeSignal` as JSON per event. Dev only. */
+/**
+ * Where a manager listens for the signal: server-sent events, one `ChangeSignal` as JSON per event.
+ * Dev only. `?after=<epoch>:<place>` says what the listener has seen: the id of an event is such a
+ * place, and a page is made with the place the signal was at.
+ */
 export const eventsUrl = (base: string): string => `${base}/_events`;
 
 /** Sent to every open manager. */
 export type ChangeSignal = {
-  /** One per server start. A manager that sees another epoch than its page's asks for everything again. */
+  /** One per server start. A manager that sees another epoch than its page's loads the page again. */
   epoch: string;
   key: ChangeKey;
-  /** Counts up per key. */
-  version: number;
+  /**
+   * The answers that were computed from this key, as their addresses under `<base>/api/`, without
+   * `.json`: `story/example-button--primary`. The server learns them while it answers, so a manager
+   * keeps no record of what an answer depends on. It asks again for the ones it holds.
+   */
+  paths: string[];
 };
-
-/**
- * Every answer of a read says what it was computed from. A manager asks again when a signal has a
- * higher version for one of these keys, and never otherwise. Core reads carry:
- *   index()     index
- *   story(id)   story:<id>, project, and component:<file> when it has a component
- *   project()   project
- * A read of an addon carries the keys of the core reads it called, plus read:<its name>.
- */
-export type Answer<T> = { value: T; epoch: string; keys: Partial<Record<ChangeKey, number>> };
 
 // ───────────────────────────── 7. The server ─────────────────────────────
 
-/** What a read or a write is handed. */
+/**
+ * What an endpoint is handed: `c.var.sb` in every route of the API. The API itself is not typed
+ * here. It is a Hono app (`src/server/api.ts`, and an addon's own server file), its address is
+ * `<base>/api/<path>.json`, the same from the dev server and as a file of a static build, and the
+ * type of the app is what types the manager's calls. A `GET` is frozen by a static build; a route
+ * with a parameter says which ids there are (`everyStory`, `everyDocsPage`). Anything else (a
+ * `POST`) needs the dev server, and the UI hides what needs it.
+ */
 export type Sb = {
-  /** False in a static build: no writes, no collector after the build. */
+  /** False in a static build: nothing changes after it, and nobody waits for a run. */
   live: boolean;
   index(): Promise<Index>;
   /** `undefined`: no such story. It can be gone between the list and this call, which is not an error. */
@@ -714,20 +715,7 @@ export type Sb = {
   collect(storyIds: StoryId[]): Promise<void>;
   /** For a run the server started itself (a test run). `storyId` null for a project fact. */
   report<T>(def: ReportDef<T>, storyId: StoryId | null, value: T): void;
-  stale(readName: string): void;
 };
-
-/** Names are `<addon id>/<name>`. JSON in, JSON out. Agents and a CLI call the same names. */
-export type Read<Input = Json, Output = Json> = (input: Input, sb: Sb) => Output | Promise<Output>;
-export type Write<Input = Json, Output = Json> = (input: Input, sb: Sb) => Output | Promise<Output>;
-/** The default export of an addon's server module. */
-export type ServerPart = { reads?: Record<string, Read<any, any>>; writes?: Record<string, Write<any, any>> };
-
-/**
- * `POST <base>/_api/<name>` with the input as JSON. Dev only: in a static build a write is not
- * available and the UI hides what needs it. Pending state is the caller's own React transition.
- */
-export type WriteResult<Output = Json> = { ok: true; value: Output } | { ok: false; error: { message: string; code?: string } };
 
 // ─────────────────────── 8. What is declared in Node ───────────────────────
 //
@@ -737,14 +725,27 @@ export type WriteResult<Output = Json> = { ok: true; value: Output } | { ok: fal
 /** A module specifier, resolved from the file that declares it, as an `import` written in that file would be. */
 export type ModulePath = string;
 
-/** An addon's `addon.ts`. Its preview half is not listed: the user's preview file imports it (CSF4). */
+/**
+ * An addon's `addon.ts`, read in Node. Its preview half is not listed: the user's preview file
+ * imports it (CSF4). Every part is optional: an addon can be a tool and nothing else.
+ */
 export type Addon = {
-  id: string;
+  /**
+   * Its endpoints: a module whose default export is a Hono app, made with `createApi()` from
+   * `sb/server`. Its routes are served next to the core's, under `<base>/api/`, so an addon starts
+   * its paths with its own name: `/controls/:storyId`.
+   */
   server?: ModulePath;
+  /**
+   * Panels under a story's canvas. `path` is the last part of the URL (`<base>/story/<id>/<path>`)
+   * and `title` the tab. `route` is a module of the manager: its default export is the component,
+   * and it may export a `loader`, which runs before the panel is shown, on the server and in the browser.
+   */
+  panels?: { path: string; title: string; route: ModulePath }[];
+  /** Pages of its own, next to a story's. `path` is from the base, in the router's words: `docs/$docsId`. `route` as for a panel. */
+  pages?: { path: string; route: ModulePath }[];
   tools?: Tool[];
   commands?: Command[];
-  /** PROVISIONAL, see section 9. */
-  views?: View[];
   /** Vite plugins for the user's own graph (the story pages). The manager's graph takes none. */
   vite?: unknown[];
   /** The module the user's preview file must import. The plugin warns when it is missing. */
@@ -765,7 +766,6 @@ export type Command = {
 export type CommandInput = { storyId?: StoryId; docsId?: string };
 export type CommandContext = {
   input: CommandInput;
-  write<Output = Json>(name: string, input?: Json): Promise<WriteResult<Output>>;
   /** The session fills in its part: the globals, and for a story the args it has for it. */
   go(place: Place): void;
   /** A global of the session. `undefined` takes it out. */
@@ -817,33 +817,4 @@ export type PreviewChannel = {
   /** The current page state, and every later one. For code that is not a decorator. */
   state(): PageState;
   onState(listener: (state: PageState) => void): () => void;
-};
-
-// ─────────────────────────── 9. PROVISIONAL: views ───────────────────────────
-//
-// A view is a component of an addon at a named place. Its shape, and how it gets server data,
-// wait for the two spikes. What is fixed already: the places, and what a place hands a view's read.
-
-export type ViewInput = { storyId?: StoryId; docsId?: string; params: Record<string, string> };
-
-export type View = { component: ModulePath; read?: string } & (
-  | { page: string } // a path under <base>; its read gets `params`
-  | { panel: string; title: string } // its read gets `storyId`
-  | { slot: 'toolbar' | 'sidebar' } // toolbar: `storyId`; sidebar: nothing
-  /** A docs block: the element name an MDX author uses. Its props are data; its read gets `docsId`. */
-  | { block: string }
-);
-// A read with any other input cannot be frozen into a static build, so it is live only.
-
-/** The manager's hooks as they stand. Names and shapes may change with the spikes. */
-export type ManagerHooks = {
-  useRead<T>(name?: string, input?: Json): T;
-  useWrite<Output = Json>(name: string): (input?: Json) => Promise<WriteResult<Output>>;
-  useArgs(storyId?: StoryId): [Args, (patch: Args) => void];
-  /** Session-wide, and in the manager's URL. */
-  useGlobal<T>(key: string): [T | undefined, (value: T | undefined) => void];
-  /** For one story, and not in the manager's URL. */
-  useStoryGlobal<T>(key: string, storyId?: StoryId): [T | undefined, (value: T | undefined) => void];
-  /** A fact: its latest value. A stream: every entry of the newest run. */
-  useReport<T>(def: ReportDef<T>, storyId?: StoryId): T | undefined;
 };

@@ -131,7 +131,7 @@ out.coldStart = { viteReadyMs: Number((await server.ready).match[1]) };
 
 // 3. One story at a time against the warm dev server: what a page waits for when it asks.
 {
-  const ids = (await (await fetch(`${origin}/_data/root.json`)).json()).rows.filter((row) => row[2] === 's').slice(0, 60).map((row) => row[0]);
+  const ids = (await (await fetch(`${origin}/api/sidebar.json`)).json()).filter((row) => row[2] === 's').slice(0, 60).map((row) => row[0]);
   const collector = createCollector({ url: (id) => `${origin}/preview/${id}/`, concurrency: 1 });
   await collector.run(ids[0]);
   const times = [];
