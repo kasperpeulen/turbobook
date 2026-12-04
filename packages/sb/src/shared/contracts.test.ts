@@ -1,4 +1,5 @@
-// The architect's round-trip checks of the URL formats and the encoding. Run them with `pnpm test`.
+// The architect's round-trip checks of the URL formats and the encoding, and below them one check
+// per fault that two reviews found in the code of the contracts. Run them with `pnpm test`.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
@@ -34,10 +35,13 @@ test('a manager URL parses back to the location it was made from', () => {
   assert.deepEqual(c.parseManagerHref('/__storybook', c.managerHref('/__storybook', story)), story);
   const docs: c.ManagerLocation = { kind: 'docs', docsId: 'a--docs', globals: {} };
   assert.deepEqual(c.parseManagerHref('', c.managerHref('', docs)), docs);
+  const themed: c.ManagerLocation = { kind: 'docs', docsId: 'a--docs', globals: { theme: 'dark' } };
+  assert.deepEqual(c.parseManagerHref('/sb', c.managerHref('/sb', themed)), themed);
 });
 
 test('any other manager path is a page', () => {
-  assert.deepEqual(c.parseManagerHref('/sb', '/sb/settings/about'), { kind: 'page', path: '/settings/about' });
+  assert.deepEqual(c.parseManagerHref('/sb', '/sb/settings/about'), { kind: 'page', path: '/settings/about', globals: {} });
+  assert.deepEqual(c.parseManagerHref('/sb', '/sb'), { kind: 'page', path: '/', globals: {} });
 });
 
 test('a query that is not JSON reads as empty', () => {
@@ -56,7 +60,126 @@ test('the page state of a story is its args, and the session globals with its ow
   assert.deepEqual(c.pageStateFor(session, 'x'), { storyId: 'x', args: { a: 1 }, globals: { theme: 'dark', 'a11y/highlight': ['#b'] } });
 });
 
-test('a message up is recognised by its version', () => {
-  assert.ok(c.isUp({ sb: 2, type: 'report' }));
-  assert.ok(!c.isUp({ sb: 1, type: 'report' }));
+// ───────────── The faults of the two reviews, one check each ─────────────
+
+const envelope = { sb: 2, doc: 'd', run: 1, storyId: 'a--b', url: '/preview/a--b/' };
+
+test('a message up has this version, a whole envelope and a known type', () => {
+  assert.ok(c.isUp({ ...envelope, type: 'report', kind: 'core/render', scope: 'story', mode: 'fact', value: { phase: 'loading' } }));
+  assert.ok(c.isUp({ ...envelope, type: 'propose', state: { args: {} }, history: 'replace' }));
+  assert.ok(c.isUp({ ...envelope, type: 'key', key: { key: 'f', code: 'KeyF', alt: false, ctrl: false, meta: false, shift: false } }));
+  assert.ok(!c.isUp({ ...envelope, sb: 1, type: 'report' }));
+  assert.ok(!c.isUp({ sb: 2, type: 'report' }), 'no envelope');
+  for (const field of ['doc', 'run', 'storyId', 'url']) assert.ok(!c.isUp({ ...envelope, [field]: undefined, type: 'report' }), `no ${field}`);
+  assert.ok(!c.isUp({ ...envelope, run: NaN, type: 'report' }), 'a run that is not a count');
+  assert.ok(!c.isUp({ ...envelope, type: 'later' }), 'a type this file does not know');
+  assert.ok(!c.isUp(null));
+  assert.ok(!c.isUp('sb'));
+});
+
+test('a cycle is encoded as a marker', () => {
+  // Four keys that point back made 156 million nodes; five ran Node out of memory.
+  const self: Record<string, unknown> = { name: 'self' };
+  for (const key of ['a', 'b', 'c', 'd', 'e']) self[key] = self;
+  const circular = { $instance: 'circular' };
+  assert.deepEqual(c.encodeValue(self), { name: 'self', a: circular, b: circular, c: circular, d: circular, e: circular });
+
+  // A tree whose children link back to their parent, as normalized data or a menu does.
+  type Node = { parent: Node | null; children: Node[] };
+  const tree = (depth: number, parent: Node | null = null): Node => {
+    const node: Node = { parent, children: [] };
+    if (depth > 0) for (let i = 0; i < 3; i++) node.children.push(tree(depth - 1, node));
+    return node;
+  };
+  // 40 nodes: each is encoded once, with a marker where it points back up.
+  const encoded = JSON.stringify(c.encodeValue(tree(3)));
+  assert.equal(encoded.split('"children"').length - 1, 40);
+  assert.equal(encoded.split('circular').length - 1, 39);
+
+  const list: unknown[] = [1];
+  list.push(list);
+  assert.deepEqual(c.encodeValue(list), [1, circular]);
+});
+
+test('objects that point at each other are cut off by size', () => {
+  // Twelve users who are each other's friends: no path is endless, but there is no end of paths.
+  // With the cycle check alone this encoded to 51 MB.
+  const users = Array.from({ length: 12 }, (_, n) => ({ name: `user ${n}`, friends: [] as unknown[] }));
+  for (const user of users) user.friends = users.filter((other) => other !== user);
+  const encoded = JSON.stringify(c.encodeValue(users[0]));
+  assert.match(encoded, /too large/);
+  assert.ok(encoded.length < 1_000_000, `${encoded.length} characters`);
+  // Size is not what a long, flat list is cut off by.
+  const rows = Array.from({ length: 5000 }, (_, n) => ({ n }));
+  assert.deepEqual(c.encodeValue(rows), rows);
+});
+
+test('a key or a name that JavaScript treats specially is data', () => {
+  // Assigned as a key, `__proto__` set the prototype of the result and the key was gone.
+  assert.equal(JSON.stringify(c.encodeValue(JSON.parse('{"__proto__":1,"a":2}'))), '{"__proto__":1,"a":2}');
+  const unnamed = Object.defineProperty(() => {}, 'name', { value: 7 });
+  assert.deepEqual(c.encodeValue(unnamed), { $fn: 'anonymous' });
+});
+
+test('args or globals that are one tagged value, not a record, read as empty', () => {
+  const page = (args: string) => c.parseStoryPageUrl('', '/preview/a--b/?args=' + encodeURIComponent(args));
+  assert.deepEqual(page('{"$date":"2020-01-01T00:00:00.000Z"}')?.args, {});
+  assert.deepEqual(page('{"$fn":"onClick"}')?.args, {});
+  assert.deepEqual(page('[1]')?.args, {});
+  // An arg that is itself named like a tag is a record, and is written wrapped.
+  assert.deepEqual(page(JSON.stringify(c.encodeValue({ $fn: 1 })))?.args, { $fn: 1 });
+});
+
+test('an object that is used twice is not a cycle', () => {
+  const shared = { x: 1 };
+  assert.deepEqual(c.encodeValue({ a: shared, b: shared, list: [shared, shared] }), { a: { x: 1 }, b: { x: 1 }, list: [{ x: 1 }, { x: 1 }] });
+});
+
+test('nesting past the limit is cut off, and the limit is not passed to a caller of map', () => {
+  let deep: unknown = 'leaf';
+  for (let i = 0; i < 20; i++) deep = { deep };
+  assert.match(JSON.stringify(c.encodeValue(deep)), /too deep/);
+  // `encodeValue` took the depth as a second argument, which `map` filled with the index.
+  assert.deepEqual(Array.from({ length: 20 }, () => ({ x: 1 })).map(c.encodeValue).at(-1), { x: 1 });
+});
+
+test('an invalid date stays a date', () => {
+  const encoded = c.encodeValue(new Date(NaN));
+  assert.deepEqual(encoded, { $date: 'Invalid Date' });
+  const decoded = c.decodeValue(encoded);
+  assert.ok(decoded instanceof Date && Number.isNaN(decoded.getTime()));
+  // A date that someone wrote by hand in a URL: the state it parses to can be written as a URL again.
+  const state = c.parseStoryPageUrl('', '/preview/a--b/?args=' + encodeURIComponent('{"when":{"$date":"x"}}'));
+  assert.ok(state);
+  assert.deepEqual(c.parseStoryPageUrl('', c.storyPageUrl('', state)), state);
+});
+
+test('an href that is not a URL, or an id with a broken percent escape, is not thrown on', () => {
+  assert.equal(c.parseStoryPageUrl('', 'http://'), null);
+  assert.equal(c.parseManagerHref('', 'http://'), null);
+  assert.equal(c.parseStoryPageUrl('', '/preview/%E0%A4%A/'), null);
+  // Under the base, and not a story: a page, which the router answers with "not found".
+  assert.deepEqual(c.parseManagerHref('', '/story/%E0%A4%A'), { kind: 'page', path: '/story/%E0%A4%A', globals: {} });
+});
+
+test('a URL that is not under the base is not a manager URL', () => {
+  assert.equal(c.parseManagerHref('/sb', '/sbx/story/a--b'), null);
+  assert.equal(c.parseManagerHref('/__storybook', '/story/a--b'), null);
+  assert.deepEqual(c.parseManagerHref('/sb', '/sb/story/a--b'), { kind: 'story', storyId: 'a--b', panel: undefined, args: {}, globals: {} });
+});
+
+test('a settings or addon page keeps the globals of the session', () => {
+  const page: c.ManagerLocation = { kind: 'page', path: '/settings/about', globals: { theme: 'dark' } };
+  const href = c.managerHref('/sb', page);
+  assert.equal(href, '/sb/settings/about?globals=%7B%22theme%22%3A%22dark%22%7D');
+  assert.deepEqual(c.parseManagerHref('/sb', href), page);
+});
+
+test('the id of an inline story has one separator, like any story id', () => {
+  assert.equal(c.inlineStoryId('configure--docs', 2), 'configure--docs-inline-2');
+  assert.equal(c.inlineStoryId('configure--docs', 2).split('--').length, 2);
+});
+
+test('the change signal has an address', () => {
+  assert.equal(c.eventsUrl('/__storybook'), '/__storybook/_events');
 });

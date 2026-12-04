@@ -10,10 +10,15 @@
 // PROVISIONAL  section 9 (views, and how a view reads). Two spikes decide it: server components
 //              with React Router as a library, and a route module plugin. Do not build on section 9
 //              beyond what a piece already has; the change will be mechanical.
+//              Since 4 December also how a read is answered and a write is called: `Answer`, `Read`,
+//              `Write`, `ServerPart`, `WriteResult` and the `read:` change key. A spike checks whether
+//              plain React Router loaders and actions replace them.
 
 // ───────────────────────────── 1. Values ─────────────────────────────
 
 export type Json = null | boolean | number | string | Json[] | { [key: string]: Json };
+/** JSON that `encodeValue` made: it may hold tags, and `decodeValue` gives the value back. A name, not a check. */
+export type Encoded = Json;
 
 export type StoryId = string;
 /** The id of one loaded story document. A new document has a new id; an in-place switch keeps it. */
@@ -31,28 +36,51 @@ const isPlain = (value: object) => {
   return proto === null || proto === Object.prototype;
 };
 
-export function encodeValue(value: unknown, depth = 0): Json {
-  if (value === undefined) return { $undefined: true };
-  if (value === null || typeof value === 'boolean' || typeof value === 'string') return value;
-  if (typeof value === 'number') return Number.isFinite(value) ? value : { $instance: String(value) };
-  if (typeof value === 'bigint' || typeof value === 'symbol') return { $instance: String(value) };
-  if (typeof value === 'function') return { $fn: value.name || 'anonymous' };
-  if (value instanceof Date) return { $date: value.toISOString() };
-  if (depth > 12) return { $instance: 'too deep' };
-  if (Array.isArray(value)) return value.map((item) => encodeValue(item, depth + 1));
-  const object = value as Record<string, unknown>;
-  if ('$$typeof' in object) {
-    const type = object.type as { displayName?: string; name?: string } | string | undefined;
-    return { $jsx: typeof type === 'string' ? type : (type?.displayName ?? type?.name ?? 'element') };
-  }
-  if (!isPlain(object)) return { $instance: object.constructor?.name ?? 'object' };
-  const out: { [key: string]: Json } = {};
-  for (const [key, item] of Object.entries(object)) out[key] = encodeValue(item, depth + 1);
-  // A user object that happens to have a `$` key is wrapped, so it is never read as a tag.
-  return Object.keys(out).some((key) => key.startsWith('$')) ? { $escaped: out } : out;
+const named = (name: unknown, fallback: string) => (typeof name === 'string' && name ? name : fallback);
+
+export function encodeValue(value: unknown): Encoded {
+  // Three things end a walk early, each with a marker in place of the value:
+  //   a cycle       the arrays and objects the walk is inside of are kept; meeting one again is a cycle
+  //   depth         past 12 levels
+  //   size          past 10,000 arrays and objects. Objects that point at each other (twelve users
+  //                 who are each other's friends) have no end of paths, though each path has one.
+  // An object that is merely used twice is encoded twice: that is what it is.
+  const inside = new Set<object>();
+  let room = 10_000;
+  const encode = (value: unknown): Json => {
+    if (value === undefined) return { $undefined: true };
+    if (value === null || typeof value === 'boolean' || typeof value === 'string') return value;
+    if (typeof value === 'number') return Number.isFinite(value) ? value : { $instance: String(value) };
+    if (typeof value === 'bigint' || typeof value === 'symbol') return { $instance: String(value) };
+    if (typeof value === 'function') return { $fn: named(value.name, 'anonymous') };
+    // A date that is not a moment in time stays a date: it decodes to an invalid date again.
+    if (value instanceof Date) return { $date: Number.isNaN(value.getTime()) ? 'Invalid Date' : value.toISOString() };
+    if (!Array.isArray(value)) {
+      const object = value as Record<string, unknown>;
+      if ('$$typeof' in object) {
+        const type = object.type as { displayName?: unknown; name?: unknown } | string | undefined;
+        return { $jsx: typeof type === 'string' ? type : named(type?.displayName, named(type?.name, 'element')) };
+      }
+      if (!isPlain(object)) return { $instance: named(object.constructor?.name, 'object') };
+    }
+    if (inside.has(value)) return { $instance: 'circular' };
+    if (inside.size > 12) return { $instance: 'too deep' };
+    if (room-- <= 0) return { $instance: 'too large' };
+    inside.add(value);
+    try {
+      if (Array.isArray(value)) return value.map(encode);
+      // `fromEntries` and not assignment: a key named `__proto__` is a key like any other.
+      const out: { [key: string]: Json } = Object.fromEntries(Object.entries(value).map(([key, item]) => [key, encode(item)]));
+      // A user object that happens to have a `$` key is wrapped, so it is never read as a tag.
+      return Object.keys(out).some((key) => key.startsWith('$')) ? { $escaped: out } : out;
+    } finally {
+      inside.delete(value);
+    }
+  };
+  return encode(value);
 }
 
-export function decodeValue(json: Json): unknown {
+export function decodeValue(json: Encoded): unknown {
   if (json === null || typeof json !== 'object') return json;
   if (Array.isArray(json)) return json.map(decodeValue);
   if (typeof json.$date === 'string') return new Date(json.$date);
@@ -67,8 +95,14 @@ export const isOpaque = (json: unknown): json is Opaque =>
 
 // ───────────────────── 2. Page state and the two URL formats ─────────────────────
 
-/** Arg overrides: only what differs from the story's own args. Decoded values. */
+/**
+ * Arg overrides: only what differs from the story's own args. Decoded values. `undefined` is a
+ * value like any other, so the overrides of a story are always given whole, on every crossing:
+ * leaving a key out is the only way to drop it, and `{}` is "reset". A helper inside one runtime
+ * may take a patch (`updateArgs`, `useArgs`): it merges with the overrides at hand and gives the whole.
+ */
 export type Args = Record<string, unknown>;
+/** Decoded values. A global is changed by key, and `undefined` takes the key out. */
 export type Globals = Record<string, unknown>;
 
 /**
@@ -96,11 +130,22 @@ export const pageStateFor = (session: SessionState, storyId: StoryId): PageState
 });
 
 const ORIGIN = 'http://sb.invalid';
+// The parsers below never throw: an href that is not a URL, or an id with a broken percent escape,
+// is simply not what was asked for.
+const decodePart = (part: string): string | null => {
+  try {
+    return decodeURIComponent(part);
+  } catch {
+    return null;
+  }
+};
 const record = (value: string | null): Record<string, unknown> => {
   if (!value) return {};
   try {
-    const decoded = decodeValue(JSON.parse(value) as Json);
-    return decoded && typeof decoded === 'object' && !Array.isArray(decoded) ? (decoded as Record<string, unknown>) : {};
+    const json = JSON.parse(value) as Json;
+    const decoded = decodeValue(json);
+    // A record is a plain object: not a list, and not one tagged value such as a date or a marker.
+    return decoded && typeof decoded === 'object' && isPlain(decoded) && !isOpaque(json) ? (decoded as Record<string, unknown>) : {};
   } catch {
     return {};
   }
@@ -114,6 +159,8 @@ const withSearch = (path: string, search: URLSearchParams) => (search.size > 0 ?
  * The story page: `<base>/preview/<storyId>/?args=<json>&globals=<json>`.
  * `base` has no trailing slash (`/__storybook` in dev, `` or a deploy path in a static build).
  * The trailing slash is part of the format: the page's entry module is found relative to it.
+ * A limit to know: args are in the URL, and a fresh page asks the server for it. Node refuses a
+ * request whose headers pass 16 KB, which an object arg of about 200 small rows reaches.
  */
 export function storyPageUrl(base: string, state: PageState): string {
   const search = new URLSearchParams();
@@ -122,11 +169,13 @@ export function storyPageUrl(base: string, state: PageState): string {
   return withSearch(`${base}/preview/${encodeURIComponent(state.storyId)}/`, search);
 }
 
+/** `null`: not a story page URL under this base. */
 export function parseStoryPageUrl(base: string, href: string): PageState | null {
-  const url = new URL(href, ORIGIN);
-  const match = url.pathname.startsWith(`${base}/preview/`) && /^([^/]+)\/?$/.exec(url.pathname.slice(`${base}/preview/`.length));
-  if (!match) return null;
-  return { storyId: decodeURIComponent(match[1]), args: record(url.searchParams.get('args')), globals: record(url.searchParams.get('globals')) };
+  const url = URL.parse(href, ORIGIN);
+  const match = url?.pathname.startsWith(`${base}/preview/`) ? /^([^/]+)\/?$/.exec(url.pathname.slice(`${base}/preview/`.length)) : null;
+  const storyId = match ? decodePart(match[1]) : null;
+  if (!url || storyId === null) return null;
+  return { storyId, args: record(url.searchParams.get('args')), globals: record(url.searchParams.get('globals')) };
 }
 
 /**
@@ -145,54 +194,112 @@ export function storyEntryUrl(pageHref: string): string {
  * The manager. The path says what you look at, the query how you look at it.
  *   <base>/story/<storyId>?panel=<id>&args=<json>&globals=<json>
  *   <base>/docs/<docsId>?globals=<json>
- *   <base>/<anything else>            a settings page or an addon's page
+ *   <base>/<anything else>?globals=<json>     a settings page or an addon's page
  * A static build writes one HTML file per path. A file server cannot read a query, so a static
  * page is rendered for the bare path and applies its query after hydration.
  */
-export type ManagerLocation =
-  | { kind: 'story'; storyId: StoryId; panel?: string; args: Args; globals: Globals }
-  | { kind: 'docs'; docsId: string; globals: Globals }
-  | { kind: 'page'; path: string };
+type StoryPlace = { kind: 'story'; storyId: StoryId; panel?: string };
+/** A page's `path` is a path only. Its other parameters are its own and are not part of a place. */
+type OtherPlace = { kind: 'docs'; docsId: string } | { kind: 'page'; path: string };
+/** Where you are, without the session's part. Code that sends the manager somewhere names a place. */
+export type Place = StoryPlace | OtherPlace;
+/**
+ * A place with the session's part of its URL: the globals, and for a story its args. The globals
+ * are the session's, so every location has them: the toolbar is on every page.
+ */
+export type ManagerLocation = { globals: Globals } & ((StoryPlace & { args: Args }) | OtherPlace);
 
 export function managerHref(base: string, location: ManagerLocation): string {
-  if (location.kind === 'page') return `${base}${location.path.startsWith('/') ? '' : '/'}${location.path}`;
   const search = new URLSearchParams();
   if (location.kind === 'story' && location.panel) search.set('panel', location.panel);
   if (location.kind === 'story') setRecord(search, 'args', location.args);
   setRecord(search, 'globals', location.globals);
+  if (location.kind === 'page') return withSearch(`${base}${location.path.startsWith('/') ? '' : '/'}${location.path}`, search);
   const id = location.kind === 'story' ? location.storyId : location.docsId;
   return withSearch(`${base}/${location.kind}/${encodeURIComponent(id)}`, search);
 }
 
-export function parseManagerHref(base: string, href: string): ManagerLocation {
-  const url = new URL(href, ORIGIN);
-  const path = url.pathname.startsWith(base) ? url.pathname.slice(base.length) : url.pathname;
-  const match = /^\/(story|docs)\/([^/]+)\/?$/.exec(path);
-  if (!match) return { kind: 'page', path: path || '/' };
+/** `null`: not a URL of this manager, because it is not under the base. */
+export function parseManagerHref(base: string, href: string): ManagerLocation | null {
+  const url = URL.parse(href, ORIGIN);
+  if (!url || !(url.pathname === base || url.pathname.startsWith(`${base}/`))) return null;
+  const path = url.pathname.slice(base.length) || '/';
   const globals = record(url.searchParams.get('globals'));
-  if (match[1] === 'docs') return { kind: 'docs', docsId: decodeURIComponent(match[2]), globals };
-  return { kind: 'story', storyId: decodeURIComponent(match[2]), panel: url.searchParams.get('panel') ?? undefined, args: record(url.searchParams.get('args')), globals };
+  const match = /^\/(story|docs)\/([^/]+)\/?$/.exec(path);
+  const id = match ? decodePart(match[2]) : null;
+  if (!match || id === null) return { kind: 'page', path, globals };
+  if (match[1] === 'docs') return { kind: 'docs', docsId: id, globals };
+  return { kind: 'story', storyId: id, panel: url.searchParams.get('panel') ?? undefined, args: record(url.searchParams.get('args')), globals };
 }
+
+// Writing either URL is a navigation of a window, and a browser limits those per window.
+// Measured in Chrome 158 and WebKit 27.2, 4 December 2026:
+//   a frame, through the Navigation API    200 in 10 s in both. Past that `location.replace` does
+//                                          nothing, and `navigation.navigate` rejects its two promises.
+//   the top page, through `history`        Chrome: 200 in 10 s, the rest dropped silently
+//                                          WebKit: 100 in 10 s, then every call throws a SecurityError
+// A dropped navigation is not made up for: the window stays on the old URL until the next one.
+// The limit is the window's, not the writer's: everything that navigates one window counts
+// together. Every frame has a limit of its own.
+//
+// So nobody writes a URL once per input event, and what can repeat goes through one place per window:
+//   a frame               its frame component: at most one navigation per `FRAME_GAP_MS`
+//   the manager's URL     the session: at most one write per `MANAGER_GAP_MS`. A control, and a
+//                         shortcut that repeats while its key is held, both write through it.
+// In both, the last one is always sent. A click on a link is not something that repeats.
+// What has to move faster than a gap (the text in a control while it is typed, a slider's thumb)
+// is the session's state in the tab. Controls and frames read that state, and both URLs follow it:
+// a frame that was fed from the manager's URL would get 8 updates a second, not 15.
+/** A story frame: 15 navigations a second. */
+export const FRAME_GAP_MS = 66;
+/** The manager's own URL: 8 writes a second, under WebKit's 10. */
+export const MANAGER_GAP_MS = 125;
 
 // ───────────────────────── 3. The story page protocol ─────────────────────────
 //
-// DOWN, host to story page: a navigation. There is no message.
+// DOWN, host to story page: a navigation that the host marks. There is no message.
 //
-//   The host replaces the frame's location with the next story page URL:
-//       frame.contentWindow.location.replace(storyPageUrl(base, state))
-//   The page listens to its own `navigate` event (Navigation API) and decides:
-//     - it intercepts: the same document moves to the new URL. Same story, new args or globals:
-//       render again. Another story: import `storyEntryUrl(destination)`, then run it.
-//       The same URL again: run the story again (this is "rerun").
-//       `event.signal` is the abort signal of the run it replaces.
-//     - it does not intercept: the browser loads a fresh document. This is what happens when the
-//       page's script is broken or not loaded, and always when host and page are on different origins.
-//   So a fresh page is the fallback of the platform, not a second code path of ours.
+//   The host, for another page state:
+//       try { quiet(frame.contentWindow.navigation.navigate(url, { history: 'replace', info: { sb: 2 } })) }
+//       catch { frame.contentWindow.location.replace(url) }
+//   and to run the story again as it is ("rerun"):
+//       try { quiet(frame.contentWindow.navigation.reload({ info: { sb: 2 } })) }
+//       catch { frame.contentWindow.location.replace(url) }
+//   `quiet` catches the two promises of the result, `committed` and `finished`. They reject when a
+//   later navigation overtakes this one, which is how it is meant to end, and an uncaught rejection
+//   is reported in the story page's window, where it would look like an error of the story.
+//   The `catch` is a frame on another origin, or a browser without the Navigation API: a fresh page.
+//   At most one navigation per `FRAME_GAP_MS` (section 2). In one gap the last state wins, and a
+//   rerun asked for in that gap follows it one gap later.
+//
+//   The page takes a navigation that carries the mark, and no other:
+//       navigation.addEventListener('navigate', (event) => {
+//         if (!event.canIntercept || event.info?.sb !== 2) return;
+//         event.intercept({ focusReset: 'manual', scroll: 'manual', handler });
+//       });
+//   What the handler does, in this order:
+//     - `event.navigationType` is `reload`: run the story again with the state the page has. A new run.
+//     - another story: import `storyEntryUrl(destination)`, then run it. A new run.
+//     - the run it has had failed: run again with the state it is given. A new run; a failed
+//       run has nothing to render again.
+//     - other args or globals: render again. Not a new run; play does not run again.
+//     - the page state it already has: nothing. Sending a URL twice is not a rerun.
+//   A new run aborts the one it replaces with a signal of the page's own. Not `event.signal`: that
+//   one belongs to the navigation, so the story's own `history.pushState` aborts it too.
+//   `focusReset` and `scroll` are `manual` because the defaults move a scrolled story to the top and
+//   take the focus out of an input on every change of an arg.
+//
+//   A navigation without the mark is the story's own and stays the browser's: `history.pushState`,
+//   a link to `#section`, a form, and `location.reload()`, which is also Vite's full reload.
+//   A marked navigation that the page does not take loads a fresh document. That is what happens
+//   when the page's script is broken or not loaded yet, and always when host and page are on
+//   different origins. So a fresh page is the fallback of the platform, not a second code path of ours.
 //   A story that must not share a document (`parameters.isolate`), on either side of a switch:
-//   the page calls `location.reload()` once the new URL is committed, which is a fresh document too.
-//   Never set `iframe.src` for this: it adds an entry to the top page's history.
-//   A story page that wants to change its own state when it has no host navigates itself:
-//       navigation.navigate(url, { history: 'replace' })
+//   the page calls `location.reload()` once the new URL is committed. It has no mark, so it is a
+//   fresh document.
+//   Never set `iframe.src` for any of this: it adds an entry to the top page's history.
+//   A story page that has no host navigates itself in the same two ways, with the same mark:
+//       navigation.navigate(url, { history, info: { sb: 2 } })      navigation.reload({ info: { sb: 2 } })
 //
 // UP, story page to host: `window.parent.postMessage(message, '*')`.
 //
@@ -205,10 +312,13 @@ export function parseManagerHref(base: string, href: string): ManagerLocation {
 /** Which run of which story a message belongs to. A host keeps only the newest run of a frame. */
 export type Run = {
   doc: DocId;
-  /** Counts the runs inside this document, from 1. A switch in place or a rerun adds one. */
+  /** Counts the runs inside this document, from 1. A switch to another story or a rerun adds one. A render in place does not. */
   run: number;
   storyId: StoryId;
-  /** The story page URL the run was started with: its args and globals. */
+  /**
+   * The page's own URL, path and query, at the moment the message is sent. So it says which args
+   * and globals the page had then, and a host sees a story that rewrote its own URL.
+   */
   url: string;
 };
 
@@ -217,8 +327,17 @@ export type KeyInfo = { key: string; code: string; alt: boolean; ctrl: boolean; 
 export type Up = { sb: 2 } & Run &
   (
     | { type: 'report'; kind: string; scope: ReportScope; mode: ReportMode; value: Json }
-    /** The page asks its host for another page state: `updateArgs`, `updateGlobals`, a link to a story. */
-    | { type: 'propose'; state: Partial<PageState>; history: 'replace' | 'push' }
+    /**
+     * The page asks its host for another page state: `updateArgs`, `updateGlobals`, a link to a story.
+     *   storyId   show that story. Its args are what the session has for it.
+     *   args      all the overrides of the story that is then shown, whole (see `Args`). The page
+     *             builds them from its own state, which can be one gap behind the session's: a
+     *             proposal sent in that gap wins over a newer value of another arg.
+     *   globals   a change by key to the session-wide globals (see `Globals`), always. What the
+     *             session keeps for one story is not touched, and stays on top for that story.
+     * A host answers by navigating the page. Values are encoded, as in a URL.
+     */
+    | { type: 'propose'; state: { storyId?: StoryId; args?: Record<string, Encoded>; globals?: Record<string, Encoded> }; history: 'replace' | 'push' }
     /** A key press outside an input, for the host's shortcuts. */
     | { type: 'key'; key: KeyInfo }
   );
@@ -229,7 +348,15 @@ export type Up = { sb: 2 } & Run &
  */
 export type Down = { sb: 2; type: string };
 
-export const isUp = (data: unknown): data is Up => typeof data === 'object' && data !== null && (data as { sb?: unknown }).sb === 2 && typeof (data as { type?: unknown }).type === 'string';
+/**
+ * Tells a message of a story page from anyone else's `postMessage`: this version, a whole envelope
+ * and a type this file knows. A host ignores everything else. It does not check what the message
+ * carries: a page of this version sends that right, or has a bug that a check here would hide.
+ */
+export const isUp = (data: unknown): data is Up => {
+  const { sb, doc, run, storyId, url, type } = (typeof data === 'object' && data !== null ? data : {}) as Record<string, unknown>;
+  return sb === 2 && typeof doc === 'string' && Number.isInteger(run) && typeof storyId === 'string' && typeof url === 'string' && (type === 'report' || type === 'propose' || type === 'key');
+};
 
 // The order of one run, which a story page must keep:
 //   1. report `core/render` { phase: 'loading' }          first message of every run
@@ -238,9 +365,14 @@ export const isUp = (data: unknown): data is Up => typeof data === 'object' && d
 //   4. loaders, beforeEach, mount; report `core/render` { phase: 'rendered' }
 //   5. play; report `core/render` { phase: 'played' } or { phase: 'failed' }
 //   `core/height` whenever the height changes.
+//   A render in place (the same story, other args or globals) reports nothing of its own, unless
+//   it throws: then `core/render` { phase: 'failed' }. A host that has to know what is on screen
+//   loads a fresh page for that state, as the collector does.
 // The page starts with a small classic script that reports uncaught errors and failed module loads
 // as `core/render` { phase: 'failed' }. A host that sees the frame's `load` and no message within
-// two seconds treats the page as failed.
+// two seconds sends its URL once more, with `location.replace(url)`. Silent again, the page has
+// failed. The once more is for a story that pushed a path of its own before a full reload: the
+// frame then loaded the app's page at that path, not the story page.
 //
 // Hot updates, in dev: a change that reaches the story's own module or the preview file runs the
 // story again in place (a new `run`). A change accepted below it (a component, by Fast Refresh)
@@ -263,13 +395,14 @@ export const defineReport = <T>(kind: string, options: { mode?: ReportMode; scop
 });
 
 export type Status = 'pending' | 'success' | 'warning' | 'error';
-/** Worst first. A story's status is the worst `status` among its facts. */
+/** Worst first. A story's status is the worst `status` among its facts. It is read from `status` and from nothing else. */
 export const STATUS_ORDER: Status[] = ['error', 'warning', 'pending', 'success'];
 /** Any fact may carry these. The sidebar and a panel's tab read nothing else of an addon's fact. */
 export type FactFields = { status?: Status; count?: number };
 
 export type ErrorInfo = { message: string; stack?: string };
 
+/** `failed` always comes with `status: 'error'`. No other phase sets a status: a story that merely rendered has none. */
 export type RenderFact = FactFields & {
   phase: 'loading' | 'rendered' | 'played' | 'failed';
   /** Milliseconds from the start of the run. */
@@ -281,21 +414,21 @@ export type RenderFact = FactFields & {
 export type Prepared = {
   name: string;
   /** The story's own args, before any override. */
-  args: Record<string, Json>;
+  args: Record<string, Encoded>;
   /** As the code declared them. The server merges them with component meta (see `Story.argTypes`). */
   argTypes: Record<string, DeclaredArgType>;
-  parameters: Record<string, Json>;
+  parameters: Record<string, Encoded>;
   tags: string[];
   /** Globals this story sets itself. A tool for one of these is locked. */
-  globals: Record<string, Json>;
+  globals: Record<string, Encoded>;
   hasPlay: boolean;
 };
 
 /** What only the preview file knows, and is the same for every story. */
 export type ProjectFacts = {
   globalTypes: Record<string, { description?: string; toolbar?: Omit<Tool, 'global'> }>;
-  initialGlobals: Record<string, Json>;
-  parameters: Record<string, Json>;
+  initialGlobals: Record<string, Encoded>;
+  parameters: Record<string, Encoded>;
 };
 
 export const reports = {
@@ -329,6 +462,8 @@ export type ServerReport<T = Json> = {
 // Validity. A server report is valid while its `rev` equals the story's current revision.
 // The revision of a story changes when any module its story file reaches changes; the server reads
 // that from Vite's client module graph (the importers of the changed file), so it runs no user code.
+// A stylesheet counts by what it compiles to, not by the files it was compiled from: Tailwind makes
+// every file it scans a dependency of the stylesheet, so otherwise every save would end every report.
 // An invalid report is never served. A read that needs it asks the collector and waits a short
 // time (`COLLECT_WAIT_MS`); past that it answers without, and the tab fills the value in.
 // In a static build every report was collected from that build, so all are valid.
@@ -350,34 +485,53 @@ export type StoryEntry = {
   /** Root-relative, as a browser imports it: `/src/Button.stories.tsx`. */
   importPath: string;
   exportName: string;
+  /** The id of the title, which the stories of one file share. It is the part of `id` before the `--`. */
   componentId: string;
   /** Tags of the story and its meta, from the text, plus the project's from the plugin options. */
   tags: string[];
+  /** The doc comment above the story's export, from the text. */
+  description?: string;
   component?: ComponentRef;
 };
-export type DocsEntry = { type: 'docs'; id: string; title: string; name: string; importPath: string; tags: string[]; /** A generated page: the component it documents. */ of?: string };
+export type DocsEntry = { type: 'docs'; id: string; title: string; name: string; importPath: string; tags: string[]; /** A generated page: the `componentId` of the stories it documents. */ of?: string };
 
 /**
  * A docs page is MDX. Markdown and docs blocks are rendered by the manager, as data. Every other
  * piece of JSX is the author's own code, so it is an inline story: an unnamed story made from that
  * piece, shown in a story frame like any other. Neighbouring pieces are one inline story.
  * An inline story is a `StoryEntry` with this tag. It is in the index, so the collector measures
- * it, and the sidebar leaves it out.
+ * it, and the sidebar leaves it out. Its `title`, `componentId` and `importPath` are the docs
+ * page's, its `name` is `<the page's name> inline <n>`, and its `exportName` is `Inline<n>` in the
+ * module the split writes. So its id is made like any story's and has one `--`.
  */
 export const INLINE_TAG = 'inline';
-export const inlineStoryId = (docsId: string, n: number): StoryId => `${docsId}--inline-${n}`;
+export const inlineStoryId = (docsId: string, n: number): StoryId => `${docsId}-inline-${n}`;
 export type IndexEntry = StoryEntry | DocsEntry;
-/** In sidebar order (the `order` plugin option). */
+/** In sidebar order (the `order` plugin option). The list is read from source alone: nothing a run reported is in it. */
 export type Index = { entries: IndexEntry[] };
 
-export type Prop = { name: string; description: string; required: boolean; type: string; kind: string; options?: string[]; defaultValue?: string };
+/**
+ * What the sidebar shows next to a story: the status of every story that has one, which is the
+ * worst among its valid server facts (`Story.status`). It is apart from the index because it
+ * changes with every run and the index only with the source. The server gives it with
+ * `Sb.statuses()` and bumps the change key `statuses` when the status of any story changes.
+ * For a story that a tab has open in a frame, that frame's facts go first, as for everything else.
+ */
+export type Statuses = Record<StoryId, Status>;
+
+/** What kind of value a prop takes, which decides its control. These are the names of Storybook's component meta. */
+export type PropKind = 'boolean' | 'string' | 'number' | 'function' | 'symbol' | 'date' | 'enum' | 'array' | 'object' | 'node' | 'union' | 'intersection' | 'literal' | 'tuple' | 'other';
+export type Prop = { name: string; description: string; required: boolean; type: string; kind: PropKind; options?: string[]; defaultValue?: string };
 export type ComponentMeta = { ref: ComponentRef; description: string; props: Prop[] };
 
 export type ControlType = 'boolean' | 'text' | 'number' | 'range' | 'color' | 'date' | 'object' | 'file' | 'radio' | 'inline-radio' | 'check' | 'inline-check' | 'select' | 'multi-select';
 export type Control = { type: ControlType; min?: number; max?: number; step?: number; accept?: string; presetColors?: string[]; labels?: Record<string, string> };
 export type Condition = { arg?: string; global?: string; exists?: boolean; truthy?: boolean; eq?: Json; neq?: Json };
 
-/** An argType as story code writes it. Everything is optional. */
+/**
+ * An argType as story code writes it. Everything is optional. It has no kind: for an arg that no
+ * prop describes, the control is inferred from the story's own value of it (`Prepared.args`).
+ */
 export type DeclaredArgType = {
   name?: string;
   description?: string;
@@ -407,8 +561,8 @@ export type ArgType = {
 /**
  * The one place argTypes are merged, on the server, inside `Sb.story()`:
  * a row per prop of the component, a row per extra arg, the declared argType on top, and the
- * control inferred from the prop's kind when the code names none. Panels, docs blocks and tools
- * all read the result; none of them merges again.
+ * control inferred when the code names none: from the prop's kind, or from the arg's own value
+ * when no prop describes it. Panels, docs blocks and tools all read the result; none merges again.
  */
 export type MergeArgTypes = (meta: ComponentMeta | undefined, prepared: Prepared | undefined) => Record<string, ArgType>;
 
@@ -451,13 +605,17 @@ export type Project = {
  *   index              the list changed
  *   project            the preview file's revision or the project fact changed
  *   story:<id>         that story's revision, or one of its server reports, changed
+ *   statuses           the status of some story changed (`Statuses`)
  *   component:<file>   the meta of a component in that file changed
  *   read:<name>        an addon called `sb.stale(name)`
  *   link               the manager itself was linked again: reload the page
  */
-export type ChangeKey = 'index' | 'project' | 'link' | `story:${string}` | `component:${string}` | `read:${string}`;
+export type ChangeKey = 'index' | 'project' | 'statuses' | 'link' | `story:${string}` | `component:${string}` | `read:${string}`;
 
-/** Sent to every open manager (server-sent events on `<base>/_events`). */
+/** Where a manager listens for the signal: server-sent events, one `ChangeSignal` as JSON per event. Dev only. */
+export const eventsUrl = (base: string): string => `${base}/_events`;
+
+/** Sent to every open manager. */
 export type ChangeSignal = {
   /** One per server start. A manager that sees another epoch than its page's asks for everything again. */
   epoch: string;
@@ -483,7 +641,9 @@ export type Sb = {
   /** False in a static build: no writes, no collector after the build. */
   live: boolean;
   index(): Promise<Index>;
-  story(id: StoryId): Promise<Story>;
+  /** `undefined`: no such story. It can be gone between the list and this call, which is not an error. */
+  story(id: StoryId): Promise<Story | undefined>;
+  statuses(): Promise<Statuses>;
   project(): Promise<Project>;
   component(ref: ComponentRef): Promise<ComponentMeta | undefined>;
   /** Run these stories in the server's browser and keep what they report. Resolves when done. */
@@ -510,6 +670,7 @@ export type WriteResult<Output = Json> = { ok: true; value: Output } | { ok: fal
 // The rule: what the manager shows without running a story is declared in Node, as data.
 // An addon's manifest and the plugin's options are the two places.
 
+/** A module specifier, resolved from the file that declares it, as an `import` written in that file would be. */
 export type ModulePath = string;
 
 /** An addon's `addon.ts`. Its preview half is not listed: the user's preview file imports it (CSF4). */
@@ -522,8 +683,8 @@ export type Addon = {
   views?: View[];
   /** Vite plugins for the user's own graph (the story pages). The manager's graph takes none. */
   vite?: unknown[];
-  /** The export the user's preview file must import. The plugin warns when it is missing. */
-  preview?: string;
+  /** The module the user's preview file must import. The plugin warns when it is missing. */
+  preview?: ModulePath;
 };
 
 /** A menu entry or a shortcut. The label is data, so a menu renders before any addon code loads. */
@@ -541,9 +702,12 @@ export type CommandInput = { storyId?: StoryId; docsId?: string };
 export type CommandContext = {
   input: CommandInput;
   write<Output = Json>(name: string, input?: Json): Promise<WriteResult<Output>>;
-  go(location: ManagerLocation): void;
+  /** The session fills in its part: the globals, and for a story the args it has for it. */
+  go(place: Place): void;
+  /** A global of the session. `undefined` takes it out. */
   setGlobal(key: string, value: unknown): void;
-  setArgs(storyId: StoryId, patch: Args): void;
+  /** All the overrides of that story, whole (see `Args`). `{}` resets it. */
+  setArgs(storyId: StoryId, args: Args): void;
   notify(notice: { title: string; body?: string; status?: Status }): void;
 };
 export type CommandRun = (context: CommandContext) => void | Promise<void>;
@@ -567,7 +731,13 @@ export type StorybookOptions = {
 
 /** What preview code calls. `sb/preview` implements it over section 3. */
 export type PreviewChannel = {
+  /**
+   * Sent as it is: a report's value is JSON by its definition's type. Whoever builds the value
+   * encodes the fields that hold a user's value (an arg, a parameter, the argument of a call) with
+   * `encodeValue`, and types them `Encoded`. Only the definition knows which fields those are.
+   */
   report<T>(def: ReportDef<T>, value: T): void;
+  /** Decoded values in; the channel encodes them. What each part means is on `Up`. */
   propose(state: Partial<PageState>, options?: { history?: 'replace' | 'push' }): void;
   /** The current page state, and every later one. For code that is not a decorator. */
   state(): PageState;
