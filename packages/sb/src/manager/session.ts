@@ -8,7 +8,7 @@
 //
 // The router is used in two places here: `useUrl` reads where it is, and `update` writes the query.
 import { useSuspenseQuery } from '@tanstack/react-query';
-import { defaultParseSearch, useLocation, useRouter, type AnyRouter } from '@tanstack/react-router';
+import { useLocation, useRouter, type AnyRouter } from '@tanstack/react-router';
 import { useMemo, useSyncExternalStore } from 'react';
 
 import { sameArg } from '../shared/conditions.ts';
@@ -60,60 +60,65 @@ const EMPTY: SessionState = { tab: Math.random().toString(36).slice(2), globals:
 
 // ───────────── The tab's memory. The server has none: it reads the one URL it was asked for. ─────────────
 
-let session: SessionState | undefined;
-/** What the URL the router is at says about the session, and what this tab last wrote there itself. */
-let at = '';
-let written: string | undefined;
-let settling: ReturnType<typeof setTimeout> | undefined;
-const listeners = new Set<() => void>();
+/**
+ * What a tab holds, by its router. A tab has one router, so it has one of these. They are kept by
+ * router and not as one of the module, so that the session reads and writes nothing but its
+ * router: a manager on a history of its own (a test, a story) has a session of its own.
+ */
+type Tab = {
+  session: SessionState;
+  /**
+   * The session the page was rendered with on the server: what the URL said when the tab first
+   * read it. A part of the page that comes to life later than the rest (React does that, part by
+   * part) starts from this one, and so from the HTML it finds, and follows the tab's memory from there.
+   */
+  rendered: SessionState;
+  /** What the URL the router is at says about the session, and what this tab last wrote there itself. */
+  at: string;
+  written?: string;
+  settling?: ReturnType<typeof setTimeout>;
+  /** Hears of every change of `session`. */
+  subscribe: (listener: () => void) => () => void;
+  listeners: Set<() => void>;
+};
+const tabs = new WeakMap<AnyRouter, Tab>();
 
 /** What a URL says about the session, as text: the same text is the same story, args and globals. */
 const said = (url: Url) => JSON.stringify([storyOf(url), url.search.args, url.search.globals]);
 
-/** Where the browser is, read as the router reads it. */
-const here = (): Url => ({ pathname: location.pathname.slice(window.__sb.basename.length), search: defaultParseSearch(location.search) });
+/** Where the router is: the place its history is at, which is ahead of what it has rendered. */
+const here = (router: AnyRouter): Url => router.parseLocation(router.history.location);
 
-function current(): SessionState {
-  if (!session) {
-    session = rendered = arrive(EMPTY, here());
-    at = said(here());
+function tabOf(router: AnyRouter): Tab {
+  let tab = tabs.get(router);
+  if (!tab) {
+    const session = arrive(EMPTY, here(router));
+    const listeners = new Set<() => void>();
+    const subscribe = (listener: () => void) => (listeners.add(listener), () => void listeners.delete(listener));
+    tabs.set(router, (tab = { session, rendered: session, at: said(here(router)), subscribe, listeners }));
+    // The router arrived at another URL: a link, back and forward, a URL that is replaced. Its
+    // history tells its listeners in the order they came, and this one came with the first render,
+    // before the router's own. So the session has arrived before the router renders.
+    router.history.subscribe(() => arrived(router, tab!));
   }
-  return session;
+  return tab;
 }
 
-/**
- * The session the page was rendered with on the server: what the URL said when the tab first read
- * it. A part of the page that comes to life later than the rest (React does that, part by part)
- * starts from this one, and so from the HTML it finds, and follows the tab's memory from there.
- */
-let rendered: SessionState | undefined;
-const asRendered = () => (current(), rendered!);
-
-function subscribe(listener: () => void) {
-  listeners.add(listener);
-  return () => void listeners.delete(listener);
+function change(tab: Tab, next: SessionState) {
+  tab.session = next;
+  for (const listener of tab.listeners) listener();
 }
 
-function change(next: SessionState) {
-  session = next;
-  for (const listener of listeners) listener();
-}
-
-// The router arrived at another URL. This is the browser's own event for it (the Navigation API):
-// it comes before the router renders, and for a link, back and forward, and a URL that is replaced alike.
-if (typeof navigation !== 'undefined') {
-  navigation.addEventListener('currententrychange', () => {
-    if (!session) return;
-    const before = at;
-    const url = here();
-    at = said(url);
-    // This tab's own write coming back, which may be older than what has been typed since.
-    if (at === written) return void (written = undefined);
-    // A URL that says what the last one said (another panel, another tag filter) was not made to change the session.
-    if (at === before) return;
-    // A link made from the session, as the sidebar's are, says nothing the session does not hold already.
-    if (at !== said({ ...url, search: project(url.search, session, storyOf(url)) })) change(arrive(session, url));
-  });
+function arrived(router: AnyRouter, tab: Tab) {
+  const before = tab.at;
+  const url = here(router);
+  tab.at = said(url);
+  // This tab's own write coming back, which may be older than what has been typed since.
+  if (tab.at === tab.written) return void (tab.written = undefined);
+  // A URL that says what the last one said (another panel, another tag filter) was not made to change the session.
+  if (tab.at === before) return;
+  // A link made from the session, as the sidebar's are, says nothing the session does not hold already.
+  if (tab.at !== said({ ...url, search: project(url.search, tab.session, storyOf(url)) })) change(tab, arrive(tab.session, url));
 }
 
 /**
@@ -123,15 +128,16 @@ if (typeof navigation !== 'undefined') {
  * contract's gap, and the last value is always written.
  */
 function update(next: (session: SessionState) => SessionState, router: AnyRouter) {
-  change(next(current()));
-  clearTimeout(settling);
-  settling = setTimeout(() => {
+  const tab = tabOf(router);
+  change(tab, next(tab.session));
+  clearTimeout(tab.settling);
+  tab.settling = setTimeout(() => {
     // Whatever page is open by now: its URL gets what the session says of it.
-    const url = here();
-    const search = project(url.search, current(), storyOf(url));
+    const url = here(router);
+    const search = project(url.search, tab.session, storyOf(url));
     const text = said({ ...url, search });
-    if (text === at) return;
-    written = text;
+    if (text === tab.at) return;
+    tab.written = text;
     void router.navigate({ to: '.', search, hash: true, replace: true, resetScroll: false });
   }, MANAGER_GAP_MS);
 }
@@ -145,11 +151,12 @@ function useUrl(): Url {
   return useMemo(() => ({ pathname, search }), [pathname, search]);
 }
 
+const useTab = () => tabOf(useRouter());
+
 export function useSession(): SessionState {
-  const url = useUrl();
-  const asked = useMemo(() => arrive(EMPTY, url), [url]);
+  const tab = useTab();
   // The browser starts from the URL the server rendered, so the first render is the same on both.
-  return useSyncExternalStore(subscribe, current, typeof window === 'undefined' ? () => asked : asRendered);
+  return useSyncExternalStore(tab.subscribe, () => tab.session, () => tab.rendered);
 }
 
 /**
@@ -182,9 +189,8 @@ const useInitialGlobals = (): Globals => useSuspenseQuery(declared).data.initial
  * which is at every key in a control: a change of args keeps the object the globals are in.
  */
 function useHeldGlobals(): Globals {
-  const url = useUrl();
-  const asked = useMemo(() => arrive(EMPTY, url).globals, [url]);
-  return useSyncExternalStore(subscribe, () => current().globals, typeof window === 'undefined' ? () => asked : () => asRendered().globals);
+  const tab = useTab();
+  return useSyncExternalStore(tab.subscribe, () => tab.session.globals, () => tab.rendered.globals);
 }
 
 /** Every global as a story sees it: the project's own, with the session's on top. */
@@ -227,8 +233,9 @@ export function useStoryGlobal<T>(storyId: StoryId, key: string): [value: T | un
  * The story is no longer the one that is open: its own globals go. No URL holds them, so a story
  * that is opened again later would otherwise be in a state that nothing on the page explains.
  */
-export function leaveStory(storyId: StoryId) {
-  if (session?.stories[storyId]) change(withStory(session, storyId, { globals: {} }));
+export function leaveStory(router: AnyRouter, storyId: StoryId) {
+  const tab = tabOf(router);
+  if (tab.session.stories[storyId]) change(tab, withStory(tab.session, storyId, { globals: {} }));
 }
 
 /**
@@ -254,15 +261,14 @@ export function useSetGlobals(): (patch: Globals) => void {
  */
 export function useLinkSearch(): (storyId?: StoryId) => Search {
   const url = useUrl();
-  const asked = useMemo(() => arrive(EMPTY, url), [url]);
-  const session = () => (typeof window === 'undefined' ? asked : current());
+  const tab = useTab();
   const open = storyOf(url) ?? '';
   // As text, so that it is the same value for as long as it says the same.
   const others = () => {
-    const { globals, stories: { [open]: _, ...stories } } = session();
+    const { globals, stories: { [open]: _, ...stories } } = tab.session;
     return JSON.stringify(encodeValue([globals, stories]));
   };
-  useSyncExternalStore(subscribe, others, others);
-  const bare = project(url.search, session());
-  return (storyId) => (storyId && session().stories[storyId] ? project(url.search, session(), storyId) : bare);
+  useSyncExternalStore(tab.subscribe, others, others);
+  const bare = project(url.search, tab.session);
+  return (storyId) => (storyId && tab.session.stories[storyId] ? project(url.search, tab.session, storyId) : bare);
 }

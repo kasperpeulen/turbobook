@@ -1,0 +1,93 @@
+// A manager for one story. A part of the manager reads three things from the world around it:
+// where the router is, what the server answers, and what the story pages of the tab reported. A
+// story says those three (`parameters: inManager({ … })`) and gets the real ones: the manager's own
+// router on a history in memory, its own cache with the answers in it, and its own store of reports.
+// So a story renders the component itself, with its hooks, and nothing of it is stood in for.
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { createMemoryHistory, createRootRoute, createRoute, createRouter, Outlet, RouterProvider, type AnyRouter } from '@tanstack/react-router';
+import { createContext, use, type ReactNode } from 'react';
+import type { Decorator, StoryContext } from 'sb/react';
+
+import { TooltipProvider } from '../src/manager/components/ui/tooltip.tsx';
+import type { Context, Panel } from '../src/manager/context.tsx';
+import { answerWith } from '../src/manager/read.ts';
+import { listen, record } from '../src/manager/reports.ts';
+import type { ReportDef } from '../src/shared/contracts.ts';
+import type { Declared } from '../src/shared/server-api.ts';
+
+export type Manager = {
+  /** Where the router is: a path of the manager, with its query. `/` when left out. */
+  url?: string;
+  /** The route that is open, as an addon's manifest writes a path: `story/$storyId/controls`. It is what gives `useParams()` its names. */
+  path?: string;
+  /** What the server answers, by address: `'story/example-button--primary': { … }`. An address that is not here answers 404. */
+  answers?: Record<string, unknown>;
+  /** What the story pages of this tab reported: a fact once, a stream entry by entry. */
+  reports?: { def: ReportDef<any>; storyId: string; value: unknown }[];
+  /** The tabs of the addon panel. */
+  panels?: Panel[];
+  /** A server stays around (dev): a place in the author's code opens in their editor. */
+  live?: boolean;
+};
+
+/** A story's `parameters`, typed: `parameters: inManager({ url, path, answers })`. */
+export const inManager = (manager: Manager) => ({ manager });
+
+/** What a story's play function finds in `loaded.manager`. */
+export type Loaded = { router: AnyRouter; queryClient: QueryClient };
+
+/** No tools, and no globals of the project's own. A story of the toolbar answers with its own. */
+const DECLARED: Declared = { tools: [], initialGlobals: {} };
+
+const Shown = createContext<() => ReactNode>(() => null);
+const Slot = () => {
+  const Story = use(Shown);
+  return <Story />;
+};
+
+/** The base this Storybook is served from: a frame in a story shows a story page of the same build. */
+const basename = () => location.pathname.slice(0, Math.max(0, location.pathname.indexOf('/preview/')));
+
+/** Before the story is shown: its manager is made and has arrived at its URL, so the first render is the whole story. */
+export async function loader({ parameters }: StoryContext): Promise<{ manager: Loaded }> {
+  const { url = '/', path = '/', answers = {}, panels = [], live = false }: Manager = parameters.manager ?? {};
+  const queryClient = new QueryClient({ defaultOptions: { queries: { staleTime: Infinity, retry: false } } });
+  // The key of a read is its address.
+  for (const [address, answer] of Object.entries({ declared: DECLARED, ...answers })) queryClient.setQueryData(address.split('/'), answer);
+  answerWith((address) => Response.json({ message: `There is no answer at ${address.slice(1)}.` }, { status: 404 }));
+
+  const page: Context['page'] = { basename: basename(), live: live && { epoch: 'story', at: 0 }, search: '', assets: { entry: '', modules: [], styles: [], fonts: [] } };
+  const context: Context = { queryClient, panels, page };
+  const root = createRootRoute({
+    component: () => (
+      <TooltipProvider delay={400}>
+        <Outlet />
+      </TooltipProvider>
+    ),
+  });
+  // The story is shown wherever its router goes: a link in it that is followed changes the URL, and the story is still there to say so.
+  const routes = [...new Set([path, '/', '$'])].map((path) => createRoute({ getParentRoute: () => root, path, component: Slot }));
+  const router = createRouter({ routeTree: root.addChildren(routes), history: createMemoryHistory({ initialEntries: [url] }), context });
+  await router.load();
+  return { manager: { router, queryClient } };
+}
+
+/** The reports a story starts with. They are the tab's, so they go when the story does. */
+export function beforeEach({ parameters }: StoryContext) {
+  const { reports = [] }: Manager = parameters.manager ?? {};
+  // A frame that shows the story joins, and never says anything: what is known is what is recorded here.
+  const frames = [...new Set(reports.map((report) => report.storyId))].map((storyId) => listen(new MessageChannel().port1, storyId, () => {}));
+  for (const { def, storyId, value } of reports) record(def, storyId, value);
+  return () => frames.forEach((frame) => frame.leave());
+}
+
+export const decorator: Decorator = (Story, { loaded }) => {
+  const { router, queryClient }: Loaded = loaded.manager;
+  return (
+    <Shown value={Story}>
+      <QueryClientProvider client={queryClient}>
+        <RouterProvider router={router} />
+      </QueryClientProvider>
+    </Shown>
+  );
+};

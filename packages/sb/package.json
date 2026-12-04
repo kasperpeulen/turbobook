@@ -4,6 +4,10 @@
   "private": true,
   "type": "module",
   "description": "Prototype core of a Storybook designed from scratch: Vite plugin, manager, preview runtime.",
+  "scripts": {
+    "storybook": "vite --port ${PORT:-6780} --strictPort --host 0.0.0.0",
+    "build-storybook": "vite build --mode storybook"
+  },
   "exports": {
     "./contracts": "./src/shared/contracts.ts",
     "./vite": "./plugin/index.ts",
@@ -13,6 +17,9 @@
     "./manager": "./src/manager/api.ts",
     "./server": "./src/server/api.ts",
     "./package.json": "./package.json"
+  },
+  "imports": {
+    "#storybook": "./.storybook/preview.tsx"
   },
   "dependencies": {
     "@base-ui/react": "^1.9.0",
@@ -47,7 +54,8 @@
   "devDependencies": {
     "@types/react": "^19.3.3",
     "@types/react-dom": "^19.3.0",
-    "vite": "8.4.1"
+    "vite": "8.4.1",
+    "@vitejs/plugin-react": "^6.3.1"
   },
   "peerDependencies": {
     "vite": "^8.0.0"

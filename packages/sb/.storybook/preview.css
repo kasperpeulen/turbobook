@@ -1,0 +1,6 @@
+/* The manager's own stylesheet, compiled for a story page. The link names the folders of the
+   addons for the product (`plugin/link.ts`); here the project does, and adds its own story files. */
+@import '../src/manager/styles.css';
+
+@source '../../addon-*/src';
+@source './';

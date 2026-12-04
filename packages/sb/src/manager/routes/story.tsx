@@ -1,6 +1,6 @@
 import { BottomBarIcon, CloseIcon, SidebarAltIcon } from '@storybook/icons';
 import { useSuspenseQuery } from '@tanstack/react-query';
-import { Link, Outlet } from '@tanstack/react-router';
+import { Link, Outlet, useRouter } from '@tanstack/react-router';
 import { useEffect, type CSSProperties } from 'react';
 
 import { defineReport, reports, type FactFields } from '../../shared/contracts.ts';
@@ -24,7 +24,8 @@ export default function StoryRoute() {
   const { panels } = useManager();
   const reruns = useReruns();
   // A story's own globals last while it is the story that is open. By the time this runs the frame is given the next story.
-  useEffect(() => () => leaveStory(storyId), [storyId]);
+  const router = useRouter();
+  useEffect(() => () => leaveStory(router, storyId), [router, storyId]);
   const render = useReport(reports.render, story.id);
   // Two globals are about the frame and not about what is in it, so the canvas reads them: the size
   // of the frame and how far it is zoomed. The stylesheet does the rest. Every other global is the story's to read.
