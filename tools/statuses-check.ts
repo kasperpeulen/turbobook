@@ -73,10 +73,14 @@ async function expect(name: string, read: () => unknown, expected: unknown) {
 const json = async <Answer,>(address: string): Promise<Answer> => (await fetch(`${base}/api/${address}.json`)).json();
 /** Every row of the project, and the status of every story that has one, as the server says them. */
 const all = await json<Row[]>('sidebar');
-// A status is of a run, and in dev nothing runs until someone asks. So this asks for a run of every story, as the test widget does.
+// A status is of a run, and in dev nothing runs until someone asks. So this asks for a run of every
+// story, as the test widget does, and then of the one story tagged `!test` it is about, which a run
+// of every test leaves out.
 if (live) {
-  await fetch(`${base}/api/tests/run.json`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: '{}' });
-  while ((await json<TestRun>('tests')).running) await new Promise((resolve) => setTimeout(resolve, 100));
+  for (const storyIds of [undefined, ['fixture-notice--hard-to-read-is-an-error']]) {
+    await fetch(`${base}/api/tests/run.json`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ storyIds }) });
+    while ((await json<TestRun>('tests')).running) await new Promise((resolve) => setTimeout(resolve, 100));
+  }
 }
 const statuses = await json<Statuses>('statuses');
 const NOTHING: Filter = { tags: [], statuses: [] };

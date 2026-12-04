@@ -7,7 +7,7 @@ import path from 'node:path';
 import { createIdResolver, type ResolvedConfig, type Rolldown, type ViteBuilder } from 'vite';
 
 import type { Host, Server } from '../src/manager/server.tsx';
-import { isInline, reports, type FactFields, type RenderFact, type ServerReport, type Status } from '../src/shared/contracts.ts';
+import { isInline, isTest, reports, type FactFields, type RenderFact, type ServerReport, type Status } from '../src/shared/contracts.ts';
 import type { Link } from './link.ts';
 import type { Declared } from './declared.ts';
 import type { Addons } from './routes.ts';
@@ -111,15 +111,26 @@ export async function buildTurbobook(builder: ViteBuilder, { config, link, addon
   const wrong: string[] = [];
   if (runner) {
     await time('run stories', async () => {
-      // The build is someone who asks for a run of every story: the tests, and also what is no test (a
-      // story tagged \`!test\`, the inline story of a docs page), whose values and height its pages
-      // need too. What that run was is frozen with the rest: the test widget of a static build shows it.
-      await api.run([...entries.values()].flatMap((entry) => (entry.type === 'story' ? [entry.id] : [])));
-      await idle();
+      // The build asks for a run of every story. First of what is no test (a story tagged `!test`, the
+      // inline story of a docs page), whose values and height its pages need too; then of the tests,
+      // as someone at the test widget asks for them. That run is frozen with the rest: the test
+      // widget of a static build shows it.
+      const others = [...entries.values()].flatMap((entry) => (entry.type === 'story' && !isTest(entry) ? [entry.id] : []));
+      let ran = 0;
+      for (const storyIds of [others, undefined]) {
+        if (storyIds?.length === 0) continue;
+        await api.run(storyIds);
+        await idle();
+        const { done, error } = await api.tests();
+        ran += done;
+        if (error) {
+          wrong.push(`nothing ran its stories: ${error}`);
+          break;
+        }
+      }
       await runner.close();
-      const { done, error } = await api.tests();
-      written.storiesRun = done;
-      if (error) return void wrong.push(`nothing ran its stories: ${error}`);
+      written.storiesRun = ran;
+      if (wrong.length > 0) return;
       // A story passed when it ran to its end and said nothing is wrong, not when the runner said it was done.
       for (const entry of entries.values()) {
         const short = entry.type === 'story' && shortfall((await api.story(entry.id))!);

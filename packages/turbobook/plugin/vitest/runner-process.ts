@@ -10,6 +10,7 @@
 // a run compiles is what the asker's revision is of.
 import type { Reporter, TestModule, TestCase } from 'vitest/node';
 
+import type { Json } from '../../src/shared/contracts.ts';
 import type { Fact } from '../tests.ts';
 import type { Said } from './host.ts';
 import { NAME } from './project.ts';
@@ -32,10 +33,22 @@ const send = (answer: Answer) => process.send!(answer);
 const firstLine = (error: unknown) => String((error as Error)?.message ?? error).split('\n')[0];
 let asked: Extract<Ask, { stories: unknown }>['stories'] = {};
 
+/**
+ * Vitest serves a file of the project at its path on disk, and the dev server at its path from the
+ * root. A place a fact names (where a play function failed) is named as the dev server names it,
+ * so a run says the same wherever it ran.
+ */
+const fromRoot = (value: Json): Json => {
+  if (typeof value === 'string') return value.startsWith(`${start.root}/`) ? value.slice(start.root.length) : value;
+  if (Array.isArray(value)) return value.map(fromRoot);
+  if (value && typeof value === 'object') return Object.fromEntries(Object.entries(value).map(([key, inner]) => [key, fromRoot(inner)]));
+  return value;
+};
+
 const reporter: Reporter = {
   onTestCaseResult(test: TestCase) {
     const said = (test.meta() as { turbobook?: Said }).turbobook;
-    if (said) send({ type: 'heard', said });
+    if (said) send({ type: 'heard', said: { ...said, facts: said.facts.map((fact) => ({ ...fact, value: fromRoot(fact.value) })) } });
   },
   // A story file that does not load is a failure of each of its stories, as on the story page.
   onTestModuleEnd(module: TestModule) {

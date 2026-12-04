@@ -1,11 +1,11 @@
 // Every story of the project, as its server last ran it: which failed and why, and what the
 // accessibility check found. It asks the API, so it works against a dev server and a static build.
-// A story tagged `!test` may fail: it says it is not a test (Storybook's tag, which the strict
-// build reads too). Any other story fails this check when it failed, or when its run did not get
+// A story tagged `!test` may fail: it says it is not a test (Storybook's tag, which the build reads
+// too). Any other story fails this check when it failed, or when its run did not get
 // to its end.
 // Usage: node tools/stories-report.ts <base>     e.g. http://localhost:6700/__turbobook
 import { a11yResult, type A11yParameters } from '../packages/addon-a11y/src/report.ts';
-import type { ErrorInfo, FactFields, Story, TestFact } from '../packages/turbobook/src/shared/contracts.ts';
+import type { ErrorInfo, FactFields, Story, TestFact, TestRun } from '../packages/turbobook/src/shared/contracts.ts';
 import type { Row } from '../packages/turbobook/src/shared/tree.ts';
 
 /** The answer at `story/<id>`: what a tab shows of each fact, not the facts themselves. */
@@ -25,12 +25,11 @@ const get = async <Body>(address: string): Promise<Body> => (await fetch(`${base
 const ended = ({ prepared, facts }: Answer) => Boolean(prepared && (facts[a11yResult.kind] || (prepared.parameters.a11y as A11yParameters | undefined)?.test === 'off'));
 
 const stories = (await get<Row[]>('sidebar')).filter((row) => row[2] === 's').map((row) => row[0]);
-const answers = new Map<string, Answer>();
-// A dev server that has just started, or just heard of a change, is still running its stories.
-for (const deadline = Date.now() + 60_000; ; await new Promise((resolve) => setTimeout(resolve, 1000))) {
-  for (const id of stories) if (!answers.has(id) || !ended(answers.get(id)!)) answers.set(id, await get<Answer>(`story/${id}`));
-  if (stories.every((id) => ended(answers.get(id)!)) || Date.now() > deadline) break;
-}
+// A dev server runs nothing until someone asks: this asks for a run of every story, as the test
+// widget does, and waits for it. A static build ran its stories when it was built, and has no such address.
+const asked = await fetch(`${base}/api/tests/run.json`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: '{}' }).catch(() => undefined);
+if (asked?.ok) while ((await get<TestRun>('tests')).running) await new Promise((resolve) => setTimeout(resolve, 100));
+const answers = new Map(await Promise.all(stories.map(async (id) => [id, await get<Answer>(`story/${id}`)] as const)));
 
 const failed: { id: string; error: string }[] = [];
 const a11y: { id: string; status: FactFields['status']; count: number }[] = [];

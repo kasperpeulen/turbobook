@@ -5,10 +5,12 @@
 // A story page is opened as a host that is not the manager meets it: alone, heard through a
 // listener added before load. The same stories are then run outside a tab, through Vitest, and what
 // the server keeps of that run must be the same. It prints JSON. `problems` should be empty.
+import { readFileSync } from 'node:fs';
+import path from 'node:path';
 import { chromium, webkit } from 'playwright-core';
 
 import { a11yResult, type A11yResult, type A11yRule } from '../packages/addon-a11y/src/report.ts';
-import { reports, storyPageUrl, type PageState, type Story, type TestRun } from '../packages/turbobook/src/shared/contracts.ts';
+import { reports, storyPageUrl, type PageState, type ServerReport, type TestRun } from '../packages/turbobook/src/shared/contracts.ts';
 import { valuesOf, type CoreFact, type Heard, type Notes } from './heard.ts';
 
 /** A message of the story page, with the time it was heard. */
@@ -238,22 +240,24 @@ if (await page.evaluate(() => Boolean(window.navigation))) {
 }
 await browser.close();
 
-// 9. A run outside a tab hears the same result as a tab, and the server keeps it. The dev server is
-// asked for one; a static build ran every story when it was built.
-const RUN = ['fixture-notice--hard-to-read', 'fixture-notice--not-checked'];
+// 9. Dev only: a run outside a tab, through Vitest, hears the same result as a tab, and the server
+// keeps it. A static build ran every story when it was built; its answers say how it went, not the whole result.
 if (!isStatic) {
-  const write = (path: string, body: object) => fetch(`${base}/api/tests/${path}`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
-  await write('run', { storyIds: RUN });
+  const RUN = ['fixture-notice--hard-to-read', 'fixture-notice--not-checked'];
+  await fetch(`${base}/api/tests/run.json`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ storyIds: RUN }) });
   const until = Date.now() + 60_000;
   while (((await (await fetch(`${base}/api/tests.json`)).json()) as TestRun).running && Date.now() < until) await new Promise((resolve) => setTimeout(resolve, 100));
+  // The server writes what it keeps at most once a second.
+  await new Promise((resolve) => setTimeout(resolve, 1500));
+  const store: ServerReport[] = JSON.parse(readFileSync(path.join(import.meta.dirname, '../host/node_modules/.cache/turbobook/reports.json'), 'utf8'));
+  const [heardByRun, off] = RUN.map((storyId) => store.filter((report) => report.storyId === storyId));
+  const kept = heardByRun.find((report) => report.kind === a11yResult.kind)?.value as A11yResult | undefined;
+  // The run is Chrome. A tab of another engine finds the same rules, and writes an element a little differently.
+  const comparable = (found: A11yResult | undefined) => JSON.stringify(browserName === 'chrome' ? found : found && (['violations', 'incomplete', 'passes'] as const).map((list) => ids(found[list])));
+  out.run = { kinds: heardByRun.map((report) => report.kind).sort(), sameAsTheTab: comparable(kept) === comparable(hardToRead), bytes: JSON.stringify(kept ?? null).length, notChecked: off.map((report) => report.kind).sort() };
+  check('a run: the same result as in a tab, kept as a fact next to the summary of the test', out.run.sameAsTheTab && out.run.kinds.join() === 'a11y/result,core/height,core/prepared,core/render,core/test', out.run);
+  check('a run: a story that is not checked has no result there either', !out.run.notChecked.includes(a11yResult.kind) && out.run.notChecked.includes(reports.test.kind), out.run.notChecked);
 }
-const [heardByRun, off] = await Promise.all(RUN.map(async (storyId) => ((await (await fetch(`${base}/api/story/${storyId}.json`)).json()) as Story).reports));
-const kept = heardByRun[a11yResult.kind]?.value as A11yResult | undefined;
-// The run is Chrome. A tab of another engine finds the same rules, and writes an element a little differently.
-const comparable = (found: A11yResult | undefined) => JSON.stringify(browserName === 'chrome' ? found : found && (['violations', 'incomplete', 'passes'] as const).map((list) => ids(found[list])));
-out.run = { kinds: Object.keys(heardByRun).sort(), sameAsTheTab: comparable(kept) === comparable(hardToRead), bytes: JSON.stringify(kept ?? null).length, notChecked: Object.keys(off).sort() };
-check('a run: the same result as in a tab, kept as a fact next to the summary of the test', out.run.sameAsTheTab && out.run.kinds.join() === 'a11y/result,core/height,core/prepared,core/render,core/test', out.run);
-check('a run: a story that is not checked has no result there either', !out.run.notChecked.includes(a11yResult.kind) && out.run.notChecked.includes(reports.test.kind), out.run.notChecked);
 
 out.problems = problems;
 console.log(JSON.stringify(out, null, 2));
