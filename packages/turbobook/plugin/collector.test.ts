@@ -1,7 +1,7 @@
 // The collector against pages that speak as a story page does. It needs the Chrome that is
 // installed; without one these tests are skipped, as the collector itself goes without.
 import assert from 'node:assert/strict';
-import { after, test } from 'node:test';
+import { afterAll, test } from 'vitest';
 
 import { createCollector, type Fact } from './collector.ts';
 
@@ -32,10 +32,10 @@ const collector = createCollector({
   concurrency: 2,
   patience: 1500,
 });
-after(() => collector.close());
+afterAll(() => collector.close());
 
 const first = await collector.run('plain');
-const skip = first === null && 'no Chrome on this machine';
+const skip = first === null;
 const value = (facts: Fact[] | null, kind: string) => facts?.find((fact) => fact.kind === kind)?.value as Record<string, unknown> | undefined;
 
 test('a run resolves to the latest fact of each kind', { skip }, () => {

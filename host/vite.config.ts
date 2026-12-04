@@ -23,6 +23,8 @@ export default defineConfig({
         },
       ],
       initialGlobals: { theme: 'light' },
+      // The build is what checks the stories: one that does not pass its run fails it. The ones that fail on purpose are tagged `!test`.
+      strict: true,
     }),
   ],
 });

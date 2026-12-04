@@ -1,7 +1,7 @@
 // The server's half of the blocks: what the endpoint makes of a page's parts, over a stand-in for
 // Turbobook's own data.
 import assert from 'node:assert/strict';
-import { test } from 'node:test';
+import { test } from 'vitest';
 
 import { createApi, type DocsEntry, type DocsPart, type ServerApi, type StoryEntry } from 'turbobook/server';
 

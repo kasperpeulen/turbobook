@@ -38,6 +38,7 @@ export const Subscribes = meta.story({
 
 /** Fails on purpose: the form refuses this address, and the play function expects thanks. */
 export const FailsAnAssertion = meta.story({
+  tags: ['!test'],
   play: async ({ canvas, userEvent, expect, step }) => {
     await step('Send something that is no address', async () => {
       await userEvent.type(canvas.getByLabelText('Email'), 'ada at example');
@@ -49,6 +50,7 @@ export const FailsAnAssertion = meta.story({
 
 /** Fails on purpose, with two values to compare: the message says both in full, as a diff. */
 export const FailsWithDiff = meta.story({
+  tags: ['!test'],
   play: async ({ canvas, userEvent, expect }) => {
     const email = canvas.getByLabelText<HTMLInputElement>('Email');
     await userEvent.type(email, 'ada@example.com');
@@ -90,6 +92,7 @@ export const GivesUpWaiting = meta.story({
 
 /** Fails on purpose: what it waits for never comes. */
 export const FailsWaiting = meta.story({
+  tags: ['!test'],
   play: async ({ canvas, userEvent, expect, waitFor }) => {
     await userEvent.click(canvas.getByRole('button', { name: 'Subscribe' }));
     await waitFor(() => expect(canvas.getByRole('alert')).toHaveTextContent('Thanks!'), { timeout: 300 });
@@ -98,6 +101,7 @@ export const FailsWaiting = meta.story({
 
 /** Fails on purpose, in the check that runs after every story of this form: its play function leaves two messages. */
 export const FailsAfterwards = meta.story({
+  tags: ['!test'],
   render: (args) => (
     <>
       <Subscribe {...args} />

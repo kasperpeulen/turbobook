@@ -7,7 +7,7 @@ import path from 'node:path';
 import { createIdResolver, type ResolvedConfig, type Rolldown, type ViteBuilder } from 'vite';
 
 import type { Host, Server } from '../src/manager/server.tsx';
-import { isInline, storyPageUrl } from '../src/shared/contracts.ts';
+import { isInline, reports, storyPageUrl, type FactFields, type RenderFact, type ServerReport, type Status } from '../src/shared/contracts.ts';
 import { createCollector } from './collector.ts';
 import type { Link } from './link.ts';
 import type { Declared } from './declared.ts';
@@ -30,14 +30,31 @@ type Options = {
   preview: string;
   /** The browser that runs every story of the build once. */
   collector: false | { concurrency?: number };
+  /** A story that does not pass its run, or no browser to run them in, fails the build. */
+  strict: boolean;
 };
+
+/**
+ * Why a story did not pass its run, or nothing when it did: it ran to its end, and nothing it
+ * reported is an error. A story tagged `!test` is not a test, as in Storybook, and passes whatever it did.
+ */
+export function shortfall({ tags, reports: facts, status }: { tags: string[]; reports: Record<string, ServerReport>; status?: Status }): string | undefined {
+  if (tags.includes('!test')) return;
+  const render = facts[reports.render.kind]?.value as RenderFact | undefined;
+  if (!render) return 'it did not run';
+  if (render.phase === 'failed') return `it failed: ${(render.error?.message ?? 'no message').split('\n')[0]}`;
+  if (render.phase !== 'played') return `it did not run to its end: it got as far as "${render.phase}"`;
+  if (status !== 'error') return;
+  const kinds = Object.values(facts).filter((fact) => (fact.value as FactFields | null)?.status === 'error');
+  return `it reported an error (${kinds.map((fact) => fact.kind).join(', ')})`;
+}
 
 const TYPES: Record<string, string> = { '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.svg': 'image/svg+xml', '.woff2': 'font/woff2' };
 
 const redirectPage = (url: string) =>
   `<!doctype html>\n<meta charset="utf-8">\n<title>Turbobook</title>\n<link rel="canonical" href="${url}">\n<meta http-equiv="refresh" content="0;url=${url}">\n<script>location.replace(${JSON.stringify(url)} + location.search)</script>\n`;
 
-export async function buildTurbobook(builder: ViteBuilder, { config, link, addons, declared, stories, basename, outDir, preview: previewName, collector }: Options) {
+export async function buildTurbobook(builder: ViteBuilder, { config, link, addons, declared, stories, basename, outDir, preview: previewName, collector, strict }: Options) {
   const started = performance.now();
   const out = path.resolve(config.root, outDir);
   const { pages, panels } = await addons();
@@ -53,6 +70,8 @@ export async function buildTurbobook(builder: ViteBuilder, { config, link, addon
   // The build's data. No server and no port: the browser that runs the stories is handed the files of the build directly.
   // `.localhost` is a secure context, as a deployed Turbobook is: a story that needs one (crypto, a service worker) runs.
   const origin = 'http://turbobook.localhost';
+  /** Why no story of this build runs, once that is known. */
+  let noBrowser: string | false = !collector && 'the collector is switched off';
   const browser =
     collector &&
     createCollector({
@@ -65,7 +84,10 @@ export async function buildTurbobook(builder: ViteBuilder, { config, link, addon
         },
       },
       concurrency: collector.concurrency ?? 8,
-      onUnavailable: (reason) => config.logger.warn(`Turbobook: no browser to run the stories in (${reason}). The build has none of what a story reports: its values, its height, the toolbar menus.`),
+      onUnavailable: (reason) => {
+        noBrowser = reason;
+        config.logger.warn(`Turbobook: no browser to run the stories in (${reason}). The build has none of what a story reports: its values, its height, the toolbar menus.`);
+      },
     });
   // A story's component is found the way the user's build finds it: their aliases, their resolve options.
   const resolve = createIdResolver(config);
@@ -109,11 +131,19 @@ export async function buildTurbobook(builder: ViteBuilder, { config, link, addon
   // 3. What a story reports once it runs (its values, its height) is part of the answers and the
   // pages made next. So every story page that was just written runs once, and the reports are
   // frozen with the build.
+  /** With `strict`: what is wrong with this build. It is written whole all the same, and fails at its end. */
+  const wrong: string[] = [];
   await time('run stories', async () => {
     const { ran, failed } = await fill();
     written.storiesRun = ran;
     for (const { id, message } of failed) config.logger.warn(`Turbobook: the story "${id}" failed when it ran. ${message}`);
     if (browser) await browser.close();
+    if (!strict) return;
+    if (noBrowser) return void wrong.push(`no browser ran its stories (${noBrowser})`);
+    for (const entry of entries.values()) {
+      const short = entry.type === 'story' && shortfall((await api.story(entry.id))!);
+      if (short) wrong.push(`${entry.id}: ${short}`);
+    }
   });
 
   // 4. Every answer of the API is a file at its own address: what the browser fetches when it
@@ -159,4 +189,5 @@ export async function buildTurbobook(builder: ViteBuilder, { config, link, addon
   await writeFile(path.join(out, 'build-report.json'), JSON.stringify({ ...written, timingsMs: timings }, null, 2));
   config.logger.info(`\nTurbobook: ${written.pages} pages, ${written.storyPages} story pages, ${written.redirects} redirects and ${written.answers} answers in ${outDir} (${(timings.total / 1000).toFixed(1)} s)`);
   config.logger.info(`  ${Object.entries(timings).map(([name, ms]) => `${name} ${ms} ms`).join(', ')}`);
+  if (wrong.length > 0) throw new Error(`The static build is strict, and it is not right:\n${wrong.map((line) => `  ${line}`).join('\n')}${noBrowser ? '' : '\nA story that does this on purpose is tagged `!test`.'}`);
 }

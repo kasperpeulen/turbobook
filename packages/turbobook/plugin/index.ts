@@ -36,6 +36,13 @@ export type TurbobookOptions = {
    * there is none. `concurrency` is how many stories run at the same time.
    */
   collector?: boolean | { concurrency?: number };
+  /**
+   * The static build fails when a story does not pass its run: it fails, it does not run to its
+   * end, or it reports an error (an accessibility finding that counts as one). Or when no browser
+   * starts. The build is written whole all the same. Without `strict` a story that fails is a
+   * warning. A story tagged `!test` is not a test, as in Storybook: it may do any of those.
+   */
+  strict?: boolean;
   // The toolbar's tools of the project, and the globals a story starts with: as the contract has them.
 } & Pick<Contract, 'tools' | 'initialGlobals'>;
 
@@ -46,7 +53,7 @@ const pkgDir = path.join(import.meta.dirname, '..');
 
 const previewFile = (root: string) => ['ts', 'tsx', 'js', 'jsx'].map((extension) => path.join(root, `.turbobook/preview.${extension}`)).find(existsSync);
 
-export function turbobook({ stories = ['src/**/*.stories.tsx', 'src/**/*.mdx'], addons = [], base = '/__turbobook', outDir = 'turbobook-static', collector = true, ...declarations }: TurbobookOptions = {}): Plugin[] {
+export function turbobook({ stories = ['src/**/*.stories.tsx', 'src/**/*.mdx'], addons = [], base = '/__turbobook', outDir = 'turbobook-static', collector = true, strict = false, ...declarations }: TurbobookOptions = {}): Plugin[] {
   let config: ResolvedConfig;
   let found: Promise<Addons> | undefined;
   let declared: Promise<Declared> | undefined;
@@ -133,6 +140,7 @@ export function turbobook({ stories = ['src/**/*.stories.tsx', 'src/**/*.mdx'], 
                 outDir,
                 preview: PREVIEW,
                 collector: collector ? { concurrency } : false,
+                strict,
               }),
           },
         }),

@@ -283,7 +283,7 @@ pnpm node tools/interactions-check.ts http://localhost:6700/__turbobook   # the 
 pnpm node tools/docs-check.ts http://localhost:6700/__turbobook   # docs pages in MDX: the first HTML, the author's JSX on a story page, blocks that work, a save that shows without a reload (--static for the build)
 ```
 
-`pnpm test` is Node's own runner over `packages/**/*.test.ts`. Node strips the types and knows no JSX, so it can test what has no `.tsx` in its imports (`src/shared`, most of `plugin`): a test that imports a `.tsx` module fails, and a `*.test.tsx` is not found at all. Tests of components need a runner that is not here yet.
+`pnpm test` runs `packages/**/*.test.ts` on Vitest, in Node: no page and no project (`vitest.config.ts`). A component is tested by its stories: the static build runs every one of them and, being `strict`, fails when one fails. A story that fails on purpose is tagged `!test`.
 
 The sidebar checks work out what the tree should show from the story index, so adding a story to `host/` does not break them. They run in system Chrome, or with `--browser` in Playwright's WebKit or Firefox (`pnpm exec playwright-core install webkit firefox`).
 
@@ -819,7 +819,7 @@ What the server can say, and which keys each depends on (in `plugin/server-api.t
 | `component(ref)`: a component's props and description | `component:<file>` |
 | `declared()`: the toolbar's tools and the initial globals, declared in Node | nothing: it changes when the server starts again |
 
-`turbobook({ collector: false })` turns the background browser off; `collector: { concurrency: 2 }` runs fewer stories at a time (4 by default, 8 in a build).
+`turbobook({ collector: false })` turns the background browser off; `collector: { concurrency: 2 }` runs fewer stories at a time (4 by default, 8 in a build). `strict: true` makes the static build fail when a story does not pass its run (it fails, it does not run to its end, or it reports an error) or when no browser starts; the build is written whole all the same. Without it a story that fails is a warning. A story tagged `!test` may do any of those, as in Storybook: it is not a test.
 
 What is not there yet:
 
