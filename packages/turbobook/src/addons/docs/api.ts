@@ -18,10 +18,10 @@ import {
 // split made them from an MDX file, and a generated page is the list below. Here every block
 // becomes what it shows, and a docs component of the manager gets what is inside it the same way.
 // Nothing the author wrote is executed for it, and no story runs: a story's height is what the
-// server's browser measured, when it has.
+// run through Vitest measured, when it has.
 import { controlsOf } from '../controls/rows.ts';
 
-/** A story in a frame. `height` is how tall it is, if the server's browser has run it. */
+/** A story in a frame. `height` is how tall it is, if a run through Vitest has run it. */
 export type DocsStory = { id: string; name: string; height?: number };
 /**
  * How a story is written, to show under it. `text` is its code as it stands in its file, and `html`

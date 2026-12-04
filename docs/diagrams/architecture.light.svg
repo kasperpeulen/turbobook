@@ -1,7 +1,7 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 440" width="400" height="440" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans', Helvetica, Arial, sans-serif" role="img">
-<title>Three runtimes: the server, the manager and the story page. Wire 1: the server answers the manager over HTTP. Wire 2: a host navigates a story page to a URL. Wire 3: the story page sends messages to its host. Wire 3 has two listeners: the manager’s frame, which keeps what it hears in the tab, and a runner, whose results the server keeps.</title>
+<title>Three runtimes: the server, the manager and the story page. Wire 1: the server answers the manager over HTTP. Wire 2: a host navigates a story page to a URL. Wire 3: the story page sends messages to its host. The manager’s frame keeps what it hears in the tab. Outside a tab, a Vitest test runs the same story by calling the story’s own run, in Vitest’s page, and the server keeps what that run said.</title>
 <rect x="0.5" y="0.5" width="399" height="439" rx="10" fill="#f6f8fa" stroke="#d1d9e0"/>
-<text x="12" y="27" font-size="14.5" font-weight="600" fill="#1f2328" text-anchor="start" xml:space="preserve" ><tspan>Three runtimes, three wires, two listeners</tspan></text>
+<text x="12" y="27" font-size="14.5" font-weight="600" fill="#1f2328" text-anchor="start" xml:space="preserve" ><tspan>Three runtimes, three wires, two callers of one run</tspan></text>
 <rect x="12" y="44" width="376" height="64" rx="8" fill="#1a7f37" fill-opacity="0.12" stroke="#1a7f37" stroke-opacity="0.6"/>
 <text x="24" y="66" font-size="14.5" font-weight="700" fill="#1a7f37" text-anchor="start" xml:space="preserve" ><tspan>Server</tspan></text>
 <text x="24" y="84" font-size="12.5" font-weight="400" fill="#1f2328" text-anchor="start" xml:space="preserve" ><tspan>Node: a Vite plugin in the app's own dev server</tspan></text>
@@ -12,10 +12,10 @@
 <text x="24" y="250" font-size="12.5" font-weight="400" fill="#1f2328" text-anchor="start" xml:space="preserve" ><tspan>Owns the session:</tspan></text>
 <text x="24" y="266" font-size="12.5" font-weight="400" fill="#1f2328" text-anchor="start" xml:space="preserve" ><tspan>story, args, globals</tspan></text>
 <rect x="208" y="194" width="180" height="88" rx="8" fill="#59636e" fill-opacity="0.12" stroke="#59636e" stroke-opacity="0.6"/>
-<text x="220" y="216" font-size="14.5" font-weight="700" fill="#59636e" text-anchor="start" xml:space="preserve" ><tspan>Runner</tspan></text>
-<text x="220" y="234" font-size="12.5" font-weight="400" fill="#1f2328" text-anchor="start" xml:space="preserve" ><tspan>A second host</tspan></text>
-<text x="220" y="250" font-size="12.5" font-weight="400" fill="#1f2328" text-anchor="start" xml:space="preserve" ><tspan>Today: the server's own</tspan></text>
-<text x="220" y="266" font-size="12.5" font-weight="400" fill="#1f2328" text-anchor="start" xml:space="preserve" ><tspan>headless Chrome</tspan></text>
+<text x="220" y="216" font-size="14.5" font-weight="700" fill="#59636e" text-anchor="start" xml:space="preserve" ><tspan>Vitest</tspan></text>
+<text x="220" y="234" font-size="12.5" font-weight="400" fill="#1f2328" text-anchor="start" xml:space="preserve" ><tspan>A test per story, in</tspan></text>
+<text x="220" y="250" font-size="12.5" font-weight="400" fill="#1f2328" text-anchor="start" xml:space="preserve" ><tspan>Vitest's own page, calls</tspan></text>
+<text x="220" y="266" font-size="12.5" font-weight="400" fill="#1f2328" text-anchor="start" xml:space="preserve" ><tspan>the story's own run</tspan></text>
 <rect x="12" y="368" width="376" height="64" rx="8" fill="#8250df" fill-opacity="0.12" stroke="#8250df" stroke-opacity="0.6"/>
 <text x="24" y="390" font-size="14.5" font-weight="700" fill="#8250df" text-anchor="start" xml:space="preserve" ><tspan>Story page</tspan></text>
 <text x="24" y="408" font-size="12.5" font-weight="400" fill="#1f2328" text-anchor="start" xml:space="preserve" ><tspan>One story, in a frame, with the app's own React</tspan></text>
@@ -40,14 +40,4 @@
 <circle cx="112" cy="322" r="9" fill="#8250df" stroke="#f6f8fa" stroke-width="2"/>
 <text x="112" y="326" font-size="11.5" font-weight="700" fill="#f6f8fa" text-anchor="middle">3</text>
 <text x="127" y="326" font-size="12.5" font-weight="600" fill="#1f2328" text-anchor="start" xml:space="preserve" ><tspan>messages</tspan></text>
-<line x1="232" y1="282" x2="232" y2="360" stroke="#0969da" stroke-width="2"/>
-<polygon points="232,368 227,358 237,358" fill="#0969da"/>
-<circle cx="232" cy="322" r="9" fill="#0969da" stroke="#f6f8fa" stroke-width="2"/>
-<text x="232" y="326" font-size="11.5" font-weight="700" fill="#f6f8fa" text-anchor="middle">2</text>
-<text x="247" y="326" font-size="12.5" font-weight="600" fill="#1f2328" text-anchor="start" xml:space="preserve" ><tspan>a URL</tspan></text>
-<line x1="308" y1="368" x2="308" y2="290" stroke="#8250df" stroke-width="2"/>
-<polygon points="308,282 313,292 303,292" fill="#8250df"/>
-<circle cx="308" cy="322" r="9" fill="#8250df" stroke="#f6f8fa" stroke-width="2"/>
-<text x="308" y="326" font-size="11.5" font-weight="700" fill="#f6f8fa" text-anchor="middle">3</text>
-<text x="323" y="326" font-size="12.5" font-weight="600" fill="#1f2328" text-anchor="start" xml:space="preserve" ><tspan>messages</tspan></text>
 </svg>

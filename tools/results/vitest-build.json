@@ -1,0 +1,9 @@
+{
+  "measured": "2026-12-04",
+  "machine": "Apple M5 Pro, Chrome 158, other agents running browsers at the same time",
+  "method": "pnpm build in host/, once each, the timings the build prints. main at 374b351 runs the stories in the server's own Chrome; the branch of SB-2683 part 2 through Vitest (the story's own run in Vitest's page).",
+  "main": { "stories": 242, "timingsMs": { "run stories": 10130, "total": 16854 } },
+  "vitest": { "stories": 248, "timingsMs": { "run stories": 7012, "total": 11684 } },
+  "commandLine": { "command": "pnpm test:stories", "tests": 237, "durationMs": 7350 },
+  "seam": { "what": "every story through the dev server's seam, after a first run warmed it", "stories": 242, "ms": [10759, 8659] }
+}

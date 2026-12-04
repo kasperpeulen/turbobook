@@ -1,4 +1,4 @@
-// The facts the server keeps: what runs it started itself (its collector, a test run) reported.
+// The facts the server keeps: what the runs someone asked for reported (`tests.ts`).
 // A fact is kept per story and kind, or per kind for the project, together with the revision the
 // run saw. It is handed out only for that same revision, so a value of older code is never shown.
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';

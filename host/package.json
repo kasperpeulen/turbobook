@@ -20,8 +20,11 @@
     "@types/react": "^19.3.3",
     "@types/react-dom": "^19.3.0",
     "@vitejs/plugin-react": "^6.3.1",
+    "@vitest/browser-playwright": "5.1.2",
+    "playwright": "1.65.2",
     "turbobook": "workspace:*",
     "typescript": "^6.0.3",
-    "vite": "8.4.1"
+    "vite": "8.4.1",
+    "vitest": "5.1.2"
   }
 }
