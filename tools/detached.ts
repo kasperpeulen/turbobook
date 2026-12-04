@@ -2,6 +2,7 @@
 // checkout started on the same port before. `tools/dev.ts` and `tools/static.ts` are the two servers.
 import { execFileSync, spawn } from 'node:child_process';
 import { mkdirSync, openSync, readFileSync, writeFileSync } from 'node:fs';
+import { connect } from 'node:net';
 import path from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
 
@@ -52,6 +53,21 @@ export async function startDetached({
       );
   }
 
+  // A server this checkout did not start (another worktree's, or one started by hand) may hold the
+  // port. A new one would then fail to start, and a check would ask the old one: what old code does.
+  // Who listens on it, as the system says: a probe that binds would miss one on the other IP family.
+  let holder = '';
+  try {
+    holder = execFileSync('lsof', ['-t', `-iTCP:${port}`, '-sTCP:LISTEN'], { encoding: 'utf8' });
+  } catch {
+    // `lsof` finds nobody: the port is free.
+  }
+  const [pid] = holder.trim().split('\n').filter(Boolean).map(Number);
+  if (pid)
+    throw new Error(
+      `Port ${port} is held by process ${pid}, which is not the ${name} server this checkout started: ${commandOf(pid).trim()}\nStop it, or start this ${name} server on another port.`,
+    );
+
   const log = openSync(`/tmp/turbobook-${name}-${port}.log`, 'w');
   // `detached` makes the server the leader of a session of its own, so nothing that ends the shell reaches it.
   // The repository's own Node, which pnpm installs from devEngines.runtime in package.json: not the shell's.
@@ -60,8 +76,22 @@ export async function startDetached({
     detached: true,
     stdio: ['ignore', log, log],
   });
-  // This script does not wait for it.
-  server.unref();
   writeFileSync(pidFile, String(server.pid));
+  // It is up when its port answers, and it failed when it is gone before that: Vite stops a second
+  // dev server of the same project, for one. Then this says why, from its log.
+  const listening = () =>
+    new Promise<boolean>((resolve) => {
+      const socket = connect(Number(port), 'localhost')
+        .once('connect', () => (socket.end(), resolve(true)))
+        .once('error', () => resolve(false));
+    });
+  for (const started = Date.now(); !(await listening()); await delay(100)) {
+    if (server.exitCode !== null || Date.now() - started > 60_000)
+      throw new Error(
+        `The ${name} server on port ${port} did not start. Its log, /tmp/turbobook-${name}-${port}.log:\n${readFileSync(`/tmp/turbobook-${name}-${port}.log`, 'utf8').slice(-2000)}`,
+      );
+  }
+  // This script does not wait for it any longer.
+  server.unref();
   return server.pid!;
 }
