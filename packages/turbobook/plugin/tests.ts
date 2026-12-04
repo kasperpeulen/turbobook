@@ -39,6 +39,7 @@ export function createTests({ run, rev, keep, changed, quiet = 1_000 }: Options)
   let state: TestRun = { total: 0, done: 0, running: false, watching: false };
   /** The stories of the run that wait for theirs, and the ones that were handed to the runner and have not reported. */
   const waiting = new Set<StoryId>();
+  /** The revision a story was at when it was handed over: `''` while that is still being worked out. */
   const handed = new Map<StoryId, string>();
   /** How often a story of this run ran again because its source changed under it. */
   const again = new Map<StoryId, number>();
@@ -64,13 +65,12 @@ export function createTests({ run, rev, keep, changed, quiet = 1_000 }: Options)
   /** A story reported. Its run counts when the story is still what it was when the run was asked for. */
   async function report(storyId: StoryId, facts: Fact[]) {
     const before = handed.get(storyId);
-    if (before === undefined) return;
+    if (!before) return;
     handed.delete(storyId);
     const now = await rev(storyId);
-    if (now === before) {
-      // A story that did not come up reported nothing: what is kept of it stays.
-      if (facts.length > 0) await keep(storyId, now, facts);
-    } else if (now !== undefined && (again.get(storyId) ?? 0) < AGAIN && !stopping?.signal.aborted) {
+    // A story that did not come up reports nothing, and what is kept of it stays: `keep` hears of it all the same.
+    if (now === before) await keep(storyId, now, facts);
+    else if (now !== undefined && (again.get(storyId) ?? 0) < AGAIN && !stopping?.signal.aborted) {
       // A file changed while the story ran. Nobody knows which code the run saw, so it runs again.
       again.set(storyId, (again.get(storyId) ?? 0) + 1);
       return void waiting.add(storyId);
@@ -78,22 +78,34 @@ export function createTests({ run, rev, keep, changed, quiet = 1_000 }: Options)
     ended();
   }
 
+  /** What waits is not part of the run any more: a stop, or a runner that cannot run. */
+  const drop = () => {
+    if (waiting.size > 0) set({ total: state.total - waiting.size }, true);
+    waiting.clear();
+  };
+
   async function work(started: number) {
     let error: string | undefined;
     while (waiting.size > 0 && error === undefined) {
       const batch = [...waiting];
       waiting.clear();
       stopping = new AbortController();
-      for (const storyId of batch) {
-        const at = await rev(storyId);
-        // A story that is gone since it was asked for has had its run.
-        if (at === undefined) ended();
-        else handed.set(storyId, at);
-      }
+      // Handed over at once, so a story asked for again while the revisions are worked out does not join twice.
+      for (const storyId of batch) handed.set(storyId, '');
+      await Promise.all(
+        batch.map(async (storyId) => {
+          const at = await rev(storyId);
+          if (at !== undefined) return void handed.set(storyId, at);
+          // A story that is gone since it was asked for has had its run.
+          handed.delete(storyId);
+          ended();
+        }),
+      );
       const reports: Promise<void>[] = [];
-      await run([...handed.keys()], { signal: stopping.signal, reported: (storyId, facts) => void reports.push(report(storyId, facts)) }).catch((reason) => {
+      const given = [...handed.keys()];
+      await (stopping.signal.aborted ? Promise.resolve() : run(given, { signal: stopping.signal, reported: (storyId, facts) => void reports.push(report(storyId, facts)) })).catch((reason) => {
         error = String((reason as Error)?.message ?? reason);
-        waiting.clear();
+        drop();
       });
       await Promise.all(reports);
       // What was stopped before it began is not part of the run any more.
@@ -121,7 +133,7 @@ export function createTests({ run, rev, keep, changed, quiet = 1_000 }: Options)
 
     /** Stops the run. What waits does not start; what is under way ends by itself. Resolves when the run is over. */
     async stop() {
-      waiting.clear();
+      drop();
       stopping?.abort();
       await working;
     },

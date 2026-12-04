@@ -220,6 +220,9 @@ export function createCollector({ url, serve, concurrency = 4, patience = 10_000
      */
     ready: async () => void (closed || unavailable || (await warm.promise)),
 
+    /** There is a browser to run a story in, or one can be started. */
+    available: () => !closed && !unavailable,
+
     /**
      * Runs a story and resolves to the facts it reported, the latest of each kind. That is an empty
      * list when the story did not come up, and `null` when there is no browser to run it in.

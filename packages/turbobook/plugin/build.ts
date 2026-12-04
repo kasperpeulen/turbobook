@@ -139,10 +139,11 @@ export async function buildTurbobook(builder: ViteBuilder, { config, link, addon
     await api.run();
     await idle();
     written.storiesRun = (await api.tests()).done;
-    for (const story of entries.values()) {
-      const render = story.type === 'story' ? ((await api.story(story.id))?.reports[reports.render.kind]?.value as RenderFact | undefined) : undefined;
-      if (render?.phase === 'failed') config.logger.warn(`Turbobook: the story "${story.id}" failed when it ran. ${render.error?.message ?? 'It failed.'}`);
-    }
+    // The pages need what every other story reports too (a story that is no test, the inline story
+    // of a docs page): they run as a page asks for them, at the same time.
+    const stories = [...entries.values()].filter((entry) => entry.type === 'story');
+    const ran = await Promise.all(stories.map(async (story) => [story.id, (await api.story(story.id))?.reports[reports.render.kind]?.value as RenderFact | undefined] as const));
+    for (const [id, render] of ran) if (render?.phase === 'failed') config.logger.warn(`Turbobook: the story "${id}" failed when it ran. ${render.error?.message ?? 'It failed.'}`);
     if (browser) await browser.close();
     if (!strict) return;
     if (noBrowser) return void wrong.push(`no browser ran its stories (${noBrowser})`);

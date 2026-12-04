@@ -33,7 +33,7 @@ function start() {
     { kind: 'core/render', scope: 'story', value: now.fails.includes(id) ? { phase: 'failed', status: 'error', error: { message: 'It broke.' } } : { phase: 'played' } },
     ...now.extra(id),
   ];
-  const collector = { concurrency: 2, ready: async () => {}, close: async () => {}, run: async (id: string) => (ran.push(id), now.silent.includes(id) ? [] : facts(id)) } satisfies Collector;
+  const collector = { concurrency: 2, ready: async () => {}, available: () => true, close: async () => {}, run: async (id: string) => (ran.push(id), now.silent.includes(id) ? [] : facts(id)) } satisfies Collector;
   const signal = createSignal();
   const bumped: string[] = [];
   const bump = signal.bump;

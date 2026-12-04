@@ -121,7 +121,7 @@ export function TestWidget({ counts }: Props) {
               </div>
               {live && (
                 <div className="flex gap-1">
-                  <Tool label={`Watch mode is ${watching ? 'on' : 'off'}`} active={watching}>
+                  <Tool label="Watch mode" active={watching}>
                     <button type="button" onClick={() => watch(!watching)}>
                       <EyeIcon />
                     </button>
@@ -150,7 +150,7 @@ export function TestWidget({ counts }: Props) {
               {panels.map(({ path, title, fact }) => {
                 if (!fact) return null;
                 const { status, count, storyId } = known[fact] ?? {};
-                const label = `${title}: ${status ? `${WENT[status]}${count ? ` in ${count} ${count === 1 ? 'story' : 'stories'}` : ''}` : running ? 'testing in progress' : live ? 'run tests to see results' : 'nothing was found'}`;
+                const label = `${title}: ${status ? `${WENT[status]}${count ? `, ${count} ${count === 1 ? 'story' : 'stories'} with an error or a warning` : ''}` : running ? 'testing in progress' : live ? 'run tests to see results' : 'nothing was found'}`;
                 const dot = (
                   <>
                     {count || null}

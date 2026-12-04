@@ -95,7 +95,7 @@ test('a story whose source changed while it ran is not kept: it runs again', asy
   assert.deepEqual([batches, kept, counts()], [[['a'], ['a']], [['a', 'second']], [1, 1]]);
 });
 
-test('a story that is gone has had its run, and one that did not come up keeps what was kept of it', async () => {
+test('a story that is gone has had its run, and one that did not come up is told to the keeper without facts', async () => {
   const { tests, batches, kept, now, end, counts } = start();
   now.gone.push('a');
   now.facts = [];
@@ -103,7 +103,7 @@ test('a story that is gone has had its run, and one that did not come up keeps w
   await delay(0);
   await end('b');
   await tests.idle();
-  assert.deepEqual([batches, kept, counts()], [[['b']], [], [2, 2]]);
+  assert.deepEqual([batches, kept, counts()], [[['b']], [['b', 'first']], [2, 2]]);
 });
 
 test('a runner that has nothing to run a story in ends the run with why', async () => {
@@ -140,4 +140,37 @@ test('watch mode asks for what changes reached once the saving stops, and only w
   tests.watch(false);
   await delay(50);
   assert.deepEqual(batches, [['a', 'b']]);
+});
+
+test('a stop takes what still waits off the run: a story asked for again counts once it has run, not before', async () => {
+  const { tests, end, counts } = start();
+  tests.ask(['a', 'b', 'c']);
+  await delay(0);
+  await end('a');
+  // Asked for again while the first run of it is over: it waits.
+  tests.ask(['a']);
+  const stop = tests.stop();
+  await delay(0);
+  await end('b');
+  await stop;
+  assert.deepEqual(counts(), [2, 2]);
+});
+
+test('a story asked for again while its revision is worked out does not join twice', async () => {
+  // The revision takes its time until the test lets it go.
+  const gate = Promise.withResolvers<void>();
+  const batches: string[][] = [];
+  const tests = createTests({
+    run: async (storyIds, { reported }) => void (batches.push(storyIds), storyIds.forEach((storyId) => reported(storyId, FACTS))),
+    rev: async () => (await gate.promise, 'first'),
+    keep: () => {},
+    changed: () => {},
+  });
+  tests.ask(['a']);
+  await delay(0);
+  tests.ask(['a']);
+  gate.resolve();
+  await delay(0);
+  await tests.idle();
+  assert.deepEqual([batches, tests.state().total, tests.state().done], [[['a']], 1, 1]);
 });

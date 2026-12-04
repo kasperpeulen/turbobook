@@ -73,6 +73,8 @@ const over = async (ms = 90_000) => {
 
 const rows = await json<Row[]>('sidebar');
 const stories = rows.filter((row) => row[2] === 's');
+/** How many stories are tests, as in Storybook: a story tagged `!test` is not one. Asked once the stories have run, so asking runs nothing. */
+const testCount = async () => (await Promise.all(stories.map(([id]) => json<{ tags: string[] }>(`story/${id}`)))).filter((story) => !story.tags.includes('!test')).length;
 const BUTTON = 'example-button--primary';
 const widget = page.getByTestId('tests');
 const said = () => widget.getByTestId('tests-said').innerText();
@@ -102,7 +104,7 @@ if (live) {
   await expect('with a button to run the tests where a server stays, and none in a static build', () => [/Run tests<\/button>/.test(first), /Tests of this build/.test(first)], [live, !live]);
   if (!live) {
     await expect('a static build says how the run of its build went', () => [state.running, state.total === state.done, state.total > 0, typeof state.ms, new RegExp(`Ran ${state.total} tests in `).test(first)], [false, true, true, 'number', true]);
-    await expect('and its run was of every story of the index', async () => state.total >= stories.length, true);
+    await expect('and its run was of every story that is a test', testCount, state.total);
   }
 }
 
@@ -127,7 +129,7 @@ if (live) {
   // 3. A run of every story: it gets further, and the widget follows it.
   {
     await widget.getByRole('button', { name: 'Start test run' }).click();
-    await expect('a press on the button asks the server for a run of every story', async () => [(await run()).running, (await run()).total >= stories.length], [true, true]);
+    await expect('a press on the button asks the server for a run of every story that is a test', async () => [(await run()).running, (await run()).total > 0 && (await run()).total < stories.length], [true, true]);
     await expect('the widget says that it runs, and offers to stop it', async () => [/^(Starting\.\.\.|Testing\.\.\. \d+\/\d+)$/.test(await said()), await widget.getByRole('button', { name: 'Stop test run' }).isVisible(), await widget.getByRole('button', { name: 'Running...' }).isDisabled()], [true, true, true]);
     await expect('and how far it is', async () => /^Testing\.\.\. [1-9]\d*\/\d+$/.test(await said()), true, 30_000);
     await shoot('running');
@@ -142,7 +144,7 @@ if (live) {
     await expect('the run comes to an end', over, true, 95_000);
     const state = await run();
     await expect('and the widget says how many it ran and how long it took', said, `Ran ${state.total} tests in ${state.ms! < 1000 ? `${state.ms} ms` : state.ms! < 60_000 ? `${(state.ms! / 1000).toFixed(1)} s` : `${Math.floor(state.ms! / 60_000)} min ${Math.round((state.ms! % 60_000) / 1000)} s`}`);
-    await expect('the run is of every story, and all of them had theirs', () => [state.done, state.error], [state.total, undefined]);
+    await expect('the run is of every story that is a test, and all of them had theirs', async () => [state.done, state.error, await testCount()], [state.total, undefined, state.total]);
   }
 
   // 4. What the run found: two counts, a dot per kind of check, and the marks in the tree.
@@ -211,8 +213,10 @@ if (live) {
     const file = path.join(import.meta.dirname, '../host/src/stories/Header.tsx');
     const original = readFileSync(file, 'utf8');
     try {
-      await widget.getByRole('button', { name: 'Watch mode is off' }).click();
-      await expect('the eye switches watch mode on, on the server', async () => [(await run()).watching, await widget.getByRole('button', { name: 'Watch mode is on' }).getAttribute('aria-pressed')], [true, 'true']);
+      const eye = widget.getByRole('button', { name: 'Watch mode' });
+      await expect('the eye says watch mode is off', () => eye.getAttribute('aria-pressed'), 'false');
+      await eye.click();
+      await expect('the eye switches watch mode on, on the server', async () => [(await run()).watching, await eye.getAttribute('aria-pressed')], [true, 'true']);
       await shoot('watching');
       writeFileSync(file, `${original}\n// tests-check\n`);
       const reached = storiesBelow(rows, 'example-header').length + storiesBelow(rows, 'example-page').length;
@@ -221,7 +225,7 @@ if (live) {
         const state = await run();
         return [!state.running && state.done === state.total, state.total >= reached, state.total < stories.length];
       }, [true, true, true], 30_000);
-      await widget.getByRole('button', { name: 'Watch mode is on' }).click();
+      await eye.click();
       await expect('the eye switches it off again', async () => (await run()).watching, false);
       const before = await run();
       writeFileSync(file, original);

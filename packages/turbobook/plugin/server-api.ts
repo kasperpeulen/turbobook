@@ -7,6 +7,8 @@ import { getDescription, getProps } from 'component-meta';
 
 import {
   COLLECT_WAIT_MS,
+  isInline,
+  isTest,
   reports as defs,
   STATUS_ORDER,
   storyPageUrl,
@@ -58,7 +60,6 @@ const STATUSES_MS = 1_000;
 
 const statusOf = (fact: ServerReport | undefined) => (fact?.value as FactFields | null | undefined)?.status;
 const worst = (facts: ServerReport[]): Status | undefined => STATUS_ORDER.find((status) => facts.some((fact) => statusOf(fact) === status));
-const worse = (a: Status | undefined, b: Status | undefined) => STATUS_ORDER.find((status) => status === a || status === b);
 
 /** The toolbar as the preview file declares it: every global type that asks for a place in it. */
 const toolsOf = (facts: ProjectFacts | undefined): Tool[] =>
@@ -99,10 +100,13 @@ export function createServerApi({ root, base, stories, blocks, declared, resolve
       /** Per kind of fact: how many stories need someone, and the first story of every status. */
       const kinds = new Map<string, { count: number; first: Partial<Record<Status, StoryId>> }>();
       for (const entry of entries.values()) {
-        if (entry.type !== 'story') continue;
+        // An inline story of a docs page has no row, and its status is the docs page's business.
+        if (entry.type !== 'story' || isInline(entry)) continue;
         const facts = store.valid(entry.id, await rev(entry));
         const status = worst(Object.values(facts));
         if (status) statuses[entry.id] = status;
+        // What the tests found is of the stories that are tests.
+        if (!isTest(entry)) continue;
         for (const [kind, fact] of Object.entries(facts)) {
           const status = statusOf(fact);
           if (!status) continue;
@@ -191,8 +195,9 @@ export function createServerApi({ root, base, stories, blocks, declared, resolve
     await Promise.all(
       Array.from({ length: collector?.concurrency ?? 1 }, async () => {
         for (let storyId = waiting.shift(); storyId !== undefined && !stop.aborted && !missing; storyId = waiting.shift()) {
-          const facts = (await collector?.run(storyId).catch(() => [])) ?? null;
-          if (facts) reported(storyId, facts);
+          const facts = collector ? await collector.run(storyId).catch(() => []) : null;
+          // Nothing from a browser that is there: its page went away, and the story did not come up. The next one starts a new page.
+          if (facts || collector?.available()) reported(storyId, facts ?? []);
           else missing = true;
         }
       }),
@@ -210,6 +215,8 @@ export function createServerApi({ root, base, stories, blocks, declared, resolve
       return story && rev(story);
     },
     keep: async (storyId, storyRev, facts) => {
+      // A page that waits for this story does not try it again at this revision.
+      if (facts.length === 0) return void gaveUp.set(storyId, storyRev);
       gaveUp.delete(storyId);
       keep(storyId, storyRev, await rev(null), facts);
     },
@@ -219,7 +226,11 @@ export function createServerApi({ root, base, stories, blocks, declared, resolve
       signal.bump('tests');
     },
   });
-  const everyStory = async () => [...(await getIndex()).entries.values()].filter((entry) => entry.type === 'story').map((story) => story.id);
+  /**
+   * The stories a run of every story is of: those that are tests, as in Storybook. Not one tagged
+   * `!test`, and not the inline story of a docs page, which has no row in the sidebar.
+   */
+  const everyTest = async () => [...(await getIndex()).entries.values()].flatMap((entry) => (entry.type === 'story' && isTest(entry) ? [entry.id] : []));
 
   /** The api, telling `touch` every key an answer is computed from before it reads what is behind the key. */
   const make = (touch: (key: ChangeKey) => void): ServerApi => {
@@ -264,7 +275,7 @@ export function createServerApi({ root, base, stories, blocks, declared, resolve
         touch('tests');
         return tests.state();
       },
-      run: async (storyIds) => tests.ask(storyIds ?? (await everyStory())),
+      run: async (storyIds) => tests.ask(storyIds ?? (await everyTest())),
       stop: tests.stop,
       watch: tests.watch,
       declared,
