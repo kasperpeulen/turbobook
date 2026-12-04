@@ -10,3 +10,7 @@ generated
 compare-out
 # Written by tools/shift.ts. The folders of this name that are tracked are records of a day (see AGENTS.md).
 shots/film-*
+# What Vitest writes when a picture differs: the actual picture and the diff.
+.vitest
+# The pictures of stories are made on CI's Linux. The ones a Mac makes for itself stay on that Mac.
+__screenshots__/**/*-darwin.png

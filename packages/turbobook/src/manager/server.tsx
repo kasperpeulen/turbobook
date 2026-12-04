@@ -4,6 +4,7 @@
 import fs from 'node:fs/promises';
 import { createRequestHandler, renderRouterToString, RouterServer } from '@tanstack/react-router/ssr/server';
 import { Hono } from 'hono';
+import { csrf } from 'hono/csrf';
 import { defaultExtensionMap, toSSG } from 'hono/ssg';
 
 import { core, type Env } from '../server/api.ts';
@@ -38,6 +39,8 @@ export const serve =
   (host: Host) => {
     // An address ends in `.json`, in dev and as a file. The routes do not say so.
     const api = new Hono<Env>({ getPath: (request) => new URL(request.url).pathname.replace(/\.json$/, '') })
+      // A write is for a page of this server. A form on any other site cannot ask for one.
+      .use(csrf())
       .use(async (c, next) => {
         c.set('turbobook', host.turbobook(c.req.path.slice('/api/'.length)));
         await next();

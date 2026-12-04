@@ -24,15 +24,20 @@ let proposed: PageState | undefined;
 const listeners = new Set<(state: PageState) => void>();
 
 type Body = Up extends infer Message ? (Message extends Up ? Omit<Message, keyof Run | 'turbobook'> : never) : never;
+/** Who hears what the page says: its host, the window that holds it. A test in whose page a story runs hears it itself. */
+let hear = (message: Up) => window.parent.postMessage(message, '*');
+/** A document that is its own host (a test's page) hears the page here, once for the document. */
+export const hearAs = (listener: (message: Up) => void) => void (hear = listener);
 // The URL is the page's own at this moment, so a host notices a story that rewrote it.
-const post = (body: Body) => window.parent.postMessage({ turbobook: 2, doc, run, storyId: state.storyId, url: here(), ...body } as Up, '*');
+const post = (body: Body) => hear({ turbobook: 2, doc, run, storyId: state.storyId, url: here(), ...body } as Up);
 
-/** A new run starts: every message from here on belongs to it. */
+/** A new run starts: every message from here on belongs to it. Returns its number, which every message carries. */
 export function startRun(next: PageState) {
   run++;
   speaking = false;
   ahead.length = 0;
   setState(next);
+  return run;
 }
 
 /** The same run goes on with other args or globals. */

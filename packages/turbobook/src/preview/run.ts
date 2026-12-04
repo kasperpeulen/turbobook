@@ -18,6 +18,8 @@ export type RunOptions = {
   state: Pick<PageState, 'storyId' | 'args' | 'globals'>;
   /** The story's name when its object has none of its own: the one its index gives it. */
   name: string;
+  /** Stops the run as another run taking its place would: a test that timed out, or was stopped. */
+  signal?: AbortSignal;
   /** When the run began for whoever asked: the times it reports are from here. By default, now. */
   since?: number;
   /** What has to be there before the story is shown: a static build's stylesheets of a story that arrived in place. */
@@ -82,9 +84,10 @@ const prepare = (story: Story, name: string): Prepared => ({
   tested: story.tested,
 });
 
-export function runStory(story: Story, { canvas, state, name, since = performance.now(), styled, onShow, onFail }: RunOptions): Running {
+export function runStory(story: Story, { canvas, state, name, signal: stopped, since = performance.now(), styled, onShow, onFail }: RunOptions): Running {
   const abort = new AbortController();
   const { signal } = abort;
+  stopped?.addEventListener('abort', () => abort.abort(), { once: true });
   const ms = () => Math.round(performance.now() - since);
   const body = canvas.ownerDocument.body;
   let context: StoryContext | undefined;

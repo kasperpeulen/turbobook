@@ -5,7 +5,7 @@ import { test } from 'vitest';
 import type { Json, ServerReport, Status } from '../src/shared/contracts.ts';
 import { shortfall } from './build.ts';
 
-const fact = (kind: string, value: Json): ServerReport => ({ kind, storyId: 'thing--one', value, at: 0, by: 'collector', rev: 'build' });
+const fact = (kind: string, value: Json): ServerReport => ({ kind, storyId: 'thing--one', value, at: 0, by: 'test', rev: 'build' });
 const story = (facts: ServerReport[], { tags = [] as string[], status = undefined as Status | undefined } = {}) => ({ tags, status, reports: Object.fromEntries(facts.map((each) => [each.kind, each])) });
 const played = fact('core/render', { phase: 'played' });
 

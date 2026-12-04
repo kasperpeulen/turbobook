@@ -333,9 +333,9 @@ export const MANAGER_GAP_MS = 125;
 // UP, story page to host: `window.parent.postMessage(message, '*')`.
 //
 //   Framed, the parent is the host and matches `event.source` to its frame.
-//   Opened alone, `window.parent` is the page's own window, so a host that is not the manager
-//   (the server's collector, a test runner, a visual test service) listens for `message` on the
-//   page itself with a script it adds before load. It sees exactly what the manager sees.
+//   Opened alone, `window.parent` is the page's own window, so a host that opens the page as a tab
+//   (a visual test service) listens for `message` on the page itself with a script it adds before
+//   load. It sees exactly what the manager sees. A test frames the page, as the manager does.
 //   A person who opens the page alone has no host; nothing listens and nothing is needed.
 
 /** Which run of which story a message belongs to. A host keeps only the newest run of a frame. */
@@ -403,7 +403,7 @@ export const isUp = (data: unknown): data is Up => {
 //   `core/height` whenever the height changes.
 //   A render in place (the same story, other args or globals) reports nothing of its own, unless
 //   it throws: then `core/render` { phase: 'failed' }. A host that has to know what is on screen
-//   loads a fresh page for that state, as the collector does.
+//   loads a fresh page for that state.
 // The page starts with a small classic script that reports uncaught errors and failed module loads
 // as `core/render` { phase: 'failed' }. A host that sees the frame's `load` and no message within
 // two seconds sends its URL once more, with `location.replace(url)`. Silent again, the page has
@@ -566,8 +566,8 @@ export const reports = {
 //   a11y/result          fact     { status, count, violations, incomplete, passes } (`turbobook-addon-a11y/report`)
 
 /**
- * A fact as the server keeps it. Only runs the server itself started write these: its collector
- * (a background browser, the one the static build has) and a test run. A tab's reports stay in the tab.
+ * A fact as the server keeps it. Only a run someone asked the server for writes these (the test
+ * widget, watch mode, an agent, the static build). A tab's reports stay in the tab.
  */
 export type ServerReport<T = Json> = {
   kind: string;
@@ -575,7 +575,7 @@ export type ServerReport<T = Json> = {
   storyId: StoryId | null;
   value: T;
   at: number;
-  by: 'collector' | 'test';
+  by: 'test';
   /** The source revision the run saw. See `Story.rev`. */
   rev: string;
 };
@@ -585,10 +585,9 @@ export type ServerReport<T = Json> = {
 // that from Vite's client module graph (the importers of the changed file), so it runs no user code.
 // A stylesheet counts by what it compiles to, not by the files it was compiled from: Tailwind makes
 // every file it scans a dependency of the stylesheet, so otherwise every save would end every report.
-// An invalid report is never served. A read that needs it asks the collector and waits a short
-// time (`COLLECT_WAIT_MS`); past that it answers without, and the tab fills the value in.
-// In a static build every report was collected from that build, so all are valid.
-export const COLLECT_WAIT_MS = 400;
+// An invalid report is never served, and no read starts a run or waits for one: it answers
+// without, and the tab fills the value in from its own run of the story.
+// In a static build every report is of the run of that build, so all are valid.
 
 // What a tab shows for a story: the reports of a frame it has open for that story, newest run only;
 // for every other story, and for kinds that frame has not reported, the server's.
@@ -620,7 +619,7 @@ export type DocsEntry = { type: 'docs'; id: string; title: string; name: string;
  * A docs page is MDX. Markdown and docs blocks are rendered by the manager, as data. Every other
  * piece of JSX is the author's own code, so it is an inline story: an unnamed story made from that
  * piece, shown in a story frame like any other. Neighbouring pieces are one inline story.
- * An inline story is a `StoryEntry` with this tag. It is in the index, so the collector measures
+ * An inline story is a `StoryEntry` with this tag. It is in the index, so a run measures
  * it, and the sidebar leaves it out. Its `title`, `componentId` and `importPath` are the docs
  * page's, its `name` is `<the page's name> inline <n>`, and its `exportName` is `Inline<n>` in the
  * module the split writes. So its id is made like any story's and has one `--`.
@@ -661,10 +660,41 @@ export type Index = { entries: IndexEntry[] };
  * What the sidebar shows next to a story: the status of every story that has one, which is the
  * worst among its valid server facts (`Story.status`). It is apart from the index because it
  * changes with every run and the index only with the source. The server gives it with
- * `Turbobook.statuses()` and bumps the change key `statuses` when the status of any story changes.
+ * `Turbobook.statuses()` and bumps the change key `statuses` when the status of any fact of any story changes.
  * For a story that a tab has open in a frame, that frame's facts go first, as for everything else.
  */
 export type Statuses = Record<StoryId, Status>;
+
+/**
+ * A run of stories that someone asked for, as the server tells it with `Turbobook.tests()`: a person
+ * at the test widget, a command line, the static build, or watch mode for whoever switched it on.
+ * It says nothing of what runs a story. The change key `tests` says that it changed.
+ */
+export type TestRun = {
+  /** How many stories the run is of, and how many of them have had their run. A run that is joined grows; one that is stopped is of what it ran. */
+  total: number;
+  done: number;
+  running: boolean;
+  /**
+   * How long the run took, in milliseconds, once it is over. Not when: a result is of the story's
+   * current source or it is not there, so its age says nothing, and a page that a server rendered
+   * (and a static build froze) says the same in the browser.
+   */
+  ms?: number;
+  /** Watch mode: a change to the source asks for a run of the stories it reached. */
+  watching: boolean;
+  /** The run could not run its stories: why. */
+  error?: string;
+};
+
+/**
+ * What the runs the server keeps found, by kind of fact, for every kind that says a status
+ * (`core/render`, `core/test`, `a11y/result`): the worst status among the stories, how many
+ * stories have an error or a warning there, and the first story with that worst status. It is the
+ * project's side of what a story's own answer says in `facts`. The server works it out in the pass
+ * that makes `Statuses`, gives it with `Turbobook.found()`, and it changes with the same key, `statuses`.
+ */
+export type Found = Record<string, { status: Status; count: number; storyId: StoryId }>;
 
 /** What kind of value a prop takes, which decides its control. These are the names of Storybook's component meta. */
 export type PropKind = 'boolean' | 'string' | 'number' | 'function' | 'symbol' | 'date' | 'enum' | 'array' | 'object' | 'node' | 'union' | 'intersection' | 'literal' | 'tuple' | 'other';
@@ -758,11 +788,12 @@ export type Project = {
  *   project            the preview file's revision or the project fact changed
  *   story:<id>         that story's revision, or one of its server reports, changed
  *   docs:<id>          the file of that docs page changed: its parts may be other ones
- *   statuses           the status of some story changed (`Statuses`)
+ *   statuses           the status of some story changed (`Statuses`, `Found`)
+ *   tests              the run someone asked for got further, or watch mode was switched (`TestRun`)
  *   component:<file>   the meta of a component in that file changed
  *   link               the manager itself was linked again: reload the page
  */
-export type ChangeKey = 'index' | 'project' | 'statuses' | 'link' | `story:${string}` | `docs:${string}` | `component:${string}`;
+export type ChangeKey = 'index' | 'project' | 'statuses' | 'tests' | 'link' | `story:${string}` | `docs:${string}` | `component:${string}`;
 
 /**
  * Where a manager listens for the signal: server-sent events, one `ChangeSignal` as JSON per event.
@@ -805,8 +836,19 @@ export type Turbobook = {
   statuses(): Promise<Statuses>;
   project(): Promise<Project>;
   component(ref: ComponentRef): Promise<ComponentMeta | undefined>;
-  /** Run these stories in the server's browser and keep what they report. Resolves when done. */
-  collect(storyIds: StoryId[]): Promise<void>;
+  tests(): Promise<TestRun>;
+  found(): Promise<Found>;
+  /**
+   * Asks for a run of these stories, or of every story: each runs again, whatever is kept of it, and
+   * what it reports is kept. It does not wait for the run: `tests()` says how far it is. Stories
+   * asked for while a run is under way join it. What runs a story is not said here: today the
+   * server's own browser.
+   */
+  run(storyIds?: StoryId[]): Promise<void>;
+  /** Stops the run: what waits does not start. Resolves when it is over. */
+  stop(): Promise<void>;
+  /** Switches watch mode (`TestRun.watching`). */
+  watch(watching: boolean): void;
   /** For a run the server started itself (a test run). `storyId` null for a project fact. */
   report<T>(def: ReportDef<T>, storyId: StoryId | null, value: T): void;
 };
@@ -906,8 +948,8 @@ export type TurbobookOptions = {
    * both URLs hold only what differs from these, as they do for args.
    */
   initialGlobals?: Record<string, Json>;
-  /** The background browser that fills the report cache. Default: on when Chrome is found. */
-  collector?: boolean | { concurrency?: number };
+  /** Runs of stories outside a tab, through Vitest. Default: on. */
+  run?: boolean | { concurrency?: number };
 };
 
 /** What preview code calls. `turbobook/preview` implements it over section 3. */
