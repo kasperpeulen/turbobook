@@ -7,6 +7,7 @@ import {
   parseStoryPageUrl,
   storyPageUrl,
   type PageState,
+  type StoryId,
   type PreviewChannel,
   type ReportDef,
   type Run,
@@ -28,8 +29,6 @@ const here = () => location.pathname + location.search;
 const doc = window.__turbobookPage?.doc ?? Math.random().toString(36).slice(2);
 let run = 0;
 let state: PageState = parseStoryPageUrl(base, here()) ?? { storyId: '', args: {}, globals: {} };
-/** What the page has asked for since the last state it was given. A second proposal builds on the first. */
-let proposed: PageState | undefined;
 const listeners = new Set<(state: PageState) => void>();
 
 type Body = Up extends infer Message
@@ -49,7 +48,6 @@ const post = (body: Body) =>
 export function startRun(next: PageState) {
   run++;
   speaking = false;
-  ahead.length = 0;
   setState(next);
   return run;
 }
@@ -57,7 +55,6 @@ export function startRun(next: PageState) {
 /** The same run goes on with other args or globals. */
 export function setState(next: PageState) {
   state = next;
-  proposed = undefined;
   for (const listener of listeners) listener(next);
 }
 
@@ -72,65 +69,21 @@ export function report<T>(def: ReportDef<T>, value: T) {
 export const encodeEach = (values: Record<string, unknown>) =>
   Object.fromEntries(Object.entries(values).map(([key, value]) => [key, encodeValue(value)]));
 
-/**
- * Asks for another page state: another story, or other globals. `globals` are a change by key, and
- * `undefined` takes a key out. A host answers by navigating the page. A page without a host
- * navigates itself. A story's args are not the page's to ask for: they are what goes into the
- * story, and the manager owns them (its URL, Controls).
- */
-export function propose(
-  change: Partial<Pick<PageState, 'storyId' | 'globals'>>,
-  { history = 'replace' }: { history?: 'replace' | 'push' } = {},
-) {
-  // Only the story that is on the page speaks. One that is leaving, or still on its way, does not.
-  if (!speaking) return;
-  const from = proposed ?? state;
-  const globals = Object.fromEntries(
-    Object.entries({ ...from.globals, ...change.globals }).filter(
-      ([, value]) => value !== undefined,
-    ),
-  );
-  post({
-    type: 'propose',
-    state: {
-      ...(change.storyId && { storyId: change.storyId }),
-      ...(change.globals && { globals: encodeEach(change.globals) }),
-    },
-    history,
-  });
-  // Another story starts with its own args. Until the host goes there, the page's state is what it was.
-  if (change.storyId && change.storyId !== from.storyId) {
-    if (window.parent === window)
-      showPage(window, storyPageUrl(base, { storyId: change.storyId, args: {}, globals }), history);
-    return;
-  }
-  proposed = { storyId: from.storyId, args: from.args, globals };
-  if (window.parent === window) return showPage(window, storyPageUrl(base, proposed), history);
-  // With a host the answer takes a moment. The page shows what it asked for at once, and knows the
-  // host's answer for what it is when it comes.
-  ahead.push(storyPageUrl(base, proposed));
-  showProposal?.(proposed);
-}
-
-/** The story of this run is on the page: from here on it may ask for another state. */
+/** The story of this run is on the page: from here on it may ask for another story. */
 let speaking = false;
 export const storyShown = () => void (speaking = true);
 
-/** The states the page asked for and shows already, which its host has not answered yet. */
-const ahead: string[] = [];
-let showProposal: ((state: PageState) => void) | undefined;
-/** The page's script says how a state is shown without a navigation. */
-export const onProposal = (show: (state: PageState) => void) => void (showProposal = show);
-
 /**
- * The host navigates the page to `url`. False when that only brings what the page asked for
- * earlier, while it has asked for more since: the page is ahead of it, and stays there. Anything
- * else is the host's word, and what the page was still waiting for is forgotten.
+ * A link to another story: the one thing a page asks of its host, which answers by navigating it,
+ * with an entry in its history so Back returns here. A page without a host navigates itself. Args
+ * and globals are not the page's to ask for: the manager owns them (its URL, Controls, the toolbar).
  */
-export function answered(url: string) {
-  const asked = ahead.lastIndexOf(url);
-  ahead.splice(0, asked + 1 || ahead.length);
-  return asked < 0 || ahead.length === 0;
+export function showStory(storyId: StoryId) {
+  // Only the story that is on the page speaks. One that is leaving, or still on its way, does not.
+  if (!speaking) return;
+  post({ type: 'show', to: storyId });
+  if (window.parent === window)
+    showPage(window, storyPageUrl(base, { storyId, args: {}, globals: state.globals }), 'push');
 }
 
 export function sendKey(event: KeyboardEvent) {
@@ -140,7 +93,6 @@ export function sendKey(event: KeyboardEvent) {
 
 export const channel: PreviewChannel = {
   report,
-  propose,
   state: () => state,
   run: () => run,
   onState(listener) {
@@ -148,8 +100,3 @@ export const channel: PreviewChannel = {
     return () => listeners.delete(listener);
   },
 };
-
-/** A change by key. `undefined` takes a global out. */
-export const updateGlobals = (patch: PageState['globals']) => propose({ globals: patch });
-/** A link to another story. The host adds an entry to its history, so Back returns here. */
-export const showStory = (storyId: string) => propose({ storyId }, { history: 'push' });

@@ -471,12 +471,12 @@ if (only.includes('alone')) {
     await page.getByText('Hi, Linus!').waitFor();
     alone.ownState = {
       url: decodeURIComponent(await page.evaluate(() => location.search)),
-      proposals: (await heard()).filter((message) => message.type === 'propose').length,
+      asked: (await heard()).filter((message) => message.type === 'show').length,
       sameDocument: await sameDocument(),
     };
     check(
       'own state: typing asks nothing of the host',
-      alone.ownState.sameDocument && alone.ownState.proposals === 0 && alone.ownState.url === '',
+      alone.ownState.sameDocument && alone.ownState.asked === 0 && alone.ownState.url === '',
       alone.ownState,
     );
     await show(pageUrl('fixture-greeting--links-to-another'));

@@ -125,7 +125,7 @@ A static build is the server frozen as files. It is not a fourth runtime.
     &globals={"theme":"dark"}
 ```
 
-**Wire 3. Story page → its host: messages.** With `postMessage`, in one shape. A message is a **report** (what this run found), a **proposal** (the story asks for other globals or another story, as with `showStory`; never for args, which the manager owns) or a **key press** (for the manager's shortcuts).
+**Wire 3. Story page → its host: messages.** With `postMessage`, in one shape. A message is a **report** (what this run found), a **link** (the story asks to show another story: `showStory`) or a **key press** (for the manager's shortcuts).
 
 ```json
 {
@@ -173,7 +173,6 @@ Here every kind of state has one owner and nothing is mirrored, so there is noth
 - **It is shown for reading only:** a first paint, a static build, and live updates in dev. Three writes exist: the test widget asks the server for a run of stories, to stop it, and for watch mode. They ask for work, and write no state a tab owns: what a run found is what Vitest heard. Saving a story from Controls would be the first write of state.
 - **The manager does listen to its frame.** Controls shows the values the story on screen really has, the Interactions panel shows the steps as they happen, and shortcuts work while the focus is in the story. Where the server and the tab both know a thing, a panel takes the tab's. That rule is written by hand in five places.
 - **The manager keeps a cache of the server's answers**, and the server tells it which to ask again. That is a cache of what was read, not a second owner.
-- **A proposal is the one fragile spot.** For a moment two sides hold the same state: the story page shows what it asked for before the manager answers.
 - The open service system is not ruled out. This prototype set out to try without it first.
 
 ## What happens when
@@ -299,6 +298,8 @@ The story page intercepts a marked navigation and decides by what changed:
 - **The same story, other args or globals:** it renders again. It does not run again.
 
 When a page cannot intercept, the browser loads the URL as a fresh page. So a first load, a switch and a change of args are one protocol, a link is the whole state, and anything that can open a URL can show a story.
+
+**The page writes nothing back.** Args and globals have one writer, the manager: its URL, Controls and the toolbar. A story cannot change its own args or the globals: Storybook's `updateArgs`, `useArgs` and `updateGlobals` have no counterpart. A story of a controlled component keeps its own state, as a user of the component would (`useState` seeded from the arg). A story that needs a global says so (`globals: { theme: 'dark' }`), and a person picks another in the toolbar. What is lost: Controls does not follow what a click inside the story changed. The one thing a page asks of its host is to show another story (`showStory`).
 
 **It costs.**
 
@@ -509,7 +510,6 @@ It is [decided](#where-it-stands), and not built, that the open panel moves from
 - **Vite only.**
 - **React only**, so far. The renderer is a package of its own (`@turbobook/react`) that the preview file imports `definePreview` from, and a second one (Vue) is being built.
 - **No compatibility** with Storybook's URLs (`?path=`), its `index.json`, its `iframe.html` or its addon API.
-- **No `updateArgs`.** A story's args are what goes into it, and the manager owns them (the URL, Controls); a story page does not write them. A story of a controlled component keeps its own state, as a user of the component would: `useState` seeded from the arg. What is lost is that Controls follows what a click inside the story changed.
 
 ## Where it stands
 

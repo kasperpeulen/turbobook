@@ -15,7 +15,7 @@ import {
   type StoryId,
 } from '../shared/contracts.ts';
 import { isPageState } from '../shared/navigate.ts';
-import { answered, base, onProposal, report, sendKey, setState, startRun } from './channel.ts';
+import { base, report, sendKey, setState, startRun } from './channel.ts';
 import type { Story } from './csf.ts';
 import { describe, type Running } from './run.ts';
 
@@ -225,8 +225,6 @@ function update(state: PageState) {
   run.running?.update(state);
 }
 
-onProposal(update);
-
 // The way down. The host navigates the page, and marks the navigation as its own (`navigate.ts`).
 // Not intercepted, a navigation is the browser's: a fresh document.
 window.navigation?.addEventListener('navigate', (event) => {
@@ -248,11 +246,7 @@ window.navigation?.addEventListener('navigate', (event) => {
     async handler() {
       if (reload) start(current!.state);
       else if (!sameStory || again) start(next);
-      else if (
-        answered(storyPageUrl(base, next)) &&
-        storyPageUrl(base, next) !== storyPageUrl(base, current!.state)
-      )
-        update(next);
+      else if (storyPageUrl(base, next) !== storyPageUrl(base, current!.state)) update(next);
     },
   });
 });
