@@ -39,8 +39,11 @@ import {
 } from './ui/dropdown-menu.tsx';
 import { Tooltip, TooltipContent, TooltipTrigger } from './ui/tooltip.tsx';
 
-/** A tool as the toolbar draws it, and `own`: what its value is while the session does not hold it. */
-type Props = { tool: DataTool<ToolIcon>; own: unknown };
+/**
+ * A tool as the toolbar draws it, `own`: what its value is while the session does not hold it, and
+ * `locked`: what the open story sets it to itself, if it does.
+ */
+type Props = { tool: DataTool<ToolIcon>; own: unknown; locked?: Json };
 
 /** An icon a tool gives, drawn: a component of its own, or a name of the manager's icon set. A name it does not know has none. */
 export const drawn = (icon: ToolIcon | undefined) => {
@@ -48,25 +51,30 @@ export const drawn = (icon: ToolIcon | undefined) => {
   return Icon && <Icon />;
 };
 
-/** A switch in the toolbar, as it looks: on or off. */
+/** What a tool says of itself when the open story sets its global: it shows the story's value, and cannot be changed here. */
+export const lockedLabel = (title: string) => `${title} is set by the story`;
+
+/** A switch in the toolbar, as it looks: on or off. `locked`: the story sets it (`lockedLabel`). */
 export function SwitchView({
   title,
   icon,
   on,
   onToggle,
+  locked,
 }: {
   title: string;
   /** Drawn, as `drawn` gives it. Without one the switch says its title. */
   icon?: ReactNode;
   on: boolean;
   onToggle: () => void;
+  locked?: boolean;
 }) {
   return (
     <Tool
-      label={title}
+      label={locked ? lockedLabel(title) : title}
       className={cn(on && 'bg-accent text-primary', !icon && 'w-auto px-2 text-[12px] font-bold')}
     >
-      <button type="button" role="switch" aria-checked={on} onClick={onToggle}>
+      <button type="button" role="switch" aria-checked={on} onClick={onToggle} disabled={locked}>
         {icon ?? title}
       </button>
     </Tool>
@@ -92,6 +100,7 @@ export function MenuView({
   onReset,
   dynamicTitle,
   unknown,
+  locked,
 }: {
   title: string;
   icon?: ReactNode;
@@ -102,6 +111,8 @@ export function MenuView({
   onReset?: () => void;
   dynamicTitle?: boolean;
   unknown?: string;
+  /** The story sets it: it shows the story's value and does not open. */
+  locked?: boolean;
 }) {
   // `dynamicTitle`: the toolbar shows what is chosen, with that item's icon if it has one.
   const shown = dynamicTitle ? items[chosen] : undefined;
@@ -111,9 +122,7 @@ export function MenuView({
   const label =
     unknown !== undefined
       ? `${title}: "${unknown}" is none of the options`
-      : shown
-        ? `${title}: ${shown.title}`
-        : title;
+      : `${shown ? `${title}: ${shown.title}` : title}${locked ? `. ${lockedLabel(title)}` : ''}`;
   return (
     <DropdownMenu>
       <Tooltip>
@@ -125,6 +134,7 @@ export function MenuView({
                   variant="ghost"
                   size="icon-sm"
                   aria-label={label}
+                  disabled={locked}
                   className={cn(
                     unknown !== undefined
                       ? 'text-destructive'
@@ -141,7 +151,9 @@ export function MenuView({
           {shownIcon}
           {text}
         </TooltipTrigger>
-        <TooltipContent side="bottom">{unknown !== undefined ? label : title}</TooltipContent>
+        <TooltipContent side="bottom">
+          {unknown !== undefined ? label : locked ? lockedLabel(title) : title}
+        </TooltipContent>
       </Tooltip>
       <DropdownMenuContent className="w-auto min-w-40">
         {onReset && (
@@ -167,14 +179,15 @@ export function MenuView({
 }
 
 /** A tool without items: on or off. */
-function Switch({ tool, own }: Props) {
-  const [value, setGlobal] = useGlobal<boolean>(tool.name);
-  const on = Boolean(value);
+function Switch({ tool, own, locked }: Props) {
+  const [held, setGlobal] = useGlobal<boolean>(tool.name);
+  const on = Boolean(locked ?? held);
   return (
     <SwitchView
       title={tool.title}
       icon={drawn(tool.icon)}
       on={on}
+      locked={locked !== undefined}
       // The other state. Where that is the project's own, the session lets go of the global instead.
       onToggle={() => setGlobal(on === Boolean(own) ? !on : undefined)}
     />
@@ -182,11 +195,13 @@ function Switch({ tool, own }: Props) {
 }
 
 /** A tool with items: a menu, and choosing an item sets the global to that item's value. */
-function Menu({ tool, own }: Props) {
-  const [value, setGlobal] = useGlobal<Json>(tool.name);
+function Menu({ tool, own, locked }: Props) {
+  const [held, setGlobal] = useGlobal<Json>(tool.name);
+  const value = locked ?? held;
   const items = tool.items ?? [];
   return (
     <MenuView
+      locked={locked !== undefined}
       title={tool.title}
       icon={drawn(tool.icon)}
       items={items.map((item) => ({ title: item.title, icon: drawn(item.icon) }))}
@@ -237,6 +252,8 @@ export function Toolbar({
   optionsOf?: StoryId;
 }) {
   const { tools, defaults, problems: project } = useTools();
+  // The globals the open story sets itself: their tools show the story's value, and are locked.
+  const set = useToolbarParameters(storyId).globals;
   // What of that story's parameters the server could not read for the toolbar, with the preview file's.
   const problems = [...project, ...useToolbarParameters(optionsOf).problems].filter(
     // The project's preview file is the story's too: each problem once.
@@ -252,9 +269,11 @@ export function Toolbar({
       </Tool>
       <span className="bg-border nav-hidden:wide:block mx-1 hidden h-5 w-px shrink-0" />
       {tools.map((tool) => {
-        if ('component' in tool) return <tool.component key={tool.name} storyId={optionsOf} />;
+        const locked = set[tool.name];
+        if ('component' in tool)
+          return <tool.component key={tool.name} storyId={optionsOf} locked={locked} />;
         const Drawn = tool.items ? Menu : Switch;
-        return <Drawn key={tool.name} tool={tool} own={defaults[tool.name]} />;
+        return <Drawn key={tool.name} tool={tool} own={defaults[tool.name]} locked={locked} />;
       })}
       {problems.length > 0 && <Unread problems={problems} />}
       <div className="ml-auto flex items-center gap-1 pl-2">

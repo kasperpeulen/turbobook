@@ -20,6 +20,7 @@ import {
   type Args,
   type Encoded,
   type Globals,
+  type Json,
   type PageState,
   type SessionState,
   type SourceProblem,
@@ -412,6 +413,8 @@ export function useLinkSearch(): (storyId?: StoryId) => Search {
  */
 export function useToolbarParameters(storyId?: StoryId): {
   parameters: ToolbarParameters;
+  /** The globals the story sets itself (`StoryEntry.globals`). */
+  globals: Record<string, Json>;
   problems: SourceProblem[];
 } {
   const { data: project } = useSuspenseQuery(projectTools);
@@ -420,6 +423,10 @@ export function useToolbarParameters(storyId?: StoryId): {
     enabled: storyId !== undefined,
   });
   return storyId !== undefined && story
-    ? { parameters: story.parameters ?? {}, problems: story.problems ?? [] }
-    : { parameters: project.parameters ?? {}, problems: [] };
+    ? {
+        parameters: story.parameters ?? {},
+        globals: story.globals ?? {},
+        problems: story.problems ?? [],
+      }
+    : { parameters: project.parameters ?? {}, globals: {}, problems: [] };
 }

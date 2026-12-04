@@ -102,6 +102,34 @@ export const propertyOf = (object: Node | undefined, key: string): Node | undefi
     : undefined;
 
 /**
+ * The globals a meta or a story sets itself (`globals: { theme: 'dark' }`), from the text: a tool
+ * for one of them shows that value and is locked, in the first HTML. Each is written as a literal;
+ * one that is not is a problem, said where the tools are.
+ */
+export function readGlobals(
+  object: Node | undefined,
+  problem: (node: Node, what: string) => void,
+): Record<string, Json> | undefined {
+  const node = propertyOf(object, 'globals');
+  if (!node) return undefined;
+  if (node.type !== 'ObjectExpression') return (problem(node, 'not a literal'), undefined);
+  const read: Record<string, Json> = {};
+  for (const entry of node.properties as Node[]) {
+    const key =
+      entry.type === 'Property' && !entry.computed
+        ? (entry.key.name ?? entry.key.value)
+        : undefined;
+    if (typeof key !== 'string') {
+      problem(entry, 'a spread or a computed key');
+      continue;
+    }
+    const value = literal(entry.value, problem);
+    if (value !== undefined) read[key] = value;
+  }
+  return read;
+}
+
+/**
  * The parameters the toolbar draws from, `parameters.backgrounds` and `parameters.viewport` of an
  * object written as a literal: a preview file's, a meta's, a story's. They are read from the text,
  * as the rest of the toolbar is, so its menus are in the first HTML. One that is not a literal is a

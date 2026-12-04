@@ -182,3 +182,22 @@ export const Asks = meta.story({ tags: ['autodocs', '!dev'] });
   );
   assert.deepEqual(index.previews, [path.join(root, '.turbobook/preview.tsx')]);
 });
+
+test("a story's own globals are read from the text, over its meta's; what is not a literal is a problem with its line", async () => {
+  const [plain, own, unread] = await read(
+    'Theme.stories.tsx',
+    `import preview from '../.turbobook/preview';
+const meta = preview.meta({ title: 'Kit/Theme', globals: { theme: 'dark', backgrounds: { value: 'dark' } } });
+export const Plain = meta.story();
+export const Own = meta.story({ globals: { theme: 'light' } });
+export const Unread = meta.story({ globals: { theme: chosen } });
+`,
+  );
+  assert.deepEqual(plain.globals, { theme: 'dark', backgrounds: { value: 'dark' } });
+  assert.deepEqual(own.globals, { theme: 'light', backgrounds: { value: 'dark' } });
+  assert.deepEqual(unread.globals, { theme: 'dark', backgrounds: { value: 'dark' } });
+  assert.deepEqual(
+    unread.problems?.map(({ line, message }) => [line, message]),
+    [[5, 'this is not a literal']],
+  );
+});
