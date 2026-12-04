@@ -1,19 +1,20 @@
-import { memo, useEffect, useRef, type CSSProperties, type KeyboardEvent } from 'react';
+import { memo, useEffect, useMemo, useRef, type CSSProperties, type KeyboardEvent } from 'react';
 import { Link } from 'react-router';
 
 import { isLeaf, type Row } from '../../../shared/tree.ts';
 
-type RowProps = { row: Row; to?: string; open?: boolean; current: boolean; line: boolean; tabbable: boolean; onToggle: (row: Row) => void };
+type RowProps = { row: Row; to?: string; open?: boolean; current: boolean; place: number; of: number; line: boolean; tabbable: boolean; onToggle: (row: Row) => void };
 
 /**
  * One element per row. Its icon, its chevron and its guide lines are CSS (see `.sb-row`). To a
- * screen reader it is an item of a tree: it has a level, and it is open or closed (a branch) or
- * selected or not (a page). It stays a link or a button underneath, so a page opens in a new tab
- * like any link.
+ * screen reader it is an item of a tree: it has a level and a place among the rows under the same
+ * branch ("2 of 5"), and it is open or closed (a branch) or selected or not (a page). It stays a
+ * link or a button underneath, so a page opens in a new tab like any link.
  */
-const TreeRow = memo(function TreeRow({ row, to, open, current, line, tabbable, onToggle }: RowProps) {
+const TreeRow = memo(function TreeRow({ row, to, open, current, place, of, line, tabbable, onToggle }: RowProps) {
   const [, name, type, depth] = row;
-  const shared = { role: 'treeitem', 'aria-level': depth + 1, className: 'sb-row', style: { '--depth': depth } as CSSProperties, 'data-type': type, 'data-line': line || undefined, tabIndex: tabbable ? 0 : -1 };
+  const said = { role: 'treeitem', 'aria-level': depth + 1, 'aria-posinset': place, 'aria-setsize': of };
+  const shared = { ...said, className: 'sb-row', style: { '--depth': depth } as CSSProperties, 'data-type': type, 'data-line': line || undefined, tabIndex: tabbable ? 0 : -1 };
   if (to === undefined) {
     return (
       <button type="button" aria-expanded={open} onClick={() => onToggle(row)} {...shared}>
@@ -28,7 +29,28 @@ const TreeRow = memo(function TreeRow({ row, to, open, current, line, tabbable, 
   );
 });
 
+/**
+ * Where each row stands among the rows under the same branch: its place, and how many there are.
+ * The rows are a flat list, so nothing else tells a screen reader which rows belong together.
+ */
+function places(rows: Row[]): [place: number, of: number][] {
+  const result: [number, number][] = [];
+  // The rows met so far that still wait for the end of their set, by depth.
+  const sets: number[][] = [];
+  const close = (depth: number) => {
+    for (const set of sets.splice(depth)) set?.forEach((index, at) => (result[index] = [at + 1, set.length]));
+  };
+  rows.forEach((row, index) => {
+    close(row[3] + 1);
+    (sets[row[3]] ??= []).push(index);
+  });
+  close(0);
+  return result;
+}
+
 const SELECTED = '[aria-selected=true]';
+/** The id of the script below. The head of the page asks the browser not to paint before it (see `server.tsx`). */
+export const PLACED = 'sb-tree-placed';
 /**
  * A page arrives with its selected row in the middle of the tree, in every browser, and nothing
  * moves afterwards. The server cannot say where that is: it does not know how high the tree will
@@ -79,6 +101,7 @@ export function Tree({ rows, current, isOpen, onToggle, href }: Props) {
     tree.current?.querySelector(SELECTED)?.scrollIntoView({ block: 'nearest' });
   }, [current]);
 
+  const sets = useMemo(() => places(rows), [rows]);
   // The guide line that stays visible: the one the selected page shares with its siblings.
   const at = rows.findIndex((row) => row[0] === current);
   const depth = at < 0 ? 0 : rows[at][3];
@@ -99,6 +122,8 @@ export function Tree({ rows, current, isOpen, onToggle, href }: Props) {
             to={isLeaf(row) ? href(row) : undefined}
             open={isLeaf(row) ? undefined : isOpen(row)}
             current={index === at}
+            place={sets[index][0]}
+            of={sets[index][1]}
             line={depth > 0 && index >= from && index <= to}
             // One stop for the Tab key: the selected row, or the first one when the selection is not on screen.
             tabbable={index === Math.max(at, 0)}
@@ -106,7 +131,7 @@ export function Tree({ rows, current, isOpen, onToggle, href }: Props) {
           />
         ))}
       </div>
-      <script dangerouslySetInnerHTML={{ __html: PLACE }} />
+      <script id={PLACED} dangerouslySetInnerHTML={{ __html: PLACE }} />
     </>
   );
 }

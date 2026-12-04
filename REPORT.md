@@ -192,7 +192,7 @@ All **[V]**. The story page is React 18, the story file and a 115-line runtime.
 
 All **[V]**. The page carries only the 221 sidebar rows that are open on it; the rest arrives in parallel and replaces them without a visible change.
 
-**The sidebar at this size** (static build, `tools/sidebar-scale.mjs`, results in `tools/results/sidebar-scale-2000.json`). A deep URL paints with the selected row in the middle of the tree, also with JavaScript off: the scroll position is CSS (`scroll-initial-target`), and nothing in the sidebar moves after the first paint. The tree is not virtualized: a row is one element, and opening all 2,410 rows takes 40 to 70 ms from key press to paint. A key in the search field takes one frame; previous and next story 12 to 37 ms. **[V]**
+**The sidebar at this size** (static build, `tools/sidebar-scale.mjs`, results in `tools/results/sidebar-scale-2000.json`). A deep URL paints with the selected row in the middle of the tree, and nothing in the sidebar moves after the first paint. A script at the end of the tree's HTML places it, from the first layout, in every browser; it does not wait for the manager's JavaScript, but with JavaScript switched off altogether the tree stays at its top. (Until SB-2650 this was the CSS property `scroll-initial-target`, which only Chromium knows.) The tree is not virtualized: a row is one element, and opening all 2,410 rows takes 40 to 70 ms from key press to paint. A key in the search field takes one frame; previous and next story 12 to 37 ms. **[V]**
 
 **The output folder is the real cost.** Every story times every panel is a complete page. With 10 panels this project would be about 1.2 GB. **[J]**
 

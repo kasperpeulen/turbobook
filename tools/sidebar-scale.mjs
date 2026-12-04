@@ -21,6 +21,8 @@ const inView = () => {
   await bare.route('**/*', (route) => (route.request().resourceType() === 'script' ? route.abort() : route.continue()));
   const page = await bare.newPage();
   await page.goto(`${origin}/story/${story}/controls`);
+  // The page can be loaded before its first frame is made, and the tree is placed in that frame.
+  await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))));
   out.asSent = await page.evaluate(inView);
   await bare.close();
 }

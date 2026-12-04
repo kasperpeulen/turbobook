@@ -1,5 +1,6 @@
-// The sidebar, checked in a browser: the first paint, the tree as a screen reader gets it, its keys,
-// shortcuts (also from inside the story), search, the tag filter and the settings pages.
+// The sidebar, checked in a browser: the first paint, what the tree says of itself to a screen
+// reader, its keys, shortcuts (also from inside the story), search, the tag filter, the settings
+// pages, and that typing in a control leaves it alone.
 //
 // What the tree should show is worked out from the story index (`_data/root.json`) with the rules
 // of `shared/tree.ts`, which have their own tests. Nothing here writes the rows out by hand, so a
@@ -8,6 +9,7 @@
 // Usage: node tools/sidebar-checks.mjs [origin] [--browser chromium|webkit|firefox] [--shots <dir>]
 // `chromium` is system Chrome. The other two are Playwright's: `pnpm exec playwright-core install webkit firefox`.
 import { mkdirSync } from 'node:fs';
+import http from 'node:http';
 import path from 'node:path';
 import * as playwright from 'playwright-core';
 
@@ -56,16 +58,28 @@ const open = async (url) => {
 /** Every row of the project: [id, name, type, depth, tags]. */
 const { rows: all } = await (await fetch(`${origin}/_data/root.json`)).json();
 const named = (id) => all.find((row) => row[0] === id);
-/** A row as a screen reader gets it: its name, its level, and open or closed (a branch) or selected or not (a page). */
-const said = (row, isOpen, current) => [row[1], row[3] + 1, isLeaf(row) ? (row[0] === current ? 'selected' : '') : isOpen(row) ? 'open' : 'closed'];
+/** The place of a row among the rows under the same branch, found the slow way: "2 of 5". */
+const placeOf = (rows, index) => {
+  const above = (at) => rows.findLastIndex((row, before) => before < at && row[3] < rows[at][3]);
+  const set = rows.flatMap((row, at) => (row[3] === rows[index][3] && above(at) === above(index) ? [at] : []));
+  return `${set.indexOf(index) + 1} of ${set.length}`;
+};
+/** What a row says of itself: its name, its level, its place, and open or closed (a branch) or selected or not (a page). */
+const said = (rows, index, isOpen, current) => {
+  const row = rows[index];
+  return [row[1], row[3] + 1, placeOf(rows, index), isLeaf(row) ? (row[0] === current ? 'selected' : '') : isOpen(row) ? 'open' : 'closed'];
+};
 const treeSays = () =>
   tree.getByRole('treeitem').evaluateAll((items) =>
-    items.map((item) => [item.textContent, Number(item.getAttribute('aria-level')), { true: 'open', false: 'closed' }[item.getAttribute('aria-expanded')] ?? (item.getAttribute('aria-selected') === 'true' ? 'selected' : '')]),
+    items.map((item) => {
+      const is = (name) => item.getAttribute(`aria-${name}`);
+      return [item.textContent, Number(is('level')), `${is('posinset')} of ${is('setsize')}`, { true: 'open', false: 'closed' }[is('expanded')] ?? (is('selected') === 'true' ? 'selected' : '')];
+    }),
   );
 /** The tree shows the rows that `opened` leaves of the project (or of what `tags` leave of it), and says so. */
 const expectTree = (name, opened, { tags = [], current = currentId() } = {}) => {
   const rows = visibleRows(filterByTags(all, tags), isOpenIn(opened));
-  return expect(name, treeSays, rows.map((row) => said(row, isOpenIn(opened), current)));
+  return expect(name, treeSays, rows.map((row, index) => said(rows, index, isOpenIn(opened), current)));
 };
 /** Which row has focus, as its place in the tree. */
 const focused = () => page.evaluate(() => [...document.querySelectorAll('[role=tree] > *')].indexOf(document.activeElement));
@@ -83,24 +97,31 @@ const start = 'example-button--primary';
     const [outer, inner] = [tree.getBoundingClientRect(), row.getBoundingClientRect()];
     return { inView: outer.height > 0 && inner.top >= outer.top && inner.bottom <= outer.bottom, scrollTop: tree.scrollTop };
   };
-  /** Where the tree is after every frame from the first, which is what was painted: one place, if nothing moved. */
+  /** Where the tree is after every frame: [when the frame began, where the tree was when it was done]. */
   const record = () => {
-    window.__painted = [];
+    window.__frames = [];
     // A message that is sent while a frame is made arrives when that frame is done.
     const done = new MessageChannel();
-    done.port1.onmessage = () => {
-      const top = document.querySelector('[role=tree]')?.scrollTop;
-      if (top !== undefined && top !== window.__painted.at(-1)) window.__painted.push(top);
-    };
-    const frame = () => {
-      done.port2.postMessage(0);
+    done.port1.onmessage = ({ data: began }) => window.__frames.push([began, document.querySelector('[role=tree]').scrollTop]);
+    const frame = (began) => {
+      if (document.querySelector('[role=tree]')) done.port2.postMessage(began);
       requestAnimationFrame(frame);
     };
     requestAnimationFrame(frame);
   };
+  /**
+   * The places the tree was painted in: one, if nothing moved. A browser makes frames before it
+   * paints anything (WebKit does, with the tree in the page already), so the frames count from the
+   * one that brought the first contentful paint.
+   */
   const read = async (page) => {
     await page.waitForTimeout(500);
-    return { ...(await page.evaluate(place)), painted: await page.evaluate(() => window.__painted) };
+    const painted = await page.evaluate(() => {
+      const first = performance.getEntriesByName('first-contentful-paint')[0]?.startTime ?? 0;
+      const from = Math.max(0, window.__frames.findLastIndex(([began]) => began <= first));
+      return [...new Set(window.__frames.slice(from).map(([, top]) => top))];
+    });
+    return { ...(await page.evaluate(place)), painted };
   };
   out.firstPaint = { page: deepest[0] };
 
@@ -127,6 +148,28 @@ const start = 'example-button--primary';
   const hydrated = (out.firstPaint.hydrated = await read(after));
   await expect('nothing moves the tree until after hydration', () => hydrated.painted, [asSent.scrollTop]);
   await expect('the selected row is still in view after hydration', () => hydrated.inView, true);
+
+  // The same page in two pieces, with a pause before the end of the tree: a slow connection. The
+  // browser may not paint the first piece, or the tree would show its top and jump.
+  const pieces = http.createServer(async (request, response) => {
+    const answer = await fetch(new URL(request.url, origin));
+    const body = Buffer.from(await answer.arrayBuffer());
+    response.writeHead(answer.status, { 'content-type': answer.headers.get('content-type') ?? '' });
+    const cut = body.indexOf('<script id="sb-tree-placed"');
+    if (cut < 0) return response.end(body);
+    response.write(body.subarray(0, cut));
+    setTimeout(() => response.end(body.subarray(cut)), 400);
+  });
+  await new Promise((resolve) => pieces.listen(0, resolve));
+  const slow = await browser.newContext(low);
+  await slow.addInitScript(record);
+  await slow.route('**/*', (route) => (route.request().resourceType() === 'script' ? route.abort() : route.continue()));
+  const late = await slow.newPage();
+  await late.goto(url.replace(new URL(origin).origin, `http://localhost:${pieces.address().port}`));
+  out.firstPaint.inTwoPieces = await read(late);
+  await expect('a page that arrives in two pieces is not painted before its tree is placed', () => out.firstPaint.inTwoPieces.painted, [asSent.scrollTop]);
+  await slow.close();
+  pieces.close();
 
   // Every row is indented by its level, however deep.
   const indents = await after.getByRole('treeitem').evaluateAll((items) => items.map((item) => [Number(item.getAttribute('aria-level')), parseFloat(getComputedStyle(item).paddingLeft)]));
@@ -188,7 +231,7 @@ await shot('tree-focus');
 
 // Shortcuts, from the manager and from inside the story.
 const go = async (keys, step, by) => {
-  const to = neighbour(all, currentId(), step, by)[0];
+  const to = neighbour(all, currentId(), step, by)?.[0];
   await page.keyboard.press(keys);
   await expect(`${keys} goes to the ${step > 0 ? 'next' : 'previous'} ${by}`, currentId, to);
   // The selection follows the URL a few milliseconds later, and the next shortcut starts from the selection.
@@ -264,7 +307,7 @@ await page.setViewportSize({ width: 1440, height: 900 });
 // The tag filter: in the URL, and rendered by the server.
 const [written, count] = [...countTags(all)].find(([tag]) => tag !== DOCS_TAG && tag !== 'play-fn');
 await sidebar.getByRole('button', { name: 'Tag filters' }).click();
-await expect('a tag that was written on a story is offered, with its count', () => page.getByRole('menuitemcheckbox', { name: written }).innerText(), `${written}\n${count}`);
+await expect('a tag that was written on a story is offered, with its count', () => page.getByRole('menuitemcheckbox', { name: new RegExp(`^${written}\\s*${count}$`) }).innerText(), `${written}\n${count}`);
 await page.waitForTimeout(250);
 await shot('tag-filter');
 await page.getByRole('menuitemcheckbox', { name: /Play/ }).click();
@@ -278,12 +321,28 @@ await expectTree('the server renders the filtered tree', leadingTo(playing, curr
 await shot('tag-filtered');
 // The page that is open may not be in the filtered tree. Next story then goes to the first page that is.
 await page.locator('body').click({ position: { x: 700, y: 450 } });
-const next = neighbour(playing, currentId(), 1, 'page')[0];
+const next = neighbour(playing, currentId(), 1, 'page')?.[0];
 await page.keyboard.press('Alt+ArrowRight');
 await expect('next story stays inside the filter', currentId, next);
 await sidebar.getByRole('button', { name: 'Tag filters' }).click();
 await page.getByRole('menuitem', { name: 'Show everything' }).click();
 await page.waitForURL((url) => !url.search.includes('tags'));
+
+// Typing in a control. The story follows every key; the sidebar does not render along. Its link to
+// the open story is what would show it: it changes when the typing rests, not with every key.
+await open(`/story/${start}/controls`);
+await frame().getByRole('button', { name: 'Button' }).waitFor();
+await tree.evaluate((el) => {
+  window.__links = 0;
+  new MutationObserver((changes) => (window.__links += changes.length)).observe(el, { subtree: true, attributeFilter: ['href'] });
+});
+const typed = 'Ten keys..';
+await page.getByLabel('Set label').press('ControlOrMeta+a');
+await page.getByLabel('Set label').pressSequentially(typed);
+await frame().getByRole('button', { name: typed }).waitFor();
+await expect('the link to the open story follows the control', async () => decodeURIComponent((await tree.getByRole('treeitem', { selected: true }).getAttribute('href')).replace(/\+/g, ' ')).includes(typed), true);
+out.typing = { keys: typed.length + 1, linkChanges: await page.evaluate(() => window.__links) };
+await expect('the sidebar did not render with every key', () => out.typing.linkChanges <= 3, true);
 
 // The settings menu and its pages.
 await open(`/story/${start}/controls`);
