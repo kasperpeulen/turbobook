@@ -6,7 +6,7 @@ Every builder reads this first. This file is the source: change it here, in a pu
 
 Turbobook is a prototype that rebuilds Storybook from scratch, to learn what its ideal architecture is, and above all how fast Storybook could be when built today with the latest best practices. The product owner is a core Storybook maintainer. Nobody uses this yet. Repository: `kasperpeulen/turbobook` on GitHub (public), default branch `main`. The main checkout is `~/code/github/kasperpeulen/turbobook`. Work is tracked in Linear, in issues `SB-…`; the tracking issue is SB-2634.
 
-Three runtimes: the server (a Vite plugin in the user's app), the manager (its own React 19 app, server-rendered, linked as one graph by the plugin) and the story page (an iframe with the user's React). Page state is a URL. The manager talks to a story page by navigating its frame; the page answers with messages. A story run produces reports: facts and streams.
+Three runtimes: the server (a Vite plugin in the user's app), the manager (its own React 19 app, server-rendered, linked as one graph by the plugin) and the story page (an iframe with the user's React). Page state is a URL. The manager talks to a story page by navigating its frame; the page answers with messages. A story run produces reports: facts and streams. Turbobook is Vite only. That is a property of this design (the server is a Vite plugin), not something the product owner asked for.
 
 ## What the product owner wants, in his words
 
@@ -20,16 +20,16 @@ Three runtimes: the server (a Vite plugin in the user's app), the manager (its o
 * "Ik hou niet van schillen met waterfalls" (for a URL the server returns the complete page; no skeletons or spinners for anything visible on load, no layout shift after first paint). Whether this bends for what only a run of a story can tell is an open question: see question 1 on the tracking issue.
 * "waarom hebben we twee manieren om stories uit te voeren? Dat lijkt me een beetje gekig" (one way to run stories)
 * "A klinkt als een eigen framework" (established libraries used as libraries, not a framework of ours)
-* CSF4 only. Vite only.
+* CSF4 only.
 
 His taste: simple systems, software that feels obvious, YAGNI.
 
 ## Rules of the repository, set on 4 December 2026
 
-* **TypeScript only. No JavaScript files**, also not for scripts, tools, configs or checks. "And please don't use JS / My god / In which age do you live / I ask for the ideal architecture / Node can run TS files for a long time". `pnpm typecheck` fails on a JavaScript file, tracked or new (`tools/no-javascript.ts`). What a build writes is in `.gitignore` and does not count.
+* **TypeScript only. No JavaScript files**, also not for scripts, tools, configs or checks. "And please don't use JS / My god / IN which age do you leave / I ask for the ideal architectur / Node can run TS files for a long time". `pnpm typecheck` fails on a JavaScript file, tracked or new (`tools/no-javascript.ts`). What a build writes is in `.gitignore` and does not count.
 * **Node 26.** It is declared in one place, `devEngines.runtime` in the root `package.json`. `pnpm install` downloads that Node into `node_modules` and pins its exact version in the lockfile, so no version manager is needed: the Node of your shell only has to run pnpm. Everything started through pnpm runs on Node 26: `pnpm dev`, `pnpm test`, and `pnpm node tools/<script>` for a tool by hand. A bare `node` is the Node of your shell, so do not start a tool that way.
 * **The name is Turbobook**, everywhere, also inside the code, and never shorter: no `sb`, no `tb`. "Storybook" means the real Storybook, the product this is compared against.
-* **How it is built matters more than that it is built.** "Het gaat niet alleen om dat je het bouwt, het gaat erom vooral om hoe je het bouwt." A piece that sets architecture starts from a design weighed against prior art, with current documentation read, and gets a second opinion on the design, not only a code review of the diff.
+* **How it is built matters more than that it is built.** "Het gaat niet alleen om dat je het bouwt, het gaat erom vooral om hoe je het bouwt." A piece that sets architecture starts from a design weighed against prior art, with current documentation read, and gets a second opinion on the design, not only a code review of the diff. Its builder shows that design to the orchestrator, who relays it to the product owner, before anything is built on it: a design is not only something a second opinion sees.
 * All agents on Fable 5.2 at high effort. No Opus.
 
 ## The names
