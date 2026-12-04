@@ -1,0 +1,43 @@
+{
+  // One program for every TypeScript file of the repository: the packages, the app in host/, the
+  // addon outside the workspace, the tools and the configs. `pnpm typecheck` checks it.
+  "compilerOptions": {
+    "target": "es2023",
+    "lib": ["ESNext", "DOM"],
+    "module": "esnext",
+    "moduleResolution": "bundler",
+    "allowImportingTsExtensions": true,
+    "verbatimModuleSyntax": true,
+    "erasableSyntaxOnly": true,
+    "noEmit": true,
+    "jsx": "react-jsx",
+    "strict": true,
+    "skipLibCheck": true,
+    "resolveJsonModule": true,
+    "types": ["node", "vite/client"],
+    // What a folder without a package.json imports (the addon outside the workspace, the type tests of
+    // an addon): the manager's link and Vite resolve these for it.
+    "paths": {
+      "turbobook/contracts": ["./packages/turbobook/src/shared/contracts.ts"],
+      "turbobook/manager": ["./packages/turbobook/src/manager/api.ts"],
+      "turbobook/server": ["./packages/turbobook/src/server/api.ts"],
+      "turbobook/preview": ["./packages/turbobook/src/preview/api.ts"],
+      "turbobook/vite": ["./packages/turbobook/plugin/index.ts"],
+      "@turbobook/react": ["./packages/react/src/index.tsx"],
+      "react": ["./packages/turbobook/node_modules/@types/react"],
+      "react/*": ["./packages/turbobook/node_modules/@types/react/*"]
+    }
+  },
+  // A dot folder is left out of `**/*`: the two that hold code are named.
+  "include": ["**/*", "**/.turbobook/**/*", "real/.storybook/**/*"],
+  "exclude": [
+    "**/node_modules",
+    "**/dist",
+    "**/generated",
+    "**/hosts-generated",
+    "**/compare-out",
+    "**/turbobook-static",
+    "**/storybook-static",
+    "**/__screenshots__"
+  ]
+}
