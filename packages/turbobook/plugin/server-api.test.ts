@@ -195,14 +195,16 @@ test('nothing runs until someone asks, and a run someone asked for runs every st
 });
 
 test('an answer that read a file as text is told when that file changes, and not for another file', async () => {
-  const { root, state, bumped } = start();
+  const { root, state, bumped, signal } = start();
   const file = path.join(root, 'src/README.md');
   writeFileSync(file, '# One');
-  assert.equal(await state.api.text(file), '# One');
+  assert.equal(await state.answering('docs/notes').text(file), '# One');
   await state.changed([path.join(root, 'src/Other.md')], () => false);
   assert.ok(!bumped.includes(`file:${file}`));
   await state.changed([file], () => false);
   assert.ok(bumped.includes(`file:${file}`));
+  // The answer that read it is the one a change of the file names.
+  assert.deepEqual(named(signal, `file:${file}`), ['docs/notes']);
 });
 
 test('a run of some stories runs those, and one that is gone has had its run', async () => {

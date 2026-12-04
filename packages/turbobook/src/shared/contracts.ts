@@ -1045,7 +1045,7 @@ export type ChangeKey =
   | `story:${string}`
   | `docs:${string}`
   | `component:${string}`
-  /** A file of the project that an answer read as text: the Markdown a docs page imports. */
+  /** A file of the project that an answer read as text: the Markdown a docs page imports, a story file. */
   | `file:${string}`;
 
 /**
