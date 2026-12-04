@@ -4,7 +4,7 @@
 import { readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 
-import type { controlsOf } from '../packages/addon-controls/src/rows.ts';
+import type { controlsOf } from '../packages/turbobook/src/addons/controls/rows.ts';
 import type { ChangeSignal, Story } from '../packages/turbobook/src/shared/contracts.ts';
 import type { Declared } from '../packages/turbobook/src/shared/server-api.ts';
 

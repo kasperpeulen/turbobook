@@ -350,8 +350,8 @@ export const a11yResult =
 **Turbobook.** Three libraries from npm, each used as it comes: **Hono** for the endpoints, **TanStack Router** for the pages, **TanStack Query** to fetch and keep the answers. An addon adds an endpoint as a route:
 
 ```ts
-// packages/addon-controls/
-//   src/api.ts
+// packages/turbobook/src/
+//   addons/controls/api.ts
 createApi().get(
   '/controls/:storyId',
   // a static build writes this
@@ -364,8 +364,8 @@ createApi().get(
 Its address is `api/controls/<story id>.json`. The dev server answers there, and a static build has a file there, so `curl` and an agent read what the manager reads. The panel reads it through Hono's typed client, so a wrong address or field does not compile:
 
 ```tsx
-// packages/addon-controls/
-//   src/panel.tsx
+// packages/turbobook/src/
+//   addons/controls/panel.tsx
 const { data } =
   useSuspenseQuery(
     controls(storyId),
