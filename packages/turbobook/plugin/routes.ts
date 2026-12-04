@@ -30,7 +30,7 @@ const core = (file: string) => path.join(import.meta.dirname, '../src/manager', 
  * (a manifest, a server file, a module per panel or page), from inside this package, so the shape
  * an outside addon is given is the one Turbobook's own features are built on.
  */
-const BUILT_IN = ['controls', 'actions', 'interactions', 'docs'].map((name) => path.join(import.meta.dirname, '../src/addons', name, 'addon.ts'));
+const BUILT_IN = ['controls', 'actions', 'interactions', 'docs'].map((name) => [name, path.join(import.meta.dirname, '../src/addons', name, 'addon.ts')]);
 const CORE_PAGES: Route[] = [
   { path: 'settings/about', file: core('routes/about.tsx') },
   { path: 'settings/shortcuts', file: core('routes/shortcuts.tsx') },
@@ -42,7 +42,7 @@ export const addonFile = (root: string, addon: string) =>
 
 export async function collectAddons(root: string, addons: string[]): Promise<Addons> {
   const found: Addons = { pages: [...CORE_PAGES], panels: [], servers: [], tools: [], previews: [], blocks: [] };
-  for (const [addon, file] of [...BUILT_IN.map((file) => [path.basename(path.dirname(file)), file]), ...addons.map((addon) => [addon, addonFile(root, addon)])]) {
+  for (const [addon, file] of [...BUILT_IN, ...addons.map((addon) => [addon, addonFile(root, addon)])]) {
     const { default: manifest } = (await import(pathToFileURL(file).href)) as { default: Addon };
     // A manifest names its modules by their path from itself, as an import in it would.
     const absolute = (specifier: string) => path.resolve(path.dirname(file), specifier);

@@ -229,7 +229,7 @@ export default defineConfig({
       ],
       addons: [
         'turbobook-addon-a11y',
-        // … and six more
+        // … and two more
       ],
     }),
   ],

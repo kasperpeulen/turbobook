@@ -8,7 +8,7 @@ import type { controlsOf } from '../packages/turbobook/src/addons/controls/rows.
 import type { ChangeSignal, Story } from '../packages/turbobook/src/shared/contracts.ts';
 import type { Declared } from '../packages/turbobook/src/shared/server-api.ts';
 
-/** The answer of the Controls addon's endpoint. */
+/** The answer of the Controls panel's endpoint. */
 type Controls = ReturnType<typeof controlsOf>;
 /** A change signal, with the id of its event. */
 type Signal = ChangeSignal & { id: string };
