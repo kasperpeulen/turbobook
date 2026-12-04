@@ -174,7 +174,7 @@ test('the status of a fact that changes is told, also when the worst status of i
 
 test('without a browser a run says why it ran nothing', async () => {
   const { root } = start();
-  const bare = createServerApi({ root, base: '', stories: ['src/**/*.stories.tsx'], blocks: async () => [], declared, resolve: async () => undefined, rev: async () => 'first', signal: createSignal(), live: true });
+  const bare = createServerApi({ root, base: '', stories: ['src/**/*.stories.tsx'], declared, resolve: async () => undefined, rev: async () => 'first', signal: createSignal(), live: true });
   await runAll(bare);
   const run = await bare.api.tests();
   assert.deepEqual([run.total, run.done, run.running, run.error], [0, 0, false, 'There is no browser to run the stories in.']);
