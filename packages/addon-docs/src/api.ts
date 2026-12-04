@@ -3,14 +3,17 @@
 // becomes what it shows. Nothing the author wrote is executed for it, and no story runs: a story's
 // height is what the server's browser measured, when it has.
 import { controlsOf } from 'turbobook-addon-controls/rows';
-import { createApi, everyDocsPage, isInline, missing, type BlockProp, type DocsEntry, type DocsPart, type ImportRef, type Prop, type ServerApi, type StoryEntry } from 'turbobook/server';
-import { inlineStoryId } from 'turbobook/contracts';
+import { inlineStoryId, isInline } from 'turbobook/contracts';
+import { createApi, everyDocsPage, missing, type BlockProp, type DocsEntry, type DocsPart, type ImportRef, type Prop, type ServerApi, type StoryEntry } from 'turbobook/server';
 
 /** A story in a frame. `height` is how tall it is, if the server's browser has run it. */
 export type DocsStory = { id: string; name: string; height?: number };
 /** What the page draws. A block is one of these, or several: every story of `<Stories>` is a heading and a canvas. */
 export type ArticlePart =
+  /** What Markdown stands for, as the split made it: the one HTML the page takes as it is. */
   | { type: 'prose'; html: string }
+  /** A heading a block makes of a name: text, which the page draws. */
+  | { type: 'heading'; level: 1 | 2 | 3; text: string; id?: string }
   /** A story in its frame and nothing around it: `<Story>`, and a piece of the author's own JSX. */
   | { type: 'frame'; story: DocsStory }
   /** A story in its frame, with a link to its own page and, under it, the story as it is written (`code`), open or not. */
@@ -25,8 +28,6 @@ const GENERATED: DocsPart[] = [
   ...['Title', 'Description', 'Primary', 'Controls'].map((name): DocsPart => ({ type: 'block', name, props: {}, line: 0 })),
   { type: 'block', name: 'Stories', props: { includePrimary: false }, line: 0 },
 ];
-
-const escape = (text: string) => text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 
 type Context = {
   turbobook: ServerApi;
@@ -54,19 +55,21 @@ const canvas = async (context: Context, entry: StoryEntry, more: { name?: string
 
 const storiesOf = ({ stories, page }: Context, componentId = page.of) => stories.filter((story) => story.componentId === componentId);
 /** The story a block names with `of`, or without it the first story of the page's component. */
-const storyOf = (context: Context, { of }: Props) => (of === undefined ? storiesOf(context)[0] : context.stories.find((story) => story.id === (of as { $story?: string }).$story));
+const storyOf = (context: Context, { of }: Props) => (of === undefined ? storiesOf(context)[0] : context.stories.find((story) => story.id === (of as { $story?: string } | null)?.$story));
 /** The component a block names with `of`: its own, a story's, or that of a story file. Without `of`, the page's. */
 const componentOf = (context: Context, { of }: Props) => {
   const { $story, $stories, $import } = (of ?? { $stories: context.page.of }) as { $story?: string; $stories?: string } & Partial<ImportRef>;
   if ($import) return { file: $import.file, exportName: $import.name, name: $import.name };
   return ($story ? context.stories.find((story) => story.id === $story) : storiesOf(context, $stories)[0])?.component;
 };
-const noStory = (name: string, { of }: Props) => problem(of === undefined ? `<${name}> shows a story of the page's component, and this page is not a component's. Give it \`of\`, or the page a \`<Meta of>\`.` : `<${name} of> does not name a story of the project.`);
+/** What a block says when `of` is not there and the page has no component to fall back on, or when `of` names nothing. */
+const pageless = (name: string, shows: string) => problem(`<${name}> shows ${shows} of the page's component, and this page is not a component's. Give it \`of\`, or the page a \`<Meta of>\`.`);
+const noStory = (name: string, { of }: Props) => (of === undefined ? pageless(name, 'a story') : problem(`<${name} of> does not name a story of the project.`));
 
 /** What each block shows. The names are those of `blocks.ts`, which an MDX file imports them from: one that is missing here does not compile. */
 const BLOCKS = {
   Meta: () => [],
-  Title: ({ page }) => [{ type: 'prose', html: `<h1>${escape(page.title.split('/').at(-1)!)}</h1>` }],
+  Title: ({ page }) => [{ type: 'heading', level: 1, text: page.title.split('/').at(-1)! }],
   async Description(context, props) {
     const story = (props.of as { $story?: string } | undefined)?.$story !== undefined ? storyOf(context, props) : undefined;
     const component = story ? undefined : componentOf(context, props);
@@ -100,6 +103,7 @@ const BLOCKS = {
     return [{ type: 'controls', storyId: story.id, controls: { ...controlsOf(found, story.prepared), props: found } }];
   },
   async ArgTypes(context, props) {
+    if (props.of === undefined && !context.page.of) return pageless('ArgTypes', 'the props');
     const component = componentOf(context, props);
     return [{ type: 'props', props: (component && (await context.turbobook.component(component))?.props) ?? [] }];
   },
@@ -108,11 +112,12 @@ const BLOCKS = {
     if (stories.length === 0) return [];
     const each = await Promise.all(
       stories.map(async (story): Promise<ArticlePart[]> => [
-        { type: 'prose', html: `<h3 id="${escape(story.id)}">${escape(story.name)}</h3>${story.description ? await context.turbobook.markdown(story.description) : ''}` },
+        { type: 'heading', level: 3, text: story.name, id: story.id },
+        ...(story.description ? [{ type: 'prose' as const, html: await context.turbobook.markdown(story.description) }] : []),
         await canvas(context, story),
       ]),
     );
-    return [{ type: 'prose', html: `<h2>${escape(String(title))}</h2>` }, ...each.flat()];
+    return [{ type: 'heading', level: 2, text: String(title) }, ...each.flat()];
   },
 } satisfies Record<keyof typeof import('./blocks.ts'), (context: Context, props: Props) => ArticlePart[] | Promise<ArticlePart[]>>;
 
@@ -131,8 +136,8 @@ export default createApi().get('/docs/:docsId', everyDocsPage, async (c) => {
         const story = all.find((story) => story.id === inlineStoryId(page.id, part.n));
         return story ? [{ type: 'frame', story: (await frame(context, story)).story }] : [];
       }
-      const block = (BLOCKS as Record<string, (typeof BLOCKS)[keyof typeof BLOCKS] | undefined>)[part.name];
-      return block ? block(context, part.props) : problem(`<${part.name}> on line ${part.line}: there is no such block.`);
+      // A name is the author's: only a block's own name is one (`<Blocks.constructor />` is not).
+      return Object.hasOwn(BLOCKS, part.name) ? BLOCKS[part.name as keyof typeof BLOCKS](context, part.props) : problem(`<${part.name}> on line ${part.line}: there is no such block.`);
     }),
   );
   return c.json({ title: page.title, parts: parts.flat() });

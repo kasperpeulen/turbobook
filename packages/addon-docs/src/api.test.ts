@@ -50,15 +50,16 @@ async function article(parts?: DocsPart[], page: Partial<DocsEntry> = {}): Promi
 
 test('a generated page is the same blocks: title, description, the first story, its controls, the other stories', async () => {
   const parts = await article();
-  assert.deepEqual(parts.map((part) => part.type), ['prose', 'prose', 'canvas', 'controls', 'prose', 'prose', 'canvas']);
-  assert.deepEqual(parts[0], { type: 'prose', html: '<h1>Button</h1>' });
+  assert.deepEqual(parts.map((part) => part.type), ['heading', 'prose', 'canvas', 'controls', 'heading', 'heading', 'prose', 'canvas']);
+  assert.deepEqual(parts[0], { type: 'heading', level: 1, text: 'Button' });
   assert.deepEqual(parts[1], { type: 'prose', html: '<p>A `button`.</p>' });
   // The first story has no name above it, and its height is what the server's browser measured.
   assert.deepEqual(parts[2], { type: 'canvas', story: { id: 'example-button--primary', name: '', height: 68 }, code: 'export const Primary = meta.story();' });
   assert.equal(parts[3].type === 'controls' && parts[3].storyId, 'example-button--primary');
-  assert.deepEqual(parts[4], { type: 'prose', html: '<h2>Stories</h2>' });
-  // A story's doc comment is Markdown.
-  assert.deepEqual(parts[5], { type: 'prose', html: '<h3 id="example-button--large">Large</h3><p>For a **big** moment.</p>' });
+  assert.deepEqual(parts[4], { type: 'heading', level: 2, text: 'Stories' });
+  // A story's name is a heading that a link can point at, and its doc comment is Markdown.
+  assert.deepEqual(parts[5], { type: 'heading', level: 3, text: 'Large', id: 'example-button--large' });
+  assert.deepEqual(parts[6], { type: 'prose', html: '<p>For a **big** moment.</p>' });
 });
 
 test('prose passes as it is, and a piece of the author’s JSX is its inline story in a frame', async () => {
@@ -81,16 +82,17 @@ test('a story that `of` names: in a canvas with its code open or left out, with 
 });
 
 test('every story of the page’s component, the first one too unless it is left out, under a heading of its own', async () => {
-  const names = async (props: Record<string, unknown>) => (await article([block('Stories', props)])).flatMap((part) => (part.type === 'canvas' ? [part.story.name] : part.type === 'prose' ? [part.html.slice(0, 16)] : []));
-  assert.deepEqual(await names({}), ['<h2>Stories</h2>', '<h3 id="example-', 'Primary', '<h3 id="example-', 'Large']);
-  assert.deepEqual(await names({ title: 'All of them', includePrimary: false }), ['<h2>All of them<', '<h3 id="example-', 'Large']);
+  const names = async (props: Record<string, unknown>) => (await article([block('Stories', props)])).flatMap((part) => (part.type === 'canvas' ? [part.story.name] : part.type === 'heading' ? [`h${part.level} ${part.text}`] : []));
+  assert.deepEqual(await names({}), ['h2 Stories', 'h3 Primary', 'Primary', 'h3 Large', 'Large']);
+  assert.deepEqual(await names({ title: 'All of them', includePrimary: false }), ['h2 All of them', 'h3 Large', 'Large']);
 });
 
-test('a title is escaped, and the inline stories of a page are not among its stories', async () => {
+test('a name is text and never HTML, and the inline stories of a page are not among its stories', async () => {
   assert.deepEqual(await article([block('Title'), block('Stories', { includePrimary: false })], { title: 'Example/<Button>' }), [
-    { type: 'prose', html: '<h1>&lt;Button&gt;</h1>' },
-    { type: 'prose', html: '<h2>Stories</h2>' },
-    { type: 'prose', html: '<h3 id="example-button--large">Large</h3><p>For a **big** moment.</p>' },
+    { type: 'heading', level: 1, text: '<Button>' },
+    { type: 'heading', level: 2, text: 'Stories' },
+    { type: 'heading', level: 3, text: 'Large', id: 'example-button--large' },
+    { type: 'prose', html: '<p>For a **big** moment.</p>' },
     { type: 'canvas', story: { id: 'example-button--large', name: 'Large', height: 68 }, code: 'export const Large = meta.story();' },
   ]);
 });
@@ -100,6 +102,10 @@ test('what cannot be shown is said in its place: a block that is not one, a stor
   assert.deepEqual(await messages([block('Gallery', {}, 7)]), ['<Gallery> on line 7: there is no such block.']);
   assert.deepEqual(await messages([block('Canvas', { of: { $story: 'example-button--gone' } })]), ['<Canvas of> does not name a story of the project.']);
   assert.match((await messages([block('Primary')], { of: undefined }))[0], /<Primary> shows a story of the page's component, and this page is not a component's/);
+  assert.match((await messages([block('ArgTypes')], { of: undefined }))[0], /<ArgTypes> shows the props of the page's component, and this page is not a component's/);
+  // A prop that is data and names nothing, and a name that every object has.
+  assert.deepEqual(await messages(['Canvas', 'Story', 'Source', 'Controls'].map((name) => block(name, { of: null }))), ['Canvas', 'Story', 'Source', 'Controls'].map((name) => `<${name} of> does not name a story of the project.`));
+  assert.deepEqual(await messages([block('constructor', {}, 3), block('__proto__', {}, 4)]), ['<constructor> on line 3: there is no such block.', '<__proto__> on line 4: there is no such block.']);
   // What the split said is wrong stays where it stood.
   assert.deepEqual(await messages([{ type: 'problem', message: 'Said by the split.' }]), ['Said by the split.']);
 });

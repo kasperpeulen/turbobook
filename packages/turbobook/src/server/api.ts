@@ -12,8 +12,6 @@ import type { ServerApi } from '../shared/server-api.ts';
 
 export { ssgParams } from 'hono/ssg';
 export type { ServerApi };
-export { INLINE_TAG, isInline } from '../shared/contracts.ts';
-export type { ComponentMeta } from '../shared/contracts.ts';
 export type { BlockProp, DocsEntry, DocsPart, Entry, ImportRef, Prop, StoryEntry } from '../shared/server-api.ts';
 
 /** `c.var.turbobook` is Turbobook's own data: the index, a story with what its last run reported, component meta. */

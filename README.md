@@ -624,7 +624,7 @@ Not there: collapsing a group, a button that scrolls to the end or to the error,
 
 ## Docs pages
 
-A docs page is an MDX file, as in Storybook: prose, Storybook's blocks, and JSX of the author's own with its own imports.
+A docs page is an MDX file, as in Storybook: prose, docs blocks under the names Storybook gives them, and JSX of the author's own with its own imports.
 
 ```mdx
 import { Canvas, Controls, Meta } from 'turbobook-addon-docs/blocks';
@@ -655,16 +655,17 @@ The bar at the top of a page.
 
 | In the file | Where it is shown |
 | -- | -- |
-| Markdown | The manager, as the HTML it stands for |
+| Markdown, and HTML that is written out (`<br />`, `<kbd>`, `<details>`) | The manager, as the HTML it stands for |
 | An element imported from a blocks module | The manager, as its name and its props, which are data |
 | Any other JSX or expression | A story page, in a frame: it is the author's own code |
 | `import` and `export` lines | Module code, for the author's JSX. The import of the blocks is taken out. |
 
 So the manager is sent data and never runs the author's code, and the author's JSX runs where a story runs: with the app's React (18 here, next to the manager's 19), the app's styles and the preview file's decorators.
 
-- **Both halves come from one run of MDX's own compiler** (`@mdx-js/mdx`), with one plugin in it. The plugin reads the parts for the manager off the compiler's tree (`DocsPart` in the contracts) and leaves the module code and one component per piece of JSX, which the compiler then writes as a module. 12 ms for a page.
+- **Both halves come from one run of MDX's own compiler** (`@mdx-js/mdx`), with one plugin in it. The plugin reads the parts for the manager off the compiler's tree (`DocsPart` in the contracts) and leaves the module code and one component per piece of JSX, which the compiler then writes as a module. 12 ms for a page. A file is compiled twice, by two readers that each keep one half: the index keeps the parts, Vite's transform the module.
 - **A piece of the author's JSX is a story**, an inline story: `<docs id>-inline-<n>`, with the tag `inline`, which keeps it out of the sidebar. The MDX file is its story file: the plugin adds the project's preview file and `export const Inline<n> = meta.story({ render })` to what the compiler wrote. So it has a story page, an entry module and a height like any story, the server's browser runs it, and a static build bundles it, all without a line that knows about docs.
-- **Neighbouring pieces are one story**, so one frame: three `<div>`s and a `<style>` under each other share a document.
+- **Neighbouring pieces are one story**, so one frame: three components and a `<style>` under each other share a document.
+- **HTML that is written out is prose.** MDX has no HTML, only JSX, so `<br />`, `<kbd>` or a `<details>` with Markdown in it are written as JSX and are no code of the author's. An element with a lowercase name and attributes that are written out is prose when Markdown could have said it: when the sanitiser, which all prose goes through, leaves it as it is. A `style`, a class, a `<script>`, a prop that is an expression or a component inside make it the author's own, for a frame.
 - **A block's props are data.** A literal is itself. Something the file imports is a reference: `of={HeaderStories.LoggedOut}` is that story, `of={HeaderStories}` those stories' component, `of={Header}` the file and the export. Nothing is run to find out.
 - **A page says what it is with `<Meta>`.** `<Meta of={HeaderStories} />`: the docs page of that component, under it in the sidebar, where the page that the tag `autodocs` generates would be. `<Meta title="Guides/Start" />`: a page of its own. Neither: a page named after its file.
 
@@ -732,7 +733,8 @@ A block is drawn by the manager, from data, and none of this file runs there.
 
 - **A frame's height is what the server's browser measured, for a run that played.** A story that grows while it plays (12 of the 68 here) therefore has a frame on a docs page that is taller than the story it shows: 46 px of white under `Fixture/Notice`'s stories. Never shorter, and nothing moves. Where a frame's height comes from is being decided apart from this piece; it is in one place, `Frame` in `src/docs.tsx`.
 - Markdown in a frame is in the system's font: the manager's own font is a file of the manager.
-- An MDX file that does not parse leaves the index as it was, with the reason in the terminal, like a story file that does not parse. Its page shows what it last was.
+- An MDX file that does not parse leaves the index as it was, with the reason in the terminal, like a story file that does not parse. Its page shows what it last was. A file that never parsed has no page yet, and when there is no index to keep (at startup, in a build) the reason is the answer.
+- **The transform takes every MDX file under the `stories` globs**, in the app's own Vite pipeline, and the default globs now have `src/**/*.mdx`. An app that renders MDX files of its own names other globs for its docs pages: such a file would reach the app as the module of a story page, which draws nothing.
 - An inline story is a story to the server too: its browser runs it, with the accessibility check, and its status is kept. Nothing shows that status.
 - The module code of an MDX file is JavaScript, not TypeScript, as in MDX itself.
 - Another addon can name a blocks module in its manifest, and the split then sends its elements to the manager. Only the docs addon's own are drawn there.

@@ -73,6 +73,18 @@ test('JSX in a sentence takes the paragraph with it, with a warning, and what Ma
   assert.match(code, /className: "turbobook-md"/);
 });
 
+test('HTML that is written out is prose, where Markdown could have said it, and the author’s own where it could not', async () => {
+  // MDX has no HTML, only JSX: this is how an author writes a line break, a key, a fold.
+  const { parts, inline, warnings } = await split(`Press <kbd>Enter</kbd>,<br />then wait.\n\n<details open>\n  <summary>More</summary>\n\n  Some *text*.\n</details>\n\n<img src="https://example.com/a.png" alt="A" />\n`);
+  assert.deepEqual(parts, [{ type: 'prose', html: '<p>Press <kbd>Enter</kbd>,<br>then wait.</p>\n<details open><summary>More</summary><p>Some <em>text</em>.</p></details>\n<img src="https://example.com/a.png" alt="A">' }]);
+  assert.deepEqual(inline, []);
+  assert.deepEqual(warnings, []);
+  // What the sanitiser would change is not Markdown's to say: a script, a style, a class, a prop that is code, a component inside.
+  for (const source of [`<script>alert(1)</script>`, `<div style="color: red">Red</div>`, `<div className="mine">Mine</div>`, `<div hidden={false}>Shown</div>`, `<a href="javascript:alert(1)">Click</a>`, `<div>\n  <Button />\n</div>`]) {
+    assert.deepEqual((await split(`${HEAD}\n${source}\n`)).parts, [{ type: 'inline', n: 1 }], source);
+  }
+});
+
 test('a comment is no part of the page, wherever it stands, and neither is module code', async () => {
   const { parts, inline, warnings } = await split(`{/* A note for whoever edits this. */}\n\nexport const a = 1;\n\nText {/* and one in a sentence */}here.\n`);
   assert.deepEqual(parts, [{ type: 'prose', html: '<p>Text here.</p>' }]);
@@ -104,6 +116,16 @@ test('a block inside the author’s JSX, in a sentence or in a list is a problem
   }
 });
 
+test('a name that only reads like a block is none: a property, a prop, a part of a component of the author’s', async () => {
+  const head = `import { Canvas, Title, Primary, Source } from 'docs/blocks';\nimport { Card, theme } from './mine';\nimport { Canvas as Mine } from './mine';\n\nexport const labels = { Title: 'Hello', [Source]: 1 };\n`;
+  for (const source of [`<Card color={theme.Primary} />`, `{theme.Title}`, `<Card options={{ Source: 'x' }} />`, `{theme.open && <Card.Title>Hello</Card.Title>}`, `<Card Title="x" />`, `<Mine />`]) {
+    const { parts } = await split(`${head}\n${source}\n`);
+    // The one problem is the export that does use a block, as a computed key.
+    assert.deepEqual(parts.map((part) => part.type), ['problem', 'inline'], source);
+    assert.match(parts[0].type === 'problem' ? parts[0].message : '', /<Source> on line 5/);
+  }
+});
+
 test('a block whose prop is not data, or that has something inside it, is a problem', async () => {
   const messages = async (source: string) => (await split(`${HEAD}\n${source}\n`)).parts.map((part) => (part.type === 'problem' ? part.message : part.type));
   assert.match((await messages(`<Canvas of={ButtonStories.Primary} height={2 * 100} />`))[0], /its prop `height` is `2 \* 100`/);
@@ -130,7 +152,7 @@ function project() {
 
 test('a page with <Meta of> is the page of that component, in the place of a generated one', async () => {
   const { write, index } = project();
-  write('src/Button.mdx', `import { Canvas, Meta } from 'docs/blocks';\nimport * as ButtonStories from './Button.stories';\n\n<Meta of={ButtonStories} />\n\n<Canvas of={ButtonStories.Large} />\n\n<b>Mine</b>\n`);
+  write('src/Button.mdx', `import { Canvas, Meta } from 'docs/blocks';\nimport * as ButtonStories from './Button.stories';\n\n<Meta of={ButtonStories} />\n\n<Canvas of={ButtonStories.Large} />\n\n<Mine />\n`);
   const { entries, rows } = await index();
   const page = entries.get('example-button--docs');
   assert.equal(page?.type === 'docs' && page.of, 'example-button');
@@ -169,7 +191,7 @@ test('a page with a title of its own is a leaf of the sidebar, and one without i
 
 test('two files that say they are one page: the first is the page, and says so', async () => {
   const { write, index } = project();
-  const page = (title: string) => `import { Meta } from 'docs/blocks';\n\n<Meta title="Guides/Start" />\n\n# ${title}\n\n<b>Mine</b>\n`;
+  const page = (title: string) => `import { Meta } from 'docs/blocks';\n\n<Meta title="Guides/Start" />\n\n# ${title}\n\n<Mine />\n`;
   write('src/A.mdx', page('First'));
   write('src/B.mdx', page('Second'));
   const { entries, rows } = await index();
@@ -187,9 +209,12 @@ test('<Meta of> that names one story, and not a story file, says so on the page'
   assert.match((page?.type === 'docs' && page.parts?.[0].type === 'problem' && page.parts[0].message) || '', /<Meta of> takes a story file that this file imports whole/);
 });
 
-test('<Meta of> that names no story file says so on the page', async () => {
-  const { write, index } = project();
+test('<Meta of> that names no story file says so on the page, also when the file is not there', async () => {
+  const { root, write } = project();
   write('src/Lost.mdx', `import { Meta } from 'docs/blocks';\nimport * as Gone from './Gone.stories';\n\n<Meta of={Gone} />\n`);
-  const page = (await index()).entries.get('lost--docs');
-  assert.match((page?.type === 'docs' && page.parts?.[0].type === 'problem' && page.parts[0].message) || '', /<Meta of> names src\/Gone\.stories\.tsx, and no story of the project is in that file/);
+  for (const [found, named] of [[true, 'src/Gone.stories.tsx'], [false, 'src/Gone.stories']] as const) {
+    const resolve = async (source: string, importer: string) => (source === 'docs/blocks' ? BLOCKS : found ? `${path.resolve(path.dirname(importer), source)}.tsx` : undefined);
+    const page = (await buildIndex(root, ['src/**/*.stories.tsx', 'src/**/*.mdx'], resolve, new Map(), [BLOCKS])).entries.get('lost--docs');
+    assert.equal(page?.type === 'docs' && page.parts?.[0].type === 'problem' && page.parts[0].message, `<Meta of> names ${named}, and no story of the project is in that file.`);
+  }
 });

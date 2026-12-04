@@ -125,6 +125,10 @@ function Part({ part, at }: { part: ArticlePart; at: string }) {
     case 'prose':
       // What Markdown stands for, made on the server from the author's own file, and of that only what Markdown can say.
       return <div dangerouslySetInnerHTML={{ __html: part.html }} />;
+    case 'heading': {
+      const Heading = `h${part.level}` as const;
+      return <Heading id={part.id}>{part.text}</Heading>;
+    }
     case 'frame':
       return (
         <div className="my-4" data-testid="docs-frame" data-story={part.story.id}>

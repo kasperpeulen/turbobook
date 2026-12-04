@@ -40,6 +40,8 @@ check('every frame of the page is in the first HTML with the height its story ha
 check('the author’s own JSX is one frame of the page: an inline story', first.frames.filter((frame) => frame.story === 'example-header--docs-inline-1').length === 1, first.frames);
 check('nothing of the author’s own JSX is in the manager’s HTML', !written.includes('Ada Lovelace') && !written.includes('like this one'));
 
+check('HTML that is written out is prose, in the first HTML, and no frame', (await html('introduction--docs')).includes('<kbd>K</kbd>'));
+
 const generated = await html('example-button--docs');
 check('a generated page is made of the same blocks: title, description, the first story, controls, the other stories', ['<h1>Button</h1>', 'Primary UI component for user interaction', 'data-testid="docs-controls"', '<h2>Stories</h2>', '<h3 id="example-button--secondary">Secondary</h3>'].every((text) => generated.includes(text)));
 
@@ -72,6 +74,9 @@ check('Markdown around the author’s JSX reads as the docs text, and the app’
 check('the manager’s own document holds none of the author’s components', (await page.locator('.storybook-header, .storybook-button').count()) === 0);
 const pieceHeight = await page.locator('iframe[data-story-frame="example-header--docs-inline-1"]').evaluate((frame: HTMLIFrameElement) => ({ given: Number(frame.height), needed: frame.contentDocument!.documentElement.scrollHeight }));
 check('the frame of the author’s JSX is as tall as what is in it', pieceHeight.given === pieceHeight.needed, pieceHeight);
+// A frame takes the height its story reports, so only the first HTML says whether the server knew it: with that height nothing moves.
+const sent = first.frames.find((frame) => frame.story === 'example-header--docs-inline-1')?.height;
+check('and the server’s HTML already had it at that height', sent === pieceHeight.needed, { sent, ...pieceHeight });
 
 // A canvas shows its code.
 const canvas = docs.locator('[data-testid=docs-story][data-story="example-header--logged-in"]').first();

@@ -175,8 +175,8 @@ The Navigation API has been Baseline since January 2026 [docs]. Chrome and WebKi
 
 **As built (SB-2668)** [ran]:
 
-- **One run of MDX's compiler gives both halves.** The plugin sits in the compiler where the file is a tree of HTML elements with MDX's own nodes among them. It reads the parts for the manager off that tree (`DocsPart` in the contracts), and leaves in the tree only the module code and one component per piece of the author's JSX. The compiler then writes what is left as a module, as it would any MDX file. 12 ms for a page.
-- **The module is a story file of the user's own graph.** Three lines are added to what the compiler wrote: the project's preview file, a meta, and `export const Inline<n> = meta.story({ render })` per piece. So a piece gets the app's React, its styles and the preview file's decorators through the same imports as any story, and the story page, its entry module, the collector and a static build needed no change.
+- **One run of MDX's compiler gives both halves.** The plugin sits in the compiler where the file is a tree of HTML elements with MDX's own nodes among them. It reads the parts for the manager off that tree (`DocsPart` in the contracts), and leaves in the tree only the module code and one component per piece of the author's JSX. The compiler then writes what is left as a module, as it would any MDX file. 12 ms for a page. A file is compiled twice, by two readers that each keep one half: the index keeps the parts, Vite's transform the module.
+- **The module is a story file of the user's own graph.** A few lines are added to what the compiler wrote: the docs text's stylesheet, the project's preview file, a meta, and `export const Inline<n> = meta.story({ render })` per piece. So a piece gets the app's React, its styles and the preview file's decorators through the same imports as any story, and the story page, its entry module and the collector needed no change. A static build needed one: an inline story has a story page and no page in the manager.
 - **The manager gets data and nothing else.** Markdown crosses as the HTML it stands for. A block crosses as its name and its props, and a prop that names an import crosses as what it names: a story, a story file, a file and an export. The import of the blocks module is taken out of the story page's module, so the blocks module itself is never run.
 - **A block has two halves, both the docs addon's.** On the server its name and props become what it shows (a story with its height, a component's props, its controls), inside the one answer of the page. In the manager that is drawn. So a page is complete in the server's HTML and asks for nothing after it.
 - **A generated page is the same list of parts**, written down once: title, description, the first story, controls, the other stories.
@@ -313,7 +313,7 @@ What is still ours here: the call of the typed client as query options (`read`),
 | Toolbar tools and globals | The shell builder continues | Session |
 | Actions, Interactions, `turbobook/test` | `packages/addon-actions`, a new interactions addon, `src/preview/test.ts` | |
 | Statuses, tests, accessibility | New addons; status icons together with Sidebar | |
-| Docs | `packages/addon-docs`, `plugin/markdown.ts` becomes the MDX split, and the pool policy | Session |
+| Docs | `packages/addon-docs`, `plugin/mdx.ts` (the MDX split, which took the place of `plugin/markdown.ts`), and the pool policy | Session |
 
 **Done (SB-2653):** how the manager reads (2.7): `src/server/api.ts`, `src/manager/read.ts` and `router.tsx`, the addon manifests, the generator in `routes.ts`. The loader modules are gone.
 

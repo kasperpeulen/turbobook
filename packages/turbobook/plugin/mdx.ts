@@ -1,7 +1,7 @@
 // A docs page is an MDX file, and this splits one. The split runs through the file from top to
 // bottom, one rule:
 //
-//   Markdown                                      the manager, as the HTML it stands for
+//   Markdown, and HTML written out in it          the manager, as the HTML it stands for
 //   an element imported from a blocks module      the manager, as its name and its props, which are data
 //   any other JSX or expression                   the author's own code: a story of its own, in a frame
 //   `import` and `export` lines                   module code, shared by the stories of the file
@@ -10,7 +10,8 @@
 // runs: on a story page, with the app's React and styles. Both halves come from one run of MDX's
 // own compiler, with one plugin in it: the parts for the manager are read off the tree, and what
 // is left of the tree (the module code, and a component per piece of the author's JSX) is what the
-// compiler then writes as a module.
+// compiler then writes as a module. A file is compiled twice, by two readers that each keep one
+// half: the index keeps the parts, and Vite's transform keeps the module.
 import path from 'node:path';
 import { compile } from '@mdx-js/mdx';
 import { toEstree } from 'hast-util-to-estree';
@@ -52,15 +53,43 @@ const some = (node: Node, test: (node: Node) => boolean): boolean => test(node) 
 const each = (node: Node, visit: (node: Node) => void): void => (visit(node), node.children?.forEach((child) => each(child, visit)));
 /** A comment, `{/* … *\/}`: an expression with nothing in it. */
 const isComment = (node: Node) => (node.type === 'mdxFlowExpression' || node.type === 'mdxTextExpression') && node.data?.estree?.body.length === 0;
-/** The first name in a piece of JavaScript for which `test` holds, as an identifier or as an element. */
+/** Where a name in JavaScript refers to nothing: it is the name of a property, of a prop, or what an import or export is called on the other side. */
+const NOT_A_REFERENCE: Record<string, string> = { MemberExpression: 'property', JSXMemberExpression: 'property', Property: 'key', JSXAttribute: 'name', ImportSpecifier: 'imported', ExportSpecifier: 'exported' };
+/** The first name a piece of JavaScript refers to for which `test` holds, as an identifier or as an element. */
 const named = (code: unknown, test: (name: string) => boolean): string | undefined => {
   if (typeof code !== 'object' || code === null) return;
-  const { type, name } = code as { type?: string; name?: unknown };
+  const { type, name, computed } = code as { type?: string; name?: unknown; computed?: boolean };
   if ((type === 'Identifier' || type === 'JSXIdentifier') && typeof name === 'string' && test(name)) return name;
-  for (const value of Object.values(code)) {
+  for (const [key, value] of Object.entries(code)) {
+    if (!computed && type !== undefined && NOT_A_REFERENCE[type] === key) continue;
     const found = named(value, test);
     if (found) return found;
   }
+};
+
+/**
+ * HTML that is written out: `<br />`, `<kbd>`, `<details>` with Markdown in it. MDX has no HTML,
+ * only JSX, so this is the one way to write those, and it is no code of the author's: an element
+ * with a lowercase name whose attributes are written out and which holds nothing but more of the
+ * same. It is prose when Markdown could have said it, which is when the sanitiser leaves it as it
+ * is. Anything else (a `style`, a `<script>`, a class of the app's) stays the author's own.
+ */
+const asHtml = (node: Node): Node | undefined => {
+  if (node.type === 'text') return node;
+  const written = (node.type === 'mdxJsxFlowElement' || node.type === 'mdxJsxTextElement') && /^[a-z][a-z0-9]*$/.test(node.name ?? '') && (node.attributes as Node[]).every((attribute) => attribute.type === 'mdxJsxAttribute' && (attribute.value == null || typeof attribute.value === 'string'));
+  if (node.type !== 'element' && !written) return;
+  const children = (node.children ?? []).map(asHtml);
+  if (!children.every((child) => child !== undefined)) return;
+  if (node.type === 'element') return { ...node, children };
+  return { type: 'element', tagName: node.name, properties: Object.fromEntries((node.attributes as Node[]).map((attribute) => [attribute.name, attribute.value ?? true])), children, position: node.position };
+};
+/** A tree with its written-out HTML as the elements it stands for, where that is all it is. */
+const withHtml = (node: Node): Node => {
+  if (node.type !== 'element' && node.type !== 'root') {
+    const element = node.type.startsWith('mdxJsx') ? asHtml(node) : undefined;
+    return element && toHtml(element as never) === html(element) ? element : node;
+  }
+  return { ...node, children: node.children?.map(withHtml) };
 };
 
 class NotData extends Error {}
@@ -79,6 +108,7 @@ function split({ file, blocks, resolve, out }: { file: string; blocks: string[];
   return async (tree: Node) => {
     // A comment is no part of the page, wherever it stands.
     each(tree, (node) => void (node.children &&= node.children.filter((child) => !isComment(child))));
+    tree.children = withHtml(tree).children;
 
     // What the file imports. An import from a blocks module is not for a story page: it goes.
     const imported = new Map<string, { file: string; name: string; block: boolean }>();
@@ -90,7 +120,9 @@ function split({ file, blocks, resolve, out }: { file: string; blocks: string[];
           kept.push(statement);
           continue;
         }
-        const from = ((await resolve(statement.source.value, file)) ?? statement.source.value).replace(/\?.*$/, '');
+        const source: string = statement.source.value;
+        // An import that leads nowhere still names a file, for whoever has to say so (`<Meta of>`).
+        const from = ((await resolve(source, file)) ?? (source.startsWith('.') ? path.resolve(path.dirname(file), source) : source)).replace(/\?.*$/, '');
         const block = blocks.includes(from);
         for (const specifier of statement.specifiers as Node[]) {
           const name = specifier.type === 'ImportDefaultSpecifier' ? 'default' : specifier.type === 'ImportNamespaceSpecifier' ? '*' : (specifier.imported.name ?? specifier.imported.value);

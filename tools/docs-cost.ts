@@ -9,7 +9,8 @@
 //   and how long the page's one thread was busy in tasks over 50 ms, which the manager and its frames share
 import { chromium } from 'playwright-core';
 
-import type { RenderFact, Up } from '../packages/turbobook/src/shared/contracts.ts';
+import type { RenderFact } from '../packages/turbobook/src/shared/contracts.ts';
+import type { Heard } from './heard.ts';
 
 /** A layout shift and a long task, as Chrome reports them. */
 type LayoutShift = PerformanceEntry & { hadRecentInput: boolean };
@@ -32,8 +33,8 @@ for (let i = 0; i < runs; i++) {
     if (window !== window.top) return;
     // What the story pages of the frames say, and when: `rendered` is a story on the page, `played` or `failed` the end of its run.
     window.__said = [];
-    window.addEventListener('message', ({ data }: MessageEvent<Up | undefined>) => {
-      if (data?.turbobook === 2 && data.type === 'report' && data.kind === 'core/render') window.__said.push({ story: data.storyId, phase: (data.value as RenderFact).phase, at: performance.now() });
+    window.addEventListener('message', ({ data }: MessageEvent<Heard | null>) => {
+      if (data?.turbobook === 2 && data.kind === 'core/render' && data.value?.phase) window.__said.push({ story: data.storyId, phase: data.value.phase, at: performance.now() });
     });
     window.__long = [];
     window.__shifts = 0;
