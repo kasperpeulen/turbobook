@@ -273,7 +273,7 @@ A story is a page: `<base>/preview/<story id>/?args=…&globals=…`. Its URL is
 | `src/preview/channel.ts` | Everything the page says, as one `postMessage` to its host: reports, proposals, keys. |
 | `src/preview/api.ts` | What story code imports as `turbobook/preview`: `updateArgs`, `updateGlobals`, `showStory`, and `channel` for an addon's preview half. |
 | `src/preview/csf.ts`, `react.tsx` | What a CSF4 story is made of (its preview, its meta, itself) and its lifecycle; how React shows one. `csf.test.ts` holds the rules. |
-| `src/preview/play.ts`, `expect.ts`, `where.ts`, `takes.ts` | What a story does once it can be shown: its play function with `canvas`, `userEvent`, `expect`, `step`, `mount`, `waitFor` and `spyOn`, then `afterEach`, each call reported as a step. Only a story that plays loads these. |
+| `src/preview/play.ts`, `expect.ts`, `where.ts`, `takes.ts` | What a story does once it can be shown: its play function with `canvas`, `screen`, `userEvent`, `expect`, `step`, `mount`, `waitFor` and `spyOn`, then `afterEach`, each call reported as a step. Only a story that plays loads these. |
 | `src/preview/test.ts` | What story code imports as `turbobook/test`: `fn()`, a spy. |
 | `src/preview/fail.ts` | The page's first script, inline: it reports what fails before the page's own script runs. |
 | `src/shared/navigate.ts` | The way down, for any host: `showPage(window, url)` and `rerunPage(window, url)`. |
@@ -283,7 +283,7 @@ A story is a page: `<base>/preview/<story id>/?args=…&globals=…`. Its URL is
 
 **A host can ask for the story and not for its test**: the global `shownOnly` (`SHOWN_ONLY`). The story is then shown and its run is over, with `played` as its last word: no play function, no `afterEach`, nothing they need loaded. A play function that takes `mount` is not asked, and the story is shown as any other. A docs page does this for its frames: see [Docs pages](#docs-pages).
 
-**A frame is not tied to a story.** It is created with its first URL and lives on. Another story, other args and other globals are all a navigation of the page inside it, which that page takes without loading again. When it cannot, the browser loads a fresh page, and that works too: the page is broken or still loading, it is on another origin, the browser has no Navigation API, the story has `parameters.isolate`, or the story before it has not stopped 100 ms after it was told to (a play function in a long wait). The canvas is one such frame. On a docs page the frames are a pool by their keys: the nth frame of one page is the nth of the next.
+**A frame is not tied to a story.** It is created with its first URL and lives on. Another story, other args and other globals are all a navigation of the page inside it, which that page takes without loading again. When it cannot, the browser loads a fresh page, and that works too: the page is broken or still loading, it is on another origin, the browser has no Navigation API, the story has `parameters.isolate`, the story was made with another preview file than the one before it, or the story before it has not stopped 100 ms after it was told to (a play function in a long wait). The canvas is one such frame. On a docs page the frames are a pool by their keys: the nth frame of one page is the nth of the next.
 
 **While the next story is on its way, the one before it stays on the page**, so the canvas is never empty. It takes no input in that time (`inert`), and what it still asks for or throws is not taken for the next story's.
 
@@ -307,7 +307,7 @@ A story is a page: `<base>/preview/<story id>/?args=…&globals=…`. Its URL is
 | `beforeEach`: in order, and what each returns runs, last first, before the next story starts | `argsEnhancers`, `argTypesEnhancers` (the server merges argTypes with component meta) |
 | Decorators: the story's own closest to the component | Mocking a module |
 | `addons` in `definePreview`: each is a level of annotations outside the preview file's own | |
-| `play` with `canvas` (Testing Library, bound to the story), `userEvent`, `expect`, `step`, `mount`, and an `abortSignal` | |
+| `play` with `canvas` (Testing Library, bound to the story), `screen` (the same, bound to the page: a menu, a tooltip and a dialog are drawn outside the story), `userEvent`, `expect`, `step`, `mount`, and an `abortSignal` | |
 | `mount`: a play function that takes it in its parameter runs before the story is shown, and shows it itself | |
 | `afterEach`: after the play function, the story's own first, every hook also after one that threw. Unlike Storybook's, also after a play function that failed | |
 | A story that changes ends the run before it: every tool of the play context throws from then on | |
@@ -318,7 +318,7 @@ A story is a page: `<base>/preview/<story id>/?args=…&globals=…`. Its URL is
 
 ## A play function is a test
 
-Everything a play function tests with arrives in its context, and belongs to that one run: `canvas`, `userEvent`, `expect`, `step`, `mount`, `waitFor`, `spyOn`. `turbobook/test` has one export, `fn()`, because a spy is made where the args are written.
+Everything a play function tests with arrives in its context, and belongs to that one run: `canvas`, `screen`, `userEvent`, `expect`, `step`, `mount`, `waitFor`, `spyOn`. `turbobook/test` has one export, `fn()`, because a spy is made where the args are written.
 
 ```tsx
 // Subscribe.stories.tsx
@@ -367,7 +367,7 @@ beforeEach() {
 },
 ```
 
-**The libraries.** `expect` is Vitest's (`@vitest/expect`: Jest's matchers on Chai) with Testing Library's matchers for the DOM (`@testing-library/jest-dom`). `fn()` is Vitest's spy (`@vitest/spy`), which also reports each call to the Actions panel. `canvas`, `userEvent` and `waitFor` are Testing Library's, `spyOn` is Vitest's. Ours is the glue `@vitest/expect` asks for, and the stand-ins below.
+**The libraries.** `expect` is Vitest's (`@vitest/expect`: Jest's matchers on Chai) with Testing Library's matchers for the DOM (`@testing-library/jest-dom`). `fn()` is Vitest's spy (`@vitest/spy`), which also reports each call to the Actions panel. `canvas`, `screen`, `userEvent` and `waitFor` are Testing Library's, `spyOn` is Vitest's. Ours is the glue `@vitest/expect` asks for, and the stand-ins below.
 
 **Steps.** Nothing is patched to learn what a play function did. The page hands out the tools, and what it hands out stands in front of the library: a call goes through it, and is reported as a step of the run. That is the stream `core/steps` (`StepEntry` in the contracts). A step has two entries with the same `id`, one when it starts and one when it ends. From `FailsAnAssertion`:
 

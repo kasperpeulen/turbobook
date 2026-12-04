@@ -218,12 +218,16 @@ Ten choices. For each: what Storybook does today (checked in its source, shortly
 
 ```ts
 // host/vite.config.ts
-// (host/ is the example app)
+// (host/ is the repository's one project: its own examples,
+// and the stories of the manager's own parts)
 export default defineConfig({
   plugins: [
     react(),
     turbobook({
+      // In this order in the sidebar
       stories: [
+        '../packages/turbobook/src/manager/components/ui/*.stories.tsx',
+        '../packages/*/src/**/*.stories.tsx',
         'src/**/*.stories.tsx',
         'src/**/*.mdx',
       ],
@@ -236,9 +240,12 @@ export default defineConfig({
 });
 ```
 
+The order of the `stories` patterns is the order of the sidebar's sections. A project can have more than one preview file: a story file imports its own, and a story page holds the stories of one preview file, so a story of another one gets a fresh page. This repository uses that for its two kinds of story: the example app's, and the manager's own parts with the manager's stylesheet.
+
 **It costs.**
 
 - Vite only. Webpack users are dropped.
+- One React per project: the example app is React 19 because the manager's parts are.
 
 ### 2. The manager is one build, on the user's machine
 

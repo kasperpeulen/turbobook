@@ -37,9 +37,10 @@ Things that will bite you otherwise:
 
 | Path | What |
 | -- | -- |
-| `host/` | The user's app: Vite 8, React 18.3.1, `@vitejs/plugin-react`. `turbobook()` is one line in its `vite.config.ts`. Stories are CSF4. |
+| `host/` | The app of this repository, and its one Turbobook: Vite 8, React 19, `@vitejs/plugin-react`. `turbobook()` is one line in its `vite.config.ts`. It shows its own examples and fixtures and the stories of the packages. Stories are CSF4. See [One Turbobook for the repository](#one-turbobook-for-the-repository). |
 | `packages/turbobook/plugin/` | The Vite plugin: the link of the manager (`link.ts`), dev middleware, story index, static build, and the reports (`collector.ts`, `revisions.ts`, `reports.ts`, `signal.ts`). Runs on the user's machine. |
 | `packages/turbobook/src/manager/` | The manager core: React 19, TanStack Router and TanStack Query as libraries, shadcn/ui on Base UI. Plain source with normal dependencies; linked by `plugin/link.ts`. `router.tsx` is the route table, `read.ts` the typed client, `server.tsx` and `client.tsx` the two sides. |
+| `packages/turbobook/.turbobook/`, `packages/*/src/**/*.stories.tsx` | The stories of the manager's own parts, and the preview file they are made with. |
 | `packages/turbobook/src/server/api.ts` | The JSON API: the core's endpoints, and what an addon's server file imports as `turbobook/server`. A Hono app. See [The manager's data](reference.md#the-managers-data). |
 | `packages/turbobook/src/manager/components/sidebar/` | The sidebar's parts: the tree with the status of its rows, the menu of a story, the search, the filter, the settings menu. `shared/tree.ts` holds what the server and the browser both do with the rows. |
 | `packages/turbobook/src/manager/shortcuts.ts` | The keyboard shortcuts: one table, one key listener. A component supplies what its shortcuts do. |
@@ -52,7 +53,76 @@ Things that will bite you otherwise:
 | `packages/component-meta/` | The seam around Storybook's own React component meta extractor. |
 | `real/` | The real Storybook over the host's story files: the other side of `pnpm compare`. |
 | `docs/` | This manual, [how each part works](reference.md), the README's diagrams as data with the program that draws them (`diagrams/`), and two documents kept as history (`history/`). |
-| `tools/` | Measurements: `measure.ts`, `profile.ts`, `shift.ts`, `docs-measure.ts`, `e2e.ts`, `state-checks.ts`, `sidebar-checks.ts`, `shell-checks.ts`, `sidebar-scale.ts`, `outside-addon.ts`, `link-time.ts`, `save-to-seen.ts`, `generate.ts`. The UI comparison: `compare.ts`, `screens.ts`. |
+| `tools/` | Every story as the server last ran it, and one story page alone: `stories-report.ts`, `story-run.ts`. Measurements: `measure.ts`, `profile.ts`, `shift.ts`, `docs-measure.ts`, `e2e.ts`, `state-checks.ts`, `sidebar-checks.ts`, `shell-checks.ts`, `sidebar-scale.ts`, `outside-addon.ts`, `link-time.ts`, `save-to-seen.ts`, `generate.ts`. The UI comparison: `compare.ts`, `screens.ts`. |
+
+## One Turbobook for the repository
+
+There is one project, `host/`, and everything that has a story is in it. Its `vite.config.ts` lists the stories of the packages before its own:
+
+```ts
+stories: ['../packages/turbobook/src/manager/components/ui/*.stories.tsx', '../packages/*/src/**/*.stories.tsx', 'src/**/*.stories.tsx', 'src/**/*.mdx'],
+```
+
+**The order of the patterns is the order of the sidebar.** A section is placed by the first pattern that has a story of it. The sections of one pattern, and what is in a section, are sorted by name. A file belongs to the first pattern that names it, so a narrower pattern in front puts its section first.
+
+| Section | What | Where the stories are |
+| -- | -- | -- |
+| Shadcn | The 12 shadcn/ui components the manager has, every variant and state, each with a docs page | `packages/turbobook/src/manager/components/ui/*.stories.tsx` |
+| Pages | A docs page | `packages/turbobook/src/addons/docs/docs.stories.tsx` |
+| Panels | Controls (every control type, the table, the wired panel), Actions, Interactions (the panel, and a call as it is written) | `packages/turbobook/src/addons/*/*.stories.tsx` |
+| Shell | The whole shell, the brand, a tool, the toolbar, the resizer, the story frame, a story's page, the settings pages (About, Keyboard shortcuts), the error page | `packages/turbobook/src/manager/components/*.stories.tsx`, `src/manager/routes/*.stories.tsx` |
+| Sidebar | The whole sidebar, the tree, the search, the tag filter, the settings menu | `packages/turbobook/src/manager/components/sidebar*` |
+| Example, Fixture, Introduction | The app's own: Storybook's example components, and the stories the checks in `tools/` run against | `host/src/stories` |
+
+**Two preview files, and a document for each.** The app's stories are made with `host/.turbobook/preview.tsx`, the manager's with `packages/turbobook/.turbobook/preview.tsx`, which brings the manager's stylesheet (Tailwind, with its reset) and a manager for the story to live in. A story page holds the stories of one preview file: going to a story of the other one loads a fresh document (`src/preview/page.ts`), so an example is never shown with the manager's reset on it. In CSF4 that takes no setting: a story file imports its preview.
+
+**One React.** A project has one, and the manager's parts need React 19, so `host/` is React 19 too. That a React 18 project works is no longer shown by anything in this repository.
+
+**A story of the manager renders the real component, in a manager of its own.** A part of the manager reads three things from the world around it: where the router is, what the server answers, and what the story pages of the tab reported. A story says those three, and gets the real ones (`packages/turbobook/.turbobook/in-manager.tsx`): the manager's router on a history in memory, its cache with the answers in it, its store of reports. Nothing of the component is stood in for.
+
+```tsx
+import preview from '../../turbobook/.turbobook/preview.tsx';
+import { at, inManager } from '../../turbobook/.turbobook/in-manager.tsx';
+
+const meta = preview.meta({
+  title: 'Panels/Controls/Panel',
+  component: ControlsPanel,
+  parameters: inManager({
+    path: 'story/$storyId/controls',                  // the route, as an addon's manifest writes it: `useParams()` has `storyId`
+    url: '/story/example-button--primary/controls',   // where the router is; `at(url, { globals: { theme: 'dark' } })` adds a query
+    answers: { 'controls/example-button--primary': { rows, args, props: [] } },   // what the server answers, by address; any other address answers 404
+    reports: [{ def: reports.render, storyId, value: { phase: 'played', ms: 12 } }],   // what a story page reported
+  }),
+});
+
+export const Default = meta.story({
+  play: async ({ canvas, userEvent, expect, waitFor, loaded }) => {
+    await userEvent.type(canvas.getByRole('textbox', { name: 'Set label' }), '!');
+    // The story's own router: a control changed the session, and the URL followed.
+    await waitFor(() => expect(loaded.manager.router.state.location.search.args).toEqual({ label: 'Button!' }));
+  },
+});
+```
+
+- **`inManager()` is said whole.** Parameters are merged key by key all the way down, which suits settings and not data: a story's answer would keep the fields its meta's answer has. So what `inManager` returns is not a plain object, which a merge replaces.
+- **A story of a route** hands over the route's `loader` too (`inManager({ loader })`): it asks before the component reads, and a problem it meets is shown as the manager shows it. A story with an `<Outlet />` in it, the shell, says what is inside (`inManager({ page })`).
+- **A frame in a story shows a real story page**, one of this Turbobook itself (`SHOWN` in `.turbobook/fixtures.ts`). Such a story keeps the accessibility check out of the frame (`NOT_IN_FRAMES`): what is in it is checked as its own story.
+- **The theme menu** of the toolbar sets `data-theme` on the story page's root element. The manager's palette is `light-dark()` pairs on `color-scheme`, which follows the system and which an element with `data-theme` overrides (`src/manager/styles.css`), so no story depends on the system's setting.
+- **A story page has a storage of its own** while a story of the manager is shown (`ownStorage` in the preview file). A story page is on the origin of the manager that shows it, and here both are a manager: a story that resizes a sidebar would otherwise resize the real one.
+- **The accessibility check waits for animations to end** (`settled` in the preview file, an `afterEach` that runs before the addon's): a menu that is half faded in fails on contrast.
+- **A story is shown as wide as its frame is**, and under 600 px the manager has another layout. A story cannot ask for a viewport of its own, so a test of the wide layout asks first (`isWide()`), and the story of the shell goes through the sidebar's drawer on a narrow screen. The server's browser is wide: the narrow half of such a test runs when someone looks at the story on a phone, or picks a viewport in the toolbar.
+- **For a screenshot**: nothing on screen comes from a clock or a random value. Two things still follow the machine: the browser's own file and date fields are written in its language, and a font that is not there yet is not swapped in.
+
+```sh
+pnpm node tools/stories-report.ts http://localhost:6700/__turbobook                        # every story as the server last ran it; the first of `pnpm check`
+pnpm node tools/story-run.ts http://localhost:6700/__turbobook shadcn-button--default      # one story page alone: its steps, its failure, its violations
+```
+
+The report fails on a story that did not run to its end, and on one that failed, unless it is tagged `!test`: some fixtures are there to fail.
+
+**The demo** is the static build of this project: CI deploys `main`'s to https://turbobook.vercel.app after every merge, and a pull request's to a preview. Vercel serves the files and builds nothing, because the build runs every story in a browser.
+
+Not there: a story of the document the root renders (a story lives inside a document), a test of a drag of the resizer (a play function's pointer is not a real one), and stories of the outside addon. The Accessibility panel and the menu of a story in the sidebar have no stories yet.
 
 ## Check it
 
