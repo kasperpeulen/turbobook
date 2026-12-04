@@ -1,6 +1,7 @@
 # Turbobook
 
-**The demo: [turbobook.vercel.app](https://turbobook.vercel.app).** It is Turbobook's own Turbobook: every shadcn/ui component the manager has, the manager's own parts, the panels of the addons, and the examples and fixtures, as the static build of `main`.
+**Live demo: [turbobook.vercel.app](https://turbobook.vercel.app).** It is Turbobook's own Turbobook: every shadcn/ui component the manager has, the manager's own parts, the panels of the addons, and the examples and fixtures, as the static build of `main`.
+
 
 A prototype of what Storybook could look like if it were designed today. It is a design exploration, not planned work: its value is what it proves and what it costs. The findings are in [REPORT.md](REPORT.md).
 
