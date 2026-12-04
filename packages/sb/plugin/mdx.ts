@@ -14,6 +14,7 @@
 import path from 'node:path';
 import { compile } from '@mdx-js/mdx';
 import { toEstree } from 'hast-util-to-estree';
+import { sanitize } from 'hast-util-sanitize';
 import { toHtml } from 'hast-util-to-html';
 import type { Plugin } from 'vite';
 
@@ -30,21 +31,37 @@ export type Split = {
   inline: number[];
   /** The file for a story page: its module code, and `__inline<n>`, a component per inline story. */
   code: string;
-  /** Markdown ended up inside an inline story, so its page needs the stylesheet of the docs text. */
-  styled: boolean;
   warnings: string[];
 };
 
-/** Where the docs text gets its look, for Markdown that ends up on a story page. */
+/** How a piece of the author's JSX stands on a story page, and how the Markdown in it looks: the docs text's own stylesheet. */
 const PROSE = path.join(import.meta.dirname, '../src/shared/prose.css');
 /** The class of an element that Markdown made, on a story page. There it is styled one by one: nothing of the app's is touched. */
 const MADE = 'sb-md';
 /** The class of the element around one piece of the author's JSX: the piece is as tall as that element, margins and all. */
 const PIECE = 'sb-inline';
 
+/**
+ * A part of the tree as HTML for the manager. Only what Markdown can say gets through: a link to
+ * `javascript:` would be the author's code running in the manager, one click later.
+ */
+const html = (node: Node): string => toHtml(sanitize(node as never));
+
 const AUTHORED = new Set(['mdxJsxFlowElement', 'mdxJsxTextElement', 'mdxFlowExpression', 'mdxTextExpression']);
 const some = (node: Node, test: (node: Node) => boolean): boolean => test(node) || (node.children ?? []).some((child) => some(child, test));
 const each = (node: Node, visit: (node: Node) => void): void => (visit(node), node.children?.forEach((child) => each(child, visit)));
+/** A comment, `{/* … *\/}`: an expression with nothing in it. */
+const isComment = (node: Node) => (node.type === 'mdxFlowExpression' || node.type === 'mdxTextExpression') && node.data?.estree?.body.length === 0;
+/** The first name in a piece of JavaScript for which `test` holds, as an identifier or as an element. */
+const named = (code: unknown, test: (name: string) => boolean): string | undefined => {
+  if (typeof code !== 'object' || code === null) return;
+  const { type, name } = code as { type?: string; name?: unknown };
+  if ((type === 'Identifier' || type === 'JSXIdentifier') && typeof name === 'string' && test(name)) return name;
+  for (const value of Object.values(code)) {
+    const found = named(value, test);
+    if (found) return found;
+  }
+};
 
 class NotData extends Error {}
 
@@ -60,6 +77,9 @@ const component = (name: string, nodes: Node[]): Node => {
 /** The one plugin. `blocks`: the blocks modules of the addons, as files. */
 function split({ file, blocks, resolve, out }: { file: string; blocks: string[]; resolve: Resolve; out: Omit<Split, 'code'> }) {
   return async (tree: Node) => {
+    // A comment is no part of the page, wherever it stands.
+    each(tree, (node) => void (node.children &&= node.children.filter((child) => !isComment(child))));
+
     // What the file imports. An import from a blocks module is not for a story page: it goes.
     const imported = new Map<string, { file: string; name: string; block: boolean }>();
     const esm = tree.children!.filter((node) => node.type === 'mdxjsEsm');
@@ -88,6 +108,20 @@ function split({ file, blocks, resolve, out }: { file: string; blocks: string[];
       const from = imported.get(head);
       if (from?.block) return from.name === '*' ? rest.join('.') : from.name;
     };
+    /** A block somewhere in a piece that is not one itself: as an element, or in the JavaScript of an expression or a prop. */
+    const blockIn = (node: Node): { name: string; line?: number } | undefined => {
+      const isBlock = (name: string) => imported.get(name)?.block === true;
+      const name = blockOf(node) !== undefined ? (node.name as string) : (named(node.data?.estree, isBlock) ?? named((node.attributes as Node[] | undefined)?.map((attribute) => attribute.value?.data?.estree ?? attribute.data?.estree), isBlock));
+      if (name) return { name, line: node.position?.start.line };
+      for (const child of node.children ?? []) {
+        const found = blockIn(child);
+        if (found) return found;
+      }
+    };
+    const misplaced = ({ name, line }: { name: string; line?: number }): DocsPart => ({
+      type: 'problem',
+      message: `<${name}> on line ${line ?? 0} is inside something else. A block is drawn by Storybook itself, so it stands on its own in the file: not inside your own JSX, which runs on a story page, and not inside a sentence, a list or a quote.`,
+    });
 
     /** An expression as data: a literal, or something the file imports, as a reference. */
     const data = (node: Node): BlockProp => {
@@ -144,26 +178,29 @@ function split({ file, blocks, resolve, out }: { file: string; blocks: string[];
     const pieces: Node[][] = [];
     let last: 'prose' | 'inline' | undefined;
     for (const node of tree.children!) {
-      // Module code, the line ends between two pieces, and a comment (`{/* … */}`) are no part of the page.
-      if (node.type === 'mdxjsEsm' || (node.type === 'text' && !node.value.trim()) || (node.type === 'mdxFlowExpression' && node.data?.estree?.body.length === 0)) continue;
+      // Module code and the line ends between two pieces are no part of the page. A component of the
+      // author's that is written there cannot hold a block either.
+      if (node.type === 'mdxjsEsm') {
+        const inside = blockIn(node);
+        if (inside) out.parts.push(misplaced(inside));
+        continue;
+      }
+      if (node.type === 'text' && !node.value.trim()) continue;
       const line = node.position?.start.line ?? 0;
       const name = blockOf(node);
+      const inside = name === undefined || node.type !== 'mdxJsxFlowElement' ? blockIn(node) : undefined;
       if (name !== undefined && node.type === 'mdxJsxFlowElement') {
         out.parts.push(block(node, name));
         last = undefined;
-      } else if (some(node, (inner) => blockOf(inner) !== undefined)) {
-        const inner: Node[] = [];
-        each(node, (child) => void (blockOf(child) !== undefined && inner.push(child)));
-        out.parts.push({ type: 'problem', message: `<${inner[0].name}> on line ${inner[0].position?.start.line ?? line} is inside something else. A block is drawn by Storybook itself, so it stands on its own in the file: not inside your own JSX, which runs on a story page, and not inside a sentence, a list or a quote.` });
+      } else if (inside) {
+        out.parts.push(misplaced(inside));
         last = undefined;
       } else if (some(node, (inner) => AUTHORED.has(inner.type))) {
         // The author's own code. Markdown around it (the sentence it is in) goes with it, and
         // neighbouring pieces are one story, so one frame.
         if (node.type === 'element') out.warnings.push(`line ${line}: there is JSX inside Markdown here, so the whole ${node.tagName === 'p' ? 'paragraph' : `<${node.tagName}>`} is the author's own code: it is shown in a frame, which costs a story page.`);
         each(node, (child) => {
-          if (child.type !== 'element') return;
-          out.styled = true;
-          child.properties = { ...child.properties, className: [...(child.properties?.className ?? []), MADE] };
+          if (child.type === 'element') child.properties = { ...child.properties, className: [...(child.properties?.className ?? []), MADE] };
         });
         if (last === 'inline') pieces.at(-1)!.push(node);
         else {
@@ -173,10 +210,9 @@ function split({ file, blocks, resolve, out }: { file: string; blocks: string[];
         }
         last = 'inline';
       } else {
-        const html = toHtml(node as never);
         const before = out.parts.at(-1);
-        if (last === 'prose' && before?.type === 'prose') before.html += `\n${html}`;
-        else out.parts.push({ type: 'prose', html });
+        if (last === 'prose' && before?.type === 'prose') before.html += `\n${html(node)}`;
+        else out.parts.push({ type: 'prose', html: html(node) });
         last = 'prose';
       }
     }
@@ -189,16 +225,16 @@ function split({ file, blocks, resolve, out }: { file: string; blocks: string[];
  * blocks modules of the addons, as files.
  */
 export async function splitMdx(source: string, file: string, { blocks, resolve }: { blocks: string[]; resolve: Resolve }): Promise<Split> {
-  const out: Omit<Split, 'code'> = { parts: [], inline: [], styled: false, warnings: [] };
+  const out: Omit<Split, 'code'> = { parts: [], inline: [], warnings: [] };
   const compiled = await compile({ value: source, path: file }, { rehypePlugins: [[split, { file, blocks, resolve, out }]] });
   return { ...out, code: String(compiled) };
 }
 
-/** Markdown as the HTML it stands for, the way the prose of a docs page is made. HTML written in the text stays text. */
+/** Markdown as the HTML it stands for, the way the prose of a docs page is made. HTML written in the text is left out. */
 export async function markdown(text: string): Promise<string> {
-  let html = '';
-  await compile(text, { format: 'md', rehypePlugins: [() => (tree: Node) => void ((html = toHtml(tree as never)), (tree.children = []))] });
-  return html;
+  let made = '';
+  await compile(text, { format: 'md', rehypePlugins: [() => (tree: Node) => void ((made = html(tree)), (tree.children = []))] });
+  return made;
 }
 
 /**
@@ -207,22 +243,24 @@ export async function markdown(text: string): Promise<string> {
  * its styles and the preview file's decorators like any story, and nothing of it is special to a
  * story page. `Inline<n>` is the export the index names (`contracts.ts`).
  */
-export function mdxStories(options: () => Promise<{ blocks: string[]; preview?: string }>): Plugin {
+export function mdxStories(options: () => Promise<{ blocks: string[]; preview?: string; isDocsPage: (file: string) => boolean }>): Plugin {
   return {
     name: 'sb:mdx',
     enforce: 'pre',
     transform: {
       filter: { id: /\.mdx$/ },
       async handler(source, id) {
-        const { blocks, preview } = await options();
-        const { code, inline, styled } = await splitMdx(source, id, { blocks, resolve: async (specifier, importer) => (await this.resolve(specifier, importer))?.id });
+        const { blocks, preview, isDocsPage } = await options();
+        // An MDX file that is no docs page is the app's own, for whatever the app reads MDX with.
+        if (!isDocsPage(id)) return;
+        const { code, inline } = await splitMdx(source, id, { blocks, resolve: async (specifier, importer) => (await this.resolve(specifier, importer))?.id });
         if (inline.length === 0) return { code, map: null };
         if (!preview) this.error(`${id} has JSX of its own, which is shown as a story, and a story is made with the project's preview file. There is no .storybook/preview file.`);
         const js = JSON.stringify;
         // No padding of a story's: the piece stands in the text of the page, where it was written.
         return {
           code: `${code}
-${styled ? `import ${js(PROSE)};` : ''}
+import ${js(PROSE)};
 import __preview from ${js(preview)};
 const __meta = __preview.meta({ tags: [${js(INLINE_TAG)}], parameters: { layout: 'fullscreen' } });
 ${inline.map((_, i) => `export const Inline${i + 1} = __meta.story({ render: __inline${i + 1} });`).join('\n')}

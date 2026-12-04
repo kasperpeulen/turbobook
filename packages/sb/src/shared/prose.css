@@ -3,15 +3,15 @@
  * everything inside `.sb-prose`. On a story page it is the elements that Markdown made in a piece
  * of the author's own JSX, each marked `.sb-md` by the split: there nothing else is touched, so
  * the author's components look as the app makes them look.
- * The colours are the manager's theme in the manager, and these on a story page.
+ * The colours are the manager's theme in the manager. On a story page they are the same two sets,
+ * and the page's own colour scheme says which: an app that goes dark says so with `color-scheme`.
  */
 .sb-md {
-  --sb-prose-text: #2e3338;
-  --sb-prose-link: #006deb;
-  --sb-prose-border: rgb(38 74 115 / 0.15);
-  --sb-prose-muted: #f6f9fc;
+  --sb-prose-border: light-dark(rgb(38 74 115 / 0.15), rgb(255 255 255 / 0.1));
+  --sb-prose-muted: light-dark(#f6f9fc, #1b1c1d);
+  --sb-prose-link: light-dark(#006deb, #0079ff);
   font-family: 'Nunito Sans', -apple-system, system-ui, 'Segoe UI', 'Helvetica Neue', Helvetica, Arial, sans-serif;
-  color: var(--sb-prose-text);
+  color: light-dark(#2e3338, #c9cccf);
 }
 /* A piece of the author's JSX holds the margins of what is in it, so its frame is as tall as it looks. The page around the frame keeps the distance to the text. */
 .sb-inline { display: flow-root; }

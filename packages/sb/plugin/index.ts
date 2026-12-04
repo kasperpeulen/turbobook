@@ -277,5 +277,6 @@ export function storybook({ stories = ['src/**/*.stories.tsx', 'src/**/*.mdx'], 
     },
   };
   // A docs page is a story file too: what it holds of the author's own JSX is stories.
-  return [core, mdxStories(async () => ({ blocks: (await getAddons()).blocks, preview: previewFile(config.root) }))];
+  const isDocsPage = (file: string) => stories.some((pattern) => path.matchesGlob(path.relative(config.root, file), pattern));
+  return [core, mdxStories(async () => ({ blocks: (await getAddons()).blocks, preview: previewFile(config.root), isDocsPage }))];
 }

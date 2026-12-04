@@ -162,7 +162,8 @@ export async function parseDocsFile(file: string, root: string, resolve: Resolve
   const { parts, inline, warnings } = await splitMdx(await readFile(file, 'utf8'), file, { blocks, resolve });
   for (const warning of warnings) console.warn(`Storybook: ${importPath}, ${warning}`);
   const meta = parts.find((part) => part.type === 'block' && part.name === 'Meta');
-  const { title, of } = (meta?.type === 'block' ? meta.props : {}) as { title?: string; of?: ImportRef };
+  const { title, of } = (meta?.type === 'block' ? meta.props : {}) as { title?: string; of?: Partial<ImportRef> };
+  if (of !== undefined && of.$import?.name !== '*') parts.unshift({ type: 'problem', message: `<Meta of> takes a story file that this file imports whole: \`import * as ButtonStories from './Button.stories'\`, and then \`of={ButtonStories}\`.` });
   return { importPath, parts, inline, title: typeof title === 'string' ? title : undefined, of: of?.$import?.name === '*' ? of.$import.file : undefined };
 }
 
@@ -196,6 +197,7 @@ export async function buildIndex(root: string, patterns: string[], resolve: Reso
   };
 
   // The written pages first: a page of a component stands before its stories, and takes the place of a generated one.
+  const written = new Map<string, DocsEntry>();
   for (const docs of perFile.filter((parsed): parsed is DocsFile => !Array.isArray(parsed))) {
     const documented = docs.of ? stories.find((story) => path.join(root, story.importPath) === docs.of) : undefined;
     const title = documented?.title ?? docs.title ?? autoTitle(docs.importPath);
@@ -203,6 +205,13 @@ export async function buildIndex(root: string, patterns: string[], resolve: Reso
     const of = documented?.componentId ?? (stories.some((story) => story.title === title) ? toId(title) : undefined);
     const page: DocsEntry = { type: 'docs', id: `${toId(title)}--docs`, title, name: of ? 'Docs' : title.split('/').at(-1)!, importPath: docs.importPath, tags: [], of };
     const parts = (page.parts = docs.parts.map((part) => (part.type === 'block' ? { ...part, props: link(part.props) as Record<string, BlockProp> } : part)));
+    // A page has one file. A second file that says it is the same page is not taken, and the page says so.
+    const first = written.get(page.id);
+    if (first) {
+      first.parts = [{ type: 'problem', message: `${docs.importPath.slice(1)} says it is this page too. A page has one file, and this is ${first.importPath.slice(1)}.` }, ...first.parts!];
+      continue;
+    }
+    written.set(page.id, page);
     if (docs.of && !documented) parts.unshift({ type: 'problem', message: `<Meta of> names ${path.relative(root, docs.of)}, and no story of the project is in that file.` });
     under(title).push(
       page,
@@ -213,7 +222,7 @@ export async function buildIndex(root: string, patterns: string[], resolve: Reso
   for (const story of stories) {
     const list = under(story.title);
     // A component tagged `autodocs` gets a generated docs page, listed before its stories, unless a page was written for it.
-    if (!list.some((entry) => entry.type === 'docs' || !isInline(entry)) && story.tags.includes('autodocs')) {
+    if (list.length === 0 && story.tags.includes('autodocs')) {
       list.unshift({ type: 'docs', id: `${story.componentId}--docs`, title: story.title, name: 'Docs', importPath: story.importPath, tags: [], of: story.componentId });
     }
     list.push(story);

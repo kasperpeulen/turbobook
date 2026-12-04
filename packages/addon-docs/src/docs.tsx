@@ -44,10 +44,33 @@ const Source = ({ code, className }: { code: string; className?: string }) => (
 
 const quiet = 'text-muted-foreground hover:text-foreground hover:bg-muted flex h-7 items-center gap-1.5 rounded-md px-2 text-[12px] font-bold';
 
-/** A story as Storybook shows it on a docs page: its frame, a link to its own page, and under it its code. */
-function Canvas({ story, code, open: opened = false }: { story: DocsStory; code?: string; open?: boolean }) {
+/** The story as it is written, under its canvas: closed until it is asked for, unless the page says otherwise. */
+function StoryCode({ code, open: opened = false }: { code: string; open?: boolean }) {
   const [open, setOpen] = useState(opened);
   const [copied, setCopied] = useState(false);
+  return (
+    <>
+      <div className="mt-1.5 flex gap-1">
+        <button type="button" className={quiet} aria-expanded={open} onClick={() => setOpen(!open)}>
+          <MarkupIcon />
+          {open ? 'Hide code' : 'Show code'}
+        </button>
+        <button type="button" className={quiet} onClick={() => void navigator.clipboard.writeText(code).then(() => setCopied(true))} onBlur={() => setCopied(false)}>
+          <CopyIcon />
+          {copied ? 'Copied' : 'Copy code'}
+        </button>
+      </div>
+      {open && <Source code={code} className="mt-1.5 rounded-md" />}
+    </>
+  );
+}
+
+/**
+ * A story as Storybook shows it on a docs page: its frame, a link to its own page, and under it
+ * its code. `at` is where on which page this canvas is. Its frame is one of a pool and goes on to
+ * the next page; whether its code is open does not.
+ */
+function Canvas({ story, code, open, at }: { story: DocsStory; code?: string; open?: boolean; at: string }) {
   return (
     <section className="my-6" data-testid="docs-story" data-story={story.id}>
       <div className="border-border bg-canvas overflow-hidden rounded-md border shadow-sm">
@@ -56,19 +79,7 @@ function Canvas({ story, code, open: opened = false }: { story: DocsStory; code?
         </div>
         <Frame story={story} />
       </div>
-      {code !== undefined && (
-        <div className="mt-1.5 flex gap-1">
-          <button type="button" className={quiet} aria-expanded={open} onClick={() => setOpen(!open)}>
-            <MarkupIcon />
-            {open ? 'Hide code' : 'Show code'}
-          </button>
-          <button type="button" className={quiet} onClick={() => void navigator.clipboard.writeText(code).then(() => setCopied(true))} onBlur={() => setCopied(false)}>
-            <CopyIcon />
-            {copied ? 'Copied' : 'Copy code'}
-          </button>
-        </div>
-      )}
-      {open && code !== undefined && <Source code={code} className="mt-1.5 rounded-md" />}
+      {code !== undefined && <StoryCode key={at} code={code} open={open} />}
     </section>
   );
 }
@@ -109,19 +120,19 @@ function PropsTable({ props }: { props: Prop[] }) {
   );
 }
 
-function Part({ part }: { part: ArticlePart }) {
+function Part({ part, at }: { part: ArticlePart; at: string }) {
   switch (part.type) {
     case 'prose':
-      // What Markdown stands for, made on the server from the author's own file.
+      // What Markdown stands for, made on the server from the author's own file, and of that only what Markdown can say.
       return <div dangerouslySetInnerHTML={{ __html: part.html }} />;
-    case 'canvas':
-      return part.bare ? (
+    case 'frame':
+      return (
         <div className="my-4" data-testid="docs-frame" data-story={part.story.id}>
           <Frame story={part.story} />
         </div>
-      ) : (
-        <Canvas story={part.story} code={part.code} open={part.open} />
       );
+    case 'canvas':
+      return <Canvas story={part.story} code={part.code} open={part.open} at={at} />;
     case 'source':
       return <Source code={part.code} className="my-6 rounded-md" />;
     case 'controls':
@@ -145,17 +156,18 @@ export default function DocsPage() {
   const { docsId } = useParams();
   const { title, parts } = useSuspenseQuery(article(docsId)).data;
   // The frames are a pool. The nth frame of this page is the nth frame of the next: it stays, and
-  // is shown another story, which a story page that is alive does without loading again. Everything
-  // else is new on every page, so React never has a reason to move a frame (which would reload it).
+  // is shown another story, which a story page that is alive does without loading again. So a part
+  // with a frame keeps its place in React's list from page to page, and React never has a reason to
+  // move a frame (which would reload it). Everything else is new on every page.
   let frames = 0;
-  const key = (part: ArticlePart, i: number) => (part.type === 'canvas' ? `frame-${frames++}` : `${docsId}:${i}`);
+  const key = (part: ArticlePart, i: number) => (part.type === 'canvas' || part.type === 'frame' ? `frame-${frames++}` : `${docsId}:${i}`);
   return (
     <>
       <title>{`${title.split('/').at(-1)} - Docs ⋅ Storybook`}</title>
       <div className="bg-background min-h-0 flex-1 overflow-auto" data-testid="docs">
         <article className="sb-prose mx-auto max-w-[1000px] px-5 py-16">
           {parts.map((part, i) => (
-            <Part key={key(part, i)} part={part} />
+            <Part key={key(part, i)} part={part} at={`${docsId}:${i}`} />
           ))}
         </article>
       </div>

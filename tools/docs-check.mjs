@@ -76,6 +76,17 @@ check('a canvas starts with its code closed', (await canvas.getByTestId('docs-so
 await canvas.getByRole('button', { name: 'Show code' }).click();
 check('and opens it', (await canvas.getByTestId('docs-source').textContent()).includes("name: 'Jane Doe'"));
 
+// A frame goes on to the next page (the pool). Whether a canvas has its code open does not.
+const open = () => docs.getByTestId('docs-source').count();
+const go = (id) => page.evaluate((id) => void window.__sbRouter.navigate({ to: `/docs/${id}` }), id);
+await go('example-button--docs');
+await docs.getByRole('heading', { name: 'Button', level: 1 }).waitFor();
+check('a page that opens no code has none open, after a page that had', (await open()) === 0, await open());
+await go('example-header--docs');
+await docs.getByRole('heading', { name: 'Header', level: 1 }).waitFor();
+// The canvas that says `sourceState="shown"`, and the `<Source>` block.
+check('a canvas that starts with its code open has it open when the page is come to by a link', (await open()) === 2, await open());
+
 // The controls of a page change the story they are of, wherever the page shows it.
 await page.goto(`${base}/docs/example-button--docs`, { waitUntil: 'load' });
 const primary = page.frameLocator('iframe[data-story-frame="example-button--primary"]').first();
@@ -130,6 +141,19 @@ if (!isStatic) {
     writeFileSync(file, source.replace('<Stories title="Every story" />', '<Stories title="Every story" />\n\nAnd one more piece:\n\n<Button label="Added" />'));
     await page.frameLocator('iframe[data-story-frame="example-header--docs-inline-2"]').getByRole('button', { name: 'Added' }).waitFor({ timeout: 5000 });
     check('a new piece of JSX is a new frame of the page', (await kept()).manager, await kept());
+
+    // The page shows a story as it is written: a save of the story's own file reaches the page.
+    const storyFile = path.join(host, 'src/stories/Header.stories.tsx');
+    const stories = readFileSync(storyFile, 'utf8');
+    writeFileSync(file, source);
+    try {
+      writeFileSync(storyFile, stories.replace("name: 'Jane Doe'", "name: 'Katherine Johnson'"));
+      await docs.getByTestId('docs-source').filter({ hasText: 'Katherine Johnson' }).first().waitFor({ timeout: 5000 });
+    } catch (error) {
+      check('a saved change to a story shows in its code on the page', false, String(error));
+    } finally {
+      writeFileSync(storyFile, stories);
+    }
 
     writeFileSync(file, source.replace('<Story of={HeaderStories.LoggedIn} />', '<div>\n  <Story of={HeaderStories.LoggedIn} />\n</div>'));
     const alert = docs.getByRole('alert');

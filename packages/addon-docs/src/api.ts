@@ -11,8 +11,10 @@ export type DocsStory = { id: string; name: string; height?: number };
 /** What the page draws. A block is one of these, or several: every story of `<Stories>` is a heading and a canvas. */
 export type ArticlePart =
   | { type: 'prose'; html: string }
-  /** `bare`: the frame and nothing around it, as for the author's own JSX. `code`: the story as it is written. */
-  | { type: 'canvas'; story: DocsStory; bare?: boolean; code?: string; open?: boolean }
+  /** A story in its frame and nothing around it: `<Story>`, and a piece of the author's own JSX. */
+  | { type: 'frame'; story: DocsStory }
+  /** A story in its frame, with a link to its own page and, under it, the story as it is written (`code`), open or not. */
+  | { type: 'canvas'; story: DocsStory; code?: string; open?: boolean }
   | { type: 'source'; code: string }
   | { type: 'controls'; storyId: string; controls: ReturnType<typeof controlsOf> & { props: Prop[] } }
   | { type: 'props'; props: Prop[] }
@@ -35,17 +37,20 @@ type Context = {
 type Props = Record<string, BlockProp>;
 
 const problem = (message: string): ArticlePart[] => [{ type: 'problem', message }];
-/** The one place a story becomes a frame of the page: its own story, or a piece of the author's JSX. */
-const frame = async ({ sb }: Context, { id, name }: StoryEntry): Promise<DocsStory> => {
-  const height = (await sb.story(id))?.reports['core/height']?.value as { height: number } | undefined;
-  return { id, name, height: height?.height };
+/**
+ * The one place a story becomes a frame of the page: its own story, or a piece of the author's
+ * JSX. The story is asked for, and not read off the list: the page is then asked again when the
+ * story changes, for its height and for how it is written.
+ */
+const frame = async ({ sb }: Context, entry: StoryEntry) => {
+  const story = await sb.story(entry.id);
+  const height = story?.reports['core/height']?.value as { height: number } | undefined;
+  return { story: { id: entry.id, name: entry.name, height: height?.height } satisfies DocsStory, code: (story ?? entry).code };
 };
-const canvas = async (context: Context, story: StoryEntry, more: { name?: string; open?: boolean; code?: boolean } = {}): Promise<ArticlePart> => ({
-  type: 'canvas',
-  story: { ...(await frame(context, story)), ...(more.name !== undefined && { name: more.name }) },
-  ...(more.code !== false && { code: story.code }),
-  ...(more.open && { open: true }),
-});
+const canvas = async (context: Context, entry: StoryEntry, more: { name?: string; open?: boolean; code?: boolean } = {}): Promise<ArticlePart> => {
+  const { story, code } = await frame(context, entry);
+  return { type: 'canvas', story: { ...story, ...(more.name !== undefined && { name: more.name }) }, ...(more.code !== false && { code }), ...(more.open && { open: true }) };
+};
 
 const storiesOf = ({ stories, page }: Context, componentId = page.of) => stories.filter((story) => story.componentId === componentId);
 /** The story a block names with `of`, or without it the first story of the page's component. */
@@ -58,8 +63,8 @@ const componentOf = (context: Context, { of }: Props) => {
 };
 const noStory = (name: string, { of }: Props) => problem(of === undefined ? `<${name}> shows a story of the page's component, and this page is not a component's. Give it \`of\`, or the page a \`<Meta of>\`.` : `<${name} of> does not name a story of the project.`);
 
-/** What each block shows. The names are what an MDX file imports from `sb-addon-docs/blocks`. */
-const BLOCKS: Record<string, (context: Context, props: Props) => ArticlePart[] | Promise<ArticlePart[]>> = {
+/** What each block shows. The names are those of `blocks.ts`, which an MDX file imports them from: one that is missing here does not compile. */
+const BLOCKS = {
   Meta: () => [],
   Title: ({ page }) => [{ type: 'prose', html: `<h1>${escape(page.title.split('/').at(-1)!)}</h1>` }],
   async Description(context, props) {
@@ -78,12 +83,13 @@ const BLOCKS: Record<string, (context: Context, props: Props) => ArticlePart[] |
   },
   async Story(context, props) {
     const story = storyOf(context, props);
-    return story ? [{ type: 'canvas', story: await frame(context, story), bare: true }] : noStory('Story', props);
+    return story ? [{ type: 'frame', story: (await frame(context, story)).story }] : noStory('Story', props);
   },
-  Source(context, props) {
+  async Source(context, props) {
     if (typeof props.code === 'string') return [{ type: 'source', code: props.code }];
     const story = storyOf(context, props);
-    return story?.code ? [{ type: 'source', code: story.code }] : noStory('Source', props);
+    const code = story && (await frame(context, story)).code;
+    return code ? [{ type: 'source', code }] : noStory('Source', props);
   },
   async Controls(context, props) {
     const entry = storyOf(context, props);
@@ -108,7 +114,7 @@ const BLOCKS: Record<string, (context: Context, props: Props) => ArticlePart[] |
     );
     return [{ type: 'prose', html: `<h2>${escape(String(title))}</h2>` }, ...each.flat()];
   },
-};
+} satisfies Record<keyof typeof import('./blocks.ts'), (context: Context, props: Props) => ArticlePart[] | Promise<ArticlePart[]>>;
 
 export default createApi().get('/docs/:docsId', everyDocsPage, async (c) => {
   const sb = c.var.sb;
@@ -123,9 +129,9 @@ export default createApi().get('/docs/:docsId', everyDocsPage, async (c) => {
       if (part.type === 'prose' || part.type === 'problem') return [part];
       if (part.type === 'inline') {
         const story = all.find((story) => story.id === inlineStoryId(page.id, part.n));
-        return story ? [{ type: 'canvas', story: await frame(context, story), bare: true }] : [];
+        return story ? [{ type: 'frame', story: (await frame(context, story)).story }] : [];
       }
-      const block = BLOCKS[part.name];
+      const block = (BLOCKS as Record<string, (typeof BLOCKS)[keyof typeof BLOCKS] | undefined>)[part.name];
       return block ? block(context, part.props) : problem(`<${part.name}> on line ${part.line}: there is no such block.`);
     }),
   );

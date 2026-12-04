@@ -66,22 +66,36 @@ test('any other JSX is the author’s own: an inline story, and neighbours are o
 });
 
 test('JSX in a sentence takes the paragraph with it, with a warning, and what Markdown made there is marked', async () => {
-  const { parts, warnings, styled, code } = await split(`${HEAD}\nA sentence with <Button label="x" /> in *it*.\n`);
+  const { parts, warnings, code } = await split(`${HEAD}\nA sentence with <Button label="x" /> in *it*.\n`);
   assert.deepEqual(parts, [{ type: 'inline', n: 1 }]);
   assert.equal(warnings.length, 1);
   assert.match(warnings[0], /line 5/);
-  assert.equal(styled, true);
   assert.match(code, /className: "sb-md"/);
 });
 
-test('a comment is no part of the page, and neither is module code', async () => {
-  const { parts, inline } = await split(`{/* A note for whoever edits this. */}\n\nexport const a = 1;\n\nText.\n`);
-  assert.deepEqual(parts, [{ type: 'prose', html: '<p>Text.</p>' }]);
+test('a comment is no part of the page, wherever it stands, and neither is module code', async () => {
+  const { parts, inline, warnings } = await split(`{/* A note for whoever edits this. */}\n\nexport const a = 1;\n\nText {/* and one in a sentence */}here.\n`);
+  assert.deepEqual(parts, [{ type: 'prose', html: '<p>Text here.</p>' }]);
   assert.deepEqual(inline, []);
+  assert.deepEqual(warnings, []);
+});
+
+test('a link that would run script is not a link in the manager', async () => {
+  const { parts } = await split(`[safe](https://storybook.js.org) and [not](javascript:alert(1))\n\n\`\`\`tsx\nconst a = 1;\n\`\`\`\n`);
+  assert.deepEqual(parts, [{ type: 'prose', html: '<p><a href="https://storybook.js.org">safe</a> and <a>not</a></p>\n<pre><code class="language-tsx">const a = 1;\n</code></pre>' }]);
 });
 
 test('a block inside the author’s JSX, in a sentence or in a list is a problem, said where it is', async () => {
-  for (const source of [`<div>\n  <Canvas of={ButtonStories.Primary} />\n</div>`, `Look: <Canvas of={ButtonStories.Primary} />`, `- <Canvas of={ButtonStories.Primary} />`]) {
+  const places = [
+    `<div>\n  <Canvas of={ButtonStories.Primary} />\n</div>`,
+    `Look: <Canvas of={ButtonStories.Primary} />`,
+    `- <Canvas of={ButtonStories.Primary} />`,
+    // In an expression, in a prop, and in a component of the author's own.
+    `{[1].map((n) => <Canvas key={n} of={ButtonStories.Primary} />)}`,
+    `<Button icon={<Canvas of={ButtonStories.Primary} />} />`,
+    `export const Mine = () => <Canvas of={ButtonStories.Primary} />;`,
+  ];
+  for (const source of places) {
     const { parts, inline } = await split(`${HEAD}\n${source}\n`);
     assert.equal(parts.length, 1);
     assert.equal(parts[0].type, 'problem');
@@ -98,8 +112,8 @@ test('a block whose prop is not data, or that has something inside it, is a prob
   assert.match((await messages(`<Canvas>\n  <Button />\n</Canvas>`))[0], /it has something inside it/);
 });
 
-test('Markdown on its own: a doc comment becomes HTML, and HTML written in it stays text', async () => {
-  assert.equal(await markdown('A `Button` for **one** thing.\n\n<script>alert(1)</script>'), '<p>A <code>Button</code> for <strong>one</strong> thing.</p>\n&#x3C;script>alert(1)&#x3C;/script>');
+test('Markdown on its own: a doc comment becomes HTML, and HTML written in it is left out', async () => {
+  assert.equal(await markdown('A `Button` for **one** thing, see [this](javascript:alert(1)).\n\n<script>alert(1)</script>'), '<p>A <code>Button</code> for <strong>one</strong> thing, see <a>this</a>.</p>\n');
 });
 
 // ───────────────────────────── in the index ─────────────────────────────
@@ -151,6 +165,26 @@ test('a page with a title of its own is a leaf of the sidebar, and one without i
     ['guides', 'Guides', 'r', 0],
     ['guides-welcome--docs', 'Welcome', 'd', 1],
   ]);
+});
+
+test('two files that say they are one page: the first is the page, and says so', async () => {
+  const { write, index } = project();
+  const page = (title: string) => `import { Meta } from 'docs/blocks';\n\n<Meta title="Guides/Start" />\n\n# ${title}\n\n<b>Mine</b>\n`;
+  write('src/A.mdx', page('First'));
+  write('src/B.mdx', page('Second'));
+  const { entries, rows } = await index();
+  const first = entries.get('guides-start--docs');
+  assert.equal(first?.importPath, '/src/A.mdx');
+  assert.deepEqual(first?.type === 'docs' && first.parts?.[0], { type: 'problem', message: 'src/B.mdx says it is this page too. A page has one file, and this is src/A.mdx.' });
+  assert.equal(rows.filter(([id]) => id === 'guides-start--docs').length, 1);
+  assert.equal(entries.get('guides-start--docs-inline-1')?.importPath, '/src/A.mdx');
+});
+
+test('<Meta of> that names one story, and not a story file, says so on the page', async () => {
+  const { write, index } = project();
+  write('src/Button.mdx', `import { Meta } from 'docs/blocks';\nimport * as ButtonStories from './Button.stories';\n\n<Meta of={ButtonStories.Primary} />\n`);
+  const page = (await index()).entries.get('button--docs');
+  assert.match((page?.type === 'docs' && page.parts?.[0].type === 'problem' && page.parts[0].message) || '', /<Meta of> takes a story file that this file imports whole/);
 });
 
 test('<Meta of> that names no story file says so on the page', async () => {
