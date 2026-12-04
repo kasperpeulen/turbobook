@@ -1,7 +1,7 @@
 // Starts a server that outlives the shell, and the task, that started it. And stops the one this
 // checkout started on the same port before. `tools/dev.ts` and `tools/static.ts` are the two servers.
-import { execFileSync, spawn } from 'node:child_process';
-import { mkdirSync, openSync, readFileSync, writeFileSync } from 'node:fs';
+import { execFileSync } from 'node:child_process';
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
 
@@ -87,27 +87,27 @@ export async function startDetached({
     );
   }
 
-  const log = openSync(`/tmp/turbobook-${name}-${port}.log`, 'w');
-  // `detached` makes the server the leader of a session of its own, so nothing that ends the shell reaches it.
+  const log = `/tmp/turbobook-${name}-${port}.log`;
+  // The server is started by `launch.ts`, which exits at once, so it is never this script's child.
+  // A task that ran this script ends the processes it saw as its own when it ends, without a word.
   // The repository's own Node, which pnpm installs from devEngines.runtime in package.json: not the shell's.
-  const server = spawn(path.join(root, 'node_modules/.bin/node'), args, {
-    cwd,
-    detached: true,
-    stdio: ['ignore', log, log],
-  });
-  writeFileSync(pidFile, String(server.pid));
+  const node = path.join(root, 'node_modules/.bin/node');
+  const pid = Number(
+    execFileSync(node, [path.join(import.meta.dirname, 'launch.ts'), log, cwd, node, ...args], {
+      encoding: 'utf8',
+    }).trim(),
+  );
+  writeFileSync(pidFile, String(pid));
   // It is up when it listens on its port, and it failed when it is gone before that: Vite stops a
   // second dev server of the same project, for one. Then this says why, from its log.
-  for (const started = Date.now(); !listeners(port).includes(server.pid!); await delay(100)) {
-    const gone = server.exitCode !== null || server.signalCode !== null;
+  for (const started = Date.now(); !listeners(port).includes(pid); await delay(100)) {
+    const gone = !running(pid);
     if (gone || Date.now() - started > 60_000) {
-      if (!gone) server.kill();
+      if (!gone) process.kill(pid);
       throw new Error(
-        `The ${name} server on port ${port} did not start${gone ? '' : ' within a minute, and was stopped'}. Its log, /tmp/turbobook-${name}-${port}.log:\n${readFileSync(`/tmp/turbobook-${name}-${port}.log`, 'utf8').slice(-2000)}`,
+        `The ${name} server on port ${port} did not start${gone ? '' : ' within a minute, and was stopped'}. Its log, ${log}:\n${readFileSync(log, 'utf8').slice(-2000)}`,
       );
     }
   }
-  // This script does not wait for it any longer.
-  server.unref();
-  return server.pid!;
+  return pid;
 }
