@@ -3,7 +3,7 @@
 // Prints JSON. `failed` and `problems` should be empty.
 import { chromium, type Locator } from 'playwright-core';
 
-import type { RunAsk, TestRun } from '../packages/turbobook/src/shared/contracts.ts';
+import { askRun } from './ask-run.ts';
 
 /** What this script keeps on a page: a mark that a reload would lose, the time of every key, and what the story painted when. */
 declare const window: Window &
@@ -15,18 +15,8 @@ declare const window: Window &
 
 const base = process.argv[2] ?? 'http://localhost:6700/__turbobook';
 // The rows of the panel are of what a run of the story found: its argTypes, and the fields of an
-// object arg. A static build ran its stories when it was built. A dev server runs nothing until
-// someone asks: this asks for the stories it uses, so what it sees does not depend on what ran before.
-const asked = await fetch(`${base}/api/tests/run.json`, {
-  method: 'POST',
-  headers: { 'content-type': 'application/json' },
-  body: JSON.stringify({
-    files: ['src/stories/EventCard.stories.tsx', 'src/stories/Page.stories.tsx'],
-  } satisfies RunAsk),
-}).catch(() => undefined);
-if (asked?.ok)
-  while (((await (await fetch(`${base}/api/tests.json`)).json()) as TestRun).running)
-    await new Promise((resolve) => setTimeout(resolve, 100));
+// object arg. This asks for the stories it uses.
+await askRun(base, { files: ['src/stories/EventCard.stories', 'src/stories/Page.stories'] });
 const browser = await chromium.launch({ channel: 'chrome' });
 // A time zone that is not UTC and not the server's: dates must still read the same everywhere.
 const context = await browser.newContext({
