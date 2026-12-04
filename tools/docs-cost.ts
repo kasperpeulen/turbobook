@@ -50,7 +50,7 @@ for (let i = 0; i < runs; i++) {
   // Until every frame in view has said how its run ended, and nothing was said for a moment.
   await page.waitForFunction(
     () => {
-      const inView = [...document.querySelectorAll<HTMLIFrameElement>('iframe[data-story-frame]')].filter((frame) => frame.getBoundingClientRect().top < innerHeight && frame.getBoundingClientRect().bottom > 0).map((frame) => frame.dataset.storyFrame);
+      const inView = [...document.querySelectorAll<HTMLIFrameElement>('iframe[data-story-frame]')].filter((frame) => frame.getBoundingClientRect().top < innerHeight && frame.getBoundingClientRect().bottom > 0).map((frame) => frame.dataset.storyFrame!);
       const over = new Set(window.__said.filter((said) => said.phase === 'played' || said.phase === 'failed').map((said) => said.story));
       return inView.every((story) => over.has(story)) && performance.now() - (window.__said.at(-1)?.at ?? 0) > 500;
     },

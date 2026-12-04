@@ -26,7 +26,7 @@ const GENERATED: DocsPart[] = [
   { type: 'block', name: 'Stories', props: { includePrimary: false }, line: 0 },
 ];
 
-const escape = (text: string) => text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+const escape = (text: string) => text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 
 type Context = {
   turbobook: ServerApi;
