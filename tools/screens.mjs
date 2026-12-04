@@ -23,8 +23,8 @@ const controlsRow = (arg) => (panel) => panel.getByRole('row', { name: new RegEx
 export const landmarks = {
   sidebar: [(page) => page.getByRole('banner', { name: 'Storybook' }), (page) => page.getByRole('navigation', { name: 'Stories' })],
   'sidebar: brand': (sidebar) => sidebar.getByRole('link', { name: 'Storybook', exact: true }),
-  'sidebar: settings button': (sidebar) => sidebar.getByRole('switch', { name: 'Settings' }),
-  'sidebar: search field': (sidebar) => sidebar.getByRole('searchbox'),
+  'sidebar: settings button': [(sidebar) => sidebar.getByRole('switch', { name: 'Settings' }), (sidebar) => sidebar.getByRole('button', { name: 'Settings' })],
+  'sidebar: search field': [(sidebar) => sidebar.getByRole('searchbox'), (sidebar) => sidebar.getByRole('combobox', { name: 'Find components' })],
   'sidebar: tag filter button': (sidebar) => sidebar.getByRole('button', { name: 'Tag filters' }),
   'sidebar: row "Example"': [(sidebar) => sidebar.getByRole('row', { name: 'Example', exact: true }), (sidebar) => sidebar.getByRole('button', { name: 'Example', exact: true })],
   'sidebar: row "Button"': [(sidebar) => sidebar.getByRole('row', { name: 'Button', exact: true }), (sidebar) => sidebar.getByRole('button', { name: 'Button', exact: true })],
