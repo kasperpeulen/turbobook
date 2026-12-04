@@ -36,7 +36,7 @@ function literal(node: Node, problem: (node: Node, what: string) => void): Json 
       const items = node.elements.map((element: Node | null) =>
         element && element.type !== 'SpreadElement'
           ? literal(element, problem)
-          : void problem(element ?? node, 'a spread or a hole'),
+          : problem(element ?? node, 'a spread or a hole'),
       );
       return items.includes(undefined) ? undefined : items;
     }

@@ -142,7 +142,7 @@ test('a run that was told to stop starts no further step', async () => {
   const abort = new AbortController();
   let ran = 0;
   const story = compose([
-    { loaders: [() => void abort.abort()] },
+    { loaders: [() => abort.abort()] },
     { loaders: [() => void ran++], beforeEach: () => void ran++ },
   ]);
   const run = { ...context(), abortSignal: abort.signal };

@@ -345,8 +345,8 @@ function Failure({ error }: { error: ErrorInfo }) {
           <span
             key={i}
             className={cn(
-              /^- /.test(text) && 'text-positive-foreground',
-              /^\+ /.test(text) && 'text-destructive',
+              text.startsWith('- ') && 'text-positive-foreground',
+              text.startsWith('+ ') && 'text-destructive',
             )}
           >
             {i > 0 && '\n'}

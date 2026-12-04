@@ -200,16 +200,14 @@ export function turbobook({
             ],
           }),
           include: [
-            ...[
-              '@testing-library/dom',
-              '@testing-library/user-event',
-              '@testing-library/jest-dom/matchers',
-              '@vitest/expect',
-              '@vitest/spy',
-              '@vitest/utils/error',
-              '@jridgewell/trace-mapping',
-            ].map((name) => `turbobook > ${name}`),
-          ],
+            '@testing-library/dom',
+            '@testing-library/user-event',
+            '@testing-library/jest-dom/matchers',
+            '@vitest/expect',
+            '@vitest/spy',
+            '@vitest/utils/error',
+            '@jridgewell/trace-mapping',
+          ].map((name) => `turbobook > ${name}`),
         },
         // The dev server watches the project's folder, and the static build is written into it. Vite
         // leaves out its own `build.outDir`, which in dev is not this one: a build next to a running

@@ -33,10 +33,20 @@ const FILES = {
 test('the sections come in the order of the patterns; the sections of one pattern, and what is in a section, by name', async () => {
   const rows = await project(FILES);
   assert.deepEqual(await rows(['kit/**/*.stories.tsx', 'app/**/*.stories.tsx']), [
-    ...['kit', 'kit-input', 'kit-input--default'],
-    ...['shell', 'shell-brand', 'shell-brand--default', 'shell-toolbar', 'shell-toolbar--default'],
-    ...['animals', 'animals-zebra', 'animals-zebra--default'],
-    ...['example', 'example-button', 'example-button--default'],
+    'kit',
+    'kit-input',
+    'kit-input--default',
+    'shell',
+    'shell-brand',
+    'shell-brand--default',
+    'shell-toolbar',
+    'shell-toolbar--default',
+    'animals',
+    'animals-zebra',
+    'animals-zebra--default',
+    'example',
+    'example-button',
+    'example-button--default',
   ]);
 });
 
