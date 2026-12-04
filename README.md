@@ -58,6 +58,8 @@ node tools/state-checks.mjs http://localhost:6701 --static
 node tools/shift.mjs http://localhost:6701 static    # layout shifts on a docs page, blank frames on a story switch
 ```
 
+`pnpm test` is Node's own runner over `packages/**/*.test.ts`. Node strips the types and knows no JSX, so it can test what has no `.tsx` in its imports (`src/shared`, most of `plugin`): a test that imports a `.tsx` module fails, and a `*.test.tsx` is not found at all. Tests of components need a runner that is not here yet.
+
 `pnpm check` takes `PORT`. The scripts print JSON; `problems` should be empty, `jumpedBack` false, and `shift.mjs` should report no layout shifts and no blank periods.
 
 ## Measure it

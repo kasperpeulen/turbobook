@@ -2,7 +2,7 @@
 
 This replaces the final advice and its addendum. The contracts are in [`packages/sb/src/shared/contracts.ts`](packages/sb/src/shared/contracts.ts).
 
-> **In the repository since 4 December 2026.** This is where the prototype is going, not where it is: the code on `main` is moved to it piece by piece, and the [README](README.md) describes what runs today. The text is the architect's own. Only this note, the path of the contracts above and the list of files in section 8 were changed when it was put here.
+> **In the repository since 4 December 2026.** This is where the prototype is going, not where it is: the code on `main` is moved to it piece by piece, and the [README](README.md) describes what runs today. The text is the architect's own. Only this note, the path of the contracts above and the list of files in section 8 were changed when it was put here. It refers to documents of earlier rounds that are not in the repository (the final advice and its addendum, the reviewer's table and numbers, the other architect's project, the delete list): read those references as where a decision came from, not as something to look up.
 
 Evidence tags: **[ran]** I ran it this round, **[reviewer ran]** the reviewer's number, **[docs]** current docs, **[reasoned]**.
 
