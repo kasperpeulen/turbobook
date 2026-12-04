@@ -68,9 +68,7 @@ export const InAViewport = meta.story({
 });
 
 /** And so is `zoom`. */
-// No picture: the story page in its frame is a document of its own, whose fonts may be left out
-// (`font-display: optional`) by chance, and twice as large that shows. Its test runs all the same.
-export const Zoomed = meta.story({ tags: ['!screenshot'], parameters: page({ url: at(url, { globals: { zoom: 2 } }) }) });
+export const Zoomed = meta.story({ parameters: page({ url: at(url, { globals: { zoom: 2 } }) }) });
 
 /** The panel at the right of the canvas, as a browser remembers it. (From 600 px wide: below that the panel is a drawer.) */
 export const PanelAtTheRight = meta.story({

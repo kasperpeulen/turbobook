@@ -386,7 +386,12 @@ export function turbobook({ stories = ['src/**/*.stories.tsx', 'src/**/*.mdx'], 
     // This plugin comes after the MDX plugin (see the list at the end): a docs page is a module only once that made it one.
     transform: {
       async handler(code, id) {
-        if (!underVitest || !api || id.includes('?')) return;
+        if (!underVitest) return;
+        // A font that a page may leave out (`font-display: optional`) is there or not by chance, and a
+        // picture of a story would draw its text either way. Under Vitest such a font is waited for:
+        // in its own page and in a story page it serves, in a frame of a story.
+        if (/\.css($|\?)/.test(id)) return code.includes('font-display') ? { code: code.replace(/font-display:\s*optional/g, 'font-display: block'), map: null } : undefined;
+        if (!api || id.includes('?')) return;
         // A story that is not a test (`!test`, or a piece of a docs page) runs only when every story does, and passes whatever it reports.
         const here = (await storiesIn(id)).filter((story) => everyStory || isTest(story));
         if (here.length === 0) return;
