@@ -30,7 +30,9 @@ To keep servers running after the shell is gone, use `tools/dev.sh` and `tools/s
 
 Things that will bite you otherwise:
 
-- **A change in `packages/sb/src/manager` or in an addon needs nothing.** The dev server links the manager again (about 0.2 s) and reloads the page. There is no build step to run and no `dist` folder.
+- **A change in `packages/sb/src/manager` or in an addon's source needs nothing.** The dev server links the manager again (about 0.2 s) and reloads the page. There is no build step to run and no `dist` folder. A link that fails is printed in the terminal and the page stays as it was.
+- **After a change to what is linked, restart the dev server**: the list of addons, an `addon.ts`, adding or removing `.storybook/manager.*`.
+- The dev server's memory grows with every link (about 2 GB after 200 saves). Restart it now and then when you work on the manager all day.
 - **After a change in `packages/sb/plugin`, restart the dev server.** Vite does not watch the plugin.
 - **After a static build, restart the file server** (`tools/static.sh`). It reads the list of files once.
 - Only one dev server per checkout: Vite refuses a second one for the same project. The two scripts keep their pid files in the checkout, so they never stop another worktree's server.

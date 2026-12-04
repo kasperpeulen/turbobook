@@ -136,5 +136,89 @@
   "docsUrlGzipKB": {
     "prebuiltCore": 175.4,
     "linked": 158.8
+  },
+  "afterReviewWithSidebarOnMain": {
+    "note": "After the review of SB-2642 and with the sidebar (search, icons) on main. Vite 8.4.1.",
+    "linkMs": {
+      "firstInProcess": [
+        267
+      ],
+      "warm": [
+        196,
+        197,
+        202,
+        210,
+        211,
+        219,
+        221,
+        248
+      ]
+    },
+    "linkMsInStaticBuild": [
+      284,
+      296,
+      310
+    ],
+    "saveToSeenMs": {
+      "median": 189,
+      "min": 180,
+      "max": 289,
+      "runs": [
+        180,
+        182,
+        185,
+        188,
+        189,
+        198,
+        199,
+        289,
+        289
+      ]
+    },
+    "deepUrlGzipKB": {
+      "linked": 205.5,
+      "files": 15,
+      "linkedReactAndRouterOnly": 209.8,
+      "filesReactAndRouterOnly": 18
+    },
+    "docsUrlGzipKB": {
+      "linked": 201.8,
+      "files": 13,
+      "linkedReactAndRouterOnly": 206.1
+    },
+    "serverModuleImportMB": {
+      "note": "RSS per import of the server module under a new name, 60 imports in a fresh Node",
+      "oneFile": 4.0,
+      "packagesInTheirOwnFile": 0.43
+    },
+    "devServerRssMB": {
+      "note": "ps RSS of the dev server: at start, then after each 40 saves of an addon file. Three runs with slightly different link settings; a busy machine.",
+      "runs": [
+        [
+          566,
+          1896,
+          2029,
+          2226,
+          2242,
+          2292
+        ],
+        [
+          564,
+          1428,
+          1527,
+          1581,
+          1618,
+          1635
+        ],
+        [
+          571,
+          1626,
+          1824,
+          2143,
+          2187,
+          2439
+        ]
+      ]
+    }
   }
 }
