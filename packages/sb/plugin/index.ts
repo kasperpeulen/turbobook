@@ -8,6 +8,7 @@ import { transformWithOxc, type DevEnvironment, type Plugin, type ResolvedConfig
 
 import { buildStorybook } from './build.ts';
 import { createDevMiddleware } from './dev.ts';
+import { CORE_SCHEME } from './modules.ts';
 import { bootModule, clientRoutesModule, collectRoutes, serverEntryModule, VIRTUAL, type Route } from './routes.ts';
 import { createServerApi } from './server-api.ts';
 
@@ -98,7 +99,8 @@ export function storybook({ stories = ['src/**/*.stories.tsx'], addons = [], bas
       const environment = this.environment.name;
       if (environment !== MANAGER && environment !== SERVER) return;
       const onServer = environment === SERVER;
-      const prebuilt = (name: string) => path.join(pkgDir, 'dist', onServer ? 'server' : 'client', `${name}.mjs`);
+      // The dev server hands the browser's copy of the core out as files (see `modules.ts`).
+      const prebuilt = (name: string) => (onServer || building ? path.join(pkgDir, 'dist', onServer ? 'server' : 'client', `${name}.mjs`) : `${CORE_SCHEME}${name}.mjs`);
       if (source === 'sb/manager') return prebuilt('manager');
       if (source.startsWith('sb/internal/')) return prebuilt(source.slice('sb/internal/'.length));
       // One React for the manager and its addons, whatever the host app has installed.

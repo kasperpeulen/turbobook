@@ -36,6 +36,7 @@ type Options = {
 declare global {
   interface Window {
     __sb: { basename: string; live: boolean; search: string };
+    __staticRouterHydrationData?: { loaderData?: Record<string, unknown> };
   }
 }
 
@@ -97,17 +98,15 @@ export function hydrate({ routes, preloaded }: Options) {
   const actual = location.pathname + location.search + location.hash;
   if (location.search !== search) history.replaceState(history.state, '', location.pathname + search + location.hash);
 
+  // The page already holds these answers. They are in place before the router runs its first loader.
   const routeObjects = toRouteObjects();
-  const router = createBrowserRouter(routeObjects, { basename });
-
-  // The page already holds these answers.
+  const rendered = window.__staticRouterHydrationData?.loaderData ?? {};
   const byId = new Map(routes.map((route) => [route.id, route]));
   for (const match of matchRoutes(routeObjects, location, basename) ?? []) {
     const route = byId.get(match.route.id!)!;
-    if (route.hasLoader && !route.hydrate && match.route.id! in router.state.loaderData) {
-      answers.set(dataUrl(route, match.params), Promise.resolve(router.state.loaderData[match.route.id!]));
-    }
+    if (route.hasLoader && !route.hydrate && match.route.id! in rendered) answers.set(dataUrl(route, match.params), Promise.resolve(rendered[match.route.id!]));
   }
+  const router = createBrowserRouter(routeObjects, { basename });
 
   onPreviewChange(() => router.revalidate());
 

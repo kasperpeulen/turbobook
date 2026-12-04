@@ -20,3 +20,6 @@ export { ToggleGroup, ToggleGroupItem } from './components/ui/toggle-group.tsx';
 export { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from './components/ui/select.tsx';
 export { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from './components/ui/table.tsx';
 export { Tooltip, TooltipContent, TooltipTrigger } from './components/ui/tooltip.tsx';
+
+// Icons an addon can use without bringing its own icon library.
+export { ExternalLink, RotateCcw } from 'lucide-react';

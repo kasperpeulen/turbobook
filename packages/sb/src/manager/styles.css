@@ -258,3 +258,9 @@
     padding-left: calc(8px + var(--depth, 0) * 20px);
   }
 }
+
+@layer base {
+  #root {
+    height: 100%;
+  }
+}

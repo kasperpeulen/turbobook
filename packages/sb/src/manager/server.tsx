@@ -22,6 +22,7 @@ type RenderOptions = {
   live: boolean;
 };
 
+const FAVICON = `data:image/svg+xml,${encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><rect width="24" height="24" rx="5" fill="#FF4785"/><path fill="#fff" d="M13.6 9.6c0 .4 2.6.2 3-.1 0-2.6-1.4-4-4-4s-4.1 1.400-4.100 3.500c0 3.700 5 3.700 5 5.700 0 .6-.3.9-.9.9-.8 0-1.100-.4-1.100-1.800 0-.3-3-.4-3.100 0-.2 3.300 1.800 4.300 4.200 4.300 2.300 0 4.100-1.200 4.100-3.400 0-3.900-5-3.800-5-5.800 0-.8.600-.9.900-.9.400 0 1 .1 1 1.500z"/></svg>')}`;
 const escapeAttribute = (value: string) => value.replace(/&/g, '&amp;').replace(/"/g, '&quot;');
 
 export function createHandler({ routes, panels, basename }: Options) {
@@ -44,6 +45,7 @@ export function createHandler({ routes, panels, basename }: Options) {
       const app = await new Response(prelude as ReadableStream<Uint8Array>).text();
 
       const head = [
+        `<link rel="icon" href="${FAVICON}">`,
         `<link rel="stylesheet" href="${escapeAttribute(css)}">`,
         ...fonts.map((href) => `<link rel="preload" as="font" type="font/woff2" crossorigin href="${escapeAttribute(href)}">`),
         // The full sidebar is not in this page. It is fetched next to the scripts, not after them.

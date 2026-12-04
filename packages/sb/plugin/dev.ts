@@ -19,11 +19,11 @@ type Options = {
   serverEnvironment: RunnableDevEnvironment;
 };
 
-const TYPES: Record<string, string> = { '.css': 'text/css', '.woff2': 'font/woff2', '.js': 'text/javascript', '.svg': 'image/svg+xml' };
+const TYPES: Record<string, string> = { '.css': 'text/css', '.woff2': 'font/woff2', '.mjs': 'text/javascript' };
 export const CORE_ASSETS = { css: 'assets/style.css', fonts: ['assets/nunito-sans-regular.woff2', 'assets/nunito-sans-bold.woff2'] };
 
 export function createDevMiddleware(server: ViteDevServer, { base, clientDist, api, manager, serverEnvironment }: Options) {
-  const modules = createModuleServer(manager, `${base}/@m`);
+  const modules = createModuleServer(manager, { prefix: `${base}/@m`, corePrefix: `${base}/@core`, clientDist });
   const listeners = new Set<ServerResponse>();
 
   /** Tells every open manager that something a loader reads has changed. */
@@ -35,12 +35,12 @@ export function createDevMiddleware(server: ViteDevServer, { base, clientDist, a
 
   async function assets(routeIds: string[]) {
     const boot = `/@id/__x00__${VIRTUAL}boot/${routeIds.join('+')}`;
-    const urls = await modules.closure(boot);
+    const [script, ...preload] = await modules.closure(boot);
     return {
       css: `${base}/@core/${CORE_ASSETS.css}`,
       fonts: CORE_ASSETS.fonts.map((font) => `${base}/@core/${font}`),
-      preload: urls.filter((url) => url !== boot).map((url) => `${base}/@m${url}`),
-      bootstrap: `<script type="module" src="${base}/@m${boot}"></script>`,
+      preload,
+      bootstrap: `<script type="module" src="${script}"></script>`,
     };
   }
 
