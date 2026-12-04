@@ -94,7 +94,7 @@ export const diagrams: Record<string, Diagram> = {
 
   'open-url-storybook': {
     type: 'lanes',
-    alt: 'Opening a story URL in Storybook today: an empty page, then the manager’s JavaScript, then the index, then the preview frame, its JavaScript, the index again and the story. Most steps are only found by running the one before.',
+    alt: 'Opening a story URL in Storybook today: an empty page, then the manager’s JavaScript, then the index, then the preview frame, its JavaScript, the index once more and the story. Most steps are only found by running the one before.',
     title: 'Storybook today',
     subtitle: 'Most steps are only found by running the one before.',
     lanes: STORYBOOK,
@@ -105,7 +105,7 @@ export const diagrams: Record<string, Diagram> = {
       { from: 'manager', to: 'page', text: 'Renders, and creates the frame: `iframe.html`' },
       { mark: 'The manager is painted' },
       { from: 'page', to: 'server', text: "Loads the preview's JavaScript and runs it" },
-      { from: 'page', to: 'server', text: 'Fetches `index.json` again, then imports the story' },
+      { from: 'page', to: 'server', text: 'Fetches `index.json` too, then imports the story' },
       { from: 'page', to: 'manager', dashed: true, text: 'Says the story is prepared (`STORY_PREPARED`): only now the Controls panel has its rows' },
       { mark: 'The story is painted' },
     ],

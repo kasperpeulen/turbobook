@@ -36,7 +36,7 @@ Both columns show **the same story files** (68 stories and 5 docs pages), built 
 | Manager's JavaScript, gzip | 984 KB, 48 files | 234 KB, 4 files |
 | Story page's requests, gzip | 852 KB, 18 requests | 244 KB, 12 requests ¹ |
 
-¹ 184 KB of it is axe, the accessibility check, which is fetched after the story is painted.
+¹ On both sides about 185 KB of this is axe, the accessibility check. Turbobook fetches it after the story is painted.
 
 **Where it is not faster, or worse:**
 
@@ -165,7 +165,7 @@ In Storybook the same state lives in more than one runtime. The preview owns the
 Here every kind of state has one owner and nothing is mirrored, so there is nothing to sync. That claim has limits:
 
 - **It is shown for reading only:** a first paint, a static build, and live updates in dev. Nothing writes to the server yet. There is no `POST` endpoint, and the first write will test the claim: asking for a test run from the UI would be one.
-- **The manager does listen to its frame.** Controls shows the values the story on screen really has, the Interactions panel shows the steps as they happen, and shortcuts work while the focus is in the story. Where the server and the tab both know a thing, a panel takes the tab's. That rule is written by hand in five panels.
+- **The manager does listen to its frame.** Controls shows the values the story on screen really has, the Interactions panel shows the steps as they happen, and shortcuts work while the focus is in the story. Where the server and the tab both know a thing, a panel takes the tab's. That rule is written by hand in five places.
 - **The manager keeps a cache of the server's answers**, and the server tells it which to ask again. That is a cache of what was read, not a second owner.
 - **A proposal is the one fragile spot.** For a moment two sides hold the same state: the story page shows what it asked for before the manager answers.
 - The open service system is not ruled out. This prototype set out to try without it first.
@@ -177,7 +177,7 @@ Four moments, over the same three runtimes. In these pictures an arrow starts at
 ### You open a URL
 
 <p>
-<picture><source media="(prefers-color-scheme: dark)" srcset="docs/diagrams/open-url-storybook.dark.svg"><img src="docs/diagrams/open-url-storybook.light.svg" width="400" alt="Opening a story URL in Storybook today: an empty page, then the manager's JavaScript, then the index, then the preview frame, its JavaScript, the index again and the story. Most steps are only found by running the one before."></picture>
+<picture><source media="(prefers-color-scheme: dark)" srcset="docs/diagrams/open-url-storybook.dark.svg"><img src="docs/diagrams/open-url-storybook.light.svg" width="400" alt="Opening a story URL in Storybook today: an empty page, then the manager's JavaScript, then the index, then the preview frame, its JavaScript, the index once more and the story. Most steps are only found by running the one before."></picture>
 <picture><source media="(prefers-color-scheme: dark)" srcset="docs/diagrams/open-url-turbobook.dark.svg"><img src="docs/diagrams/open-url-turbobook.light.svg" width="400" alt="Opening a story URL in Turbobook: the server sends the complete page, the browser fetches everything the page names in one wave, and the story page loads in that same wave."></picture>
 </p>
 
@@ -272,7 +272,7 @@ export default defineConfig({
 **Turbobook.** To change anything, a host navigates the story page to the next URL, with the Navigation API, and marks the navigation as its own:
 
 ```ts
-// turbobook/src/shared/navigate.ts
+// packages/turbobook/src/shared/navigate.ts
 const MARK = { turbobook: 2 };
 …
 page.navigation.navigate(url, {
@@ -363,7 +363,7 @@ const { data } = useSuspenseQuery(
 **It costs.**
 
 - **Nothing writes yet.** How a write would work is reasoned, not shown.
-- TanStack Query is about 14 KB of JavaScript, and Hono's client 2 KB.
+- TanStack Query and its link to the router are about 14 KB of JavaScript, and Hono's client 2 KB.
 
 ### 7. The toolbar and addons are declared as data
 
@@ -395,7 +395,7 @@ The two sides of an addon talk the way the architecture does: state goes down as
 
 **Not solved yet.**
 
-- An independent review of the design called the addon's shape "mostly right and not ready as a contract". An addon has no name and takes no options, and two panels with the same path are not caught.
+- An independent review of the design found the addon's shape mostly right, and not ready as a contract: an addon has no name and takes no options, and two panels with the same path are not caught.
 
 ### 8. A play function gets its tools from its context
 

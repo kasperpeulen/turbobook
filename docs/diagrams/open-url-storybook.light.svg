@@ -1,5 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 553" width="400" height="553" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans', Helvetica, Arial, sans-serif" role="img">
-<title>Opening a story URL in Storybook today: an empty page, then the manager’s JavaScript, then the index, then the preview frame, its JavaScript, the index again and the story. Most steps are only found by running the one before.</title>
+<title>Opening a story URL in Storybook today: an empty page, then the manager’s JavaScript, then the index, then the preview frame, its JavaScript, the index once more and the story. Most steps are only found by running the one before.</title>
 <rect x="0.5" y="0.5" width="399" height="552" rx="10" fill="#f6f8fa" stroke="#d1d9e0"/>
 <text x="12" y="27" font-size="14.5" font-weight="600" fill="#1f2328" text-anchor="start" xml:space="preserve" ><tspan>Storybook today</tspan></text>
 <text x="12" y="46" font-size="12.5" font-weight="400" fill="#59636e" text-anchor="start" xml:space="preserve" ><tspan>Most </tspan><tspan>steps </tspan><tspan>are </tspan><tspan>only </tspan><tspan>found </tspan><tspan>by </tspan><tspan>running </tspan><tspan>the </tspan><tspan>one </tspan><tspan>before.</tspan></text>
@@ -57,7 +57,7 @@
 <circle cx="21" cy="406" r="9" fill="#8250df" stroke="#f6f8fa" stroke-width="2"/>
 <text x="21" y="410" font-size="11.5" font-weight="700" fill="#f6f8fa" text-anchor="middle">6</text>
 <rect x="32" y="395" width="356" height="23" fill="#f6f8fa"/>
-<text x="37" y="410" font-size="13" font-weight="400" fill="#1f2328" text-anchor="start" xml:space="preserve" ><tspan>Fetches </tspan><tspan font-family="ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, monospace" font-size="12">index.json</tspan><tspan> </tspan><tspan>again, </tspan><tspan>then </tspan><tspan>imports </tspan><tspan>the </tspan><tspan>story</tspan></text>
+<text x="37" y="410" font-size="13" font-weight="400" fill="#1f2328" text-anchor="start" xml:space="preserve" ><tspan>Fetches </tspan><tspan font-family="ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, monospace" font-size="12">index.json</tspan><tspan> </tspan><tspan>too, </tspan><tspan>then </tspan><tspan>imports </tspan><tspan>the </tspan><tspan>story</tspan></text>
 <line x1="328" y1="425" x2="79" y2="425" stroke="#8250df" stroke-width="2"/>
 <polygon points="72,425 81,420 81,430" fill="#8250df"/>
 <circle cx="328" cy="425" r="3.5" fill="#8250df"/>
