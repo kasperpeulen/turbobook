@@ -7,6 +7,7 @@
 import { Hono } from 'hono';
 import { ssgParams } from 'hono/ssg';
 
+import type { FactFields } from '../shared/contracts.ts';
 import type { ServerApi } from '../shared/server-api.ts';
 
 export { ssgParams } from 'hono/ssg';
@@ -39,14 +40,21 @@ export const core = createApi()
   /** What is declared in Node: the toolbar's tools and the globals a story starts with. */
   .get('/declared', async (c) => c.json(await c.var.sb.declared()))
   /**
-   * A story: its entry in the index, its revision, and what its last run reported about itself.
+   * A story: its entry in the index, its revision, and what its last run reported about itself:
+   * how it was composed (`prepared`), and the status and count of every fact that has one (`facts`).
    * Not where its files are on this machine: an answer is also a file of a static build, for anyone to read.
    */
   .get('/story/:storyId', everyStory, async (c) => {
     const story = await c.var.sb.story(c.req.param('storyId'));
     if (!story) return c.json(missing(`There is no story "${c.req.param('storyId')}".`), 404);
-    const { id, title, name, exportName, importPath, componentId, tags, description, rev, page, prepared, status } = story;
-    return c.json({ id, title, name, exportName, importPath, componentId, tags, description, rev, page, prepared, status });
+    const { id, title, name, exportName, importPath, componentId, tags, description, rev, page, prepared, status, reports } = story;
+    // What a tab shows of a fact, for every fact that says it (`FactFields`). The facts themselves are their panels' to ask for.
+    const facts: Record<string, FactFields> = {};
+    for (const [kind, { value }] of Object.entries(reports)) {
+      const { status, count } = (typeof value === 'object' && value !== null ? value : {}) as FactFields;
+      if (status !== undefined || count !== undefined) facts[kind] = { status, count };
+    }
+    return c.json({ id, title, name, exportName, importPath, componentId, tags, description, rev, page, prepared, status, facts });
   });
 
 export type Core = typeof core;

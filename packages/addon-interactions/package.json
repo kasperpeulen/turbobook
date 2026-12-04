@@ -1,0 +1,10 @@
+{
+  "name": "sb-addon-interactions",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": { "./addon": "./addon.ts", "./package.json": "./package.json" },
+  "dependencies": { "@storybook/icons": "^2.2.0" },
+  "peerDependencies": { "sb": "workspace:*" },
+  "devDependencies": { "sb": "workspace:*", "@types/react": "^19.3.3" }
+}

@@ -55,6 +55,13 @@ test('what cannot leave the story page is encoded as a marker', () => {
   assert.ok(c.isOpaque((c.decodeValue(encoded) as { onClick: unknown }).onClick));
 });
 
+test('a spy reads by the name it was given, and a pattern by how it is written', () => {
+  const spy = Object.assign(function Mock() {}, { getMockName: () => 'onSave' });
+  assert.deepEqual(c.encodeValue([spy, { name: /subscribe/i }]), [{ $fn: 'onSave' }, { name: { $instance: '/subscribe/i' } }]);
+  // A function that only looks like a spy keeps its own name.
+  assert.deepEqual(c.encodeValue(Object.assign(function save() {}, { getMockName: () => '' })), { $fn: 'save' });
+});
+
 test('the page state of a story is its args, and the session globals with its own on top', () => {
   const session: c.SessionState = { tab: 't', globals: { theme: 'dark' }, stories: { x: { args: { a: 1 }, globals: { 'a11y/highlight': ['#b'] } } } };
   assert.deepEqual(c.pageStateFor(session, 'x'), { storyId: 'x', args: { a: 1 }, globals: { theme: 'dark', 'a11y/highlight': ['#b'] } });

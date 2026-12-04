@@ -29,7 +29,8 @@ export type Page = {
   assets: Assets;
 };
 
-export type Panel = { path: string; title: string };
+/** A panel under a story: its tab, and the kind of the fact whose status and count the tab shows. */
+export type Panel = { path: string; title: string; fact?: string };
 
 /** The router's context: what every loader is handed, and every component can ask for. */
 export type Context = { queryClient: QueryClient; panels: Panel[]; page: Page };

@@ -83,7 +83,7 @@ export function createAppRouter({ pages, panels }: Routes, page: Page) {
   const router = createRouter({
     routeTree,
     basepath: page.basename,
-    context: { queryClient, panels: panels.map(({ path, title }) => ({ path, title })), page },
+    context: { queryClient, panels: panels.map(({ path, title, fact }) => ({ path, title, fact })), page },
     // The answers of a link are asked for when the pointer is on it, so a click finds them there.
     // Every time: the cache decides what is fetched, not the router.
     defaultPreload: 'intent',

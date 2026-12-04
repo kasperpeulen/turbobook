@@ -36,11 +36,13 @@ const put = (search: Search, name: Name, value: Record<string, unknown>): Search
 /** The story a manager URL shows, if it shows one: `/story/<id>/<panel>`. */
 const storyOf = ({ pathname }: Url): StoryId | undefined => /^\/story\/([^/]+)/.exec(pathname)?.[1];
 
-/** A session in which a story has these args. A story without any is not in it. */
-function withArgs(session: SessionState, storyId: StoryId, args: Args): SessionState {
-  const { [storyId]: _, ...stories } = session.stories;
-  return { ...session, stories: Object.keys(args).length > 0 ? { ...stories, [storyId]: { args, globals: {} } } : stories };
+/** A session in which a story has these args, or these globals of its own. A story with neither is not in it. */
+function withStory(session: SessionState, storyId: StoryId, part: { args?: Args; globals?: Globals }): SessionState {
+  const { [storyId]: before = { args: {}, globals: {} }, ...stories } = session.stories;
+  const story = { ...before, ...part };
+  return { ...session, stories: Object.keys(story.args).length + Object.keys(story.globals).length > 0 ? { ...stories, [storyId]: story } : stories };
 }
+const withArgs = (session: SessionState, storyId: StoryId, args: Args) => withStory(session, storyId, { args });
 
 /** The session after arriving at a URL: the globals are the URL's, and so are the args of the story it shows. */
 function arrive(session: SessionState, url: Url): SessionState {
@@ -150,8 +152,16 @@ export function useSession(): SessionState {
   return useSyncExternalStore(subscribe, current, typeof window === 'undefined' ? () => asked : asRendered);
 }
 
-/** What a frame of this story is given: the globals and the story's args. */
-export const usePageState = (storyId: StoryId): PageState => pageStateFor(useSession(), storyId);
+/**
+ * What a page of this story is given: the globals and the story's args. `own` adds the story's
+ * own globals. Those are not for sharing, so only the canvas asks for them, which shows the story
+ * that is open. A link to the story's page and a frame on a docs page do not.
+ */
+export function usePageState(storyId: StoryId, { own = false } = {}): PageState {
+  const session = useSession();
+  const state = pageStateFor(session, storyId);
+  return own ? state : { ...state, globals: session.globals };
+}
 
 /** The args that replace a story's own, a way to set some, and a way to take some of them, or all, out again. */
 export function useArgs(storyId: StoryId): [args: Args, setArgs: (patch: Args) => void, resetArgs: (names?: string[]) => void] {
@@ -193,6 +203,32 @@ export function useGlobal<T>(key: string): [value: T | undefined, setGlobal: (va
   const globals = useHeldGlobals();
   const setGlobals = useSetGlobals();
   return [(key in globals ? globals[key] : initial[key]) as T | undefined, (value) => setGlobals({ [key]: value })];
+}
+
+/**
+ * A global of one story's own: addon state that belongs to that story and is not for sharing,
+ * such as the step its debugger stands at. The story in the canvas sees it on top of the session's
+ * globals. It is in the tab's memory and in the URL of the canvas's frame, and in no URL of the
+ * manager or link to the story, so the server never renders with it. `undefined` takes it out,
+ * and it lasts while the story is open (`leaveStory`).
+ */
+export function useStoryGlobal<T>(storyId: StoryId, key: string): [value: T | undefined, setGlobal: (value: T | undefined) => void] {
+  const value = useSession().stories[storyId]?.globals[key] as T | undefined;
+  const router = useRouter();
+  const set = (next: T | undefined) =>
+    update((session) => {
+      const { [key]: _, ...rest } = session.stories[storyId]?.globals ?? {};
+      return withStory(session, storyId, { globals: next === undefined ? rest : { ...rest, [key]: next } });
+    }, router);
+  return [value, set];
+}
+
+/**
+ * The story is no longer the one that is open: its own globals go. No URL holds them, so a story
+ * that is opened again later would otherwise be in a state that nothing on the page explains.
+ */
+export function leaveStory(storyId: StoryId) {
+  if (session?.stories[storyId]) change(withStory(session, storyId, { globals: {} }));
 }
 
 /**

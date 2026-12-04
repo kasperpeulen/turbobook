@@ -126,7 +126,7 @@ for (const [name, remembered, expected] of [
   // The drawer slides out; then it is gone.
   await page.getByTestId('sidebar').waitFor({ state: 'hidden' });
   await page.getByRole('button', { name: 'Open addon panel' }).click();
-  await page.getByRole('link', { name: 'Actions' }).click();
+  await page.getByRole('link', { name: 'Actions', exact: true }).click();
   expect('narrow, the panel drawer stays open on another tab', await page.getByTestId('panel').isVisible(), true);
   // The story is under the dimmed page: a tap there closes the drawer and does not reach the story.
   await page.mouse.click(195, 300);

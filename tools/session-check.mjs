@@ -82,7 +82,7 @@ await label().press('Backspace');
 await expect('the grid is off again and the key is undone', sessionOf, primary({ label: 'Kept for later' }));
 // The same with the panel's own tab: the Controls panel is gone before the URL has caught up.
 await label().pressSequentially('?', { delay: 0 });
-await page.getByRole('link', { name: 'Actions' }).click();
+await page.getByRole('link', { name: 'Actions', exact: true }).click();
 await expect('another panel opened right after a key keeps the key', () => [new URL(page.url()).pathname, located().args], [`${basename}/story/example-button--primary/actions`, { label: 'Kept for later?' }]);
 await page.getByRole('link', { name: 'Controls' }).click();
 await expect('back on Controls, the control still has it', () => label().inputValue(), 'Kept for later?');

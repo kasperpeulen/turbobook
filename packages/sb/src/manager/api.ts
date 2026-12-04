@@ -8,11 +8,13 @@ export { api, read } from './read.ts';
 export { useParams } from './router.tsx';
 export type { LoaderArgs, RouteModule } from './router.tsx';
 
-export { useArgs, useGlobal, useGlobals, useLinkSearch, usePageState, useSession } from './session.ts';
+export { useArgs, useGlobal, useGlobals, useLinkSearch, usePageState, useSession, useStoryGlobal } from './session.ts';
 export { meets, sameArg } from '../shared/conditions.ts';
 export { decodeValue, isOpaque, storyPageUrl } from '../shared/contracts.ts';
 export type { Args, Condition, Globals, Opaque, PageState, SessionState } from '../shared/contracts.ts';
 export { useManager } from './context.tsx';
+export { useOpenInEditor } from './editor.ts';
+export { rerun } from './rerun.ts';
 export { StoryFrame } from './components/story-frame.tsx';
 export { Tool } from './components/tool.tsx';
 export { clearStream, useReport, useStream } from './reports.ts';

@@ -14,7 +14,7 @@ export type Addons = {
   /** Every page besides a story's, the core's own settings pages first. */
   pages: Route[];
   /** The panels under a story, in the order of their tabs. */
-  panels: (Route & { title: string })[];
+  panels: (Route & { title: string; fact?: string })[];
   /** The server files: each exports a Hono app. */
   servers: string[];
   tools: Tool[];
@@ -40,7 +40,7 @@ export async function collectAddons(root: string, addons: string[]): Promise<Add
     // A manifest names its modules by their path from itself, as an import in it would.
     const absolute = (specifier: string) => path.resolve(path.dirname(file), specifier);
     found.pages.push(...(manifest.pages ?? []).map(({ path, route }) => ({ path, file: absolute(route) })));
-    found.panels.push(...(manifest.panels ?? []).map(({ path, title, route }) => ({ path, title, file: absolute(route) })));
+    found.panels.push(...(manifest.panels ?? []).map(({ path, title, route, fact }) => ({ path, title, fact, file: absolute(route) })));
     if (manifest.server) found.servers.push(absolute(manifest.server));
     found.tools.push(...(manifest.tools ?? []));
     if (manifest.preview) found.previews.push({ addon, file: absolute(manifest.preview) });
@@ -62,7 +62,7 @@ const routes = ({ pages, panels }: Addons) => {
     imports: all.map((route, i) => `import * as route${i} from ${js(route.file)};`).join('\n'),
     table: `{
   pages: [${pages.map((page, i) => `{ path: ${js(page.path)}, module: route${i} }`).join(', ')}],
-  panels: [${panels.map((panel, i) => `{ path: ${js(panel.path)}, title: ${js(panel.title)}, module: route${pages.length + i} }`).join(', ')}],
+  panels: [${panels.map((panel, i) => `{ path: ${js(panel.path)}, title: ${js(panel.title)}, fact: ${js(panel.fact)}, module: route${pages.length + i} }`).join(', ')}],
 }`,
   };
 };

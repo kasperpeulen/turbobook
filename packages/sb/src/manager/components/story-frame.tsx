@@ -12,6 +12,8 @@ type Props = {
   title: string;
   /** How often the story was asked to run again as it is. A higher number runs it again. */
   reruns?: number;
+  /** The frame shows the story that is open, so it gets that story's own globals too (the canvas). */
+  own?: boolean;
   /**
    * The frame is as tall as its story (docs). The value is the height the server knows, if any.
    * Without this prop the frame fills its container (canvas).
@@ -43,11 +45,11 @@ const isBlank = (page: Window) => {
  * So a frame is not tied to a story. Give it another `storyId` and it shows that story: a list of
  * frames that keeps its keys while its stories change is a pool.
  */
-export function StoryFrame({ storyId, title, reruns = 0, height: known, className }: Props) {
+export function StoryFrame({ storyId, title, reruns = 0, own, height: known, className }: Props) {
   const { basename } = useManager();
   const frame = useRef<HTMLIFrameElement>(null);
   // The story page's URL is its whole input: the session's globals, and the args it holds for this story.
-  const url = storyPageUrl(basename, usePageState(storyId));
+  const url = storyPageUrl(basename, usePageState(storyId, { own }));
   const [src, setSrc] = useState(url);
   const sent = useRef({ url, reruns, storyId, at: 0 });
   const heard = useRef<ReturnType<typeof listen>>(undefined);

@@ -66,7 +66,7 @@ await page.goto(`${origin}/story/example-button--primary/controls`);
 await frame().getByRole('button', { name: 'Button' }).waitFor();
 
 // 3. A change from the preview: the story is clicked, and the call shows up in the Actions panel.
-await page.getByRole('link', { name: 'Actions' }).click();
+await page.getByRole('link', { name: 'Actions', exact: true }).click();
 await page.getByTestId('rendered').waitFor();
 out.previewChange = { before: (await page.getByTestId('actions').innerText()).replace(/\s+/g, ' ') };
 await frame().getByRole('button', { name: 'Button' }).click();
