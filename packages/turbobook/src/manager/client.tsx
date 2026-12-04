@@ -33,14 +33,16 @@ export function start(routes: Routes) {
   if (location.pathname + location.search !== url)
     history.replaceState(history.state, '', url + location.hash);
 
-  const { router, queryClient } = createAppRouter(routes, window.__turbobook);
+  const { router, queryClient, arrived } = createAppRouter(routes, window.__turbobook);
 
   function Hydrated() {
     useEffect(() => {
-      // For the checks in `tools/`: the page has come to life.
-      window.__turbobookHydrated = true;
-      if (location.pathname + location.search + location.hash !== actual)
-        void router.navigate({ href: actual, replace: true });
+      void arrived().then(() => {
+        // For the checks in `tools/`: the page has come to life.
+        window.__turbobookHydrated = true;
+        if (location.pathname + location.search + location.hash !== actual)
+          void router.navigate({ href: actual, replace: true });
+      });
       if (!live) return;
       // The change signal names the answers that changed. The ones this tab holds are asked for
       // again: at once when they are on screen, and otherwise when they are next shown. After a

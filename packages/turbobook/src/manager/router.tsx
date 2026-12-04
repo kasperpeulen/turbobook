@@ -7,6 +7,7 @@ import {
   createRoute,
   createRouter,
   notFound,
+  Outlet,
   redirect,
   stripSearchParams,
   useParams as useRouteParams,
@@ -14,6 +15,7 @@ import {
   type ParsedLocation,
 } from '@tanstack/react-router';
 import { setupRouterSsrQueryIntegration } from '@tanstack/react-router-ssr-query';
+import { useEffect } from 'react';
 
 import { isLeaf, type Row } from '../shared/tree.ts';
 import { linkAddons, type Component, type Linked, type Loader } from './addon.ts';
@@ -82,9 +84,25 @@ export function createAppRouter({ components, ...linked }: Routes, page: Page) {
         component,
       });
 
+  /**
+   * Every page, under the root: it has no path of its own. The router hydrates what is under the
+   * root after the shell, at a lower priority, so the first effect that runs once a page has come
+   * to life is this one's (`arrived`). A browser that moves the page to another URL before then
+   * hydrates that page for the other URL, and React keeps the attributes the HTML had.
+   */
+  const arrival = Promise.withResolvers<void>();
+  const pageRoute = createRoute({
+    getParentRoute: () => rootRoute,
+    id: 'page',
+    component: function Page() {
+      useEffect(() => arrival.resolve(), []);
+      return <Outlet />;
+    },
+  });
+
   /** Turbobook's front page is its first page. */
   const home = createRoute({
-    getParentRoute: () => rootRoute,
+    getParentRoute: () => pageRoute,
     path: '/',
     loader: async ({ context }) => {
       const first = (await context.queryClient.fetchQuery(sidebarRows)).find(isLeaf);
@@ -97,7 +115,7 @@ export function createAppRouter({ components, ...linked }: Routes, page: Page) {
   // not have. And the first one is never written, so a story's path alone is a URL of its page.
   const first = panels[0]?.name;
   const storyRoute = createRoute({
-    getParentRoute: () => rootRoute,
+    getParentRoute: () => pageRoute,
     path: 'story/$storyId',
     validateSearch: ({ panel }: Search): { panel?: string } => ({
       panel: panels.find(({ name }) => name === panel)?.name ?? first,
@@ -125,9 +143,11 @@ export function createAppRouter({ components, ...linked }: Routes, page: Page) {
   });
 
   const routeTree = rootRoute.addChildren([
-    home,
-    storyRoute.addChildren(panels.length > 0 ? [panelRoute] : []),
-    ...pages.map(route(rootRoute)),
+    pageRoute.addChildren([
+      home,
+      storyRoute.addChildren(panels.length > 0 ? [panelRoute] : []),
+      ...pages.map(route(pageRoute)),
+    ]),
   ]);
   const router = createRouter({
     routeTree,
@@ -149,5 +169,13 @@ export function createAppRouter({ components, ...linked }: Routes, page: Page) {
   });
   // The answers of a page render travel inside the page, and the browser's cache starts with them.
   setupRouterSsrQueryIntegration({ router, queryClient });
-  return { router, queryClient };
+  /**
+   * The page the server made has come to life: the shell, and the page under the root when there
+   * is one. An address no route has shows its problem in the shell, which comes to life first.
+   */
+  const arrived = () =>
+    router.state.matches.some((match) => match.routeId === pageRoute.id)
+      ? arrival.promise
+      : Promise.resolve();
+  return { router, queryClient, arrived };
 }

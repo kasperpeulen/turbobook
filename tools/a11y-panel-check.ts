@@ -254,6 +254,9 @@ const of = (result: A11yResult, list: A11yList) =>
     shown.tab,
   );
   await go(HARD);
+  await expect('alive, the tab of the panel the URL names is the open one', openTab, [
+    'Accessibility',
+  ]);
   // The same engine finds the same. Another engine can decide a rule that Chrome, which runs Vitest's runs, could not, so only the rules that failed are compared there.
   if (browserName === 'chrome')
     await expect(
