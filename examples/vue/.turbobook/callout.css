@@ -1,0 +1,23 @@
+/* Plain CSS, so the real Storybook that `pnpm compare` builds over the same MDX draws it too. */
+.callout {
+  --callout-line: light-dark(#d8dee4, #3a3f44);
+  --callout-surface: light-dark(#f6f9fc, #222425);
+  margin: 24px 0;
+  padding: 4px 20px;
+  border: 1px solid var(--callout-line);
+  border-left-width: 4px;
+  border-radius: 6px;
+  background: var(--callout-surface);
+}
+.callout[data-tone='tip'] {
+  --callout-line: light-dark(#66bf3c, #4c9a2a);
+  --callout-surface: light-dark(#f1faec, #1c2a15);
+}
+.callout[data-tone='warning'] {
+  --callout-line: light-dark(#e69d00, #b47c00);
+  --callout-surface: light-dark(#fff8e6, #2d2410);
+}
+.callout-title {
+  margin: 12px 0 4px;
+  font-weight: 700;
+}

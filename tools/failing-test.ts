@@ -3,26 +3,32 @@
 // tagged `!test`, which has no status, and a static build does not build with a test that fails.
 // So a check against a dev server writes one, which is there for as long as the check runs. A kill
 // that cannot be caught (SIGKILL) leaves it: git ignores it, and the next check writes it again.
-import { rmSync, writeFileSync } from 'node:fs';
+import { readFileSync, rmSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 
 import type { Row } from '../packages/turbobook/src/shared/tree.ts';
+import { project, projectFile } from './project.ts';
 
 /** Its id, and the text of what it throws, which a check expects in a page's console. */
 export const FAILING_TEST = 'fixture-fails-its-test--fails';
 export const FAILING_TEST_SAYS = 'This test fails';
 
 /**
- * Writes the story file into the host app, and removes it when this process ends, also when it
- * dies of an error or a signal. Resolves once the server at `base` lists the story.
+ * Writes the story file into the project that is checked, in its own language (the extension of its
+ * story files, and its import of the notice as Notice.stories has it), and removes it when this
+ * process ends, also when it dies of an error or a signal. Resolves once the server at `base` lists the story.
  */
 export async function writeAFailingTest(base: string) {
-  const file = path.join(import.meta.dirname, '../host/src/stories/FailsItsTest.stories.tsx');
+  const notices = projectFile('src/stories/Notice.stories');
+  const file = path.join(project, notices.replace('Notice', 'FailsItsTest'));
+  const importNotice = /^import .*\bNotice\b.* from '\.\/Notice(\.\w+)?';$/m.exec(
+    readFileSync(path.join(project, notices), 'utf8'),
+  )![0];
   writeFileSync(
     file,
     `// Written by tools/failing-test.ts for a check, and gone when the check ends.
 import preview from '../../.turbobook/preview';
-import { Notice } from './Notice';
+${importNotice}
 
 const meta = preview.meta({ title: 'Fixture/Fails Its Test', component: Notice });
 

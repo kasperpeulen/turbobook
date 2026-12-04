@@ -1,0 +1,60 @@
+{/* The docs page of a component, written by hand: `<Meta of>` puts it under the component, where the page `autodocs` generates would be. */}
+
+import {
+  Canvas,
+  Controls,
+  Description,
+  Meta,
+  Primary,
+  Source,
+  Stories,
+  Story,
+  Subtitle,
+  Title,
+} from 'turbobook/blocks';
+
+import Button from './Button.vue';
+import Header from './Header.vue';
+import * as HeaderStories from './Header.stories';
+
+export const people = ['Ada Lovelace', 'Grace Hopper'];
+
+<Meta of={HeaderStories} />
+
+<Title />
+
+<Subtitle />
+
+<Description />
+
+<Primary />
+
+<Controls />
+
+## One story, three ways
+
+In a canvas, with its code open:
+
+<Canvas of={HeaderStories.LoggedOut} sourceState="shown" />
+
+With nothing around it:
+
+<Story of={HeaderStories.LoggedIn} />
+
+And only as it is written:
+
+<Source of={HeaderStories.LoggedIn} />
+
+## The component itself
+
+Your own JSX is not a block. It runs on a story page, where it can use what this file imports and exports:
+
+<div style={{ display: 'grid', gap: '12px' }}>
+  {people.map((name) => (
+    <Header key={name} user={{ name }} />
+  ))}
+</div>
+
+A component in the middle of a sentence, <Button size="small" label="like this one" />, takes the whole paragraph with it, into the same frame.
+
+<Stories title="Every story" />

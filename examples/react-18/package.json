@@ -1,0 +1,29 @@
+{
+  "name": "example-react-18",
+  "private": true,
+  "description": "A React 18 app on Vite with Turbobook: it shows the host's example and fixture stories with React 18, while the manager and the panels run on the manager's React 19.",
+  "type": "module",
+  "scripts": {
+    "dev": "vite --port ${PORT:-6720} --strictPort --host 0.0.0.0",
+    "build": "vite build",
+    "build-turbobook": "vite build --mode turbobook"
+  },
+  "dependencies": {
+    "react": "18.3.1",
+    "react-dom": "18.3.1"
+  },
+  "devDependencies": {
+    "@turbobook/addon-a11y": "workspace:*",
+    "@turbobook/addon-outline": "workspace:*",
+    "@turbobook/react": "workspace:*",
+    "@types/react": "^18.3.27",
+    "@types/react-dom": "^18.3.7",
+    "@vitejs/plugin-react": "^6.3.1",
+    "@vitest/browser-playwright": "5.1.2",
+    "playwright": "1.65.2",
+    "turbobook": "workspace:*",
+    "typescript": "^6.0.3",
+    "vite": "8.4.1",
+    "vitest": "5.1.2"
+  }
+}
