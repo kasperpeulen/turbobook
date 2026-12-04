@@ -54,7 +54,7 @@ const meta = preview.meta({
 
 /** The page a component tagged `autodocs` gets: its name, its first story with its toolbar, its props, then every other story with its code under it. A story is its own page in a frame. */
 export const Generated = meta.story({
-  play: async ({ canvas, expect, userEvent }) => {
+  play: async ({ canvas, canvasElement, expect, userEvent }) => {
     expect(canvas.getByRole('heading', { level: 1 })).toHaveTextContent('Button');
     expect(canvas.getAllByTestId('docs-story')).toHaveLength(2);
     expect(canvas.getByTitle('Sizes')).toHaveAttribute('height', '68');
@@ -64,9 +64,9 @@ export const Generated = meta.story({
     // The code of a story that is its component and its args is written from its args.
     await userEvent.click(canvas.getAllByRole('button', { name: 'Show code' })[0]);
     expect(canvas.getByTestId('docs-source')).toHaveTextContent('<Button label="Button" onClick={() => {}} primary />');
-    // The table of contents links to the headings. It stands beside the page only where the page is at its full width, which a story's frame is not.
-    const contents = canvas.getByRole('complementary', { name: 'Table of contents', hidden: true });
-    expect(contents).toHaveTextContent('StoriesSizes');
+    // The table of contents links to the headings. It stands beside the page only where the page is at its full width, which a story's frame is not, so it is read off the page.
+    const links = [...canvasElement.querySelectorAll('aside.turbobook-toc a')].map((link) => link.getAttribute('href'));
+    expect(links).toEqual(['#stories', '#anchor--shadcn-button--sizes']);
   },
 });
 
