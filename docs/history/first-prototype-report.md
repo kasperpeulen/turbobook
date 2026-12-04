@@ -10,20 +10,20 @@ A second builder later replaced how the manager is built and served ("Linking th
 
 ## What holds and what does not
 
-| Design point | Verdict |
-| -- | -- |
-| Turbobook is a Vite plugin | Holds. One `turbobook()` line in the user's `vite.config.ts`; dev under `/__turbobook/`, static build with `vite build --mode turbobook`. **[V]** |
-| The manager is a guest in the user's Vite | **Replaced.** As an environment in the user's config it leaked in four places. It is now linked next to the user's Vite, with a config of its own, and three of the four leaks are gone (below). **[V]** |
-| React Router as a library, server rendering, server loaders | Holds. Clean hydration, redirects and errors travel in the data protocol. **[V]** |
-| No shells with waterfalls | Holds for the manager: 2 request waves in dev and in the static build. The story page is a second document, so its scripts are wave 3. **[V]** |
-| As little JavaScript as possible | 207 KB gzip against 1,165 KB today. 68 KB of it is code from packages that pages share: the UI library, the icons, the search. **[V]** |
-| CSF4 only | Holds, with a runtime of my own (115 lines), not Storybook's. The index is read without running story files, so the server only knows args that are literals. **[V]** |
-| A story is a page | Holds. `/preview/<id>?args=…` renders on its own, with nothing injected and no index. **[V]** |
-| Addons contribute routes | Holds. Three addons, each a 6-line manifest, a server loader and a component. A fourth is a folder outside the workspace with no dependencies and no build. **[V]** |
-| Props from React component meta | Holds, through an internal hook of the published `@storybook/react`. **[V]** |
-| State without a sync engine | Holds for the three paths. The router's actions are not used: nothing in the prototype writes to the server through the router. **[V]** |
-| A static build | Holds on a plain file server. The page no longer grows with the sidebar. The output folder does grow, with stories times panels. **[V]** |
-| Docs in the manager | Holds, generated and hand-written. Frame heights needed a browser at build time. **[V]** |
+| Design point                                                | Verdict                                                                                                                                                                                                  |
+| ----------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Turbobook is a Vite plugin                                  | Holds. One `turbobook()` line in the user's `vite.config.ts`; dev under `/__turbobook/`, static build with `vite build --mode turbobook`. **[V]**                                                        |
+| The manager is a guest in the user's Vite                   | **Replaced.** As an environment in the user's config it leaked in four places. It is now linked next to the user's Vite, with a config of its own, and three of the four leaks are gone (below). **[V]** |
+| React Router as a library, server rendering, server loaders | Holds. Clean hydration, redirects and errors travel in the data protocol. **[V]**                                                                                                                        |
+| No shells with waterfalls                                   | Holds for the manager: 2 request waves in dev and in the static build. The story page is a second document, so its scripts are wave 3. **[V]**                                                           |
+| As little JavaScript as possible                            | 207 KB gzip against 1,165 KB today. 68 KB of it is code from packages that pages share: the UI library, the icons, the search. **[V]**                                                                   |
+| CSF4 only                                                   | Holds, with a runtime of my own (115 lines), not Storybook's. The index is read without running story files, so the server only knows args that are literals. **[V]**                                    |
+| A story is a page                                           | Holds. `/preview/<id>?args=…` renders on its own, with nothing injected and no index. **[V]**                                                                                                            |
+| Addons contribute routes                                    | Holds. Three addons, each a 6-line manifest, a server loader and a component. A fourth is a folder outside the workspace with no dependencies and no build. **[V]**                                      |
+| Props from React component meta                             | Holds, through an internal hook of the published `@storybook/react`. **[V]**                                                                                                                             |
+| State without a sync engine                                 | Holds for the three paths. The router's actions are not used: nothing in the prototype writes to the server through the router. **[V]**                                                                  |
+| A static build                                              | Holds on a plain file server. The page no longer grows with the sidebar. The output folder does grow, with stories times panels. **[V]**                                                                 |
+| Docs in the manager                                         | Holds, generated and hand-written. Frame heights needed a browser at build time. **[V]**                                                                                                                 |
 
 ### Linking the manager
 
@@ -45,14 +45,14 @@ And Vite's dev server serves only its `client` environment, so the plugin served
 
 **What it costs.**
 
-| | Prebuilt core | Linked |
-| -- | -- | -- |
+|                                                  | Prebuilt core          | Linked                                                              |
+| ------------------------------------------------ | ---------------------- | ------------------------------------------------------------------- |
 | Link, both halves and the CSS (264 modules each) | 0.9 s, at publish time | 172 to 186 ms, 240 ms inside the dev server and in the static build |
-| The same with 800 more modules | — | 231 to 250 ms |
-| Dev server start until the first complete page | 550 to 591 ms | 669 to 731 ms |
-| Saving an addon file until the page shows it | 182 ms (167 to 789) | 196 ms (186 to 306) |
-| JavaScript for a story URL with Controls, gzip | 178.5 KB in 12 files | 179.8 KB in 12 files |
-| JavaScript for a docs URL, gzip | 175.4 KB in 11 files | 158.8 KB in 10 files |
+| The same with 800 more modules                   | —                      | 231 to 250 ms                                                       |
+| Dev server start until the first complete page   | 550 to 591 ms          | 669 to 731 ms                                                       |
+| Saving an addon file until the page shows it     | 182 ms (167 to 789)    | 196 ms (186 to 306)                                                 |
+| JavaScript for a story URL with Controls, gzip   | 178.5 KB in 12 files   | 179.8 KB in 12 files                                                |
+| JavaScript for a docs URL, gzip                  | 175.4 KB in 11 files   | 158.8 KB in 10 files                                                |
 
 That table was measured before the sidebar and the shell were on `main`. With them, and after the review of this change: a link takes 196 to 248 ms, saving to seeing 189 ms (180 to 289), a story URL is 206.7 KB in 14 files and a docs URL 204.5 KB in 12.
 
@@ -113,19 +113,19 @@ The host page reported React 18.3.1 while the manager ran 19.3.1. **[V]** at the
 
 ### Who owns what
 
-| State | Dev | Static build | Against the advised table |
-| -- | -- | -- | -- |
-| Index, props, docs content | Server (loaders) | Files written by the build | Same |
-| Selection | URL path, manager page | Same | Same |
-| Args | URL `?args=`, manager page | Same | Same. The server gets no copy except when it renders a URL. |
-| Canvas settings (globals) | URL `?bg=&grid=&zoom=&vp=&full=` | Same | Same |
-| Open sidebar branches | Derived from the selected page: its sections and the branches that lead to it. What is opened or closed by hand on top of that is manager memory | Same | Same. The server needs no copy, and a reload returns to what the page implies. |
-| Tag filter | URL `?tags=`, so the server renders the filtered tree | Same | Same |
-| Search text | Manager memory | Same | Same |
-| Recently opened pages | Local storage of the browser. Only shown once the search field has focus, so no first paint depends on it | Same | — |
-| Action log, render report | Story page produces, manager memory consumes | Same | Same |
-| Story heights | Story page produces, manager posts to the server, server keeps a file | Measured by the build | **Differs by mode.** It is the one piece the server needs before first paint. |
-| Run state (tests, statuses) | Not built | Not built | — |
+| State                       | Dev                                                                                                                                              | Static build               | Against the advised table                                                      |
+| --------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ | -------------------------- | ------------------------------------------------------------------------------ |
+| Index, props, docs content  | Server (loaders)                                                                                                                                 | Files written by the build | Same                                                                           |
+| Selection                   | URL path, manager page                                                                                                                           | Same                       | Same                                                                           |
+| Args                        | URL `?args=`, manager page                                                                                                                       | Same                       | Same. The server gets no copy except when it renders a URL.                    |
+| Canvas settings (globals)   | URL `?bg=&grid=&zoom=&vp=&full=`                                                                                                                 | Same                       | Same                                                                           |
+| Open sidebar branches       | Derived from the selected page: its sections and the branches that lead to it. What is opened or closed by hand on top of that is manager memory | Same                       | Same. The server needs no copy, and a reload returns to what the page implies. |
+| Tag filter                  | URL `?tags=`, so the server renders the filtered tree                                                                                            | Same                       | Same                                                                           |
+| Search text                 | Manager memory                                                                                                                                   | Same                       | Same                                                                           |
+| Recently opened pages       | Local storage of the browser. Only shown once the search field has focus, so no first paint depends on it                                        | Same                       | —                                                                              |
+| Action log, render report   | Story page produces, manager memory consumes                                                                                                     | Same                       | Same                                                                           |
+| Story heights               | Story page produces, manager posts to the server, server keeps a file                                                                            | Measured by the build      | **Differs by mode.** It is the one piece the server needs before first paint.  |
+| Run state (tests, statuses) | Not built                                                                                                                                        | Not built                  | —                                                                              |
 
 Session state was already owned by the manager page in both modes, so there was nothing to move. What is missing from the advice is the server's copy for agents. **[J]**
 
@@ -137,13 +137,13 @@ Session state was already owned by the manager page in both modes, so there was 
 
 ### The checks
 
-| Check | Dev | Static |
-| -- | -- | -- |
-| Typing 43 characters, 12 ms apart, with every answer from the server 200 ms late: a value jumps back | No | No |
-| Requests made while typing | 0 | 0 |
-| Requests made while changing background, zoom, grid and an arg | 0 | 0 |
-| A URL with args, opened cold: story and control both show them, hydration errors | Both, 0 | Both, 0 |
-| A story page opened on its own, with args: renders, errors | — | Renders, 0 |
+| Check                                                                                                | Dev     | Static     |
+| ---------------------------------------------------------------------------------------------------- | ------- | ---------- |
+| Typing 43 characters, 12 ms apart, with every answer from the server 200 ms late: a value jumps back | No      | No         |
+| Requests made while typing                                                                           | 0       | 0          |
+| Requests made while changing background, zoom, grid and an arg                                       | 0       | 0          |
+| A URL with args, opened cold: story and control both show them, hydration errors                     | Both, 0 | Both, 0    |
+| A story page opened on its own, with args: renders, errors                                           | —       | Renders, 0 |
 
 All **[V]**. In the static build a URL with a query string hydrates at the URL the file was rendered for and then moves to the real one, so the story shows its own args for a moment first.
 
@@ -151,12 +151,12 @@ All **[V]**. In the static build a URL with a query string hydrates at the URL t
 
 ### Time until the story is painted (static build, cold cache)
 
-| Scenario | Prototype | Current Storybook, measured again | Current, as given |
-| -- | -- | -- | -- |
-| Local | 67 ms | 288 ms | 259 ms |
-| 4x CPU throttle | 277 ms | 1,248 ms | 1,023 ms |
-| Fast 4G | 485 ms | 2,351 ms | 2,398 ms |
-| Dev, local | 78 ms | not measured again | 426 ms |
+| Scenario        | Prototype | Current Storybook, measured again | Current, as given |
+| --------------- | --------- | --------------------------------- | ----------------- |
+| Local           | 67 ms     | 288 ms                            | 259 ms            |
+| 4x CPU throttle | 277 ms    | 1,248 ms                          | 1,023 ms          |
+| Fast 4G         | 485 ms    | 2,351 ms                          | 2,398 ms          |
+| Dev, local      | 78 ms     | not measured again                | 426 ms            |
 
 Same harness for both (`tools/profile.ts`), same session. **[V]** The manager's first contentful paint: 28 ms against 140 ms locally, 296 ms against 1,332 ms on Fast 4G. **[V]**
 
@@ -164,33 +164,33 @@ On Fast 4G the prototype is slower than the plain React page of the brief (230 m
 
 ### JavaScript
 
-| For the deep URL, static build | Raw | Gzip | Files |
-| -- | -- | -- | -- |
-| React | 218.4 KB | 67.5 KB | 1 |
-| Router | 97.3 KB | 31.6 KB | 1 |
-| Other packages that pages share (Base UI, Floating UI, tailwind-merge, icons, the search) | 202.2 KB | 68.0 KB | 1 |
-| Storybook and addons, with the package code only this page uses | 107.4 KB | 39.6 KB | 11 |
-| **Manager total** | **625.3 KB** | **206.7 KB** | **14** |
-| Current Storybook manager, measured again | 4,596 KB | 1,165 KB | 49 |
+| For the deep URL, static build                                                            | Raw          | Gzip         | Files  |
+| ----------------------------------------------------------------------------------------- | ------------ | ------------ | ------ |
+| React                                                                                     | 218.4 KB     | 67.5 KB      | 1      |
+| Router                                                                                    | 97.3 KB      | 31.6 KB      | 1      |
+| Other packages that pages share (Base UI, Floating UI, tailwind-merge, icons, the search) | 202.2 KB     | 68.0 KB      | 1      |
+| Storybook and addons, with the package code only this page uses                           | 107.4 KB     | 39.6 KB      | 11     |
+| **Manager total**                                                                         | **625.3 KB** | **206.7 KB** | **14** |
+| Current Storybook manager, measured again                                                 | 4,596 KB     | 1,165 KB     | 49     |
 
-| The preview | Transfer | Decoded | Requests |
-| -- | -- | -- | -- |
-| Prototype, a story page | 49 KB | 141 KB | 5 |
-| Current Storybook, a story | 883 KB | 2,923 KB | 17 |
-| Current Storybook, a docs page (addon-docs) | 698 KB | 2,278 KB | 14 |
-| Prototype, a docs page with 4 story frames | 53 KB | 565 KB | 20 |
+| The preview                                 | Transfer | Decoded  | Requests |
+| ------------------------------------------- | -------- | -------- | -------- |
+| Prototype, a story page                     | 49 KB    | 141 KB   | 5        |
+| Current Storybook, a story                  | 883 KB   | 2,923 KB | 17       |
+| Current Storybook, a docs page (addon-docs) | 698 KB   | 2,278 KB | 14       |
+| Prototype, a docs page with 4 story frames  | 53 KB    | 565 KB   | 20       |
 
 All **[V]**, measured when the story page was React 18, the story file and a 115-line runtime.
 
 ### 2,000 stories (200 components, 10 sections, 2 panels)
 
-| | |
-| -- | -- |
-| A story page of the manager | 60.6 KB raw, 7.6 KB gzip (the spikes: 280 to 630 KB) |
-| A docs page | 55.1 KB raw, 6.5 KB gzip |
-| The full sidebar, fetched once next to the scripts | 115.7 KB raw, 8.5 KB gzip |
-| Build time, 3 runs | 33.0 to 35.8 s: rendering 8 to 9 s, measuring heights 23 to 25 s, bundling 0.1 to 2.3 s |
-| Output | 279 MB in 16,622 files: 4,200 pages, 2,000 story pages, 2,001 redirects, 8,202 data files |
+|                                                    |                                                                                           |
+| -------------------------------------------------- | ----------------------------------------------------------------------------------------- |
+| A story page of the manager                        | 60.6 KB raw, 7.6 KB gzip (the spikes: 280 to 630 KB)                                      |
+| A docs page                                        | 55.1 KB raw, 6.5 KB gzip                                                                  |
+| The full sidebar, fetched once next to the scripts | 115.7 KB raw, 8.5 KB gzip                                                                 |
+| Build time, 3 runs                                 | 33.0 to 35.8 s: rendering 8 to 9 s, measuring heights 23 to 25 s, bundling 0.1 to 2.3 s   |
+| Output                                             | 279 MB in 16,622 files: 4,200 pages, 2,000 story pages, 2,001 redirects, 8,202 data files |
 
 All **[V]**. The page carries only the 221 sidebar rows that are open on it; the rest arrives in parallel and replaces them without a visible change.
 
@@ -200,13 +200,13 @@ All **[V]**. The page carries only the 221 sidebar rows that are open on it; the
 
 ### A docs page with 24 stories
 
-| | Static | Dev |
-| -- | -- | -- |
-| Article visible | 56 ms | 56 ms |
-| Stories in view painted | 89 ms | 160 ms |
-| Frames loaded on load (native `loading="lazy"`) | 12 of 24 | 12 of 24 |
+|                                                  | Static           | Dev              |
+| ------------------------------------------------ | ---------------- | ---------------- |
+| Article visible                                  | 56 ms            | 56 ms            |
+| Stories in view painted                          | 89 ms            | 160 ms           |
+| Frames loaded on load (native `loading="lazy"`)  | 12 of 24         | 12 of 24         |
 | JavaScript heap on load, then with all 24 frames | 15.4 MB, 19.3 MB | 20.4 MB, 29.0 MB |
-| Heap per frame | 0.3 MB | 0.7 MB |
+| Heap per frame                                   | 0.3 MB           | 0.7 MB           |
 
 All **[V]**. I chose a fresh document per story and the browser's own lazy loading, with no pool and no reuse: at 141 KB of decoded script per frame there is nothing worth pooling, and every frame keeps its own URL, args and listeners. **[J]** Against 18 MB of decoded script per frame in the team's spike.
 
@@ -214,17 +214,17 @@ All **[V]**. I chose a fresh document per story and the browser's own lazy loadi
 
 About 1,850 lines, without the UI components, the routes and the addons.
 
-| Piece | Lines | How fragile |
-| -- | -- | -- |
-| `plugin/link.ts`: the link of the manager, its watchers, the page's list of files | 219 | Medium. `NODE_ENV` is set while Vite resolves the config. Two watchers are counted by hand. Memory grows with every link. |
-| `packages/component-meta`: the extractor | 59 | **High.** An internal hook of the published `@storybook/react` preset, switched on by faking a feature flag. |
-| `plugin/index.ts`: the plugin, the story pages' environment and React | 163 | Low. The manager is no longer in the user's config. |
-| `plugin/build.ts`: the static build | 145 | Medium. Uses the static handler's private `match`. |
-| `plugin/story-index.ts`, `markdown.ts`: reading CSF4 and docs as data | 316 | Medium. Only literal args, one meta per file. |
-| `manager/client.tsx`, `server.tsx`: data protocol, answer cache, hydration | 255 | Medium. Relies on `loader.hydrate` rendering with the page's data while it loads, which I read in the router's source. |
-| `plugin/heights.ts`, `measure.ts`, `components/story-frame.tsx` | 181 | Medium. Chrome at build time; one height per story. |
-| `plugin/dev.ts`, `routes.ts`, `preload.ts`, `server-api.ts`, `story-page.ts` | 309 | Low. |
-| `preview/`: CSF4 runtime, page script, `fn`, channel | 218 | Low, but it is not Storybook's CSF. |
+| Piece                                                                             | Lines | How fragile                                                                                                               |
+| --------------------------------------------------------------------------------- | ----- | ------------------------------------------------------------------------------------------------------------------------- |
+| `plugin/link.ts`: the link of the manager, its watchers, the page's list of files | 219   | Medium. `NODE_ENV` is set while Vite resolves the config. Two watchers are counted by hand. Memory grows with every link. |
+| `packages/component-meta`: the extractor                                          | 59    | **High.** An internal hook of the published `@storybook/react` preset, switched on by faking a feature flag.              |
+| `plugin/index.ts`: the plugin, the story pages' environment and React             | 163   | Low. The manager is no longer in the user's config.                                                                       |
+| `plugin/build.ts`: the static build                                               | 145   | Medium. Uses the static handler's private `match`.                                                                        |
+| `plugin/story-index.ts`, `markdown.ts`: reading CSF4 and docs as data             | 316   | Medium. Only literal args, one meta per file.                                                                             |
+| `manager/client.tsx`, `server.tsx`: data protocol, answer cache, hydration        | 255   | Medium. Relies on `loader.hydrate` rendering with the page's data while it loads, which I read in the router's source.    |
+| `plugin/heights.ts`, `measure.ts`, `components/story-frame.tsx`                   | 181   | Medium. Chrome at build time; one height per story.                                                                       |
+| `plugin/dev.ts`, `routes.ts`, `preload.ts`, `server-api.ts`, `story-page.ts`      | 309   | Low.                                                                                                                      |
+| `preview/`: CSF4 runtime, page script, `fn`, channel                              | 218   | Low, but it is not Storybook's CSF.                                                                                       |
 
 ## What is missing
 
@@ -247,11 +247,11 @@ About 1,850 lines, without the UI components, the routes and the addons.
 
 ## Screenshots
 
-| | Prototype | Current Storybook |
-| -- | -- | -- |
+|              | Prototype                              | Current Storybook                     |
+| ------------ | -------------------------------------- | ------------------------------------- |
 | Story, light | ![](../../shots/proto-story-light.png) | ![](../../shots/real-story-light.png) |
-| Story, dark | ![](../../shots/proto-story-dark.png) | ![](../../shots/real-story-dark.png) |
-| Docs, light | ![](../../shots/proto-docs-light.png) | ![](../../shots/real-docs-light.png) |
-| Docs, dark | ![](../../shots/proto-docs-dark.png) | ![](../../shots/real-docs-dark.png) |
+| Story, dark  | ![](../../shots/proto-story-dark.png)  | ![](../../shots/real-story-dark.png)  |
+| Docs, light  | ![](../../shots/proto-docs-light.png)  | ![](../../shots/real-docs-light.png)  |
+| Docs, dark   | ![](../../shots/proto-docs-dark.png)   | ![](../../shots/real-docs-dark.png)   |
 
 JavaScript disabled, static build: [deep story URL](../../shots/static-nojs-light.png), [dark](../../shots/static-nojs-dark.png), [docs](../../shots/static-docs-nojs-light.png), [canvas settings from the URL](../../shots/proto-toolbar-state-nojs.png). The hand-written docs page: [shots/proto-docs-handwritten.png](../../shots/proto-docs-handwritten.png).

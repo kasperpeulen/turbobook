@@ -36,7 +36,15 @@ function parentOf(rows: Row[], index: number) {
 /** The ids of the branches above `id`. */
 export function ancestors(rows: Row[], id: string | undefined): string[] {
   const path: string[] = [];
-  for (let i = parentOf(rows, rows.findIndex((row) => row[0] === id)); i >= 0; i = parentOf(rows, i)) path.push(rows[i][0]);
+  for (
+    let i = parentOf(
+      rows,
+      rows.findIndex((row) => row[0] === id),
+    );
+    i >= 0;
+    i = parentOf(rows, i)
+  )
+    path.push(rows[i][0]);
   return path;
 }
 
@@ -58,7 +66,8 @@ export type Open = Record<string, boolean>;
 /** No row has this id. */
 export const ALL = '*';
 /** The branches that lead to a page, as open. It is what a page shows before anyone touched the tree. */
-export const leadingTo = (rows: Row[], id: string | undefined): Open => Object.fromEntries(ancestors(rows, id).map((branch) => [branch, true]));
+export const leadingTo = (rows: Row[], id: string | undefined): Open =>
+  Object.fromEntries(ancestors(rows, id).map((branch) => [branch, true]));
 /** Sections are open unless someone closed them, as in Storybook. Everything else is closed unless something opened it. */
 export const isOpenIn = (open: Open) => (row: Row) => open[row[0]] ?? open[ALL] ?? row[2] === 'r';
 
@@ -73,14 +82,25 @@ export const DOCS_TAG = '_docs';
 export type Filter = { tags: string[]; statuses: Status[] };
 /** The statuses that need someone's attention. The sidebar can be narrowed to them, and a row shows them at all times. */
 export const LOUD: Status[] = ['error', 'warning'];
-const list = (value: unknown) => String(value ?? '').split(',').filter(Boolean);
+const list = (value: unknown) =>
+  String(value ?? '')
+    .split(',')
+    .filter(Boolean);
 /** The filter of a query, as the router has parsed it. */
-export const readFilter = (search: { tags?: unknown; status?: unknown }): Filter => ({ tags: list(search.tags), statuses: LOUD.filter((status) => list(search.status).includes(status)) });
+export const readFilter = (search: { tags?: unknown; status?: unknown }): Filter => ({
+  tags: list(search.tags),
+  statuses: LOUD.filter((status) => list(search.status).includes(status)),
+});
 
-const hasTag = (row: Row, tag: string) => (tag === DOCS_TAG ? row[2] === 'd' : Boolean(row[4]?.includes(tag)));
+const hasTag = (row: Row, tag: string) =>
+  tag === DOCS_TAG ? row[2] === 'd' : Boolean(row[4]?.includes(tag));
 
 /** The pages a filter leaves, and the branches that lead to them. A filter that asks for nothing leaves everything. */
-export function filterRows(rows: Row[], { tags, statuses: wanted }: Filter, statuses: Statuses): Row[] {
+export function filterRows(
+  rows: Row[],
+  { tags, statuses: wanted }: Filter,
+  statuses: Statuses,
+): Row[] {
   if (tags.length === 0 && wanted.length === 0) return rows;
   const kept: Row[] = [];
   // The branches above the row at hand that are not kept yet. They are, once a page below them is.
@@ -88,7 +108,11 @@ export function filterRows(rows: Row[], { tags, statuses: wanted }: Filter, stat
   for (const row of rows) {
     while (pending.length > 0 && pending.at(-1)![3] >= row[3]) pending.pop();
     if (!isLeaf(row)) pending.push(row);
-    else if ((tags.length === 0 || tags.some((tag) => hasTag(row, tag))) && (wanted.length === 0 || wanted.includes(statuses[row[0]]))) kept.push(...pending.splice(0), row);
+    else if (
+      (tags.length === 0 || tags.some((tag) => hasTag(row, tag))) &&
+      (wanted.length === 0 || wanted.includes(statuses[row[0]]))
+    )
+      kept.push(...pending.splice(0), row);
   }
   return kept;
 }
@@ -97,10 +121,17 @@ export function filterRows(rows: Row[], { tags, statuses: wanted }: Filter, stat
  * What `rows` shows of a page: the rows that are on screen when the branches that lead to `current`
  * are open, and the status each of them shows. The server makes a page from this.
  */
-export function shownOf(rows: Row[], statuses: Statuses, current: string | undefined): Pick<Sidebar, 'rows' | 'statuses'> {
+export function shownOf(
+  rows: Row[],
+  statuses: Statuses,
+  current: string | undefined,
+): Pick<Sidebar, 'rows' | 'statuses'> {
   const shown = visibleRows(rows, isOpenIn(leadingTo(rows, current)));
   const marks = rowStatuses(rows, statuses);
-  return { rows: shown, statuses: Object.fromEntries(shown.flatMap(([id]) => (marks[id] ? [[id, marks[id]]] : []))) };
+  return {
+    rows: shown,
+    statuses: Object.fromEntries(shown.flatMap(([id]) => (marks[id] ? [[id, marks[id]]] : []))),
+  };
 }
 
 /**
@@ -110,7 +141,8 @@ export function shownOf(rows: Row[], statuses: Statuses, current: string | undef
  */
 export function rowStatuses(rows: Row[], statuses: Statuses): Statuses {
   const shown: Statuses = {};
-  const worse = (a: Status | undefined, b: Status) => (a === undefined || STATUS_ORDER.indexOf(b) < STATUS_ORDER.indexOf(a) ? b : a);
+  const worse = (a: Status | undefined, b: Status) =>
+    a === undefined || STATUS_ORDER.indexOf(b) < STATUS_ORDER.indexOf(a) ? b : a;
   // The branches above the row at hand.
   const above: Row[] = [];
   for (const row of rows) {
@@ -128,7 +160,8 @@ export function rowStatuses(rows: Row[], statuses: Statuses): Statuses {
 export function storiesBelow(rows: Row[], id: string): string[] {
   const at = rows.findIndex((row) => row[0] === id);
   const below: string[] = [];
-  for (let index = at + 1; at >= 0 && index < rows.length && rows[index][3] > rows[at][3]; index++) if (rows[index][2] === 's') below.push(rows[index][0]);
+  for (let index = at + 1; at >= 0 && index < rows.length && rows[index][3] > rows[at][3]; index++)
+    if (rows[index][2] === 's') below.push(rows[index][0]);
   return below;
 }
 
@@ -142,7 +175,9 @@ export function countStatuses(rows: Row[], statuses: Statuses): Partial<Record<S
 /** How many pages each tag is on, for the filter's menu. */
 export function countTags(rows: Row[]): Map<string, number> {
   const counts = new Map<string, number>();
-  for (const row of rows) for (const tag of row[2] === 'd' ? [DOCS_TAG] : (row[4] ?? [])) counts.set(tag, (counts.get(tag) ?? 0) + 1);
+  for (const row of rows)
+    for (const tag of row[2] === 'd' ? [DOCS_TAG] : (row[4] ?? []))
+      counts.set(tag, (counts.get(tag) ?? 0) + 1);
   return counts;
 }
 
@@ -150,7 +185,12 @@ export function countTags(rows: Row[]): Map<string, number> {
  * The page to go to from `current`: the next or previous page, or the first page of the next or
  * previous component. A page that is not under a component counts as a component of its own.
  */
-export function neighbour(rows: Row[], current: string | undefined, step: 1 | -1, by: 'page' | 'component'): Row | undefined {
+export function neighbour(
+  rows: Row[],
+  current: string | undefined,
+  step: 1 | -1,
+  by: 'page' | 'component',
+): Row | undefined {
   const group = (index: number) => {
     const parent = by === 'component' ? parentOf(rows, index) : -1;
     return parent >= 0 && rows[parent][2] === 'c' ? parent : index;

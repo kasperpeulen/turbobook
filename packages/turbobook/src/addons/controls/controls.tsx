@@ -1,7 +1,23 @@
 // One component per control type of Storybook. Each takes a value and reports the next one; none
 // knows where args are kept. All of them render the same on the server and in the browser.
 import { useEffect, useId, useRef, useState, type ComponentType, type ReactNode } from 'react';
-import { Button, Checkbox, ChevronSmallDownIcon, ChevronSmallRightIcon, cn, Input, NativeSelect, NativeSelectOption, RadioGroup, RadioGroupItem, sameArg, Slider, Textarea, ToggleGroup, ToggleGroupItem } from 'turbobook/manager';
+import {
+  Button,
+  Checkbox,
+  ChevronSmallDownIcon,
+  ChevronSmallRightIcon,
+  cn,
+  Input,
+  NativeSelect,
+  NativeSelectOption,
+  RadioGroup,
+  RadioGroupItem,
+  sameArg,
+  Slider,
+  Textarea,
+  ToggleGroup,
+  ToggleGroupItem,
+} from 'turbobook/manager';
 
 import type { Control, Option } from './rows.ts';
 
@@ -15,7 +31,8 @@ export type ControlProps = {
 };
 
 /** Storybook's text field: 32 px tall, 13 px type, on the content background. */
-const field = 'bg-background dark:bg-background h-8 px-2.5 py-1.5 text-[13px] leading-5 md:text-[13px]';
+const field =
+  'bg-background dark:bg-background h-8 px-2.5 py-1.5 text-[13px] leading-5 md:text-[13px]';
 
 /**
  * Text that is being typed toward a value: half-written JSON is text, not a value yet. The text
@@ -25,7 +42,10 @@ function useDraft(value: unknown, format: (value: unknown) => string) {
   const [draft, setDraft] = useState({ text: format(value), of: value });
   const current = sameArg(draft.of, value) ? draft : { text: format(value), of: value };
   if (current !== draft) setDraft(current);
-  return [current.text, (text: string, of: unknown = current.of) => setDraft({ text, of })] as const;
+  return [
+    current.text,
+    (text: string, of: unknown = current.of) => setDraft({ text, of }),
+  ] as const;
 }
 
 function BooleanControl({ label, value, onChange, disabled }: ControlProps) {
@@ -55,9 +75,23 @@ function TextControl({ label, control, value, onChange, disabled }: ControlProps
   const text = typeof value === 'string' ? value : '';
   return (
     <div className="flex items-start gap-3">
-      <Textarea aria-label={label} rows={1} className={cn(field, 'h-auto min-h-8')} placeholder="Edit string..." maxLength={control.maxLength} disabled={disabled} value={text} onChange={(event) => onChange(event.target.value)} />
+      <Textarea
+        aria-label={label}
+        rows={1}
+        className={cn(field, 'h-auto min-h-8')}
+        placeholder="Edit string..."
+        maxLength={control.maxLength}
+        disabled={disabled}
+        value={text}
+        onChange={(event) => onChange(event.target.value)}
+      />
       {control.maxLength !== undefined && (
-        <span className={cn('pt-1.5 whitespace-nowrap tabular-nums', text.length >= control.maxLength && 'text-destructive')}>
+        <span
+          className={cn(
+            'pt-1.5 whitespace-nowrap tabular-nums',
+            text.length >= control.maxLength && 'text-destructive',
+          )}
+        >
           {text.length} / {control.maxLength}
         </span>
       )}
@@ -68,7 +102,9 @@ function TextControl({ label, control, value, onChange, disabled }: ControlProps
 function NumberControl({ label, control, value, onChange, disabled }: ControlProps) {
   // A number field hides text that is not a number yet ("1.", "-"): it reads as empty. The field is
   // given back exactly what it reads, so it is never written to while such text is in it.
-  const [text, setText] = useDraft(value, (current) => (typeof current === 'number' ? String(current) : ''));
+  const [text, setText] = useDraft(value, (current) =>
+    typeof current === 'number' ? String(current) : '',
+  );
   return (
     <Input
       aria-label={label}
@@ -97,9 +133,20 @@ function RangeControl({ label, control, value, onChange, disabled }: ControlProp
   return (
     <div className="flex h-8 items-center gap-2.5 text-[12px] tabular-nums">
       <span>{min}</span>
-      <Slider aria-label={label} min={min} max={max} step={step} disabled={disabled} value={[typeof value === 'number' ? value : min]} onValueChange={(next) => onChange(typeof next === 'number' ? next : next[0])} />
+      <Slider
+        aria-label={label}
+        min={min}
+        max={max}
+        step={step}
+        disabled={disabled}
+        value={[typeof value === 'number' ? value : min]}
+        onValueChange={(next) => onChange(typeof next === 'number' ? next : next[0])}
+      />
       {/* As wide as it can get, so the slider keeps its width while it is dragged. */}
-      <span className="shrink-0 text-right whitespace-nowrap" style={{ minWidth: `${(String(max).length + (decimals && decimals + 1)) * 2 + 3}ch` }}>
+      <span
+        className="shrink-0 text-right whitespace-nowrap"
+        style={{ minWidth: `${(String(max).length + (decimals && decimals + 1)) * 2 + 3}ch` }}
+      >
         {typeof value === 'number' ? value.toFixed(decimals) : '--'} / {max}
       </span>
     </div>
@@ -110,19 +157,33 @@ function RangeControl({ label, control, value, onChange, disabled }: ControlProp
 function toHex(color: unknown) {
   const text = String(color ?? '').trim();
   const short = /^#([0-9a-f])([0-9a-f])([0-9a-f])[0-9a-f]?$/i.exec(text);
-  if (short) return `#${short[1]}${short[1]}${short[2]}${short[2]}${short[3]}${short[3]}`.toLowerCase();
+  if (short)
+    return `#${short[1]}${short[1]}${short[2]}${short[2]}${short[3]}${short[3]}`.toLowerCase();
   if (/^#[0-9a-f]{6}([0-9a-f]{2})?$/i.test(text)) return text.slice(0, 7).toLowerCase();
   const rgb = /^rgba?\(\s*(\d+)[\s,]+(\d+)[\s,]+(\d+)/i.exec(text);
-  return rgb ? `#${rgb.slice(1, 4).map((part) => Math.min(255, Number(part)).toString(16).padStart(2, '0')).join('')}` : undefined;
+  return rgb
+    ? `#${rgb
+        .slice(1, 4)
+        .map((part) => Math.min(255, Number(part)).toString(16).padStart(2, '0'))
+        .join('')}`
+    : undefined;
 }
 
 function ColorControl({ label, control, value, onChange, disabled }: ControlProps) {
   const presets = useId();
   return (
-    <div className={cn('border-input bg-background focus-within:border-ring focus-within:ring-ring/50 flex h-8 items-center gap-2 rounded-lg border px-2 focus-within:ring-3', disabled && 'opacity-50')}>
+    <div
+      className={cn(
+        'border-input bg-background focus-within:border-ring focus-within:ring-ring/50 flex h-8 items-center gap-2 rounded-lg border px-2 focus-within:ring-3',
+        disabled && 'opacity-50',
+      )}
+    >
       {/* The swatch shows the colour in whatever spelling it has; the browser's own picker sits on top of it. */}
       <span className="relative size-4 shrink-0 overflow-hidden rounded-sm bg-[repeating-conic-gradient(#d9d9d9_0_25%,#fff_0_50%)] bg-size-[8px_8px]">
-        <span className="absolute inset-0 rounded-sm shadow-[inset_0_0_0_1px_rgb(128_128_128/0.4)]" style={{ background: typeof value === 'string' ? value : undefined }} />
+        <span
+          className="absolute inset-0 rounded-sm shadow-[inset_0_0_0_1px_rgb(128_128_128/0.4)]"
+          style={{ background: typeof value === 'string' ? value : undefined }}
+        />
         <input
           type="color"
           aria-label={`${label} with the color picker`}
@@ -133,7 +194,13 @@ function ColorControl({ label, control, value, onChange, disabled }: ControlProp
           onChange={(event) => onChange(event.target.value)}
         />
       </span>
-      {control.presetColors && <datalist id={presets}>{control.presetColors.map((color) => toHex(color)).map((color) => color && <option key={color} value={color} />)}</datalist>}
+      {control.presetColors && (
+        <datalist id={presets}>
+          {control.presetColors
+            .map((color) => toHex(color))
+            .map((color) => color && <option key={color} value={color} />)}
+        </datalist>
+      )}
       <input
         aria-label={label}
         className="placeholder:text-muted-foreground min-w-0 flex-1 bg-transparent text-[13px] outline-none"
@@ -151,7 +218,8 @@ function ColorControl({ label, control, value, onChange, disabled }: ControlProp
  * of the browser: in UTC both write the same text, so nothing changes after the first paint.
  */
 function DateControl({ label, value, onChange, disabled }: ControlProps) {
-  const date = value === undefined || value === null ? undefined : new Date(value as Date | number | string);
+  const date =
+    value === undefined || value === null ? undefined : new Date(value as Date | number | string);
   const valid = date !== undefined && !Number.isNaN(date.getTime());
   return (
     <div className="flex items-center gap-2">
@@ -166,7 +234,13 @@ function DateControl({ label, value, onChange, disabled }: ControlProps) {
           const next = new Date(`${event.target.value}Z`);
           if (Number.isNaN(next.getTime())) return onChange(undefined);
           // An arg that was a timestamp or a string stays one; anything else becomes a date.
-          onChange(typeof value === 'number' ? next.getTime() : typeof value === 'string' ? next.toISOString() : next);
+          onChange(
+            typeof value === 'number'
+              ? next.getTime()
+              : typeof value === 'string'
+                ? next.toISOString()
+                : next,
+          );
         }}
       />
       <span className="text-muted-foreground text-[12px]">UTC</span>
@@ -190,7 +264,9 @@ function FileControl({ label, control, value, onChange, disabled }: ControlProps
       className={cn(field, 'h-auto file:mr-2.5 file:text-[13px]')}
       disabled={disabled}
       onChange={(event) => {
-        if (Array.isArray(value)) for (const url of value) if (typeof url === 'string' && url.startsWith('blob:')) URL.revokeObjectURL(url);
+        if (Array.isArray(value))
+          for (const url of value)
+            if (typeof url === 'string' && url.startsWith('blob:')) URL.revokeObjectURL(url);
         // The story gets URLs it can load, as in Storybook. They live as long as this page does.
         onChange(Array.from(event.target.files ?? [], (file) => URL.createObjectURL(file)));
       }}
@@ -198,16 +274,26 @@ function FileControl({ label, control, value, onChange, disabled }: ControlProps
   );
 }
 
-const optionLabel = 'flex cursor-pointer items-center gap-1.5 leading-5 has-disabled:cursor-not-allowed has-disabled:opacity-50';
-const optionList = (control: Control) => (control.type.startsWith('inline') ? 'flex flex-wrap gap-x-[15px] gap-y-2' : 'flex flex-col gap-2');
-const indexOf = (options: Option[], value: unknown) => options.findIndex((option) => sameArg(option.value, value));
-const includes = (values: unknown, value: unknown) => Array.isArray(values) && values.some((item) => sameArg(item, value));
+const optionLabel =
+  'flex cursor-pointer items-center gap-1.5 leading-5 has-disabled:cursor-not-allowed has-disabled:opacity-50';
+const optionList = (control: Control) =>
+  control.type.startsWith('inline') ? 'flex flex-wrap gap-x-[15px] gap-y-2' : 'flex flex-col gap-2';
+const indexOf = (options: Option[], value: unknown) =>
+  options.findIndex((option) => sameArg(option.value, value));
+const includes = (values: unknown, value: unknown) =>
+  Array.isArray(values) && values.some((item) => sameArg(item, value));
 
 function RadioControl({ label, control, value, onChange, disabled }: ControlProps) {
   const options = control.options!;
   const selected = indexOf(options, value);
   return (
-    <RadioGroup aria-label={label} className={optionList(control)} disabled={disabled} value={selected === -1 ? null : String(selected)} onValueChange={(index) => onChange(options[Number(index)].value)}>
+    <RadioGroup
+      aria-label={label}
+      className={optionList(control)}
+      disabled={disabled}
+      value={selected === -1 ? null : String(selected)}
+      onValueChange={(index) => onChange(options[Number(index)].value)}
+    >
       {options.map((option, index) => (
         <label key={index} className={optionLabel}>
           <RadioGroupItem value={String(index)} className="bg-background size-3.5" />
@@ -225,7 +311,18 @@ function CheckControl({ label, control, value, onChange, disabled }: ControlProp
       {options.map((option, index) => (
         <label key={index} className={optionLabel}>
           {/* The value lists what is checked in the order of the options, whatever was clicked first. */}
-          <Checkbox className="bg-background size-3.5" disabled={disabled} checked={includes(value, option.value)} onCheckedChange={(checked) => onChange(options.filter((other) => (other === option ? checked : includes(value, other.value))).map((other) => other.value))} />
+          <Checkbox
+            className="bg-background size-3.5"
+            disabled={disabled}
+            checked={includes(value, option.value)}
+            onCheckedChange={(checked) =>
+              onChange(
+                options
+                  .filter((other) => (other === option ? checked : includes(value, other.value)))
+                  .map((other) => other.value),
+              )
+            }
+          />
           {option.label}
         </label>
       ))}
@@ -237,7 +334,13 @@ function SelectControl({ label, control, value, onChange, disabled }: ControlPro
   const options = control.options!;
   const selected = indexOf(options, value);
   return (
-    <NativeSelect aria-label={label} className="bg-background w-full rounded-lg text-[13px] [&>select]:text-[13px]" disabled={disabled} value={selected === -1 ? '' : String(selected)} onChange={(event) => onChange(options[Number(event.target.value || -1)]?.value)}>
+    <NativeSelect
+      aria-label={label}
+      className="bg-background w-full rounded-lg text-[13px] [&>select]:text-[13px]"
+      disabled={disabled}
+      value={selected === -1 ? '' : String(selected)}
+      onChange={(event) => onChange(options[Number(event.target.value || -1)]?.value)}
+    >
       {/* Choosing this one again takes the value away. */}
       <NativeSelectOption value="">Choose option...</NativeSelectOption>
       {options.map((option, index) => (
@@ -258,8 +361,14 @@ function MultiSelectControl({ label, control, value, onChange, disabled }: Contr
       className="border-input bg-background focus-visible:border-ring focus-visible:ring-ring/50 w-full rounded-lg border text-[13px] outline-none focus-visible:ring-3 disabled:opacity-50 [&>option]:px-2.5 [&>option]:py-1.5 [&>option:checked]:bg-[linear-gradient(var(--accent),var(--accent))] [&>option:checked]:font-bold [&>option:checked]:text-primary"
       size={Math.min(options.length, 6)}
       disabled={disabled}
-      value={options.flatMap((option, index) => (includes(value, option.value) ? [String(index)] : []))}
-      onChange={(event) => onChange(Array.from(event.target.selectedOptions, (option) => options[Number(option.value)].value))}
+      value={options.flatMap((option, index) =>
+        includes(value, option.value) ? [String(index)] : [],
+      )}
+      onChange={(event) =>
+        onChange(
+          Array.from(event.target.selectedOptions, (option) => options[Number(option.value)].value),
+        )
+      }
     >
       {options.map((option, index) => (
         <option key={index} value={String(index)}>
@@ -270,7 +379,8 @@ function MultiSelectControl({ label, control, value, onChange, disabled }: Contr
   );
 }
 
-const isContainer = (value: unknown): value is Record<string, unknown> | unknown[] => typeof value === 'object' && value !== null && !(value instanceof Date);
+const isContainer = (value: unknown): value is Record<string, unknown> | unknown[] =>
+  typeof value === 'object' && value !== null && !(value instanceof Date);
 const toJson = (value: unknown) => (value === undefined ? '' : JSON.stringify(value));
 /**
  * What was typed into a field of the tree: JSON where it reads as a number, a boolean, null or a
@@ -289,12 +399,26 @@ const fromText = (text: string): unknown => {
 const mono = 'font-mono text-[12px] leading-5';
 
 /** A value that is not an object or an array: a field as wide as its text. */
-function Leaf({ label, value, onChange, disabled }: { label: string; value: unknown; onChange: (value: unknown) => void; disabled: boolean }) {
+function Leaf({
+  label,
+  value,
+  onChange,
+  disabled,
+}: {
+  label: string;
+  value: unknown;
+  onChange: (value: unknown) => void;
+  disabled: boolean;
+}) {
   const [text, setText] = useDraft(value, toJson);
   return (
     <input
       aria-label={label}
-      className={cn(mono, 'hover:bg-secondary focus:bg-background focus:ring-ring field-sizing-content min-w-6 rounded-sm px-1 outline-none focus:ring-1', typeof value === 'string' ? 'text-[#1a7f37] dark:text-[#7ee787]' : 'text-primary')}
+      className={cn(
+        mono,
+        'hover:bg-secondary focus:bg-background focus:ring-ring field-sizing-content min-w-6 rounded-sm px-1 outline-none focus:ring-1',
+        typeof value === 'string' ? 'text-[#1a7f37] dark:text-[#7ee787]' : 'text-primary',
+      )}
       spellCheck={false}
       disabled={disabled}
       value={text}
@@ -307,7 +431,19 @@ function Leaf({ label, value, onChange, disabled }: { label: string; value: unkn
   );
 }
 
-function Node({ name, path, value, onChange, disabled }: { name?: string; path: string; value: unknown; onChange: (value: unknown) => void; disabled: boolean }) {
+function Node({
+  name,
+  path,
+  value,
+  onChange,
+  disabled,
+}: {
+  name?: string;
+  path: string;
+  value: unknown;
+  onChange: (value: unknown) => void;
+  disabled: boolean;
+}) {
   const [open, setOpen] = useState(true);
   const key = name !== undefined && <span className="text-foreground/70">{name} : </span>;
   if (!isContainer(value)) {
@@ -319,18 +455,38 @@ function Node({ name, path, value, onChange, disabled }: { name?: string; path: 
     );
   }
   const entries = Object.entries(value);
-  const set = (entry: string, next: unknown) => onChange(Array.isArray(value) ? value.with(Number(entry), next) : { ...value, [entry]: next });
+  const set = (entry: string, next: unknown) =>
+    onChange(Array.isArray(value) ? value.with(Number(entry), next) : { ...value, [entry]: next });
   return (
     <div className={mono}>
-      <button type="button" className="hover:bg-secondary flex items-center rounded-sm pr-1 whitespace-pre outline-none focus-visible:ring-1" aria-label={`${path}, ${entries.length} ${entries.length === 1 ? 'entry' : 'entries'}`} aria-expanded={open} onClick={() => setOpen(!open)}>
-        {open ? <ChevronSmallDownIcon className="text-muted-foreground mx-0.5 size-3" /> : <ChevronSmallRightIcon className="text-muted-foreground mx-0.5 size-3" />}
+      <button
+        type="button"
+        className="hover:bg-secondary flex items-center rounded-sm pr-1 whitespace-pre outline-none focus-visible:ring-1"
+        aria-label={`${path}, ${entries.length} ${entries.length === 1 ? 'entry' : 'entries'}`}
+        aria-expanded={open}
+        onClick={() => setOpen(!open)}
+      >
+        {open ? (
+          <ChevronSmallDownIcon className="text-muted-foreground mx-0.5 size-3" />
+        ) : (
+          <ChevronSmallRightIcon className="text-muted-foreground mx-0.5 size-3" />
+        )}
         {key}
-        <span className="text-muted-foreground">{Array.isArray(value) ? `[${entries.length}]` : `{${entries.length}}`}</span>
+        <span className="text-muted-foreground">
+          {Array.isArray(value) ? `[${entries.length}]` : `{${entries.length}}`}
+        </span>
       </button>
       {open && (
         <div className="border-border ml-[7px] border-l pl-1">
           {entries.map(([entry, inner]) => (
-            <Node key={entry} name={entry} path={`${path}.${entry}`} value={inner} onChange={(next) => set(entry, next)} disabled={disabled} />
+            <Node
+              key={entry}
+              name={entry}
+              path={`${path}.${entry}`}
+              value={inner}
+              onChange={(next) => set(entry, next)}
+              disabled={disabled}
+            />
           ))}
         </div>
       )}
@@ -340,8 +496,11 @@ function Node({ name, path, value, onChange, disabled }: { name?: string; path: 
 
 /** The whole value as JSON text. The story keeps its last valid value while the text is not JSON. */
 function RawJson({ label, value, onChange, disabled }: Omit<ControlProps, 'control'>) {
-  const [text, setText] = useDraft(value, (current) => (current === undefined ? '' : JSON.stringify(current, null, 2)));
-  const parse = (written: string): unknown => (written.trim() === '' ? undefined : JSON.parse(written));
+  const [text, setText] = useDraft(value, (current) =>
+    current === undefined ? '' : JSON.stringify(current, null, 2),
+  );
+  const parse = (written: string): unknown =>
+    written.trim() === '' ? undefined : JSON.parse(written);
   let invalid = false;
   try {
     parse(text);
@@ -380,9 +539,22 @@ function ObjectControl({ label, value, onChange, disabled }: ControlProps) {
   const tree = isContainer(value) && !raw;
   return (
     <div className="flex items-start gap-2">
-      <div className="min-w-0 flex-1">{tree ? <Node path={label} value={value} onChange={onChange} disabled={disabled} /> : <RawJson label={label} value={value} onChange={onChange} disabled={disabled} />}</div>
+      <div className="min-w-0 flex-1">
+        {tree ? (
+          <Node path={label} value={value} onChange={onChange} disabled={disabled} />
+        ) : (
+          <RawJson label={label} value={value} onChange={onChange} disabled={disabled} />
+        )}
+      </div>
       {isContainer(value) && (
-        <Button variant="outline" size="xs" className="text-[10px] font-bold tracking-wider" aria-pressed={raw} aria-label={`${label} as raw JSON`} onClick={() => setRaw(!raw)}>
+        <Button
+          variant="outline"
+          size="xs"
+          className="text-[10px] font-bold tracking-wider"
+          aria-pressed={raw}
+          aria-label={`${label} as raw JSON`}
+          onClick={() => setRaw(!raw)}
+        >
           RAW
         </Button>
       )}

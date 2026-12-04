@@ -1,8 +1,8 @@
 import { useLayoutEffect } from 'react';
-import { definePreview } from '../../react/src/index.tsx';
 
 import a11y from '../../addon-a11y/src/preview.ts';
 import outline from '../../addon-outline/src/preview.ts';
+import { definePreview } from '../../react/src/index.tsx';
 import * as manager from './in-manager.tsx';
 
 import './preview.css';
@@ -33,8 +33,10 @@ function ownStorage() {
 function ownLayout() {
   const root = document.documentElement;
   return () => {
-    for (const name of ['nav', 'panel', 'toolbar', 'panelPosition', 'drawer']) delete root.dataset[name];
-    for (const size of ['--nav-width', '--panel-height', '--panel-width']) root.style.removeProperty(size);
+    for (const name of ['nav', 'panel', 'toolbar', 'panelPosition', 'drawer'])
+      delete root.dataset[name];
+    for (const size of ['--nav-width', '--panel-height', '--panel-width'])
+      root.style.removeProperty(size);
   };
 }
 
@@ -45,8 +47,15 @@ function ownLayout() {
  * later. An animation that never ends is not waited for, and neither is one that stands still.
  */
 async function settled() {
-  const ending = () => document.getAnimations().filter((animation) => animation.playState === 'running' && Number.isFinite(animation.effect?.getComputedTiming().endTime));
-  for (let quiet = false; !quiet; ) {
+  const ending = () =>
+    document
+      .getAnimations()
+      .filter(
+        (animation) =>
+          animation.playState === 'running' &&
+          Number.isFinite(animation.effect?.getComputedTiming().endTime),
+      );
+  for (let quiet = false; !quiet;) {
     await Promise.allSettled(ending().map((animation) => animation.finished));
     await new Promise((resolve) => setTimeout(resolve, 50));
     quiet = ending().length === 0;

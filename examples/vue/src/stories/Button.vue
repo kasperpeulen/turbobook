@@ -29,8 +29,14 @@ const emit = defineEmits<{
 <template>
   <button
     type="button"
-    :class="['storybook-button', `storybook-button--${props.size}`, props.primary ? 'storybook-button--primary' : 'storybook-button--secondary']"
+    :class="[
+      'storybook-button',
+      `storybook-button--${props.size}`,
+      props.primary ? 'storybook-button--primary' : 'storybook-button--secondary',
+    ]"
     :style="{ backgroundColor: props.backgroundColor }"
     @click="emit('click')"
-  >{{ props.label }}</button>
+  >
+    {{ props.label }}
+  </button>
 </template>

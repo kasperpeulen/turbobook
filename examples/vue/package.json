@@ -1,8 +1,8 @@
 {
   "name": "example-vue",
   "private": true,
-  "type": "module",
   "description": "A Vue app on Vite with Turbobook: the host's examples and fixtures as Vue components, under the same checks. The manager stays React; the story pages are Vue.",
+  "type": "module",
   "scripts": {
     "dev": "vite --port ${PORT:-6710} --strictPort --host 0.0.0.0",
     "build": "vite build",

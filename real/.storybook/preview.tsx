@@ -21,7 +21,8 @@ export default definePreview({
   beforeEach(context) {
     Object.assign(context, { expect, waitFor, spyOn });
     const forget = () => {
-      for (const key of Object.keys(localStorage)) if (key.startsWith('app:')) localStorage.removeItem(key);
+      for (const key of Object.keys(localStorage))
+        if (key.startsWith('app:')) localStorage.removeItem(key);
     };
     forget();
     return forget;

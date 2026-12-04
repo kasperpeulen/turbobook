@@ -4,14 +4,24 @@
 // A renderer (`@turbobook/react`, `@turbobook/vue`) is the package a preview file imports
 // `definePreview` from. It calls this one with itself, and adds the types of its framework. What it
 // adds to a story is how the story is shown: everything else of a story, its run included, is here.
-import { compose, type Annotations, type Args, type ProjectAnnotations, type Story as BaseStory, type StoryContext } from './csf.ts';
+import {
+  compose,
+  type Annotations,
+  type Args,
+  type ProjectAnnotations,
+  type Story as BaseStory,
+  type StoryContext,
+} from './csf.ts';
 import { runStory } from './run.ts';
 
 /**
  * `Story` is what the decorator wraps: the story itself, or the decorators inside this one. It is a
  * component of the renderer (`<Story />` in React, `h(Story)` in Vue), and calling it gives what it shows.
  */
-export type Decorator<TArgs = Args, TElement = unknown> = (Story: () => TElement, context: StoryContext<TArgs>) => TElement;
+export type Decorator<TArgs = Args, TElement = unknown> = (
+  Story: () => TElement,
+  context: StoryContext<TArgs>,
+) => TElement;
 
 /** Annotations with what only a renderer can show: a `render` of the story's own, and decorators. */
 export type RenderAnnotations<TArgs = Args, TElement = unknown> = Annotations<TArgs> & {
@@ -32,7 +42,12 @@ export type PreviewRenderer<TElement = unknown> = {
    * again: it takes the place of the one before. What fails while the story is shown goes to
    * `onError`, and nothing of the story is then shown.
    */
-  renderToCanvas(canvas: HTMLElement, context: StoryContext, story: (context: StoryContext) => () => TElement, onError: (error: Error) => void): void;
+  renderToCanvas(
+    canvas: HTMLElement,
+    context: StoryContext,
+    story: (context: StoryContext) => () => TElement,
+    onError: (error: Error) => void,
+  ): void;
 };
 
 type Level = ProjectAnnotations & RenderAnnotations<any, any>;
@@ -61,17 +76,30 @@ export function definePreview(renderer: PreviewRenderer<any>, input: PreviewInpu
   const project: Level[] = [...(input.addons ?? []), input];
   return {
     input,
-    meta: (metaInput) => ({ input: metaInput, story: (storyInput = {}) => defineStory(renderer, project, [metaInput, storyInput], metaInput.component) }),
+    meta: (metaInput) => ({
+      input: metaInput,
+      story: (storyInput = {}) =>
+        defineStory(renderer, project, [metaInput, storyInput], metaInput.component),
+    }),
   };
 }
 
 /** `project`: the levels of the project, outermost first: its addons, then its preview file. `own`: the meta, then the story, and what extends it. */
-function defineStory(renderer: PreviewRenderer<any>, project: Level[], own: Level[], component: unknown): Story {
+function defineStory(
+  renderer: PreviewRenderer<any>,
+  project: Level[],
+  own: Level[],
+  component: unknown,
+): Story {
   const levels = [...project, ...own];
   const render = levels.findLast((level) => level.render)?.render ?? renderer.render;
   // The story's own decorators sit closest to the component.
   const decorators = levels.toReversed().flatMap((level) => level.decorators ?? []);
-  const decorated = (context: StoryContext) => decorators.reduce<() => unknown>((Inner, decorator) => () => decorator(Inner, context), () => render(context.args, context));
+  const decorated = (context: StoryContext) =>
+    decorators.reduce<() => unknown>(
+      (Inner, decorator) => () => decorator(Inner, context),
+      () => render(context.args, context),
+    );
 
   const story: Story = {
     ...compose(levels, project.length),
@@ -80,7 +108,8 @@ function defineStory(renderer: PreviewRenderer<any>, project: Level[], own: Leve
     extend: (input) => defineStory(renderer, project, [...own, input], component),
     // The run is the same for every renderer (`run.ts`): what a renderer adds is how the story is shown.
     run: (options) => runStory(story, options),
-    render: (canvas, context, onError) => renderer.renderToCanvas(canvas, context, decorated, onError),
+    render: (canvas, context, onError) =>
+      renderer.renderToCanvas(canvas, context, decorated, onError),
   };
   return story;
 }

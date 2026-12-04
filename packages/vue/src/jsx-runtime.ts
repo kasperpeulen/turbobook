@@ -6,9 +6,14 @@ import { Fragment, h, type Component } from 'vue';
 
 export { Fragment };
 
-export function jsx(type: string | Component | typeof Fragment, { children, ...props }: Record<string, unknown>, key?: string) {
+export function jsx(
+  type: string | Component | typeof Fragment,
+  { children, ...props }: Record<string, unknown>,
+  key?: string,
+) {
   if (key !== undefined) props.key = key;
-  if (typeof type === 'string' || type === Fragment || children === undefined) return h(type as string, props, children as never);
+  if (typeof type === 'string' || type === Fragment || children === undefined)
+    return h(type as string, props, children as never);
   return h(type as Component, props, { default: () => children });
 }
 

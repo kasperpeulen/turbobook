@@ -21,7 +21,18 @@ const open = ref(false);
 </script>
 
 <template>
-  <section aria-label="Notice" style="font: 14px system-ui; max-width: 360px; padding: 16px; border: 1px solid #c9ced3; border-radius: 8px; background: #fff; color: #1f2328">
+  <section
+    aria-label="Notice"
+    style="
+      font: 14px system-ui;
+      max-width: 360px;
+      padding: 16px;
+      border: 1px solid #c9ced3;
+      border-radius: 8px;
+      background: #fff;
+      color: #1f2328;
+    "
+  >
     <h2 style="margin: 0 0 8px; font-size: 16px">{{ props.title }}</h2>
     <button type="button" :aria-expanded="open" @click="open = !open">Details</button>
     <p

@@ -29,9 +29,19 @@ export const shortcuts = {
 
 export type ShortcutId = keyof typeof shortcuts;
 
-const CAPS: Record<string, string> = { mod: '⌘', alt: '⌥', shift: '⇧', ArrowUp: '↑', ArrowDown: '↓', ArrowLeft: '←', ArrowRight: '→', Comma: ',' };
+const CAPS: Record<string, string> = {
+  mod: '⌘',
+  alt: '⌥',
+  shift: '⇧',
+  ArrowUp: '↑',
+  ArrowDown: '↓',
+  ArrowLeft: '←',
+  ArrowRight: '→',
+  Comma: ',',
+};
 /** The keys of a shortcut as they are printed on the key caps. */
-export const keyCaps = (id: ShortcutId) => shortcuts[id].keys.map((key) => CAPS[key] ?? key).join(' ');
+export const keyCaps = (id: ShortcutId) =>
+  shortcuts[id].keys.map((key) => CAPS[key] ?? key).join(' ');
 type Actions = Partial<Record<ShortcutId, () => void>>;
 
 const actions: Actions = {};
@@ -41,7 +51,8 @@ export function useShortcuts(supplied: Actions) {
   useEffect(() => {
     Object.assign(actions, supplied);
     return () => {
-      for (const id of Object.keys(supplied) as ShortcutId[]) if (actions[id] === supplied[id]) delete actions[id];
+      for (const id of Object.keys(supplied) as ShortcutId[])
+        if (actions[id] === supplied[id]) delete actions[id];
     };
   });
 }
@@ -52,14 +63,26 @@ export const run = (id: ShortcutId) => actions[id]?.();
 export function match(event: KeyboardEvent): ShortcutId | undefined {
   // Someone who is typing means the character. A checkbox or a radio button takes no characters.
   const { target } = event;
-  const typing = target instanceof HTMLInputElement ? !['checkbox', 'radio'].includes(target.type) : target instanceof HTMLElement && (target.isContentEditable || ['TEXTAREA', 'SELECT'].includes(target.tagName));
+  const typing =
+    target instanceof HTMLInputElement
+      ? !['checkbox', 'radio'].includes(target.type)
+      : target instanceof HTMLElement &&
+        (target.isContentEditable || ['TEXTAREA', 'SELECT'].includes(target.tagName));
   if (typing) return;
-  const held: Record<string, boolean> = { alt: event.altKey, shift: event.shiftKey, mod: event.metaKey || event.ctrlKey };
+  const held: Record<string, boolean> = {
+    alt: event.altKey,
+    shift: event.shiftKey,
+    mod: event.metaKey || event.ctrlKey,
+  };
   return (Object.keys(shortcuts) as ShortcutId[]).find((id) => {
     const keys: readonly string[] = shortcuts[id].keys;
     const key = keys.at(-1)!;
-    const pressed = /^[A-Z]$/.test(key) ? event.code === `Key${key}` : event.key === key || event.code === key;
-    return pressed && Object.keys(held).every((modifier) => held[modifier] === keys.includes(modifier));
+    const pressed = /^[A-Z]$/.test(key)
+      ? event.code === `Key${key}`
+      : event.key === key || event.code === key;
+    return (
+      pressed && Object.keys(held).every((modifier) => held[modifier] === keys.includes(modifier))
+    );
   });
 }
 

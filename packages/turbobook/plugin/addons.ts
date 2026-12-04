@@ -28,10 +28,13 @@ export type Addons = {
 /** A module as a file, from the address its declaration gives. It has to be there now. */
 function fileOf(addon: string, what: string, address: ModuleUrl) {
   if (!(address instanceof URL) || address.protocol !== 'file:') {
-    throw new Error(`The addon "${addon}" names its ${what} as ${JSON.stringify(String(address))}. Give the address the file that declares it has: \`new URL('./${what === 'api' ? 'api.ts' : `${what}.tsx`}', import.meta.url)\`.`);
+    throw new Error(
+      `The addon "${addon}" names its ${what} as ${JSON.stringify(String(address))}. Give the address the file that declares it has: \`new URL('./${what === 'api' ? 'api.ts' : `${what}.tsx`}', import.meta.url)\`.`,
+    );
   }
   const file = fileURLToPath(address);
-  if (!existsSync(file)) throw new Error(`The addon "${addon}" names its ${what} ${file}, and there is no such file.`);
+  if (!existsSync(file))
+    throw new Error(`The addon "${addon}" names its ${what} ${file}, and there is no such file.`);
   return file;
 }
 
@@ -45,10 +48,18 @@ export function collectAddons(addons: Addon[]): Addons {
   for (const addon of addons) {
     const { name } = addon ?? {};
     if (typeof name !== 'string' || !/^[a-z0-9][a-z0-9-]*$/.test(name)) {
-      throw new Error(`An addon is named ${JSON.stringify(name)}. A name is lower case letters, digits and dashes: it is the first part of the addon's addresses and reports. (Is a function listed in \`addons\` that was not called?)`);
+      throw new Error(
+        `An addon is named ${JSON.stringify(name)}. A name is lower case letters, digits and dashes: it is the first part of the addon's addresses and reports. (Is a function listed in \`addons\` that was not called?)`,
+      );
     }
-    if (found.names.includes(name)) throw new Error(`Two addons are named "${name}". A name is unique: an addon's reports ("${name}/…") and its addresses ("api/${name}/…") start with it.`);
-    if (found.names.length > 0 && CORE_ADDRESSES.has(name)) throw new Error(`An addon is named "${name}", and the core answers at "api/${name}/…". An addon's addresses start with its name, so it needs another one.`);
+    if (found.names.includes(name))
+      throw new Error(
+        `Two addons are named "${name}". A name is unique: an addon's reports ("${name}/…") and its addresses ("api/${name}/…") start with it.`,
+      );
+    if (found.names.length > 0 && CORE_ADDRESSES.has(name))
+      throw new Error(
+        `An addon is named "${name}", and the core answers at "api/${name}/…". An addon's addresses start with its name, so it needs another one.`,
+      );
     found.names.push(name);
     if (addon.manager) {
       const file = fileOf(name, 'manager', addon.manager);
@@ -56,7 +67,8 @@ export function collectAddons(addons: Addon[]): Addons {
       if (!found.sources.includes(path.dirname(file))) found.sources.push(path.dirname(file));
     }
     if (addon.api) found.apis.push({ addon: name, file: fileOf(name, 'api', addon.api) });
-    if (addon.preview) found.previews.push({ addon: name, file: fileOf(name, 'preview', addon.preview) });
+    if (addon.preview)
+      found.previews.push({ addon: name, file: fileOf(name, 'preview', addon.preview) });
   }
   return found;
 }

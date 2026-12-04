@@ -1,6 +1,6 @@
 import { CloseIcon } from '@storybook/icons';
-import type { ReactNode } from 'react';
 import { Link } from '@tanstack/react-router';
+import type { ReactNode } from 'react';
 
 import { closeDrawer } from '../layout.ts';
 import { Tool } from './tool.tsx';
@@ -16,12 +16,28 @@ export const MARK_SVG = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40
 
 /** Turbobook's mark. */
 export const Mark = ({ className = 'h-full' }: { className?: string }) => (
-  <svg viewBox="0 0 40 40" className={`${className} w-auto shrink-0`} aria-hidden="true" dangerouslySetInnerHTML={{ __html: MARK }} />
+  <svg
+    viewBox="0 0 40 40"
+    className={`${className} w-auto shrink-0`}
+    aria-hidden="true"
+    dangerouslySetInnerHTML={{ __html: MARK }}
+  />
 );
 
 /** Turbobook's logo: the mark and the name. `size` is its height in pixels. The name takes the colour of the text around it. */
 export const Logo = ({ size = 22 }: { size?: number }) => (
-  <span role="img" aria-label="Turbobook" className="inline-flex shrink-0 items-center font-bold" style={{ height: size, gap: size * 0.24, fontSize: size * 0.86, lineHeight: 1, letterSpacing: '-0.015em' }}>
+  <span
+    role="img"
+    aria-label="Turbobook"
+    className="inline-flex shrink-0 items-center font-bold"
+    style={{
+      height: size,
+      gap: size * 0.24,
+      fontSize: size * 0.86,
+      lineHeight: 1,
+      letterSpacing: '-0.015em',
+    }}
+  >
     <Mark />
     <span aria-hidden="true">Turbobook</span>
   </span>

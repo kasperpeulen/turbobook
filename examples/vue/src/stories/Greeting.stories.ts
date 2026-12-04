@@ -1,9 +1,8 @@
-import preview from '../../.turbobook/preview';
-
 import { showStory, updateArgs } from 'turbobook/preview';
 import { fn } from 'turbobook/test';
 import { h } from 'vue';
 
+import preview from '../../.turbobook/preview';
 import Greeting from './Greeting.vue';
 
 // One story per thing a story page does besides rendering: the lifecycle of a run, globals, what a
@@ -18,7 +17,12 @@ const meta = preview.meta({
         'div',
         {
           'data-theme': globals.theme,
-          style: { padding: '16px', borderRadius: '8px', background: globals.theme === 'dark' ? '#1b1c1d' : '#f6f9fc', color: globals.theme === 'dark' ? '#fff' : '#2e3438' },
+          style: {
+            padding: '16px',
+            borderRadius: '8px',
+            background: globals.theme === 'dark' ? '#1b1c1d' : '#f6f9fc',
+            color: globals.theme === 'dark' ? '#fff' : '#2e3438',
+          },
         },
         h(Story),
       ),
@@ -62,7 +66,11 @@ export const ControlledByItsArgs = meta.story({
   render: (args) =>
     h('label', { style: { font: '14px system-ui' } }, [
       `${args.greeting ?? 'Hi'}, `,
-      h('input', { 'aria-label': 'Name', value: args.name, onInput: (event: Event) => updateArgs({ name: (event.target as HTMLInputElement).value }) }),
+      h('input', {
+        'aria-label': 'Name',
+        value: args.name,
+        onInput: (event: Event) => updateArgs({ name: (event.target as HTMLInputElement).value }),
+      }),
     ]),
 });
 
@@ -72,13 +80,30 @@ export const Sized = meta.story({
   argTypes: { name: { control: { type: 'range', min: 10, max: 100, step: 1 } } },
   render: (args) =>
     h('div', { style: { font: '14px system-ui' } }, [
-      h('div', { style: { width: `${Number(args.name) * 6}px`, height: '48px', borderRadius: '8px', background: '#029cfd' } }),
+      h('div', {
+        style: {
+          width: `${Number(args.name) * 6}px`,
+          height: '48px',
+          borderRadius: '8px',
+          background: '#029cfd',
+        },
+      }),
       h('p', { style: { margin: '8px 0 0' } }, args.name),
     ]),
 });
 
 export const LinksToAnother = meta.story({
-  render: (args) => [h(Greeting, args), h('p', h('button', { type: 'button', onClick: () => showStory('fixture-greeting--played') }, 'Show the played story'))],
+  render: (args) => [
+    h(Greeting, args),
+    h(
+      'p',
+      h(
+        'button',
+        { type: 'button', onClick: () => showStory('fixture-greeting--played') },
+        'Show the played story',
+      ),
+    ),
+  ],
 });
 
 /** Gets a document of its own: nothing an earlier story did is in it. */

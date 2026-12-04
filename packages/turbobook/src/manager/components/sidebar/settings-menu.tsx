@@ -3,11 +3,27 @@ import { Link } from '@tanstack/react-router';
 
 import { keyCaps, run, shortcuts, type ShortcutId } from '../../shortcuts.ts';
 import type { To } from '../sidebar.tsx';
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuShortcut, DropdownMenuTrigger } from '../ui/dropdown-menu.tsx';
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuShortcut,
+  DropdownMenuTrigger,
+} from '../ui/dropdown-menu.tsx';
 
-export const Keys = ({ id }: { id: ShortcutId }) => <kbd className="turbobook-keys">{keyCaps(id)}</kbd>;
+export const Keys = ({ id }: { id: ShortcutId }) => (
+  <kbd className="turbobook-keys">{keyCaps(id)}</kbd>
+);
 
-const COMMANDS: ShortcutId[] = ['prevComponent', 'nextComponent', 'prevStory', 'nextStory', 'collapseAll', 'expandAll'];
+const COMMANDS: ShortcutId[] = [
+  'prevComponent',
+  'nextComponent',
+  'prevStory',
+  'nextStory',
+  'collapseAll',
+  'expandAll',
+];
 
 type Props = {
   /** Where a settings page is, given its last path segment. */
@@ -45,7 +61,9 @@ export function SettingsMenu({ settings, from }: Props) {
           </DropdownMenuItem>
         ))}
         <DropdownMenuSeparator />
-        <DropdownMenuItem render={<a href="https://storybook.js.org/docs" target="_blank" rel="noreferrer" />}>
+        <DropdownMenuItem
+          render={<a href="https://storybook.js.org/docs" target="_blank" rel="noreferrer" />}
+        >
           <DocumentIcon />
           Documentation
           <ShareAltIcon className="ml-auto" />

@@ -29,14 +29,19 @@ export type DocId = string;
  * `$fn` is the name of a function, and of a spy the name it was given. `$instance` is the name of a
  * class, or the value as it is written when it has no class worth naming: `/subscribe/i`, `NaN`, `10n`.
  */
-export type Opaque = { $fn: string } | { $jsx: string } | { $element: string } | { $instance: string };
+export type Opaque =
+  | { $fn: string }
+  | { $jsx: string }
+  | { $element: string }
+  | { $instance: string };
 
 const isPlain = (value: object) => {
   const proto = Object.getPrototypeOf(value);
   return proto === null || proto === Object.prototype;
 };
 
-const named = (name: unknown, fallback: string) => (typeof name === 'string' && name ? name : fallback);
+const named = (name: unknown, fallback: string) =>
+  typeof name === 'string' && name ? name : fallback;
 
 export function encodeValue(value: unknown): Encoded {
   // It does not throw: what a story hands a report is not checked first. A value that cannot be
@@ -52,7 +57,12 @@ export function encodeValue(value: unknown): Encoded {
   let room = 10_000;
   const unreadable = (value: unknown): Json => {
     try {
-      return { $instance: named((value as { constructor?: { name?: unknown } }).constructor?.name, 'object') };
+      return {
+        $instance: named(
+          (value as { constructor?: { name?: unknown } }).constructor?.name,
+          'object',
+        ),
+      };
     } catch {
       return { $instance: 'object' };
     }
@@ -67,27 +77,50 @@ export function encodeValue(value: unknown): Encoded {
   const walk = (value: unknown): Json => {
     if (value === undefined) return { $undefined: true };
     if (value === null || typeof value === 'boolean' || typeof value === 'string') return value;
-    if (typeof value === 'number') return Number.isFinite(value) ? value : { $instance: String(value) };
+    if (typeof value === 'number')
+      return Number.isFinite(value) ? value : { $instance: String(value) };
     if (typeof value === 'bigint' || typeof value === 'symbol') return { $instance: String(value) };
     if (typeof value === 'function') {
       // A spy is named by the name it was given (`onSave`, after its arg), which is not the name of the function it is.
       const mock = (value as { getMockName?: unknown }).getMockName;
-      return { $fn: named(typeof mock === 'function' ? mock.call(value) : value.name, named(value.name, 'anonymous')) };
+      return {
+        $fn: named(
+          typeof mock === 'function' ? mock.call(value) : value.name,
+          named(value.name, 'anonymous'),
+        ),
+      };
     }
     // A date that is not a moment in time stays a date: it decodes to an invalid date again.
-    if (value instanceof Date) return { $date: Number.isNaN(value.getTime()) ? 'Invalid Date' : value.toISOString() };
+    if (value instanceof Date)
+      return { $date: Number.isNaN(value.getTime()) ? 'Invalid Date' : value.toISOString() };
     // A pattern is named by how it is written: what a query looked for is `/subscribe/i`, not "a RegExp".
     if (value instanceof RegExp) return { $instance: String(value) };
     // Only a page has elements. What a play function clicked on is the most common argument of a step.
     if (typeof Element === 'function' && value instanceof Element) {
-      return { $element: [value.localName, value.id && `#${value.id}`, ...[...value.classList].map((name) => `.${name}`)].filter(Boolean).join('') };
+      return {
+        $element: [
+          value.localName,
+          value.id && `#${value.id}`,
+          ...[...value.classList].map((name) => `.${name}`),
+        ]
+          .filter(Boolean)
+          .join(''),
+      };
     }
     if (!Array.isArray(value)) {
       const object = value as Record<string, unknown>;
       // An element of a renderer: React's (`$$typeof`) or Vue's (`__v_isVNode`). The one place the core knows both.
       if ('$$typeof' in object || '__v_isVNode' in object) {
-        const type = object.type as { displayName?: unknown; name?: unknown; __name?: unknown } | string | undefined;
-        return { $jsx: typeof type === 'string' ? type : named(type?.displayName, named(type?.name, named(type?.__name, 'element'))) };
+        const type = object.type as
+          | { displayName?: unknown; name?: unknown; __name?: unknown }
+          | string
+          | undefined;
+        return {
+          $jsx:
+            typeof type === 'string'
+              ? type
+              : named(type?.displayName, named(type?.name, named(type?.__name, 'element'))),
+        };
       }
       if (!isPlain(object)) return { $instance: named(object.constructor?.name, 'object') };
     }
@@ -98,7 +131,9 @@ export function encodeValue(value: unknown): Encoded {
     try {
       if (Array.isArray(value)) return value.map(encode);
       // `fromEntries` and not assignment: a key named `__proto__` is a key like any other.
-      const out: { [key: string]: Json } = Object.fromEntries(Object.entries(value).map(([key, item]) => [key, encode(item)]));
+      const out: { [key: string]: Json } = Object.fromEntries(
+        Object.entries(value).map(([key, item]) => [key, encode(item)]),
+      );
       // A user object that happens to have a `$` key is wrapped, so it is never read as a tag.
       return Object.keys(out).some((key) => key.startsWith('$')) ? { $escaped: out } : out;
     } finally {
@@ -119,7 +154,9 @@ export function decodeValue(json: Encoded): unknown {
 }
 
 export const isOpaque = (json: unknown): json is Opaque =>
-  typeof json === 'object' && json !== null && ('$fn' in json || '$jsx' in json || '$element' in json || '$instance' in json);
+  typeof json === 'object' &&
+  json !== null &&
+  ('$fn' in json || '$jsx' in json || '$element' in json || '$instance' in json);
 
 // ───────────────────── 2. Page state and the two URL formats ─────────────────────
 
@@ -175,7 +212,9 @@ const record = (value: string | null): Record<string, unknown> => {
     const json = JSON.parse(value) as Json;
     const decoded = decodeValue(json);
     // A record is a plain object: not a list, and not one tagged value such as a date or a marker.
-    return decoded && typeof decoded === 'object' && isPlain(decoded) && !isOpaque(json) ? (decoded as Record<string, unknown>) : {};
+    return decoded && typeof decoded === 'object' && isPlain(decoded) && !isOpaque(json)
+      ? (decoded as Record<string, unknown>)
+      : {};
   } catch {
     return {};
   }
@@ -183,7 +222,8 @@ const record = (value: string | null): Record<string, unknown> => {
 const setRecord = (search: URLSearchParams, name: string, value: Record<string, unknown>) => {
   if (Object.keys(value).length > 0) search.set(name, JSON.stringify(encodeValue(value)));
 };
-const withSearch = (path: string, search: URLSearchParams) => (search.size > 0 ? `${path}?${search}` : path);
+const withSearch = (path: string, search: URLSearchParams) =>
+  search.size > 0 ? `${path}?${search}` : path;
 
 /**
  * The story page: `<base>/preview/<storyId>/?args=<json>&globals=<json>`.
@@ -202,10 +242,16 @@ export function storyPageUrl(base: string, state: PageState): string {
 /** `null`: not a story page URL under this base. */
 export function parseStoryPageUrl(base: string, href: string): PageState | null {
   const url = URL.parse(href, ORIGIN);
-  const match = url?.pathname.startsWith(`${base}/preview/`) ? /^([^/]+)\/?$/.exec(url.pathname.slice(`${base}/preview/`.length)) : null;
+  const match = url?.pathname.startsWith(`${base}/preview/`)
+    ? /^([^/]+)\/?$/.exec(url.pathname.slice(`${base}/preview/`.length))
+    : null;
   const storyId = match ? decodePart(match[1]) : null;
   if (!url || storyId === null) return null;
-  return { storyId, args: record(url.searchParams.get('args')), globals: record(url.searchParams.get('globals')) };
+  return {
+    storyId,
+    args: record(url.searchParams.get('args')),
+    globals: record(url.searchParams.get('globals')),
+  };
 }
 
 /**
@@ -244,7 +290,8 @@ export function managerHref(base: string, location: ManagerLocation): string {
   if (location.kind === 'story' && location.panel) search.set('panel', location.panel);
   if (location.kind === 'story') setRecord(search, 'args', location.args);
   setRecord(search, 'globals', location.globals);
-  if (location.kind === 'page') return withSearch(`${base}${location.path.startsWith('/') ? '' : '/'}${location.path}`, search);
+  if (location.kind === 'page')
+    return withSearch(`${base}${location.path.startsWith('/') ? '' : '/'}${location.path}`, search);
   const id = location.kind === 'story' ? location.storyId : location.docsId;
   return withSearch(`${base}/${location.kind}/${encodeURIComponent(id)}`, search);
 }
@@ -259,7 +306,13 @@ export function parseManagerHref(base: string, href: string): ManagerLocation | 
   const id = match ? decodePart(match[2]) : null;
   if (!match || id === null) return { kind: 'page', path, globals };
   if (match[1] === 'docs') return { kind: 'docs', docsId: id, globals };
-  return { kind: 'story', storyId: id, panel: url.searchParams.get('panel') ?? undefined, args: record(url.searchParams.get('args')), globals };
+  return {
+    kind: 'story',
+    storyId: id,
+    panel: url.searchParams.get('panel') ?? undefined,
+    args: record(url.searchParams.get('args')),
+    globals,
+  };
 }
 
 // Writing either URL is a navigation of a window, and a browser limits those per window.
@@ -353,7 +406,14 @@ export type Run = {
   url: string;
 };
 
-export type KeyInfo = { key: string; code: string; alt: boolean; ctrl: boolean; meta: boolean; shift: boolean };
+export type KeyInfo = {
+  key: string;
+  code: string;
+  alt: boolean;
+  ctrl: boolean;
+  meta: boolean;
+  shift: boolean;
+};
 
 export type Up = { turbobook: 2 } & Run &
   (
@@ -368,7 +428,15 @@ export type Up = { turbobook: 2 } & Run &
      *             session keeps for one story is not touched, and stays on top for that story.
      * A host answers by navigating the page. Values are encoded, as in a URL.
      */
-    | { type: 'propose'; state: { storyId?: StoryId; args?: Record<string, Encoded>; globals?: Record<string, Encoded> }; history: 'replace' | 'push' }
+    | {
+        type: 'propose';
+        state: {
+          storyId?: StoryId;
+          args?: Record<string, Encoded>;
+          globals?: Record<string, Encoded>;
+        };
+        history: 'replace' | 'push';
+      }
     /** A key press outside an input, for the host's shortcuts. */
     | { type: 'key'; key: KeyInfo }
   );
@@ -385,8 +453,17 @@ export type Down = { turbobook: 2; type: string };
  * carries: a page of this version sends that right, or has a bug that a check here would hide.
  */
 export const isUp = (data: unknown): data is Up => {
-  const { turbobook, doc, run, storyId, url, type } = (typeof data === 'object' && data !== null ? data : {}) as Record<string, unknown>;
-  return turbobook === 2 && typeof doc === 'string' && Number.isInteger(run) && typeof storyId === 'string' && typeof url === 'string' && (type === 'report' || type === 'propose' || type === 'key');
+  const { turbobook, doc, run, storyId, url, type } = (
+    typeof data === 'object' && data !== null ? data : {}
+  ) as Record<string, unknown>;
+  return (
+    turbobook === 2 &&
+    typeof doc === 'string' &&
+    Number.isInteger(run) &&
+    typeof storyId === 'string' &&
+    typeof url === 'string' &&
+    (type === 'report' || type === 'propose' || type === 'key')
+  );
 };
 
 // The order of one run, which a story page must keep:
@@ -425,10 +502,18 @@ export type ReportScope = 'story' | 'project';
 
 /** `<addon>/<name>`: a report starts with the name of the addon that makes it, and `core/` is the core's own. */
 export type ReportKind = `${string}/${string}`;
-export type ReportDef<T> = { kind: string; mode: ReportMode; scope: ReportScope; readonly value?: T };
+export type ReportDef<T> = {
+  kind: string;
+  mode: ReportMode;
+  scope: ReportScope;
+  readonly value?: T;
+};
 
 /** `kind` is `<addon id>/<name>`. An addon's manager and preview halves share the definition. */
-export const defineReport = <T>(kind: string, options: { mode?: ReportMode; scope?: ReportScope } = {}): ReportDef<T> => ({
+export const defineReport = <T>(
+  kind: string,
+  options: { mode?: ReportMode; scope?: ReportScope } = {},
+): ReportDef<T> => ({
   kind,
   mode: options.mode ?? 'fact',
   scope: options.scope ?? 'story',
@@ -555,7 +640,15 @@ export type Prepared = {
  * project. The server reads these from the preview file's source, without running it
  * (`plugin/project-tools.ts`), so they are literals.
  */
-export type GlobalType = { description?: string; toolbar?: { title?: string; icon?: IconName; items?: (Json | { value: Json; title?: string; icon?: IconName })[]; dynamicTitle?: boolean } };
+export type GlobalType = {
+  description?: string;
+  toolbar?: {
+    title?: string;
+    icon?: IconName;
+    items?: (Json | { value: Json; title?: string; icon?: IconName })[];
+    dynamicTitle?: boolean;
+  };
+};
 
 export const reports = {
   render: defineReport<RenderFact>('core/render'),
@@ -617,7 +710,15 @@ export type StoryEntry = {
   description?: string;
   component?: ComponentRef;
 };
-export type DocsEntry = { type: 'docs'; id: string; title: string; name: string; importPath: string; tags: string[]; /** A page of a component (generated, or an MDX file with `<Meta of>`): the `componentId` of the stories it documents. */ of?: string };
+export type DocsEntry = {
+  type: 'docs';
+  id: string;
+  title: string;
+  name: string;
+  importPath: string;
+  tags: string[];
+  /** A page of a component (generated, or an MDX file with `<Meta of>`): the `componentId` of the stories it documents. */ of?: string;
+};
 
 /**
  * A docs page is MDX. Markdown and docs blocks are rendered by the manager, as data. Every other
@@ -635,7 +736,8 @@ export const isInline = (entry: { tags: string[] }): boolean => entry.tags.inclu
  * A story is a test, as in Storybook, unless it is tagged `!test`. An inline story of a docs page is
  * none: it is a piece of a page. A run of every story is a run of these.
  */
-export const isTest = (entry: { tags: string[] }): boolean => !isInline(entry) && !entry.tags.includes('!test');
+export const isTest = (entry: { tags: string[] }): boolean =>
+  !isInline(entry) && !entry.tags.includes('!test');
 
 /**
  * What the split makes of an MDX file for the manager: its parts from top to bottom, as a tree of
@@ -655,7 +757,14 @@ export const isTest = (entry: { tags: string[] }): boolean => !isInline(entry) &
 export type DocsPart =
   | { type: 'prose'; html: string }
   | { type: 'block'; name: string; props: Record<string, BlockProp>; line: number }
-  | { type: 'component'; module: string; name: string; props: Record<string, Json>; children: DocsPart[]; line: number }
+  | {
+      type: 'component';
+      module: string;
+      name: string;
+      props: Record<string, Json>;
+      children: DocsPart[];
+      line: number;
+    }
   | { type: 'inline'; n: number }
   | { type: 'problem'; message: string };
 /** A block's props are data: what the file writes as a literal, and a reference to something it imports. */
@@ -714,13 +823,65 @@ export type TestRun = {
 export type Found = Record<string, { status: Status; count: number; storyId: StoryId }>;
 
 /** What kind of value a prop takes, which decides its control. These are the names of Storybook's component meta. */
-export type PropKind = 'boolean' | 'string' | 'number' | 'function' | 'symbol' | 'date' | 'enum' | 'array' | 'object' | 'node' | 'union' | 'intersection' | 'literal' | 'tuple' | 'other';
-export type Prop = { name: string; description: string; required: boolean; type: string; kind: PropKind; options?: string[]; defaultValue?: string };
+export type PropKind =
+  | 'boolean'
+  | 'string'
+  | 'number'
+  | 'function'
+  | 'symbol'
+  | 'date'
+  | 'enum'
+  | 'array'
+  | 'object'
+  | 'node'
+  | 'union'
+  | 'intersection'
+  | 'literal'
+  | 'tuple'
+  | 'other';
+export type Prop = {
+  name: string;
+  description: string;
+  required: boolean;
+  type: string;
+  kind: PropKind;
+  options?: string[];
+  defaultValue?: string;
+};
 export type ComponentMeta = { ref: ComponentRef; description: string; props: Prop[] };
 
-export type ControlType = 'boolean' | 'text' | 'number' | 'range' | 'color' | 'date' | 'object' | 'file' | 'radio' | 'inline-radio' | 'check' | 'inline-check' | 'select' | 'multi-select';
-export type Control = { type: ControlType; min?: number; max?: number; step?: number; accept?: string; presetColors?: string[]; labels?: Record<string, string> };
-export type Condition = { arg?: string; global?: string; exists?: boolean; truthy?: boolean; eq?: Json; neq?: Json };
+export type ControlType =
+  | 'boolean'
+  | 'text'
+  | 'number'
+  | 'range'
+  | 'color'
+  | 'date'
+  | 'object'
+  | 'file'
+  | 'radio'
+  | 'inline-radio'
+  | 'check'
+  | 'inline-check'
+  | 'select'
+  | 'multi-select';
+export type Control = {
+  type: ControlType;
+  min?: number;
+  max?: number;
+  step?: number;
+  accept?: string;
+  presetColors?: string[];
+  labels?: Record<string, string>;
+};
+export type Condition = {
+  arg?: string;
+  global?: string;
+  exists?: boolean;
+  truthy?: boolean;
+  eq?: Json;
+  neq?: Json;
+};
 
 /**
  * An argType as story code writes it. Everything is optional. It has no kind: for an arg that no
@@ -732,7 +893,13 @@ export type DeclaredArgType = {
   control?: false | ControlType | Control;
   /** With `mapping` in the story, these are the keys; the mapped values stay in the story page. */
   options?: Json[];
-  table?: { category?: string; subcategory?: string; disable?: boolean; type?: { summary?: string }; defaultValue?: { summary?: string } };
+  table?: {
+    category?: string;
+    subcategory?: string;
+    disable?: boolean;
+    type?: { summary?: string };
+    defaultValue?: { summary?: string };
+  };
   if?: Condition;
 };
 
@@ -758,7 +925,10 @@ export type ArgType = {
  * control inferred when the code names none: from the prop's kind, or from the arg's own value
  * when no prop describes it. Panels, docs blocks and tools all read the result; none merges again.
  */
-export type MergeArgTypes = (meta: ComponentMeta | undefined, prepared: Prepared | undefined) => Record<string, ArgType>;
+export type MergeArgTypes = (
+  meta: ComponentMeta | undefined,
+  prepared: Prepared | undefined,
+) => Record<string, ArgType>;
 
 export type Story = StoryEntry & {
   /** The source revision: changes when a module this story reaches changes. */
@@ -802,16 +972,17 @@ export type Tool<TIcon = IconName> = {
   items?: { value: Json; title: string; icon?: TIcon }[];
   /** Show the chosen item's title in the toolbar. */
   dynamicTitle?: boolean;
-} & (
+} &
   /**
    * A global, which a story reads. What it is while the session does not hold it is the preview
    * file's `initialGlobals`, which the story page starts with and the server reads from the same
    * file: so the toolbar and the story start from one value, and the tool has no default of its own.
    */
-  | { reader: 'story' }
-  /** A value only the manager reads, and what it is while the session does not hold it. The session and both URLs hold only what differs from it, as they do for args. */
-  | { reader: 'manager'; default?: Json }
-);
+  (
+    | { reader: 'story' }
+    /** A value only the manager reads, and what it is while the session does not hold it. The session and both URLs hold only what differs from it, as they do for args. */
+    | { reader: 'manager'; default?: Json }
+  );
 
 /** Where in a file the server could not read something, and why. Shown on the page, with the line. */
 export type SourceProblem = { file: string; line: number; message: string };
@@ -822,7 +993,11 @@ export type SourceProblem = { file: string; line: number; message: string };
  * starts, a tool's of the core or an addon too. `problems`: what the server could not read there,
  * because it is not a literal; it leaves that part out and reads the rest.
  */
-export type ProjectTools = { tools: Tool[]; initialGlobals: Record<string, Json>; problems: SourceProblem[] };
+export type ProjectTools = {
+  tools: Tool[];
+  initialGlobals: Record<string, Json>;
+  problems: SourceProblem[];
+};
 
 // ───────────────────────────── 6. The change signal ─────────────────────────────
 
@@ -836,7 +1011,15 @@ export type ProjectTools = { tools: Tool[]; initialGlobals: Record<string, Json>
  *   component:<file>   the meta of a component in that file changed
  *   link               the manager itself was linked again: reload the page
  */
-export type ChangeKey = 'index' | 'project' | 'statuses' | 'tests' | 'link' | `story:${string}` | `docs:${string}` | `component:${string}`;
+export type ChangeKey =
+  | 'index'
+  | 'project'
+  | 'statuses'
+  | 'tests'
+  | 'link'
+  | `story:${string}`
+  | `docs:${string}`
+  | `component:${string}`;
 
 /**
  * Where a manager listens for the signal: server-sent events, one `ChangeSignal` as JSON per event.

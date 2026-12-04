@@ -1,11 +1,9 @@
-import preview from '../../.turbobook/preview';
-
 import { fn } from 'turbobook/test';
-
 import { h } from 'vue';
 
-import Subscribe from './Subscribe.vue';
+import preview from '../../.turbobook/preview';
 import { DRAFT } from './subscribe.ts';
+import Subscribe from './Subscribe.vue';
 
 // A play function that is a test: it asserts, names its steps, shows the story itself when
 // something has to come first, and the stories of this form are checked once more afterwards.
@@ -16,7 +14,9 @@ const meta = preview.meta({
   args: { onSubscribe: fn() },
   // After every story of this form, whatever its play function did: the form says one thing at a time.
   afterEach: ({ canvas, expect }) => {
-    expect(canvas.queryAllByRole('alert').length + canvas.queryAllByRole('status').length).toBeLessThanOrEqual(1);
+    expect(
+      canvas.queryAllByRole('alert').length + canvas.queryAllByRole('status').length,
+    ).toBeLessThanOrEqual(1);
   },
 });
 
@@ -59,7 +59,11 @@ export const FailsWithDiff = meta.story({
     await userEvent.type(email, 'ada@example.com');
     await userEvent.click(canvas.getByRole('button', { name: 'Subscribe' }));
     const status = await canvas.findByRole('status');
-    expect({ email: email.value, button: 'Subscribe', says: status.textContent }).toEqual({ email: 'grace@example.com', button: 'Subscribe', says: 'Thanks! A confirmation is on its way to grace@example.com.' });
+    expect({ email: email.value, button: 'Subscribe', says: status.textContent }).toEqual({
+      email: 'grace@example.com',
+      button: 'Subscribe',
+      says: 'Thanks! A confirmation is on its way to grace@example.com.',
+    });
   },
 });
 
@@ -86,7 +90,9 @@ export const WaitsAndSpies = meta.story({
 /** A `waitFor` that gives up on a callback which is itself still waiting. What the play function does after that is reported like the rest. */
 export const GivesUpWaiting = meta.story({
   play: async ({ canvas, userEvent, expect, waitFor }) => {
-    await expect(waitFor(() => canvas.findByRole('status', {}, { timeout: 250 }), { timeout: 50 })).rejects.toThrow();
+    await expect(
+      waitFor(() => canvas.findByRole('status', {}, { timeout: 250 }), { timeout: 50 }),
+    ).rejects.toThrow();
     await userEvent.type(canvas.getByLabelText('Email'), 'ada@example.com');
     await userEvent.click(canvas.getByRole('button', { name: 'Subscribe' }));
     expect(await canvas.findByRole('status')).toHaveTextContent('ada@example.com');
@@ -98,7 +104,9 @@ export const FailsWaiting = meta.story({
   tags: ['!test'],
   play: async ({ canvas, userEvent, expect, waitFor }) => {
     await userEvent.click(canvas.getByRole('button', { name: 'Subscribe' }));
-    await waitFor(() => expect(canvas.getByRole('alert')).toHaveTextContent('Thanks!'), { timeout: 300 });
+    await waitFor(() => expect(canvas.getByRole('alert')).toHaveTextContent('Thanks!'), {
+      timeout: 300,
+    });
   },
 });
 

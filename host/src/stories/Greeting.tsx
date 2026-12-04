@@ -20,7 +20,10 @@ export const Greeting = ({ greeting = 'Hi', name, onRename }: GreetingProps) => 
     setTyped(name);
   }
   return (
-    <form style={{ font: '14px system-ui', display: 'grid', gap: 12, justifyItems: 'start' }} onSubmit={(event) => event.preventDefault()}>
+    <form
+      style={{ font: '14px system-ui', display: 'grid', gap: 12, justifyItems: 'start' }}
+      onSubmit={(event) => event.preventDefault()}
+    >
       <p style={{ margin: 0, fontSize: 20, fontWeight: 700 }}>
         {greeting}, {typed}!
       </p>

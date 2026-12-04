@@ -3,8 +3,15 @@
 // each a story page in a frame, a docs component is drawn from the module of the manager that
 // exports it, and the rest is the manager's own components. Nothing of the author's MDX file runs
 // here; what runs is what the manager links.
-import { Component, Suspense, useEffect, useRef, useState, type ComponentType, type ReactNode } from 'react';
-import { StoryControls } from '../controls/story.tsx';
+import {
+  Component,
+  Suspense,
+  useEffect,
+  useRef,
+  useState,
+  type ComponentType,
+  type ReactNode,
+} from 'react';
 import {
   api,
   cn,
@@ -28,18 +35,26 @@ import {
   type Prop,
 } from 'turbobook/manager';
 
+import { StoryControls } from '../controls/story.tsx';
 import type server from './api.ts';
 import type { ArticlePart, DocsStory, StoryCode, TocEntry } from './api.ts';
 import { COLOURS, printJsx, textOf } from './snippet.ts';
 
 /** A docs page, as data. */
-const article = (docsId: string) => read(api<typeof server>().docs[':docsId'], { param: { docsId } });
+const article = (docsId: string) =>
+  read(api<typeof server>().docs[':docsId'], { param: { docsId } });
 
-export const loader = ({ params, context }: LoaderArgs) => context.queryClient.fetchQuery(article(params.docsId));
+export const loader = ({ params, context }: LoaderArgs) =>
+  context.queryClient.fetchQuery(article(params.docsId));
 
-const Code = ({ children }: { children: string }) => <code className="border-border bg-muted text-muted-foreground rounded-sm border px-1 py-0.5 font-mono text-[12px]">{children}</code>;
+const Code = ({ children }: { children: string }) => (
+  <code className="border-border bg-muted text-muted-foreground rounded-sm border px-1 py-0.5 font-mono text-[12px]">
+    {children}
+  </code>
+);
 
-const tool = 'text-muted-foreground hover:text-foreground hover:bg-muted flex size-7 items-center justify-center rounded-md';
+const tool =
+  'text-muted-foreground hover:text-foreground hover:bg-muted flex size-7 items-center justify-center rounded-md';
 
 /**
  * A frame of the page: a story, or a piece of the author's own JSX, which is a story too. Every
@@ -48,14 +63,31 @@ const tool = 'text-muted-foreground hover:text-foreground hover:bg-muted flex si
  * that the story is shown and not played: this is a page to read.
  */
 function Frame({ story, scale, reruns }: { story: DocsStory; scale?: number; reruns?: number }) {
-  return <StoryFrame storyId={story.id} title={story.name || 'Story'} height={story.height ?? 'unknown'} scale={scale} reruns={reruns} shownOnly className="block w-full border-0" />;
+  return (
+    <StoryFrame
+      storyId={story.id}
+      title={story.name || 'Story'}
+      height={story.height ?? 'unknown'}
+      scale={scale}
+      reruns={reruns}
+      shownOnly
+      className="block w-full border-0"
+    />
+  );
 }
 
 /** The story's own page, with the globals of the session, as its frame has them. */
 function OpenAlone({ story }: { story: DocsStory }) {
   const { basename } = useManager();
   return (
-    <a className={tool} href={storyPageUrl(basename, usePageState(story.id))} target="_blank" rel="noreferrer" aria-label="Open canvas in new tab" title="Open canvas in new tab">
+    <a
+      className={tool}
+      href={storyPageUrl(basename, usePageState(story.id))}
+      target="_blank"
+      rel="noreferrer"
+      aria-label="Open canvas in new tab"
+      title="Open canvas in new tab"
+    >
       <ShareAltIcon />
     </a>
   );
@@ -68,7 +100,10 @@ const colour = ([light, dark]: [string, string]) => ({ color: `light-dark(${ligh
  * A story's code. Written from its args as they are now when it is its component and its args
  * (`<Button primary />`), so it follows the controls; as it stands in its file otherwise.
  */
-function useStoryCode(code: StoryCode, storyId?: string): { text: string; html?: string; tokens?: ReturnType<typeof printJsx> } {
+function useStoryCode(
+  code: StoryCode,
+  storyId?: string,
+): { text: string; html?: string; tokens?: ReturnType<typeof printJsx> } {
   // The overrides the session holds for this story: what the controls changed.
   const [overrides] = useArgs(storyId ?? '');
   if (!code.jsx || !storyId) return code;
@@ -76,12 +111,32 @@ function useStoryCode(code: StoryCode, storyId?: string): { text: string; html?:
   return { text: textOf(tokens), tokens };
 }
 
-function Source({ code, storyId, className, dark }: { code: StoryCode; storyId?: string; className?: string; dark?: boolean }) {
+function Source({
+  code,
+  storyId,
+  className,
+  dark,
+}: {
+  code: StoryCode;
+  storyId?: string;
+  className?: string;
+  dark?: boolean;
+}) {
   const { html, tokens } = useStoryCode(code, storyId);
   // Shiki's own HTML: a `pre` with a `code` in it, coloured, which the server made of the author's code.
-  if (!tokens) return <div className={cn('turbobook-source', dark && 'turbobook-source-dark', className)} data-testid="docs-source" dangerouslySetInnerHTML={{ __html: html! }} />;
+  if (!tokens)
+    return (
+      <div
+        className={cn('turbobook-source', dark && 'turbobook-source-dark', className)}
+        data-testid="docs-source"
+        dangerouslySetInnerHTML={{ __html: html! }}
+      />
+    );
   return (
-    <div className={cn('turbobook-source', dark && 'turbobook-source-dark', className)} data-testid="docs-source">
+    <div
+      className={cn('turbobook-source', dark && 'turbobook-source-dark', className)}
+      data-testid="docs-source"
+    >
       <pre className="shiki" style={colour(COLOURS.plain)}>
         <code>
           {tokens.map(([kind, text], i) => (
@@ -95,19 +150,43 @@ function Source({ code, storyId, className, dark }: { code: StoryCode; storyId?:
   );
 }
 
-const quiet = 'text-muted-foreground hover:text-foreground hover:bg-muted flex h-7 items-center gap-1.5 rounded-md px-2 text-[12px] font-bold';
+const quiet =
+  'text-muted-foreground hover:text-foreground hover:bg-muted flex h-7 items-center gap-1.5 rounded-md px-2 text-[12px] font-bold';
 
 /** Under a canvas: show its code, which opens inside the canvas, and copy it. */
-function CodeButtons({ code, storyId, open, setOpen }: { code: StoryCode; storyId: string; open: boolean; setOpen: (open: boolean) => void }) {
+function CodeButtons({
+  code,
+  storyId,
+  open,
+  setOpen,
+}: {
+  code: StoryCode;
+  storyId: string;
+  open: boolean;
+  setOpen: (open: boolean) => void;
+}) {
   const [copied, setCopied] = useState(false);
   const { text } = useStoryCode(code, storyId);
   return (
     <div className="mt-1.5 flex gap-1">
-      <button type="button" className={cn(quiet, open && 'bg-primary/10 text-primary hover:bg-primary/10 hover:text-primary')} aria-expanded={open} onClick={() => setOpen(!open)}>
+      <button
+        type="button"
+        className={cn(
+          quiet,
+          open && 'bg-primary/10 text-primary hover:bg-primary/10 hover:text-primary',
+        )}
+        aria-expanded={open}
+        onClick={() => setOpen(!open)}
+      >
         <MarkupIcon />
         {open ? 'Hide code' : 'Show code'}
       </button>
-      <button type="button" className={quiet} onClick={() => void navigator.clipboard.writeText(text).then(() => setCopied(true))} onBlur={() => setCopied(false)}>
+      <button
+        type="button"
+        className={quiet}
+        onClick={() => void navigator.clipboard.writeText(text).then(() => setCopied(true))}
+        onBlur={() => setCopied(false)}
+      >
         <CopyIcon />
         {copied ? 'Copied' : 'Copy code'}
       </button>
@@ -124,7 +203,19 @@ const ZOOM_STEP = 0.8;
  * story, zooms it, and opens it alone. `at` is where on which page this canvas is. Its frame is one
  * of a pool and goes on to the next page; its zoom and whether its code is open do not.
  */
-function Canvas({ story, code, open: opened = false, toolbar, at }: { story: DocsStory; code?: StoryCode; open?: boolean; toolbar?: boolean; at: string }) {
+function Canvas({
+  story,
+  code,
+  open: opened = false,
+  toolbar,
+  at,
+}: {
+  story: DocsStory;
+  code?: StoryCode;
+  open?: boolean;
+  toolbar?: boolean;
+  at: string;
+}) {
   const [state, setState] = useState({ at, open: opened, scale: 1, reruns: 0 });
   // Another page: this canvas starts as that page says, and its frame stays.
   const current = state.at === at ? state : { at, open: opened, scale: 1, reruns: state.reruns };
@@ -134,18 +225,46 @@ function Canvas({ story, code, open: opened = false, toolbar, at }: { story: Doc
     <section className="my-6" data-testid="docs-story" data-story={story.id}>
       <div className="border-border bg-canvas overflow-hidden rounded-md border shadow-sm">
         {toolbar && (
-          <div className="border-border flex h-10 items-center justify-between border-b px-1.5" role="group" aria-label="Story tools">
+          <div
+            className="border-border flex h-10 items-center justify-between border-b px-1.5"
+            role="group"
+            aria-label="Story tools"
+          >
             <div className="flex gap-0.5">
-              <button type="button" className={tool} aria-label="Reload story" title="Reload story" onClick={() => set({ reruns: current.reruns + 1 })}>
+              <button
+                type="button"
+                className={tool}
+                aria-label="Reload story"
+                title="Reload story"
+                onClick={() => set({ reruns: current.reruns + 1 })}
+              >
                 <SyncIcon />
               </button>
-              <button type="button" className={tool} aria-label="Zoom in" title="Zoom in" onClick={() => set({ scale: current.scale * ZOOM_STEP })}>
+              <button
+                type="button"
+                className={tool}
+                aria-label="Zoom in"
+                title="Zoom in"
+                onClick={() => set({ scale: current.scale * ZOOM_STEP })}
+              >
                 <ZoomIcon />
               </button>
-              <button type="button" className={tool} aria-label="Zoom out" title="Zoom out" onClick={() => set({ scale: current.scale / ZOOM_STEP })}>
+              <button
+                type="button"
+                className={tool}
+                aria-label="Zoom out"
+                title="Zoom out"
+                onClick={() => set({ scale: current.scale / ZOOM_STEP })}
+              >
                 <ZoomOutIcon />
               </button>
-              <button type="button" className={tool} aria-label="Reset zoom" title="Reset zoom" onClick={() => set({ scale: 1 })}>
+              <button
+                type="button"
+                className={tool}
+                aria-label="Reset zoom"
+                title="Reset zoom"
+                onClick={() => set({ scale: 1 })}
+              >
                 <ZoomResetIcon />
               </button>
             </div>
@@ -153,17 +272,30 @@ function Canvas({ story, code, open: opened = false, toolbar, at }: { story: Doc
           </div>
         )}
         <Frame story={story} scale={current.scale} reruns={current.reruns} />
-        {code && current.open && <Source code={code} storyId={story.id} dark className="border-border border-t" />}
+        {code && current.open && (
+          <Source code={code} storyId={story.id} dark className="border-border border-t" />
+        )}
       </div>
-      {code && <CodeButtons code={code} storyId={story.id} open={current.open} setOpen={(open) => set({ open })} />}
+      {code && (
+        <CodeButtons
+          code={code}
+          storyId={story.id}
+          open={current.open}
+          setOpen={(open) => set({ open })}
+        />
+      )}
     </section>
   );
 }
 
 function PropsTable({ props }: { props: Prop[] }) {
-  if (props.length === 0) return <p className="text-muted-foreground">This component has no props.</p>;
+  if (props.length === 0)
+    return <p className="text-muted-foreground">This component has no props.</p>;
   return (
-    <div className="border-border my-6 overflow-hidden rounded-md border shadow-sm" data-testid="docs-props">
+    <div
+      className="border-border my-6 overflow-hidden rounded-md border shadow-sm"
+      data-testid="docs-props"
+    >
       <table className="w-full border-collapse text-[13px]">
         <thead>
           <tr className="bg-muted text-muted-foreground text-left">
@@ -187,7 +319,9 @@ function PropsTable({ props }: { props: Prop[] }) {
                 {prop.description && <div className="mb-1">{prop.description}</div>}
                 <Code>{prop.type}</Code>
               </td>
-              <td className="px-5 py-2.5 align-top">{prop.defaultValue ? <Code>{prop.defaultValue}</Code> : '-'}</td>
+              <td className="px-5 py-2.5 align-top">
+                {prop.defaultValue ? <Code>{prop.defaultValue}</Code> : '-'}
+              </td>
             </tr>
           ))}
         </tbody>
@@ -197,7 +331,10 @@ function PropsTable({ props }: { props: Prop[] }) {
 }
 
 const Problem = ({ children }: { children: ReactNode }) => (
-  <p className="text-destructive border-destructive/30 bg-destructive/5 rounded-md border px-4 py-3" role="alert">
+  <p
+    className="text-destructive border-destructive/30 bg-destructive/5 rounded-md border px-4 py-3"
+    role="alert"
+  >
     {children}
   </p>
 );
@@ -207,7 +344,10 @@ const Problem = ({ children }: { children: ReactNode }) => (
  * is drawn. On the server React has no error boundary, and leaves the nearest `Suspense` to the
  * browser instead, which draws this.
  */
-class Guard extends Component<{ name: string; line: number; children: ReactNode }, { error?: Error }> {
+class Guard extends Component<
+  { name: string; line: number; children: ReactNode },
+  { error?: Error }
+> {
   state: { error?: Error } = {};
   static getDerivedStateFromError(error: Error) {
     return { error };
@@ -224,17 +364,39 @@ class Guard extends Component<{ name: string; line: number; children: ReactNode 
 }
 
 /** A docs component: the export of a module the manager links, or a path into it (`Tabs.Tab`). */
-function DocsComponent({ part, at }: { part: Extract<ArticlePart, { type: 'component' }>; at: string }) {
+function DocsComponent({
+  part,
+  at,
+}: {
+  part: Extract<ArticlePart, { type: 'component' }>;
+  at: string;
+}) {
   const modules = useDocsComponents();
-  const found = part.name.split('.').reduce<unknown>((value, key) => (value != null && Object.hasOwn(value as object, key) ? (value as Record<string, unknown>)[key] : undefined), modules[part.module]);
+  const found = part.name
+    .split('.')
+    .reduce<unknown>(
+      (value, key) =>
+        value != null && Object.hasOwn(value as object, key)
+          ? (value as Record<string, unknown>)[key]
+          : undefined,
+      modules[part.module],
+    );
   if (typeof found !== 'function' && (typeof found !== 'object' || found === null)) {
-    return <Problem>{modules[part.module] ? `<${part.name}> on line ${part.line}: ${part.module} exports no ${part.name}.` : `<${part.name}> on line ${part.line}: the manager does not link ${part.module}.`}</Problem>;
+    return (
+      <Problem>
+        {modules[part.module]
+          ? `<${part.name}> on line ${part.line}: ${part.module} exports no ${part.name}.`
+          : `<${part.name}> on line ${part.line}: the manager does not link ${part.module}.`}
+      </Problem>
+    );
   }
   const Drawn = found as ComponentType<Record<string, unknown>>;
   return (
     <Guard name={part.name} line={part.line}>
       <Suspense>
-        <Drawn {...part.props}>{part.children.length > 0 ? <Parts parts={part.children} at={at} /> : undefined}</Drawn>
+        <Drawn {...part.props}>
+          {part.children.length > 0 ? <Parts parts={part.children} at={at} /> : undefined}
+        </Drawn>
       </Suspense>
     </Guard>
   );
@@ -255,7 +417,9 @@ function Part({ part, at }: { part: ArticlePart; at: string }) {
   switch (part.type) {
     case 'prose':
       // What Markdown stands for, made on the server from the author's own file, and of that only what Markdown can say.
-      return <div className="turbobook-prose-part" dangerouslySetInnerHTML={{ __html: part.html }} />;
+      return (
+        <div className="turbobook-prose-part" dangerouslySetInnerHTML={{ __html: part.html }} />
+      );
     case 'heading':
       return (
         <Heading level={part.level} id={part.id}>
@@ -271,12 +435,23 @@ function Part({ part, at }: { part: ArticlePart; at: string }) {
         </div>
       );
     case 'canvas':
-      return <Canvas story={part.story} code={part.code} open={part.open} toolbar={part.toolbar} at={at} />;
+      return (
+        <Canvas
+          story={part.story}
+          code={part.code}
+          open={part.open}
+          toolbar={part.toolbar}
+          at={at}
+        />
+      );
     case 'source':
       return <Source code={part.code} storyId={part.storyId} className="my-6" />;
     case 'controls':
       return (
-        <div className="border-border @container my-6 overflow-hidden rounded-md border shadow-sm" data-testid="docs-controls">
+        <div
+          className="border-border @container my-6 overflow-hidden rounded-md border shadow-sm"
+          data-testid="docs-controls"
+        >
           <StoryControls storyId={part.storyId} data={part.controls} />
         </div>
       );
@@ -299,7 +474,9 @@ function Part({ part, at }: { part: ArticlePart; at: string }) {
  */
 function Parts({ parts, at, pool = false }: { parts: ArticlePart[]; at: string; pool?: boolean }) {
   let frames = 0;
-  const keys = parts.map((part, i) => (pool && (part.type === 'canvas' || part.type === 'frame') ? `frame-${frames++}` : `${at}:${i}`));
+  const keys = parts.map((part, i) =>
+    pool && (part.type === 'canvas' || part.type === 'frame') ? `frame-${frames++}` : `${at}:${i}`,
+  );
   return parts.map((part, i) => <Part key={keys[i]} part={part} at={`${at}:${i}`} />);
 }
 
@@ -308,7 +485,13 @@ function Parts({ parts, at, pool = false }: { parts: ArticlePart[]; at: string; 
  * in view is marked as the reader scrolls, which needs the page in the browser; the list itself is
  * in the server's HTML.
  */
-function Contents({ toc, scroller }: { toc: TocEntry[]; scroller: React.RefObject<HTMLDivElement | null> }) {
+function Contents({
+  toc,
+  scroller,
+}: {
+  toc: TocEntry[];
+  scroller: React.RefObject<HTMLDivElement | null>;
+}) {
   const [active, setActive] = useState<string>();
   useEffect(() => {
     const element = scroller.current;
@@ -335,7 +518,11 @@ function Contents({ toc, scroller }: { toc: TocEntry[]; scroller: React.RefObjec
         </h2>
         <ul>
           {toc.map((entry) => (
-            <li key={entry.id} data-level={entry.level} data-active={entry.id === active || undefined}>
+            <li
+              key={entry.id}
+              data-level={entry.level}
+              data-active={entry.id === active || undefined}
+            >
               <a href={`#${entry.id}`}>{entry.text}</a>
             </li>
           ))}
@@ -353,7 +540,11 @@ export default function DocsPage() {
     <>
       <title>{`${title.split('/').at(-1)} - Docs ⋅ Turbobook`}</title>
       {/* `relative`, as the addon panel is: what the page positions by itself scrolls with it. */}
-      <div ref={scroller} className="bg-background @container relative min-h-0 flex-1 overflow-auto" data-testid="docs">
+      <div
+        ref={scroller}
+        className="bg-background @container relative min-h-0 flex-1 overflow-auto"
+        data-testid="docs"
+      >
         {/* The article is as wide as the server's browser measured its frames at (`REPORT_WIDTH`): the contents stand beside it only where both fit. */}
         <div className="mx-auto flex max-w-[1192px] justify-center gap-8">
           <article className="turbobook-prose min-w-0 max-w-[1000px] flex-1 px-5 py-16">

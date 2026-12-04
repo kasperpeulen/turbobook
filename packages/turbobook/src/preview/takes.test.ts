@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+
 import { test } from 'vitest';
 
 import { taken } from './takes.ts';
@@ -36,16 +37,32 @@ test('what a function takes is read from the parameter it destructures', () => {
     [({ args: { mount } }) => mount, 'args'],
     [({ parameters, canvasElement }) => [parameters, canvasElement], 'parameters,canvasElement'],
   ];
-  assert.deepEqual(cases.map(([fn]) => names(fn)), cases.map(([, expected]) => expected));
+  assert.deepEqual(
+    cases.map(([fn]) => names(fn)),
+    cases.map(([, expected]) => expected),
+  );
 });
 
 test('a function without a parameter takes nothing', () => {
-  const nothing: Fn[] = [() => {}, async () => {}, function () {}, async function named() {}, { afterEach() {} }.afterEach, () => (({ mount }: any) => mount)({})];
-  assert.deepEqual(nothing.map(names), nothing.map(() => ''));
+  const nothing: Fn[] = [
+    () => {},
+    async () => {},
+    function () {},
+    async function named() {},
+    { afterEach() {} }.afterEach,
+    () => (({ mount }: any) => mount)({}),
+  ];
+  assert.deepEqual(
+    nothing.map(names),
+    nothing.map(() => ''),
+  );
 });
 
 test('a function that takes its context whole may use all of it', () => {
   // prettier-ignore
   const whole: Fn[] = [(context) => context.mount(), context => context.mount(), async (context) => context.step({ mount: 1 }), (context) => (({ mount }) => mount)(context), function (context) { return context; }, ({ args, ...rest }) => [args, rest]];
-  assert.deepEqual(whole.map(names), whole.map(() => 'all'));
+  assert.deepEqual(
+    whole.map(names),
+    whole.map(() => 'all'),
+  );
 });

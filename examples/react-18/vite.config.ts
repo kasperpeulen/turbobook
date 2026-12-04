@@ -1,6 +1,6 @@
-import react from '@vitejs/plugin-react';
 import a11y from '@turbobook/addon-a11y';
 import outline from '@turbobook/addon-outline';
+import react from '@vitejs/plugin-react';
 import { turbobook } from 'turbobook/vite';
 import { defineConfig } from 'vite';
 
@@ -18,7 +18,12 @@ export default defineConfig({
     react(),
     turbobook({
       // The host's docs pages, but for the one that shows a docs component of the host's manager file: this app has its own copy.
-      stories: ['../../host/src/stories/*.stories.tsx', '../../host/src/stories/{Header,Notice}.mdx', 'src/**/*.stories.tsx', 'src/**/*.mdx'],
+      stories: [
+        '../../host/src/stories/*.stories.tsx',
+        '../../host/src/stories/{Header,Notice}.mdx',
+        'src/**/*.stories.tsx',
+        'src/**/*.mdx',
+      ],
       addons: [outline(), a11y(), file()],
       strict: true,
     }),

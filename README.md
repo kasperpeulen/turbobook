@@ -26,26 +26,26 @@ It is a design exploration by a core Storybook maintainer, not a product and not
 
 Both columns show **the same story files** (68 small example stories and 5 docs pages), built as a static site, served by the same local file server, loaded in the same Chrome with an empty cache. Storybook is 11.1.0-alpha.0 with its docs and accessibility addons. Each number is the median of 7 loads on an Apple M5 Pro, measured on 4 December 2026 at commit `6b5c727`.
 
-| Opening the URL of one story | Storybook 11.1 | Turbobook |
-| -- | -- | -- |
-| **Story painted** | **254 ms** | **81 ms** |
-| … on a CPU 4 times slower | 1,072 ms | 329 ms |
-| … on Fast 4G | 2,178 ms | 549 ms |
-| Manager's first paint | 112 ms | 40 ms |
-| Sidebar rows are in the DOM | 132 ms | 10 ms |
-| Story's iframe is requested | 78 ms | 10 ms |
-| Manager's JavaScript, gzip | 984 KB, 48 files | 234 KB, 4 files |
-| Story page's requests, gzip | 852 KB, 18 requests | 244 KB, 12 requests ¹ |
+| Opening the URL of one story | Storybook 11.1      | Turbobook             |
+| ---------------------------- | ------------------- | --------------------- |
+| **Story painted**            | **254 ms**          | **81 ms**             |
+| … on a CPU 4 times slower    | 1,072 ms            | 329 ms                |
+| … on Fast 4G                 | 2,178 ms            | 549 ms                |
+| Manager's first paint        | 112 ms              | 40 ms                 |
+| Sidebar rows are in the DOM  | 132 ms              | 10 ms                 |
+| Story's iframe is requested  | 78 ms               | 10 ms                 |
+| Manager's JavaScript, gzip   | 984 KB, 48 files    | 234 KB, 4 files       |
+| Story page's requests, gzip  | 852 KB, 18 requests | 244 KB, 12 requests ¹ |
 
 ¹ On both sides about 185 KB of this is axe, the accessibility check, which both fetch after the story has rendered.
 
 **Where it is not faster, or worse:**
 
-| | Storybook 11.1 | Turbobook |
-| -- | -- | -- |
-| Switch to another story | 32 ms | 32 ms |
-| Static site, these 68 stories | 7.8 MB, 120 files | 20.4 MB, 815 files |
-| Static site, 2,000 generated stories | not measured | 676 MB, 18,826 files |
+|                                      | Storybook 11.1    | Turbobook            |
+| ------------------------------------ | ----------------- | -------------------- |
+| Switch to another story              | 32 ms             | 32 ms                |
+| Static site, these 68 stories        | 7.8 MB, 120 files | 20.4 MB, 815 files   |
+| Static site, 2,000 generated stories | not measured      | 676 MB, 18,826 files |
 
 A switch is equal because both switch inside a frame that is already there. 32 ms is two screen frames, and this measurement cannot see a smaller difference. The size of a static site is the largest known cost of this design: see [what a static build costs](#10-a-static-build-is-the-server-frozen-as-files).
 
@@ -333,10 +333,7 @@ An addon defines its report once, for its panel and for its part on the story pa
 ```ts
 // packages/addon-a11y/src/
 //   report.ts
-export const a11yResult =
-  defineReport<A11yResult>(
-    'a11y/result',
-  );
+export const a11yResult = defineReport<A11yResult>('a11y/result');
 ```
 
 <details>
@@ -384,10 +381,7 @@ Its address is `api/controls/<story id>.json`. The dev server answers there, and
 ```tsx
 // packages/turbobook/src/
 //   addons/controls/panel.tsx
-const { data } =
-  useSuspenseQuery(
-    controls(storyId),
-  );
+const { data } = useSuspenseQuery(controls(storyId));
 ```
 
 **It costs.**
@@ -414,7 +408,9 @@ export default function a11y(): Addon {
 
 // packages/addon-a11y/src/manager.tsx: the manager's graph
 export default defineManagerAddon({
-  panels: [{ name: 'accessibility', title: 'Accessibility', component: Panel, loader, fact: a11yResult }],
+  panels: [
+    { name: 'accessibility', title: 'Accessibility', component: Panel, loader, fact: a11yResult },
+  ],
 });
 
 // packages/addon-a11y/src/preview.ts: the story page

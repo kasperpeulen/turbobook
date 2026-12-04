@@ -1,5 +1,4 @@
 import preview from '../../.turbobook/preview';
-
 import Counter from './Counter.vue';
 
 // What a story can do besides render: play, fail, throw. Deep in the tree, and tagged.
@@ -9,20 +8,28 @@ const meta = preview.meta({
   tags: ['stable'],
 });
 
-type PlayContext = { canvasElement: HTMLElement; userEvent?: { click(element: Element): Promise<void> } };
+type PlayContext = {
+  canvasElement: HTMLElement;
+  userEvent?: { click(element: Element): Promise<void> };
+};
 
 /**
  * Clicks the button and reads what it then says. Plain DOM and `throw`, because that is what both
  * Storybooks have. Where the context brings `userEvent`, the click goes through it, so that it
  * shows as a step.
  */
-const clickAndExpect = (expected: string) => async ({ canvasElement, userEvent }: PlayContext) => {
-  const button = canvasElement.querySelector('button')!;
-  if (userEvent) await userEvent.click(button);
-  else button.click();
-  await new Promise((resolve) => setTimeout(resolve));
-  if (button.textContent !== expected) throw new Error(`Expected the button to say "${expected}", but it says "${button.textContent}".`);
-};
+const clickAndExpect =
+  (expected: string) =>
+  async ({ canvasElement, userEvent }: PlayContext) => {
+    const button = canvasElement.querySelector('button')!;
+    if (userEvent) await userEvent.click(button);
+    else button.click();
+    await new Promise((resolve) => setTimeout(resolve));
+    if (button.textContent !== expected)
+      throw new Error(
+        `Expected the button to say "${expected}", but it says "${button.textContent}".`,
+      );
+  };
 
 export const Default = meta.story();
 

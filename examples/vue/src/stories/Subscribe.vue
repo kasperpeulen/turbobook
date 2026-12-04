@@ -41,10 +41,17 @@ const submit = () => {
 </script>
 
 <template>
-  <form aria-label="Newsletter" novalidate style="font: 14px system-ui; display: grid; gap: 12px; justify-items: start" @submit.prevent="submit">
+  <form
+    aria-label="Newsletter"
+    novalidate
+    style="font: 14px system-ui; display: grid; gap: 12px; justify-items: start"
+    @submit.prevent="submit"
+  >
     <label>Email <input :value="email" @input="type" /></label>
     <button type="submit" :disabled="state === 'sending'">{{ props.label }}</button>
     <p v-if="problem" role="alert" style="margin: 0; color: #c23400">{{ problem }}</p>
-    <p v-if="state === 'sent'" role="status" style="margin: 0">Thanks! A confirmation is on its way to {{ email }}.</p>
+    <p v-if="state === 'sent'" role="status" style="margin: 0">
+      Thanks! A confirmation is on its way to {{ email }}.
+    </p>
   </form>
 </template>

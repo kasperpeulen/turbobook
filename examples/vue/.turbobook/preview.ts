@@ -19,7 +19,8 @@ export default definePreview({
   // goes, so it leaves nothing behind either. Only the app's own keys.
   beforeEach() {
     const forget = () => {
-      for (const key of Object.keys(localStorage)) if (key.startsWith('app:')) localStorage.removeItem(key);
+      for (const key of Object.keys(localStorage))
+        if (key.startsWith('app:')) localStorage.removeItem(key);
     };
     forget();
     return forget;

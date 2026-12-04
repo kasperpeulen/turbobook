@@ -1,6 +1,6 @@
 import { CloseIcon } from '@storybook/icons';
-import type { ReactNode } from 'react';
 import { Link, useLocation, useRouter } from '@tanstack/react-router';
+import type { ReactNode } from 'react';
 
 /** The frame of a settings page: its tabs, and the way back to the page it was opened from. */
 export function SettingsPage({ title, children }: { title: string; children: ReactNode }) {
@@ -32,7 +32,11 @@ export function SettingsPage({ title, children }: { title: string; children: Rea
         </Link>
       </nav>
       {/* A stop for the Tab key, so the arrow keys scroll a page that has nothing else to focus. */}
-      <div className="min-h-0 flex-1 overflow-auto outline-none focus-visible:ring-2 focus-visible:ring-inset" tabIndex={0} data-testid="settings">
+      <div
+        className="min-h-0 flex-1 overflow-auto outline-none focus-visible:ring-2 focus-visible:ring-inset"
+        tabIndex={0}
+        data-testid="settings"
+      >
         {children}
       </div>
     </>

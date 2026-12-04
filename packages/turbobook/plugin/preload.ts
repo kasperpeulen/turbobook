@@ -11,12 +11,16 @@ export function createImportClosure(environment: DevEnvironment) {
   /** `url` is the module as Vite names it for the browser: `/@fs/...`, `/@id/...` or a path from the project root. */
   async function importsOf(url: string) {
     // The transform middleware unwraps `/@id/` before it transforms. This does the same.
-    const result = await environment.transformRequest(url.startsWith('/@id/') ? url.slice(5).replace('__x00__', '\0') : url);
+    const result = await environment.transformRequest(
+      url.startsWith('/@id/') ? url.slice(5).replace('__x00__', '\0') : url,
+    );
     if (!result) return [];
     const hit = known.get(url);
     if (hit && hit.etag === result.etag) return hit.imports;
     // What Vite serves is JavaScript, whatever the file was written in.
-    const imports = namedModules(parseSync(url, result.code, { lang: 'js' })).filter((source) => source.startsWith('/'));
+    const imports = namedModules(parseSync(url, result.code, { lang: 'js' })).filter((source) =>
+      source.startsWith('/'),
+    );
     known.set(url, { etag: result.etag, imports });
     return imports;
   }

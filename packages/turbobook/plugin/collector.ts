@@ -9,9 +9,16 @@
 // With nothing to run its pages close after a second and the browser itself after a minute; the
 // next run starts what it needs again.
 import { setTimeout as delay } from 'node:timers/promises';
+
 import type { BrowserContext, Page } from 'playwright-core';
 
-import { isUp, type Json, type RenderFact, type ReportScope, type StoryId } from '../src/shared/contracts.ts';
+import {
+  isUp,
+  type Json,
+  type RenderFact,
+  type ReportScope,
+  type StoryId,
+} from '../src/shared/contracts.ts';
 
 /** The width a story is run at: a story frame in a docs article at full width (1000px, minus padding and border). */
 export const REPORT_WIDTH = 958;
@@ -30,7 +37,10 @@ type Options = {
   /** The URL of a story's page, as this browser asks for it. */
   url: (storyId: StoryId) => string;
   /** A static build has no server: it answers this browser's requests itself, from its files. */
-  serve?: { origin: string; file: (pathname: string) => Promise<{ body: Buffer; contentType: string } | undefined> };
+  serve?: {
+    origin: string;
+    file: (pathname: string) => Promise<{ body: Buffer; contentType: string } | undefined>;
+  };
   /** How many stories run at the same time. */
   concurrency?: number;
   /** How long a story gets to finish, in milliseconds. */
@@ -67,14 +77,23 @@ const firstLine = (error: unknown) => String((error as Error)?.message ?? error)
 
 export type Collector = ReturnType<typeof createCollector>;
 
-export function createCollector({ url, serve, concurrency = 4, patience = 10_000, onUnavailable }: Options) {
+export function createCollector({
+  url,
+  serve,
+  concurrency = 4,
+  patience = 10_000,
+  onUnavailable,
+}: Options) {
   let context: Promise<BrowserContext | null> | undefined;
   /** Where the messages of each open page go. */
   const inbox = new Map<Page, (message: unknown) => void>();
   const idle: Page[] = [];
   /** Stories waiting for a run, first in line first. `jobs` also holds the ones running. */
   const queue: StoryId[] = [];
-  const jobs = new Map<StoryId, { done: Promise<Fact[] | null>; resolve: (facts: Fact[] | null) => void }>();
+  const jobs = new Map<
+    StoryId,
+    { done: Promise<Fact[] | null>; resolve: (facts: Fact[] | null) => void }
+  >();
   const runs = new WeakMap<Page, number>();
   let running = 0;
   let closed = false;
@@ -95,7 +114,12 @@ export function createCollector({ url, serve, concurrency = 4, patience = 10_000
     context = undefined;
     cool();
     idle.length = 0;
-    await (await stopping)?.browser()?.close().catch(() => {});
+    await (
+      await stopping
+    )
+      ?.browser()
+      ?.close()
+      .catch(() => {});
   };
 
   const start = () => {
@@ -111,12 +135,19 @@ export function createCollector({ url, serve, concurrency = 4, patience = 10_000
           cool();
           idle.length = 0;
         });
-        const created = await browser.newContext({ viewport: { width: REPORT_WIDTH, height: 800 }, ignoreHTTPSErrors: true });
-        await created.exposeBinding('__turbobookUp', ({ page }, message) => inbox.get(page)?.(message));
+        const created = await browser.newContext({
+          viewport: { width: REPORT_WIDTH, height: 800 },
+          ignoreHTTPSErrors: true,
+        });
+        await created.exposeBinding('__turbobookUp', ({ page }, message) =>
+          inbox.get(page)?.(message),
+        );
         await created.addInitScript(LISTEN);
         if (serve) {
           await created.route(`${serve.origin}/**`, async (route) => {
-            const found = await serve.file(decodeURIComponent(new URL(route.request().url()).pathname));
+            const found = await serve.file(
+              decodeURIComponent(new URL(route.request().url()).pathname),
+            );
             await route.fulfill(found ?? { status: 404, body: 'Not found' });
           });
         }
@@ -145,9 +176,16 @@ export function createCollector({ url, serve, concurrency = 4, patience = 10_000
     const wait = (ms: number) => delay(ms, undefined, { signal: timers.signal, ref: false });
     const { promise: over, resolve } = Promise.withResolvers<void>();
     inbox.set(page, (message) => {
-      if ((message as { turbobookSettled?: string })?.turbobookSettled === storyId) return resolve();
+      if ((message as { turbobookSettled?: string })?.turbobookSettled === storyId)
+        return resolve();
       // A stream lives in the tab that runs the story. The server keeps facts.
-      if (!isUp(message) || message.type !== 'report' || message.mode !== 'fact' || message.storyId !== storyId) return;
+      if (
+        !isUp(message) ||
+        message.type !== 'report' ||
+        message.mode !== 'fact' ||
+        message.storyId !== storyId
+      )
+        return;
       facts.set(message.kind, { kind: message.kind, scope: message.scope, value: message.value });
     });
     try {

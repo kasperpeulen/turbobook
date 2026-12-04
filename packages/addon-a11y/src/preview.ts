@@ -10,7 +10,17 @@ import type { AxeResults, Result } from 'axe-core';
 import type { PageState } from 'turbobook/contracts';
 import { channel, definePreviewAddon, type StoryContext } from 'turbobook/preview';
 
-import { a11yResult, HIGHLIGHT, NODES, type A11yHighlight, type A11yList, type A11yParameters, type A11yResult, type A11yRule, type A11yTypes } from './report.ts';
+import {
+  a11yResult,
+  HIGHLIGHT,
+  NODES,
+  type A11yHighlight,
+  type A11yList,
+  type A11yParameters,
+  type A11yResult,
+  type A11yRule,
+  type A11yTypes,
+} from './report.ts';
 
 /** How long the check waits for the browser to draw the story. A frame nobody sees is drawn late, or never. */
 const PAINT_MS = 100;
@@ -59,7 +69,10 @@ const rulesOf = (results: Result[], wrong: boolean): A11yRule[] =>
     })),
   }));
 
-const resultOf = ({ violations, incomplete, passes }: AxeResults, test: A11yParameters['test']): A11yResult => ({
+const resultOf = (
+  { violations, incomplete, passes }: AxeResults,
+  test: A11yParameters['test'],
+): A11yResult => ({
   status: violations.length === 0 ? 'success' : test === 'error' ? 'error' : 'warning',
   count: violations.length,
   violations: rulesOf(violations, true),
@@ -67,13 +80,23 @@ const resultOf = ({ violations, incomplete, passes }: AxeResults, test: A11yPara
   passes: rulesOf(passes, false),
 });
 /** The check itself did not work: axe did not load, or it was given something it cannot read. */
-const failed = (error: unknown): A11yResult => ({ status: 'error', count: 0, violations: [], incomplete: [], passes: [], error: { message: String((error as Error)?.message ?? error) } });
+const failed = (error: unknown): A11yResult => ({
+  status: 'error',
+  count: 0,
+  violations: [],
+  incomplete: [],
+  passes: [],
+  error: { message: String((error as Error)?.message ?? error) },
+});
 
 /**
  * What a check is of: the args and globals the page had, in an order of their own, so that the same
  * ones set in another order are the same. The highlight is not part of it: it changes nothing in the story.
  */
-const stateOf = ({ args, globals: { [HIGHLIGHT]: _, ...globals } }: PageState) => JSON.stringify([args, globals].map((values) => Object.entries(values).sort(([a], [b]) => a.localeCompare(b))));
+const stateOf = ({ args, globals: { [HIGHLIGHT]: _, ...globals } }: PageState) =>
+  JSON.stringify(
+    [args, globals].map((values) => Object.entries(values).sort(([a], [b]) => a.localeCompare(b))),
+  );
 
 /**
  * What the last check found, in which run and which state of the story. `changed`: what the page
@@ -90,17 +113,28 @@ async function afterEach({ parameters, abortSignal }: StoryContext) {
     if (abortSignal.aborted) return undefined;
     // The state as the check starts: args that arrive while axe reads the page are not what it found.
     const state = stateOf(channel.state());
-    return check(a11y).then((results) => resultOf(results, a11y.test), failed).then((result) => ({ state, result }));
+    return check(a11y)
+      .then((results) => resultOf(results, a11y.test), failed)
+      .then((result) => ({ state, result }));
   });
   checking = checked;
   // A story that is replaced does not wait for its check, and what that finds is nobody's.
-  const last = await Promise.race([checked, new Promise<void>((resolve) => abortSignal.addEventListener('abort', () => resolve(), { once: true }))]);
+  const last = await Promise.race([
+    checked,
+    new Promise<void>((resolve) =>
+      abortSignal.addEventListener('abort', () => resolve(), { once: true }),
+    ),
+  ]);
   if (!last || abortSignal.aborted) return;
   found = { run: channel.run(), ...last };
   show();
 }
 
-const COLOURS: Record<A11yList, string> = { violations: '#d43900', incomplete: '#955b1e', passes: '#2a7d2e' };
+const COLOURS: Record<A11yList, string> = {
+  violations: '#d43900',
+  incomplete: '#955b1e',
+  passes: '#2a7d2e',
+};
 // A style sheet of the page's own: the elements are found by their selectors, so nothing of the story is touched.
 const sheet = new CSSStyleSheet();
 document.adoptedStyleSheets.push(sheet);
@@ -123,11 +157,20 @@ function show() {
   const { list, rule } = (state.globals[HIGHLIGHT] ?? {}) as Partial<A11yHighlight>;
   const rules = (list && last && !changed && last.result[list]) || [];
   // Without a rule: every rule of the list.
-  const nodes = rules.filter(({ id }) => rule === undefined || id === rule).flatMap(({ nodes }) => nodes);
+  const nodes = rules
+    .filter(({ id }) => rule === undefined || id === rule)
+    .flatMap(({ nodes }) => nodes);
   // An element inside a shadow tree or a frame has a selector per tree, and a style sheet of the page reaches the first tree only.
   const selectors = nodes.flatMap(({ target }) => (target.length === 1 ? target : []));
   // A rule per element: a selector the page cannot read then leaves the others their line.
-  sheet.replaceSync(selectors.map((selector) => `${selector} { outline: 2px solid ${COLOURS[list!]} !important; outline-offset: 2px !important; box-shadow: 0 0 0 5px rgb(255 255 255 / 0.7) !important; }`).join('\n'));
+  sheet.replaceSync(
+    selectors
+      .map(
+        (selector) =>
+          `${selector} { outline: 2px solid ${COLOURS[list!]} !important; outline-offset: 2px !important; box-shadow: 0 0 0 5px rgb(255 255 255 / 0.7) !important; }`,
+      )
+      .join('\n'),
+  );
 }
 channel.onState(show);
 

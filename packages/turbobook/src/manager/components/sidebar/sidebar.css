@@ -38,7 +38,12 @@
     content: '';
     @apply pointer-events-none absolute inset-y-0 left-0 transition-opacity duration-150;
     width: calc(var(--depth) * 20px);
-    background: repeating-linear-gradient(to right, transparent 0 13px, var(--border) 13px 14px, transparent 14px 20px);
+    background: repeating-linear-gradient(
+      to right,
+      transparent 0 13px,
+      var(--border) 13px 14px,
+      transparent 14px 20px
+    );
     opacity: 0;
   }
   .turbobook-tree:hover .turbobook-row::after,
@@ -47,7 +52,8 @@
   }
   /* The line the open page shares with its siblings is always there, so the selection has a place. */
   .turbobook-row[data-line]:not([aria-selected='true']) {
-    background: linear-gradient(var(--border), var(--border)) calc(var(--line-depth) * 20px - 7px) 0 / 1px 100% no-repeat;
+    background: linear-gradient(var(--border), var(--border)) calc(var(--line-depth) * 20px - 7px)
+      0 / 1px 100% no-repeat;
   }
   .turbobook-row[data-line]:not([aria-selected='true']):hover {
     background-color: var(--hover);
@@ -133,7 +139,12 @@
     width: max(100vw, 100vh);
     height: max(100vw, 100vh);
     margin: calc(max(100vw, 100vh) * -0.5) 0 0 calc(max(100vw, 100vh) * -0.5);
-    background-image: conic-gradient(transparent 90deg, var(--spin-from, #029cfd) 150deg, var(--spin-to, #37d5d3) 210deg, transparent 270deg);
+    background-image: conic-gradient(
+      transparent 90deg,
+      var(--spin-from, #029cfd) 150deg,
+      var(--spin-to, #37d5d3) 210deg,
+      transparent 270deg
+    );
     animation: turbobook-tests-around 5s linear infinite;
   }
   .turbobook-tests[data-failing] {

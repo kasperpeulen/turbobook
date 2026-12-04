@@ -3,6 +3,7 @@
 import assert from 'node:assert/strict';
 import { mkdirSync, mkdtempSync, rmSync, utimesSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
+
 import { onTestFinished, test } from 'vitest';
 
 import vue from './node.ts';
@@ -18,31 +19,76 @@ defineEmits<{ click: [id: number] }>();
 <template><button /></template>
 `;
 
-test('props, events and the description of a .vue file, and a change to it', { timeout: 30_000 }, async () => {
-  // Inside this package, where the checker finds Vue's types: the macros of `<script setup>` are typed by them.
-  const cache = path.join(import.meta.dirname, 'node_modules/.cache');
-  mkdirSync(cache, { recursive: true });
-  const root = mkdtempSync(path.join(cache, 'test-'));
-  onTestFinished(() => rmSync(root, { recursive: true, force: true }));
-  const file = path.join(root, 'Button.vue');
-  writeFileSync(file, component(`/** Its text */ label: string; size?: 'small' | 'medium' | 'large'; primary?: boolean`));
+test(
+  'props, events and the description of a .vue file, and a change to it',
+  { timeout: 30_000 },
+  async () => {
+    // Inside this package, where the checker finds Vue's types: the macros of `<script setup>` are typed by them.
+    const cache = path.join(import.meta.dirname, 'node_modules/.cache');
+    mkdirSync(cache, { recursive: true });
+    const root = mkdtempSync(path.join(cache, 'test-'));
+    onTestFinished(() => rmSync(root, { recursive: true, force: true }));
+    const file = path.join(root, 'Button.vue');
+    writeFileSync(
+      file,
+      component(
+        `/** Its text */ label: string; size?: 'small' | 'medium' | 'large'; primary?: boolean`,
+      ),
+    );
 
-  const { description, props } = await vue.component(file, 'default', root);
-  assert.equal(description, 'A button');
-  assert.deepEqual(
-    // The checker lists the members of a union in its own order.
-    props.map(({ name, kind, options, required, defaultValue }) => ({ name, kind, options: options?.toSorted(), required, defaultValue })),
-    [
-      { name: 'label', kind: 'string', options: undefined, required: true, defaultValue: undefined },
-      { name: 'size', kind: 'enum', options: ['large', 'medium', 'small'], required: false, defaultValue: '"medium"' },
-      { name: 'primary', kind: 'boolean', options: undefined, required: false, defaultValue: undefined },
-      { name: 'onClick', kind: 'function', options: undefined, required: false, defaultValue: undefined },
-    ],
-  );
-  assert.equal(props.find((prop) => prop.name === 'onClick')?.type, '(id: number) => void');
+    const { description, props } = await vue.component(file, 'default', root);
+    assert.equal(description, 'A button');
+    assert.deepEqual(
+      // The checker lists the members of a union in its own order.
+      props.map(({ name, kind, options, required, defaultValue }) => ({
+        name,
+        kind,
+        options: options?.toSorted(),
+        required,
+        defaultValue,
+      })),
+      [
+        {
+          name: 'label',
+          kind: 'string',
+          options: undefined,
+          required: true,
+          defaultValue: undefined,
+        },
+        {
+          name: 'size',
+          kind: 'enum',
+          options: ['large', 'medium', 'small'],
+          required: false,
+          defaultValue: '"medium"',
+        },
+        {
+          name: 'primary',
+          kind: 'boolean',
+          options: undefined,
+          required: false,
+          defaultValue: undefined,
+        },
+        {
+          name: 'onClick',
+          kind: 'function',
+          options: undefined,
+          required: false,
+          defaultValue: undefined,
+        },
+      ],
+    );
+    assert.equal(props.find((prop) => prop.name === 'onClick')?.type, '(id: number) => void');
 
-  writeFileSync(file, component(`label: string; size?: 'small' | 'medium' | 'large'; count?: number`));
-  // A file system keeps a time to the second or worse: the change is a second later.
-  utimesSync(file, new Date(), new Date(Date.now() + 1000));
-  assert.deepEqual((await vue.component(file, 'default', root)).props.map((prop) => prop.name), ['label', 'size', 'count', 'onClick']);
-});
+    writeFileSync(
+      file,
+      component(`label: string; size?: 'small' | 'medium' | 'large'; count?: number`),
+    );
+    // A file system keeps a time to the second or worse: the change is a second later.
+    utimesSync(file, new Date(), new Date(Date.now() + 1000));
+    assert.deepEqual(
+      (await vue.component(file, 'default', root)).props.map((prop) => prop.name),
+      ['label', 'size', 'count', 'onClick'],
+    );
+  },
+);

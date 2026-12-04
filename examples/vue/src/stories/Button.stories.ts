@@ -1,9 +1,8 @@
-import preview from '../../.turbobook/preview';
-
 import { fn } from 'turbobook/test';
 
-import Button from './Button.vue';
+import preview from '../../.turbobook/preview';
 import { emphasis, labels } from './Button.fixtures';
+import Button from './Button.vue';
 
 const meta = preview.meta({
   title: 'Example/Button',

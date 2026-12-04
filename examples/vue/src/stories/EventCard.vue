@@ -53,7 +53,17 @@ const props = withDefaults(
     /** Not for stories: set by the app shell */
     trackingKey?: string;
   }>(),
-  { published: false, accent: '#5a4fcf', images: () => [], size: 'medium', align: 'left', days: () => [], perks: () => [], languages: () => [], columns: 2 },
+  {
+    published: false,
+    accent: '#5a4fcf',
+    images: () => [],
+    size: 'medium',
+    align: 'left',
+    days: () => [],
+    perks: () => [],
+    languages: () => [],
+    columns: 2,
+  },
 );
 const emit = defineEmits<{
   /** Called when the visitor registers */
@@ -75,10 +85,17 @@ const details = computed((): [string, string][] => [
   ['Days', props.days.join(', ') || 'none'],
   ['Perks', props.perks.join(', ') || 'none'],
   ['Languages', props.languages.join(', ') || 'none'],
-  ['Speaker', props.speaker ? `${props.speaker.name}, ${props.speaker.role} (${props.speaker.topics.join(', ')})` : 'not set'],
+  [
+    'Speaker',
+    props.speaker
+      ? `${props.speaker.name}, ${props.speaker.role} (${props.speaker.topics.join(', ')})`
+      : 'not set',
+  ],
   ['Slug', props.slug ?? 'not set'],
   ['Id', props.id ?? 'not set'],
-  ...(props.staffNote === undefined ? [] : [['Staff note', props.staffNote] satisfies [string, string]]),
+  ...(props.staffNote === undefined
+    ? []
+    : [['Staff note', props.staffNote] satisfies [string, string]]),
 ]);
 const fontSize = { small: 12, medium: 14, large: 16 };
 const width = { small: 320, medium: 440, large: 560 };
@@ -99,12 +116,28 @@ const width = { small: 320, medium: 440, large: 560 };
   >
     <header :style="{ background: props.accent, color: '#fff', padding: '12px 16px' }">
       <h3 style="margin: 0; font-size: 1.3em">{{ props.title }}</h3>
-      <p v-if="props.tagline" style="margin: 0; opacity: 0.9; white-space: pre-line">{{ props.tagline }}</p>
+      <p v-if="props.tagline" style="margin: 0; opacity: 0.9; white-space: pre-line">
+        {{ props.tagline }}
+      </p>
     </header>
     <div v-if="props.images.length > 0" style="display: flex; gap: 4px; padding: 8px 16px 0">
-      <img v-for="url in props.images" :key="url" :src="url" alt="" style="height: 48px; border-radius: 4px" />
+      <img
+        v-for="url in props.images"
+        :key="url"
+        :src="url"
+        alt=""
+        style="height: 48px; border-radius: 4px"
+      />
     </div>
-    <dl :style="{ display: 'grid', gridTemplateColumns: `repeat(${props.columns}, 1fr)`, gap: '6px 16px', margin: 0, padding: '12px 16px' }">
+    <dl
+      :style="{
+        display: 'grid',
+        gridTemplateColumns: `repeat(${props.columns}, 1fr)`,
+        gap: '6px 16px',
+        margin: 0,
+        padding: '12px 16px',
+      }"
+    >
       <div v-for="[name, value] in details" :key="name">
         <dt style="font-size: 0.8em; opacity: 0.6">{{ name }}</dt>
         <dd style="margin: 0" :data-detail="name">{{ value }}</dd>
@@ -114,7 +147,15 @@ const width = { small: 320, medium: 440, large: 560 };
       <button
         v-if="props.published"
         type="button"
-        :style="{ font: 'inherit', background: props.accent, color: '#fff', border: 0, borderRadius: '999px', padding: '6px 16px', cursor: 'pointer' }"
+        :style="{
+          font: 'inherit',
+          background: props.accent,
+          color: '#fff',
+          border: 0,
+          borderRadius: '999px',
+          padding: '6px 16px',
+          cursor: 'pointer',
+        }"
         @click="emit('register')"
       >
         Register

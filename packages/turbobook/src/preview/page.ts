@@ -5,7 +5,15 @@
 // The page holds a story and gets the next one; the story runs itself (`story.run`, `run.ts`), as
 // it does in a test. What is the page's own is its document: which story it holds, the run that is
 // replaced, where an error is written, hot updates.
-import { parseStoryPageUrl, reports, storyEntryUrl, storyPageUrl, type ErrorInfo, type PageState, type StoryId } from '../shared/contracts.ts';
+import {
+  parseStoryPageUrl,
+  reports,
+  storyEntryUrl,
+  storyPageUrl,
+  type ErrorInfo,
+  type PageState,
+  type StoryId,
+} from '../shared/contracts.ts';
 import { isPageState } from '../shared/navigate.ts';
 import { answered, base, onProposal, report, sendKey, setState, startRun } from './channel.ts';
 import type { Story } from './csf.ts';
@@ -53,7 +61,9 @@ async function load(storyId: StoryId): Promise<Entry> {
   const url = storyEntryUrl(storyPageUrl(base, { storyId, args: {}, globals: {} }));
   try {
     // The browser remembers a module that failed. Another query makes it ask again.
-    const entry: Entry = updated.get(storyId) ?? (await import(/* @vite-ignore */ broken.has(storyId) ? `${url}?t=${Date.now()}` : url));
+    const entry: Entry =
+      updated.get(storyId) ??
+      (await import(/* @vite-ignore */ broken.has(storyId) ? `${url}?t=${Date.now()}` : url));
     broken.delete(storyId);
     // A document holds the stories of one preview file. What such a file brings is the page's for
     // good (a stylesheet, what an addon's half set up), and a story of another one did not ask for
@@ -77,8 +87,25 @@ async function load(storyId: StoryId): Promise<Entry> {
 const styles = (hrefs: string[] = []) =>
   Promise.all(
     hrefs
-      .filter((href) => ![...document.querySelectorAll('link[rel="stylesheet"]')].some((link) => link.getAttribute('href') === href))
-      .map((href) => new Promise((resolve) => document.head.append(Object.assign(document.createElement('link'), { rel: 'stylesheet', href, onload: resolve, onerror: resolve })))),
+      .filter(
+        (href) =>
+          ![...document.querySelectorAll('link[rel="stylesheet"]')].some(
+            (link) => link.getAttribute('href') === href,
+          ),
+      )
+      .map(
+        (href) =>
+          new Promise((resolve) =>
+            document.head.append(
+              Object.assign(document.createElement('link'), {
+                rel: 'stylesheet',
+                href,
+                onload: resolve,
+                onerror: resolve,
+              }),
+            ),
+          ),
+      ),
   );
 
 function fresh() {
@@ -88,7 +115,16 @@ function fresh() {
 
 /** As the page shows it: the message, the place in the author's file, and the frames of the stack. */
 const errorText = ({ message, stack = '', at }: ErrorInfo) =>
-  [message, at && `at ${at.file}:${at.line}:${at.column}`, stack.split('\n').filter((line) => /^\s*at |@.*:\d+/.test(line)).join('\n')].filter(Boolean).join('\n\n');
+  [
+    message,
+    at && `at ${at.file}:${at.line}:${at.column}`,
+    stack
+      .split('\n')
+      .filter((line) => /^\s*at |@.*:\d+/.test(line))
+      .join('\n'),
+  ]
+    .filter(Boolean)
+    .join('\n\n');
 
 /** What a failed run says, on the page. `cover`: nothing of the story is on the page, so the error is where it would be. */
 function showError(error: ErrorInfo, cover: boolean) {
@@ -118,7 +154,12 @@ async function execute(run: Run, previous: Run | undefined) {
   // A run that is told to stop while its story is still on its way has nothing to stop or undo: it ends there.
   const loading = load(run.state.storyId);
   loading.catch(() => {});
-  const entry = await Promise.race([loading, new Promise<never>((_, reject) => signal.addEventListener('abort', () => reject(signal.reason), { once: true }))]);
+  const entry = await Promise.race([
+    loading,
+    new Promise<never>((_, reject) =>
+      signal.addEventListener('abort', () => reject(signal.reason), { once: true }),
+    ),
+  ]);
   const story = (run.story = entry.default);
   // A story that shares its document with nothing gets a fresh one, unless this one still is.
   if (story.composed.parameters.isolate && previous) return fresh();
@@ -126,7 +167,14 @@ async function execute(run: Run, previous: Run | undefined) {
 
   // The story before this one has to be over: its play function stopped, its hooks undone. One that
   // does not stop in time cannot be made to, so this story gets a document that never held it.
-  if (previous && !(await Promise.race([previous.ended.then(() => true), new Promise<false>((resolve) => setTimeout(resolve, STOP_MS, false))]))) return fresh();
+  if (
+    previous &&
+    !(await Promise.race([
+      previous.ended.then(() => true),
+      new Promise<false>((resolve) => setTimeout(resolve, STOP_MS, false)),
+    ]))
+  )
+    return fresh();
   if (signal.aborted) return;
 
   run.running = story.run({
@@ -177,7 +225,8 @@ onProposal(update);
 // Not intercepted, a navigation is the browser's: a fresh document.
 window.navigation?.addEventListener('navigate', (event) => {
   // A page without a host made its own history with `showStory`: Back and Forward there are its own too.
-  const own = isPageState(event.info) || (event.navigationType === 'traverse' && window.parent === window);
+  const own =
+    isPageState(event.info) || (event.navigationType === 'traverse' && window.parent === window);
   if (!current || leaving || !event.canIntercept || !own) return;
   const next = parseStoryPageUrl(base, event.destination.url);
   if (!next) return;
@@ -193,7 +242,11 @@ window.navigation?.addEventListener('navigate', (event) => {
     async handler() {
       if (reload) start(current!.state);
       else if (!sameStory || again) start(next);
-      else if (answered(storyPageUrl(base, next)) && storyPageUrl(base, next) !== storyPageUrl(base, current!.state)) update(next);
+      else if (
+        answered(storyPageUrl(base, next)) &&
+        storyPageUrl(base, next) !== storyPageUrl(base, current!.state)
+      )
+        update(next);
     },
   });
 });
@@ -202,7 +255,12 @@ window.navigation?.addEventListener('navigate', (event) => {
 window.addEventListener('keydown', (event) => {
   // The element the key was pressed in, also inside a shadow root.
   const target = event.composedPath()[0];
-  if (event.defaultPrevented || (target instanceof HTMLElement && (target.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName)))) return;
+  if (
+    event.defaultPrevented ||
+    (target instanceof HTMLElement &&
+      (target.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName)))
+  )
+    return;
   sendKey(event);
 });
 
@@ -210,7 +268,14 @@ window.addEventListener('keydown', (event) => {
 // while a story runs is the run's own to report (`run.ts`). While a story's entry is on its way it
 // is the page's: unless the story before is still on the page, as it may be that story's.
 function uncaught(reason: unknown) {
-  if (!current || current.running || done(current) || (shown && shown !== current) || (reason as { name?: string } | null)?.name === 'AbortError') return;
+  if (
+    !current ||
+    current.running ||
+    done(current) ||
+    (shown && shown !== current) ||
+    (reason as { name?: string } | null)?.name === 'AbortError'
+  )
+    return;
   failLoading(current, reason);
 }
 if (window.__turbobookPage) window.__turbobookPage.started = true;
@@ -231,7 +296,10 @@ export function hot(storyId: StoryId, entry: Entry) {
 }
 if (import.meta.hot) {
   import.meta.hot.on('vite:error', ({ err }) => {
-    compileError = { message: [err.message, err.id && `in ${err.id}`, err.frame].filter(Boolean).join('\n\n'), stack: err.stack };
+    compileError = {
+      message: [err.message, err.id && `in ${err.id}`, err.frame].filter(Boolean).join('\n\n'),
+      stack: err.stack,
+    };
   });
   // What failed may be fixed by what was just applied: a file that did not compile, a component that threw.
   import.meta.hot.on('vite:afterUpdate', () => current && failed(current) && start(current.state));

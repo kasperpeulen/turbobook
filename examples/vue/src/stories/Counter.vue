@@ -19,5 +19,7 @@ const count = ref(props.start);
 </script>
 
 <template>
-  <button type="button" style="font: 14px system-ui; padding: 6px 12px" @click="count++">{{ props.label }}: {{ count }}</button>
+  <button type="button" style="font: 14px system-ui; padding: 6px 12px" @click="count++">
+    {{ props.label }}: {{ count }}
+  </button>
 </template>

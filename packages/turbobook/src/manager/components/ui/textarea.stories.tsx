@@ -1,6 +1,6 @@
-import preview from '../../../../.turbobook/preview.tsx';
 import { fn } from 'turbobook/test';
 
+import preview from '../../../../.turbobook/preview.tsx';
 import { Textarea } from './textarea.tsx';
 
 const meta = preview.meta({
@@ -20,6 +20,15 @@ export const Empty = meta.story({
 });
 
 /** The field is as tall as its text. */
-export const WithValue = meta.story({ args: { defaultValue: 'A story captures the rendered state of a UI component.\n\nDevelopers write several stories per component, one for each state it can be in.' } });
-export const Disabled = meta.story({ args: { defaultValue: 'It cannot be changed.', disabled: true } });
-export const Invalid = meta.story({ args: { defaultValue: '{ "not": json', 'aria-invalid': true } });
+export const WithValue = meta.story({
+  args: {
+    defaultValue:
+      'A story captures the rendered state of a UI component.\n\nDevelopers write several stories per component, one for each state it can be in.',
+  },
+});
+export const Disabled = meta.story({
+  args: { defaultValue: 'It cannot be changed.', disabled: true },
+});
+export const Invalid = meta.story({
+  args: { defaultValue: '{ "not": json', 'aria-invalid': true },
+});

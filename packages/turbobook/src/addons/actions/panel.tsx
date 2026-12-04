@@ -1,5 +1,16 @@
-import { actionCalls, api, Button, clearStream, read, useParams, useReport, useStream, useSuspenseQuery, type LoaderArgs } from 'turbobook/manager';
 import { reports } from 'turbobook/contracts';
+import {
+  actionCalls,
+  api,
+  Button,
+  clearStream,
+  read,
+  useParams,
+  useReport,
+  useStream,
+  useSuspenseQuery,
+  type LoaderArgs,
+} from 'turbobook/manager';
 
 import { handlersOf } from './handlers.ts';
 
@@ -12,7 +23,8 @@ const show = (value: unknown) => (typeof value === 'string' ? value : JSON.strin
  */
 const story = (storyId: string) => read(api().story[':storyId'], { param: { storyId } });
 
-export const loader = ({ params, context }: LoaderArgs) => context.queryClient.fetchQuery(story(params.storyId));
+export const loader = ({ params, context }: LoaderArgs) =>
+  context.queryClient.fetchQuery(story(params.storyId));
 
 export default function ActionsPanel() {
   const { storyId } = useParams();
@@ -34,7 +46,9 @@ export default function ActionsPanel() {
             {handlers.map((name, i) => (
               <span key={name}>
                 {i > 0 && ', '}
-                <code className="border-border bg-muted rounded-sm border px-1 py-0.5 text-[12px]">{name}</code>
+                <code className="border-border bg-muted rounded-sm border px-1 py-0.5 text-[12px]">
+                  {name}
+                </code>
               </span>
             ))}
             .
@@ -46,15 +60,22 @@ export default function ActionsPanel() {
       {/* A log: what the story page reported, in the order it happened. */}
       <ol className="font-mono text-[12px]">
         {renderedMs !== undefined && (
-          <li className="border-border text-muted-foreground flex gap-3 border-b px-5 py-2" data-testid="rendered">
+          <li
+            className="border-border text-muted-foreground flex gap-3 border-b px-5 py-2"
+            data-testid="rendered"
+          >
             story rendered <span className="flex-1">{renderedMs} ms after its run started</span>
           </li>
         )}
         {actions.map((action, i) => (
           <li key={i} className="border-border flex gap-3 border-b px-5 py-2" data-testid="action">
             <span className="text-primary font-bold">{action.name}</span>
-            <span className="text-muted-foreground min-w-0 flex-1 truncate">({action.args.map(show).join(', ')})</span>
-            <time className="text-muted-foreground">{new Date(action.at).toLocaleTimeString()}</time>
+            <span className="text-muted-foreground min-w-0 flex-1 truncate">
+              ({action.args.map(show).join(', ')})
+            </span>
+            <time className="text-muted-foreground">
+              {new Date(action.at).toLocaleTimeString()}
+            </time>
           </li>
         ))}
       </ol>

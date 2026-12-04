@@ -8,8 +8,15 @@ import { parseSync, type ParseResult } from 'vite';
 import type { Half } from './addons.ts';
 
 /** Every module that a file's `import` and `export … from` statements name, as they name it. The file is parsed, not run. */
-export const namedModules = ({ module: { staticImports, staticExports } }: ParseResult): string[] => [
-  ...new Set([...staticImports.map((statement) => statement.moduleRequest.value), ...staticExports.flatMap((statement) => statement.entries.flatMap((entry) => entry.moduleRequest?.value ?? []))]),
+export const namedModules = ({
+  module: { staticImports, staticExports },
+}: ParseResult): string[] => [
+  ...new Set([
+    ...staticImports.map((statement) => statement.moduleRequest.value),
+    ...staticExports.flatMap((statement) =>
+      statement.entries.flatMap((entry) => entry.moduleRequest?.value ?? []),
+    ),
+  ]),
 ];
 
 /**
@@ -17,10 +24,19 @@ export const namedModules = ({ module: { staticImports, staticExports } }: Parse
  * way Vite resolves it, and compared with the files. So the import has to be in the preview file
  * itself. Whether what was imported is also listed in `addons` is not looked at.
  */
-export async function missingHalves(file: string, code: string, halves: Half[], resolve: (source: string) => Promise<string | undefined>): Promise<Half[]> {
+export async function missingHalves(
+  file: string,
+  code: string,
+  halves: Half[],
+  resolve: (source: string) => Promise<string | undefined>,
+): Promise<Half[]> {
   if (halves.length === 0) return [];
   // The language is the file name's.
   const named = namedModules(parseSync(file, code));
-  const imported = new Set((await Promise.all(named.map((source) => resolve(source).catch(() => undefined)))).map((id) => id?.split('?')[0]));
+  const imported = new Set(
+    (await Promise.all(named.map((source) => resolve(source).catch(() => undefined)))).map(
+      (id) => id?.split('?')[0],
+    ),
+  );
   return halves.filter((half) => !imported.has(half.file));
 }

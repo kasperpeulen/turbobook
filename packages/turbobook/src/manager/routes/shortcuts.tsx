@@ -19,7 +19,9 @@ export default function Shortcuts() {
               <tr key={id} className="border-border border-t">
                 <td className="h-[45px]">{shortcuts[id].label}</td>
                 <td>
-                  <kbd className="border-input bg-background flex h-8 w-20 items-center justify-center rounded-md border font-sans text-[13px]">{keyCaps(id)}</kbd>
+                  <kbd className="border-input bg-background flex h-8 w-20 items-center justify-center rounded-md border font-sans text-[13px]">
+                    {keyCaps(id)}
+                  </kbd>
                 </td>
               </tr>
             ))}

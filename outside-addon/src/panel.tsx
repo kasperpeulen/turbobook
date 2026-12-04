@@ -2,11 +2,14 @@ import { Fragment, useState } from 'react';
 import { api, Button, read, useParams, useSuspenseQuery, type LoaderArgs } from 'turbobook/manager';
 
 import type server from './api.ts';
+
 import './panel.css';
 
-const file = (storyId: string) => read(api<typeof server>().file[':storyId'], { param: { storyId } });
+const file = (storyId: string) =>
+  read(api<typeof server>().file[':storyId'], { param: { storyId } });
 
-export const loader = ({ params, context }: LoaderArgs) => context.queryClient.fetchQuery(file(params.storyId));
+export const loader = ({ params, context }: LoaderArgs) =>
+  context.queryClient.fetchQuery(file(params.storyId));
 
 /** Where a story comes from. The classes are Tailwind's, compiled when the manager is linked. */
 export default function FilePanel() {

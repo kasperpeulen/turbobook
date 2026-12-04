@@ -23,7 +23,8 @@ const emit = defineEmits<{
 const typed = ref(props.name);
 // A name that is no text cannot be shown: the render fails, as it does in React, which cannot show an object as text.
 const typedName = computed(() => {
-  if (typeof typed.value !== 'string') throw new TypeError(`A name is text, and this is ${JSON.stringify(typed.value)}.`);
+  if (typeof typed.value !== 'string')
+    throw new TypeError(`A name is text, and this is ${JSON.stringify(typed.value)}.`);
   return typed.value;
 });
 const clicks = ref(0);
@@ -39,7 +40,10 @@ const type = (event: Event) => {
 </script>
 
 <template>
-  <form style="font: 14px system-ui; display: grid; gap: 12px; justify-items: start" @submit.prevent>
+  <form
+    style="font: 14px system-ui; display: grid; gap: 12px; justify-items: start"
+    @submit.prevent
+  >
     <p style="margin: 0; font-size: 20px; font-weight: 700">{{ greeting }}, {{ typedName }}!</p>
     <label>Name <input :value="typed" @input="type" /></label>
     <button type="button" @click="clicks++">Clicked {{ clicks }} times</button>

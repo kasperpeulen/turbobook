@@ -10,12 +10,19 @@ import { useEffect } from 'react';
 function Problem({ message, expected }: { message: string; expected: boolean }) {
   return (
     <div className="bg-muted min-h-0 flex-1 overflow-auto p-6" data-testid="error-page">
-      <div className="border-destructive bg-background mx-auto max-w-[1000px] rounded-md border p-5 shadow-sm" role="alert">
+      <div
+        className="border-destructive bg-background mx-auto max-w-[1000px] rounded-md border p-5 shadow-sm"
+        role="alert"
+      >
         <h1 className="flex items-center gap-2 text-[18px]">
           <span className="bg-destructive size-2.5 shrink-0 rounded-full" />
           {expected ? message : 'This could not be shown'}
         </h1>
-        {!expected && <pre className="bg-muted text-muted-foreground mt-4 overflow-auto rounded-md p-4 font-mono text-[12px] whitespace-pre-wrap">{message}</pre>}
+        {!expected && (
+          <pre className="bg-muted text-muted-foreground mt-4 overflow-auto rounded-md p-4 font-mono text-[12px] whitespace-pre-wrap">
+            {message}
+          </pre>
+        )}
       </div>
     </div>
   );
@@ -30,4 +37,6 @@ export function Failed({ error }: ErrorComponentProps) {
 }
 
 /** What the server says about a request (there is no such story) is the headline. */
-export const Missing = ({ data }: NotFoundRouteProps) => <Problem message={typeof data === 'string' ? data : 'There is no such page.'} expected />;
+export const Missing = ({ data }: NotFoundRouteProps) => (
+  <Problem message={typeof data === 'string' ? data : 'There is no such page.'} expected />
+);

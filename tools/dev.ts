@@ -6,5 +6,10 @@ import { startDetached } from './detached.ts';
 import { project } from './project.ts';
 
 const port = process.env.PORT ?? '6700';
-const pid = await startDetached({ name: 'dev', port, cwd: project, args: ['node_modules/vite/bin/vite.js', '--port', port, '--strictPort', '--host', '0.0.0.0'] });
+const pid = await startDetached({
+  name: 'dev',
+  port,
+  cwd: project,
+  args: ['node_modules/vite/bin/vite.js', '--port', port, '--strictPort', '--host', '0.0.0.0'],
+});
 console.log(`dev server: http://localhost:${port}/__turbobook/ (pid ${pid})`);

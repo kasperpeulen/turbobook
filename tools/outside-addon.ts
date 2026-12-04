@@ -12,7 +12,9 @@ const url = `${origin}/story/example-button--primary/file`;
 const browser = await chromium.launch({ channel: 'chrome' });
 const out: Notes = {};
 const problems: string[] = [];
-const expect = (name: string, actual: unknown, expected: unknown) => actual !== expected && problems.push(`${name}: ${JSON.stringify(actual)}, expected ${JSON.stringify(expected)}`);
+const expect = (name: string, actual: unknown, expected: unknown) =>
+  actual !== expected &&
+  problems.push(`${name}: ${JSON.stringify(actual)}, expected ${JSON.stringify(expected)}`);
 
 /** What the panel looks like: read from the page the server sent, so this is the first paint. */
 const styles = (page: Page) =>
@@ -27,18 +29,32 @@ const styles = (page: Page) =>
   });
 
 // 1. JavaScript disabled: the server rendered the panel, and the one stylesheet holds its styles.
-for (const [name, width] of [['wide', 1440], ['narrow', 700]] as const) {
-  const context = await browser.newContext({ javaScriptEnabled: false, viewport: { width, height: 900 } });
+for (const [name, width] of [
+  ['wide', 1440],
+  ['narrow', 700],
+] as const) {
+  const context = await browser.newContext({
+    javaScriptEnabled: false,
+    viewport: { width, height: 900 },
+  });
   const page = await context.newPage();
   await page.goto(url);
   out[name] = await styles(page);
   await context.close();
 }
 // `Elements 2`: what the addon's preview entry reported in the server's run of the story, read by its endpoint.
-expect('text', out.wide.text, `Story file /${projectFile('src/stories/Button.stories')} Export Primary Component Button Elements 2 Copy path`);
+expect(
+  'text',
+  out.wide.text,
+  `Story file /${projectFile('src/stories/Button.stories')} Export Primary Component Button Elements 2 Copy path`,
+);
 // Tailwind classes, two of which nothing else in the manager uses: compiled when the manager is linked.
 expect('grid columns', out.wide.columns, 2);
-expect('letter spacing of the button (tracking-wide)', out.wide.buttonSpacing !== 'normal' && out.wide.buttonSpacing !== '0px', true);
+expect(
+  'letter spacing of the button (tracking-wide)',
+  out.wide.buttonSpacing !== 'normal' && out.wide.buttonSpacing !== '0px',
+  true,
+);
 // The addon's own CSS file.
 expect('border of a value (panel.css)', out.wide.valueBorder, '2px');
 // Both kinds of style follow a media query.
@@ -48,7 +64,10 @@ expect('border of a value when narrow (panel.css)', out.narrow.valueBorder, '0px
 // 2. JavaScript enabled: it hydrates, and its state hook works, which it would not with a second React.
 const page = await (await browser.newContext({ viewport: { width: 1440, height: 900 } })).newPage();
 page.on('pageerror', (error) => problems.push(`pageerror: ${error.message}`));
-page.on('console', (message) => message.type() === 'error' && problems.push(`console: ${message.text()}`));
+page.on(
+  'console',
+  (message) => message.type() === 'error' && problems.push(`console: ${message.text()}`),
+);
 await page.goto(url);
 await page.waitForFunction(() => window.__turbobookHydrated);
 await page.getByRole('button', { name: 'Copy path' }).click();

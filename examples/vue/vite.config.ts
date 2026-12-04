@@ -1,6 +1,6 @@
-import vue from '@vitejs/plugin-vue';
 import a11y from '@turbobook/addon-a11y';
 import outline from '@turbobook/addon-outline';
+import vue from '@vitejs/plugin-vue';
 import { turbobook } from 'turbobook/vite';
 import { defineConfig } from 'vite';
 

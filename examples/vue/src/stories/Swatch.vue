@@ -20,8 +20,6 @@ const props = withDefaults(
 <template>
   <figure style="margin: 0; font: 14px system-ui; width: 220px">
     <div :style="{ background: props.color, height: `${props.height}px`, borderRadius: '6px' }" />
-    <figcaption style="margin-top: 6px">
-      {{ props.name }} <code>{{ props.color }}</code>
-    </figcaption>
+    <figcaption style="margin-top: 6px">{{ props.name }} <code>{{ props.color }}</code></figcaption>
   </figure>
 </template>

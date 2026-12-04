@@ -1,17 +1,31 @@
-import preview from '../../../../.turbobook/preview.tsx';
-
 import { ROWS } from '../../../../.turbobook/fixtures.ts';
+import preview from '../../../../.turbobook/preview.tsx';
 import type { Row } from '../../../shared/tree.ts';
 import { Search } from './search.tsx';
 
-const link = (row: Row) => ({ to: row[2] === 'd' ? `/docs/${row[0]}` : `/story/${row[0]}`, search: {} });
+const link = (row: Row) => ({
+  to: row[2] === 'd' ? `/docs/${row[0]}` : `/story/${row[0]}`,
+  search: {},
+});
 
 const meta = preview.meta({
   title: 'Sidebar/Search',
   component: Search,
   parameters: { layout: 'fullscreen' },
-  decorators: [(Story) => <div className="bg-sidebar flex h-[420px] w-[300px] flex-col pt-4">{Story()}</div>],
-  args: { rows: ROWS, current: 'example-button--primary', link, tools: null, children: <p className="text-muted-foreground px-5 text-[13px]">The tree is here while nothing is searched for.</p> },
+  decorators: [
+    (Story) => <div className="bg-sidebar flex h-[420px] w-[300px] flex-col pt-4">{Story()}</div>,
+  ],
+  args: {
+    rows: ROWS,
+    current: 'example-button--primary',
+    link,
+    tools: null,
+    children: (
+      <p className="text-muted-foreground px-5 text-[13px]">
+        The tree is here while nothing is searched for.
+      </p>
+    ),
+  },
 });
 
 export const Empty = meta.story();
@@ -36,7 +50,9 @@ export const Found = meta.story({
 export const FoundByItsPath = meta.story({
   play: async ({ canvas, userEvent, expect }) => {
     await userEvent.type(canvas.getByRole('combobox', { name: 'Find components' }), 'forms fail');
-    expect(await canvas.findByRole('option', { name: /Fails An Assertion/ })).toHaveTextContent('Example / Forms / Subscribe');
+    expect(await canvas.findByRole('option', { name: /Fails An Assertion/ })).toHaveTextContent(
+      'Example / Forms / Subscribe',
+    );
     expect(canvas.getAllByRole('option')).toHaveLength(1);
   },
 });
@@ -53,11 +69,23 @@ export const NothingFound = meta.story({
 
 /** With the field in focus and nothing typed, the pages this browser opened last stand in for the tree. */
 export const Recent = meta.story({
-  beforeEach: () => localStorage.setItem('turbobook:recent', JSON.stringify(['example-header--logged-in', 'pages-login--default', 'example-button--primary'])),
+  beforeEach: () =>
+    localStorage.setItem(
+      'turbobook:recent',
+      JSON.stringify([
+        'example-header--logged-in',
+        'pages-login--default',
+        'example-button--primary',
+      ]),
+    ),
   play: async ({ canvas, userEvent, expect }) => {
     await userEvent.click(canvas.getByRole('combobox', { name: 'Find components' }));
     const list = await canvas.findByRole('listbox', { name: 'Recently opened' });
     // Not the page that is open.
-    expect([...list.querySelectorAll('[role=option]')].map((option) => option.firstElementChild?.textContent)).toEqual(['Logged In', 'Default']);
+    expect(
+      [...list.querySelectorAll('[role=option]')].map(
+        (option) => option.firstElementChild?.textContent,
+      ),
+    ).toEqual(['Logged In', 'Default']);
   },
 });

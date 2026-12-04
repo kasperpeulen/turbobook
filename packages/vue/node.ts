@@ -9,6 +9,7 @@
 // handed to it again before it is asked.
 import { readFileSync, statSync } from 'node:fs';
 import path from 'node:path';
+
 import type { Prop, PropKind } from 'turbobook/contracts';
 import type { Renderer } from 'turbobook/vite';
 import { createCheckerByJson, type PropertyMetaSchema } from 'vue-component-meta';
@@ -24,7 +25,16 @@ function checkerOf(root: string) {
       {
         include: ['**/*.vue', '**/*.ts', '**/*.tsx'],
         exclude: ['node_modules', '**/*.stories.*'],
-        compilerOptions: { strict: true, target: 'esnext', module: 'esnext', moduleResolution: 'bundler', jsx: 'preserve', skipLibCheck: true, allowImportingTsExtensions: true, noEmit: true },
+        compilerOptions: {
+          strict: true,
+          target: 'esnext',
+          module: 'esnext',
+          moduleResolution: 'bundler',
+          jsx: 'preserve',
+          skipLibCheck: true,
+          allowImportingTsExtensions: true,
+          noEmit: true,
+        },
       },
       // The type of a prop as a tree (`'small' | 'large'` as its members): what its control is made from.
       { schema: true },
@@ -42,7 +52,8 @@ function checkerOf(root: string) {
     } catch {
       continue;
     }
-    if (found.seen.has(name) && found.seen.get(name) !== time) found.checker.updateFile(name, readFileSync(name, 'utf8'));
+    if (found.seen.has(name) && found.seen.get(name) !== time)
+      found.checker.updateFile(name, readFileSync(name, 'utf8'));
     found.seen.set(name, time);
   }
   return found.checker;
@@ -52,14 +63,20 @@ const unquote = (text: string) => text.replace(/^"(.*)"$/, '$1');
 
 /** The kind of value a prop takes, from the checker's schema of its type. `undefined` is what an optional prop also takes, and says nothing. */
 function kindOf(schema: PropertyMetaSchema): Pick<Prop, 'kind' | 'options'> {
-  const all = typeof schema === 'object' && schema.kind === 'enum' ? (schema.schema ?? []) : [schema];
+  const all =
+    typeof schema === 'object' && schema.kind === 'enum' ? (schema.schema ?? []) : [schema];
   const types = all.filter((type) => type !== 'undefined' && type !== 'null');
   const names = types.map((type) => (typeof type === 'string' ? type : type.kind));
-  if (names.length > 0 && names.every((name) => /^".*"$/.test(name))) return { kind: 'enum', options: names.map(unquote) };
-  if (names.length > 0 && names.every((name) => ['true', 'false', 'boolean'].includes(name))) return { kind: 'boolean' };
-  if (names.length === 1 && ['string', 'number', 'boolean'].includes(names[0])) return { kind: names[0] as PropKind };
-  if (names.length === 1 && ['array', 'object'].includes(names[0])) return { kind: names[0] as PropKind };
-  if (names.length === 1 && (names[0] === 'event' || /=>/.test(names[0]))) return { kind: 'function' };
+  if (names.length > 0 && names.every((name) => /^".*"$/.test(name)))
+    return { kind: 'enum', options: names.map(unquote) };
+  if (names.length > 0 && names.every((name) => ['true', 'false', 'boolean'].includes(name)))
+    return { kind: 'boolean' };
+  if (names.length === 1 && ['string', 'number', 'boolean'].includes(names[0]))
+    return { kind: names[0] as PropKind };
+  if (names.length === 1 && ['array', 'object'].includes(names[0]))
+    return { kind: names[0] as PropKind };
+  if (names.length === 1 && (names[0] === 'event' || /=>/.test(names[0])))
+    return { kind: 'function' };
   return { kind: 'other' };
 }
 
@@ -69,12 +86,20 @@ export default {
   async component(file, exportName, root) {
     const checker = checkerOf(root);
     // A file made since the checker started is not in its program yet.
-    if (!checker.getProgram()?.getSourceFile(file)) checker.updateFile(file, readFileSync(file, 'utf8'));
+    if (!checker.getProgram()?.getSourceFile(file))
+      checker.updateFile(file, readFileSync(file, 'utf8'));
     const meta = checker.getComponentMeta(file, exportName);
     const props: Prop[] = meta.props
       // `key`, `ref`, `class` and the like: every component has them.
       .filter((prop) => !prop.global)
-      .map((prop) => ({ name: prop.name, description: prop.description, required: prop.required, type: withoutUndefined(prop.type), ...kindOf(prop.schema), defaultValue: prop.default }));
+      .map((prop) => ({
+        name: prop.name,
+        description: prop.description,
+        required: prop.required,
+        type: withoutUndefined(prop.type),
+        ...kindOf(prop.schema),
+        defaultValue: prop.default,
+      }));
     // An event is a listener prop, as a story writes it: `click` is `onClick`, and gets an action.
     const events: Prop[] = meta.events.map((event) => ({
       name: `on${event.name[0].toUpperCase()}${event.name.slice(1)}`,
