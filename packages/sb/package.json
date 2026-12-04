@@ -5,6 +5,7 @@
   "type": "module",
   "description": "Prototype core of a Storybook designed from scratch: Vite plugin, manager, preview runtime.",
   "exports": {
+    "./contracts": "./src/shared/contracts.ts",
     "./vite": "./plugin/index.ts",
     "./react": "./src/preview/react.tsx",
     "./test": "./src/preview/test.ts",
