@@ -280,7 +280,7 @@ if (only.includes('manager')) {
   });
   const frame = () => page.frameLocator('iframe[data-story-frame]');
   const inFrame = (fn, arg) => frame().locator('body').evaluate(fn, arg);
-  const sidebar = (name) => page.getByTestId('sidebar').getByRole('link', { name, exact: true });
+  const sidebar = (name) => page.getByTestId('sidebar').getByRole('treeitem', { name, exact: true });
   const manager = (out.manager = {});
   const hasNavigation = await page.evaluate(() => Boolean(window.navigation));
 
@@ -422,7 +422,7 @@ if (only.includes('hot') && !isStatic && browserName === 'chrome') {
   });
   const frame = () => page.frameLocator('iframe[data-story-frame]');
   const inFrame = (fn, arg) => frame().locator('body').evaluate(fn, arg);
-  const sidebar = (name) => page.getByTestId('sidebar').getByRole('link', { name, exact: true });
+  const sidebar = (name) => page.getByTestId('sidebar').getByRole('treeitem', { name, exact: true });
   const runs = () => page.evaluate(() => window.__heard.filter((message) => message.value?.phase === 'loading').length);
   const hot = (out.hot = {});
   const storyFile = path.join(host, 'src/stories/Greeting.stories.tsx');
