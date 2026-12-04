@@ -12,7 +12,12 @@ import { isUp, reports, type Up, type StoryId } from '../../src/shared/contracts
 import type { Fact } from '../tests.ts';
 
 /** What a test hands to Node about the story it ran, in the task's `meta`. */
-export type Said = { storyId: StoryId; facts: Fact[] };
+export type Said = {
+  storyId: StoryId;
+  facts: Fact[];
+  /** Its picture was taken and compared: it is kept (`tools/prune-pictures.ts`). */
+  picture?: true;
+};
 /** What a test file is told, through Vitest's `provide`. */
 export type Told = {
   /** The platforms a picture of a story is made and compared on. None: no pictures. */
@@ -106,7 +111,8 @@ export async function runStory(
         value: picture,
       });
   }
-  (task.meta as { turbobook?: Said }).turbobook = { storyId: id, facts: [...facts.values()] };
+  const said: Said = { storyId: id, facts: [...facts.values()] };
+  (task.meta as { turbobook?: Said }).turbobook = said;
 
   // A story that is not a test passes whatever it reported: what it reported is what was asked for.
   if (!test) return;
@@ -120,5 +126,6 @@ export async function runStory(
     throw Object.assign(new Error(message), stack ? { stack } : {});
   }
   if (!screenshot || !inject('turbobook')?.pictures.includes(server.platform)) return;
+  said.picture = true;
   await expect(page.elementLocator(document.body)).toMatchScreenshot();
 }
