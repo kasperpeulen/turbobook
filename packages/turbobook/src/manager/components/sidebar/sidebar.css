@@ -94,7 +94,7 @@
   .turbobook-row:is(:hover, :focus-visible) > .turbobook-mark {
     opacity: 1;
   }
-  [data-type='s'] > .turbobook-mark:is(:hover, [data-open]) {
+  .turbobook-mark[data-menu]:is(:hover, [data-open]) {
     background-color: color-mix(in srgb, currentColor 14%, transparent);
   }
   .turbobook-row[aria-selected='true'] > .turbobook-mark {
@@ -109,6 +109,157 @@
   }
   .turbobook-row[aria-selected='true']::after {
     display: none;
+  }
+
+  /*
+   * The test widget, as Storybook has it: a card at the foot of the sidebar, over the end of the
+   * tree, which fades out behind it. The bar is at the bottom and what it opens is above it. While
+   * a run is under way a light goes around the card, red once a story has an error.
+   */
+  .turbobook-tests-foot {
+    @apply relative shrink-0 px-3 pb-3 text-[12px];
+  }
+  .turbobook-tests {
+    @apply bg-background relative overflow-hidden rounded-[5px] p-px;
+    box-shadow:
+      inset 0 0 0 1px var(--border),
+      0 1px 2px 0 rgb(0 0 0 / 0.05),
+      0 -5px 20px 10px var(--sidebar);
+    interpolate-size: allow-keywords;
+  }
+  .turbobook-tests[data-running]::before {
+    content: '';
+    @apply absolute top-1/2 left-1/2;
+    width: max(100vw, 100vh);
+    height: max(100vw, 100vh);
+    margin: calc(max(100vw, 100vh) * -0.5) 0 0 calc(max(100vw, 100vh) * -0.5);
+    background-image: conic-gradient(transparent 90deg, var(--spin-from, #029cfd) 150deg, var(--spin-to, #37d5d3) 210deg, transparent 270deg);
+    animation: turbobook-tests-around 5s linear infinite;
+  }
+  .turbobook-tests[data-failing] {
+    --spin-from: #fc521f;
+    --spin-to: #ffae00;
+  }
+  .turbobook-tests[data-failing]:not([data-running]) {
+    box-shadow:
+      inset 0 0 0 1px var(--destructive),
+      0 1px 2px 0 rgb(0 0 0 / 0.05),
+      0 -5px 20px 10px var(--sidebar);
+  }
+  .turbobook-tests-card {
+    @apply bg-background relative flex flex-col-reverse rounded-sm;
+  }
+  .turbobook-tests-bar {
+    @apply flex cursor-pointer items-center gap-1 p-1 select-none;
+  }
+  .turbobook-tests-button {
+    @apply text-muted-foreground hover:bg-hover hover:text-hover-foreground flex h-7 shrink-0 cursor-pointer items-center gap-1.5 rounded-sm px-2 font-bold outline-none disabled:pointer-events-none disabled:opacity-50;
+  }
+  .turbobook-tests-button:focus-visible {
+    outline: 2px solid var(--ring);
+    outline-offset: -2px;
+  }
+  /* The toggle shows while the pointer or the keyboard is on the card, as in Storybook. A touch screen has neither. */
+  .turbobook-tests-toggle {
+    @apply opacity-0 transition-opacity duration-200;
+  }
+  .turbobook-tests:is(:hover, :focus-within) .turbobook-tests-toggle,
+  .turbobook-tests[data-open] .turbobook-tests-toggle {
+    @apply opacity-100;
+  }
+  @media (hover: none) {
+    .turbobook-tests-toggle {
+      @apply opacity-100;
+    }
+  }
+  .turbobook-tests-toggle svg {
+    transition: rotate 0.25s;
+  }
+  .turbobook-tests[data-open] .turbobook-tests-toggle svg {
+    rotate: 180deg;
+  }
+  /* The two counts: how many stories have an error, and how many a warning. Pressed, the sidebar shows only those. */
+  .turbobook-tests-count {
+    @apply w-auto min-w-7 px-1.5 text-[12px] font-bold;
+  }
+  .turbobook-tests-count[data-status='error']:not([aria-pressed='true']) {
+    @apply bg-destructive/15 text-destructive;
+  }
+  .turbobook-tests-count[data-status='warning']:not([aria-pressed='true']) {
+    @apply bg-warning/20 text-warning-foreground;
+  }
+  /* What the bar opens. Closed it has no height, and nothing in it can be reached. */
+  .turbobook-tests-content {
+    @apply invisible h-0 overflow-hidden;
+    box-shadow: inset 0 -1px 0 var(--border);
+    transition:
+      height 0.25s,
+      visibility 0.25s;
+  }
+  .turbobook-tests[data-open] .turbobook-tests-content {
+    @apply visible h-auto;
+  }
+  /* How a kind of check went: a dot, with in front of it how many stories need someone. */
+  .turbobook-tests-found {
+    @apply text-foreground flex h-7 min-w-7 items-center justify-center gap-1 px-1.5 font-bold no-underline;
+  }
+  .turbobook-tests-dot {
+    @apply bg-muted-foreground m-1 size-1.5 rounded-full;
+  }
+  /* Storybook's own red for a sign: brighter than the one for text. */
+  .turbobook-tests-dot[data-status='error'] {
+    background: #ff4400;
+  }
+  .turbobook-tests-dot[data-status='warning'] {
+    @apply bg-warning;
+  }
+  .turbobook-tests-dot[data-status='success'] {
+    @apply bg-positive;
+  }
+  .turbobook-tests[data-running] .turbobook-tests-dot {
+    animation: turbobook-tests-glow 1.5s ease-in-out infinite;
+  }
+  /* The ring around the stop button: as far around as the run is. */
+  .turbobook-tests-ring {
+    @apply pointer-events-none absolute inset-0.5 size-6!;
+    rotate: -90deg;
+  }
+  .turbobook-tests-ring circle {
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.5;
+    stroke-linecap: round;
+    opacity: 0.15;
+  }
+  .turbobook-tests-ring circle + circle {
+    opacity: 0.75;
+    stroke-dasharray: var(--ring);
+    stroke-dashoffset: calc(var(--ring) * (1 - var(--done)));
+    transition: stroke-dashoffset 0.2s linear;
+  }
+  .turbobook-tests-ring[data-turning] {
+    animation: turbobook-tests-turn 1s linear infinite;
+  }
+  .turbobook-tests-ring[data-turning] circle + circle {
+    opacity: 0.4;
+    stroke-dashoffset: calc(var(--ring) * 0.75);
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .turbobook-tests[data-running]::before {
+      inset: 0;
+      width: auto;
+      height: auto;
+      margin: 0;
+      background: var(--spin-from, #029cfd);
+      animation: none;
+    }
+    .turbobook-tests-ring[data-turning],
+    .turbobook-tests[data-running] .turbobook-tests-dot {
+      animation: none;
+    }
+    .turbobook-tests-content {
+      transition: none;
+    }
   }
 
   /* The search field, with the tag filter at its end. */
@@ -208,5 +359,24 @@
   }
   .turbobook-row[aria-selected='true']::before {
     color: currentColor;
+  }
+}
+
+@keyframes turbobook-tests-around {
+  to {
+    rotate: 360deg;
+  }
+}
+@keyframes turbobook-tests-turn {
+  from {
+    rotate: -90deg;
+  }
+  to {
+    rotate: 270deg;
+  }
+}
+@keyframes turbobook-tests-glow {
+  50% {
+    opacity: 0.35;
   }
 }

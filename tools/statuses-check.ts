@@ -6,7 +6,7 @@
 import { chromium, webkit } from 'playwright-core';
 
 import { a11yResult } from '../packages/addon-a11y/src/report.ts';
-import { reports, type FactFields, type Status, type Statuses } from '../packages/turbobook/src/shared/contracts.ts';
+import { reports, type FactFields, type Status, type Statuses, type TestRun } from '../packages/turbobook/src/shared/contracts.ts';
 import { filterRows, isLeaf, isOpenIn, leadingTo, LOUD, rowStatuses, visibleRows, type Filter, type Open, type Row } from '../packages/turbobook/src/shared/tree.ts';
 import type { CoreFact, Heard } from './heard.ts';
 
@@ -73,6 +73,11 @@ async function expect(name: string, read: () => unknown, expected: unknown) {
 const json = async <Answer,>(address: string): Promise<Answer> => (await fetch(`${base}/api/${address}.json`)).json();
 /** Every row of the project, and the status of every story that has one, as the server says them. */
 const all = await json<Row[]>('sidebar');
+// A status is of a run, and in dev nothing runs until someone asks. So this asks for a run of every story, as the test widget does.
+if (live) {
+  await fetch(`${base}/api/tests/run.json`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: '{}' });
+  while ((await json<TestRun>('tests')).running) await new Promise((resolve) => setTimeout(resolve, 100));
+}
 const statuses = await json<Statuses>('statuses');
 const NOTHING: Filter = { tags: [], statuses: [] };
 /** A row as the tree shows it: its name and the status of its mark. */

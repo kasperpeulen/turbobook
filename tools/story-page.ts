@@ -18,7 +18,7 @@ import path from 'node:path';
 import { gzipSync } from 'node:zlib';
 import { chromium, firefox, webkit, type BrowserContextOptions, type Page } from 'playwright-core';
 
-import { reports, storyPageUrl, type PageState, type Prepared, type RenderFact, type ServerReport, type Step, type TestFact } from '../packages/turbobook/src/shared/contracts.ts';
+import { reports, storyPageUrl, type PageState, type Prepared, type RenderFact, type ServerReport, type Step, type TestFact, type TestRun } from '../packages/turbobook/src/shared/contracts.ts';
 import { reportsOf, valuesOf, type Heard, type Notes, type Whole } from './heard.ts';
 
 /** The summary of a test, as a check reads it. */
@@ -571,8 +571,12 @@ if (only.includes('play')) {
   check('a story that plays loads the assertions, the user events and the reader of source maps', plays.assertions && plays.domMatchers && plays.userEvents && plays.sourceMaps && fails.sourceMaps, { plays, fails });
   for (const load of Object.values<Notes>(play.loads)) for (const key of ['assertions', 'domMatchers', 'userEvents', 'spy', 'sourceMaps', 'checker']) if (!load[key]) delete load[key];
 
-  // 11. Dev only: the server's own browser ran the same stories, and kept how they ended. A stream is not kept.
+  // 11. Dev only: the server's own browser runs the same stories when someone asks, and keeps how they ended. A stream is not kept.
   if (!isStatic) {
+    await fetch(`${base}/api/tests/run.json`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ storyIds: ['fixture-subscribe--fails-an-assertion', 'fixture-subscribe--subscribes', 'fixture-greeting--default'] }) });
+    for (let run: TestRun = { total: 0, done: 0, running: true, watching: false }; run.running; run = await (await fetch(`${base}/api/tests.json`)).json()) await new Promise((resolve) => setTimeout(resolve, 100));
+    // The server writes what it keeps at most once a second.
+    await new Promise((resolve) => setTimeout(resolve, 1500));
     const kept: ServerReport[] = JSON.parse(readFileSync(path.join(host, 'node_modules/.cache/turbobook/reports.json'), 'utf8'));
     const render = (storyId: string) => kept.find((report) => report.storyId === storyId && report.kind === reports.render.kind)?.value as Whole<RenderFact> | undefined;
     const failed = render('fixture-subscribe--fails-an-assertion');

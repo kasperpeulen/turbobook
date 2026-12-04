@@ -38,10 +38,10 @@ Things that will bite you otherwise:
 | Path | What |
 | -- | -- |
 | `host/` | The user's app: Vite 8, React 18.3.1, `@vitejs/plugin-react`. `turbobook()` is one line in its `vite.config.ts`. Stories are CSF4. |
-| `packages/turbobook/plugin/` | The Vite plugin: the link of the manager (`link.ts`), dev middleware, story index, static build, and the reports (`collector.ts`, `revisions.ts`, `reports.ts`, `signal.ts`). Runs on the user's machine. |
+| `packages/turbobook/plugin/` | The Vite plugin: the link of the manager (`link.ts`), dev middleware, story index, static build, and the reports (`collector.ts`, `revisions.ts`, `reports.ts`, `signal.ts`) and the run someone asked for (`tests.ts`). Runs on the user's machine. |
 | `packages/turbobook/src/manager/` | The manager core: React 19, TanStack Router and TanStack Query as libraries, shadcn/ui on Base UI. Plain source with normal dependencies; linked by `plugin/link.ts`. `router.tsx` is the route table, `read.ts` the typed client, `server.tsx` and `client.tsx` the two sides. |
 | `packages/turbobook/src/server/api.ts` | The JSON API: the core's endpoints, and what an addon's server file imports as `turbobook/server`. A Hono app. See [The manager's data](reference.md#the-managers-data). |
-| `packages/turbobook/src/manager/components/sidebar/` | The sidebar's parts: the tree with the status of its rows, the menu of a story, the search, the filter, the settings menu. `shared/tree.ts` holds what the server and the browser both do with the rows. |
+| `packages/turbobook/src/manager/components/sidebar/` | The sidebar's parts: the tree with the status of its rows, the menu of a story, the search, the filter, the settings menu, the test widget. `shared/tree.ts` holds what the server and the browser both do with the rows. |
 | `packages/turbobook/src/manager/shortcuts.ts` | The keyboard shortcuts: one table, one key listener. A component supplies what its shortcuts do. |
 | `packages/turbobook/src/manager/layout.ts` | The layout a browser remembers. See [The shell](reference.md#the-shell). |
 | `packages/turbobook/src/preview/` | The story page: its script and what it says to its host, CSF4 and its lifecycle, how React shows a story, and what a play function tests with. See [The story page](reference.md#the-story-page) and [A play function is a test](reference.md#a-play-function-is-a-test). |
@@ -59,7 +59,7 @@ Things that will bite you otherwise:
 ```sh
 pnpm typecheck
 pnpm test                                            # the contracts, revisions, the report store, the change signal, argTypes, the rules of the sidebar tree and its statuses, the rows and the debugger of the Interactions panel, the split of an MDX file: no browser needed
-pnpm check                                           # against the dev server: the three ways state changes, the state checks, the sidebar checks, the shell checks, the addon from outside, the story page, the Interactions panel, the accessibility addon and its panel, the sidebar's statuses, docs pages
+pnpm check                                           # against the dev server: the three ways state changes, the state checks, the sidebar checks, the shell checks, the addon from outside, the story page, the Interactions panel, the accessibility addon and its panel, the sidebar's statuses, docs pages, the test widget
 pnpm check:static                                    # the same against the static build that `pnpm serve` serves, as far as it needs no server
 pnpm node tools/reports-check.ts http://localhost:6700/__turbobook   # values in the first HTML, a save reaches exactly its stories, a dropped connection
 pnpm node tools/e2e.ts http://localhost:6701 --static    # the same without a server
@@ -77,6 +77,7 @@ pnpm node tools/a11y-check.ts http://localhost:6700/__turbobook   # the accessib
 pnpm node tools/interactions-check.ts http://localhost:6700/__turbobook   # the Interactions panel: the steps in the first HTML, how they read, a failure, the tab, the step debugger against the story, a press in the manager while a play function types (--static, --browser webkit)
 pnpm node tools/a11y-panel-check.ts http://localhost:6700/__turbobook   # the Accessibility panel: the findings in the first HTML, a rule and its elements, the tab, the highlight against the story, a story that changed (--static, --browser webkit)
 pnpm node tools/statuses-check.ts http://localhost:6700/__turbobook   # the sidebar's statuses: the marks in the first HTML, the filter by status, the menu of a story, statuses that arrive later (--static, --browser webkit)
+pnpm node tools/tests-check.ts http://localhost:6700/__turbobook   # the test widget: a run of every story, of a component and of one story, progress, stop, watch mode, what was found (--static; --shots <folder> for pictures)
 pnpm node tools/docs-check.ts http://localhost:6700/__turbobook   # docs pages in MDX: the first HTML, the author's JSX on a story page, blocks that work, a save that shows without a reload (--static for the build)
 ```
 
@@ -156,7 +157,7 @@ pnpm node tools/heavy-preview.ts 1000 && (cd generated/heavy && npx vite --port 
 pnpm node tools/story-proposals.ts http://localhost:6700/__turbobook   # a story that changes its own args: typing in a controlled input, a proposal against a newer value, a drag (--video <dir> records it)
 pnpm node tools/navigation-budget.ts http://localhost:6700/__turbobook --browser webkit   # do a page and its frames share one budget of navigations?
 pnpm node tools/serve.ts generated/large/turbobook-static 6701 & pnpm node tools/sidebar-scale.ts http://localhost:6701   # the sidebar with 2,000 stories
-pnpm node tools/generate.ts 2000 && pnpm node tools/collector-measure.ts generated/large 6790   # what the background browser costs: start, per story, memory, a save
+pnpm node tools/generate.ts 2000 && pnpm node tools/collector-measure.ts generated/large 6790   # what the server's browser costs: a run of every story, per story, memory, a save in watch mode
 pnpm node tools/run-cost.ts host/turbobook-static       # what a run of a story costs on a build: JavaScript per story page, first paint, when the run is over, and the server's browser over every story
 ```
 
