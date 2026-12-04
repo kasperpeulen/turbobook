@@ -12,7 +12,9 @@ import { buildIndex } from './story-index.ts';
 const BLOCKS = '/addon/blocks.ts';
 /** Imports resolve to a file next to the page, and the blocks module to the addon's. */
 const resolve = async (source: string, importer: string) => (source === 'docs/blocks' ? BLOCKS : path.resolve(path.dirname(importer), source));
-const split = (source: string) => splitMdx(source, '/project/src/Page.mdx', { blocks: [BLOCKS], resolve });
+const MANAGER = '/project/.turbobook/manager.tsx';
+const MODULES = { blocks: BLOCKS, components: { [MANAGER]: '.turbobook/manager.tsx' } };
+const split = (source: string) => splitMdx(source, '/project/src/Page.mdx', { modules: MODULES, resolve });
 
 const HEAD = `import { Canvas, Meta } from 'docs/blocks';
 import * as ButtonStories from './Button.stories';
@@ -21,7 +23,8 @@ import { Button } from './Button';
 
 test('Markdown is prose, as HTML, and neighbouring Markdown is one part', async () => {
   const { parts, inline, code } = await split(`# Title\n\nSome **bold** text.\n\n- one\n- two\n`);
-  assert.deepEqual(parts, [{ type: 'prose', html: '<h1>Title</h1>\n<p>Some <strong>bold</strong> text.</p>\n<ul>\n<li>one</li>\n<li>two</li>\n</ul>' }]);
+  // A heading has an id made of its text, and an anchor to it.
+  assert.deepEqual(parts, [{ type: 'prose', html: '<h1 id="title"><a class="turbobook-anchor" aria-hidden="true" tabindex="-1" href="#title"></a>Title</h1>\n<p>Some <strong>bold</strong> text.</p>\n<ul>\n<li>one</li>\n<li>two</li>\n</ul>' }]);
   assert.deepEqual(inline, []);
   // Nothing of the prose is in the module of a story page.
   assert.doesNotMatch(code, /Title|bold/);
@@ -108,7 +111,10 @@ test('a comment is no part of the page, wherever it stands, and neither is modul
 
 test('a link that would run script is not a link in the manager', async () => {
   const { parts } = await split(`[safe](https://storybook.js.org) and [not](javascript:alert(1))\n\n\`\`\`tsx\nconst a = 1;\n\`\`\`\n`);
-  assert.deepEqual(parts, [{ type: 'prose', html: '<p><a href="https://storybook.js.org">safe</a> and <a>not</a></p>\n<pre><code class="language-tsx">const a = 1;\n</code></pre>' }]);
+  const [{ html }] = parts as { html: string }[];
+  assert.match(html, /^<p><a href="https:\/\/storybook.js.org">safe<\/a> and <a>not<\/a><\/p>\n/);
+  // Code is coloured on the server, light and dark.
+  assert.match(html, /<pre class="shiki shiki-themes github-light github-dark"[^>]*><code><span class="line"><span style="color:#D73A49;--shiki-dark:#F97583">const<\/span>/);
 });
 
 test('a block inside the author’s JSX, in a sentence or in a list is a problem, said where it is', async () => {
@@ -148,6 +154,83 @@ test('a block whose prop is not data, or that has something inside it, is a prob
   assert.match((await messages(`<Canvas>\n  <Button />\n</Canvas>`))[0], /it has something inside it/);
 });
 
+// ───────────────────────────── docs components of the manager ─────────────────────────────
+
+const OWN = `import { Canvas } from 'docs/blocks';
+import { Callout, Tabs } from '../.turbobook/manager.tsx';
+import * as Docs from '../.turbobook/manager.tsx';
+import * as ButtonStories from './Button.stories';
+import { Button } from './Button';
+`;
+
+test('an element from the manager file is a component of the manager, with its props and its children as parts', async () => {
+  const { parts, inline, code } = await split(`${OWN}\n<Callout tone="warning" open count={-1} items={['a']}>\n  Use a link to go somewhere. **A button does something.**\n\n  <Canvas of={ButtonStories.Primary} />\n\n  <Button label="Mine" />\n</Callout>\n`);
+  assert.deepEqual(parts, [
+    {
+      type: 'component',
+      module: '.turbobook/manager.tsx',
+      name: 'Callout',
+      props: { tone: 'warning', open: true, count: -1, items: ['a'] },
+      children: [
+        { type: 'prose', html: '<p>Use a link to go somewhere. <strong>A button does something.</strong></p>' },
+        { type: 'block', name: 'Canvas', props: { of: { $import: { file: '/project/src/Button.stories', name: 'Primary' } } }, line: 10 },
+        // The app's JSX inside it is a frame of its own.
+        { type: 'inline', n: 1 },
+      ],
+      line: 7,
+    },
+  ]);
+  assert.deepEqual(inline, [12]);
+  // The manager file is not for a story page: its import is gone, and the piece inside the component is a story.
+  assert.doesNotMatch(code, /turbobook\/manager/);
+  assert.match(code, /const __inline1 = \(\) =>/);
+});
+
+test('a component on one line holds text, a part of a module imported whole is named by its path, and components nest', async () => {
+  const { parts } = await split(`${OWN}\n<Callout>Use a **link** to go.</Callout>\n\n<Tabs>\n  <Docs.Tabs.Tab title="One">\n    First\n  </Docs.Tabs.Tab>\n</Tabs>\n`);
+  assert.deepEqual(parts, [
+    { type: 'component', module: '.turbobook/manager.tsx', name: 'Callout', props: {}, children: [{ type: 'prose', html: 'Use a <strong>link</strong> to go.' }], line: 7 },
+    {
+      type: 'component',
+      module: '.turbobook/manager.tsx',
+      name: 'Tabs',
+      props: {},
+      children: [{ type: 'component', module: '.turbobook/manager.tsx', name: 'Tabs.Tab', props: { title: 'One' }, children: [{ type: 'prose', html: '<p>First</p>' }], line: 10 }],
+      line: 9,
+    },
+  ]);
+});
+
+test('neighbouring pieces of app JSX are one frame within a list, and never across a component', async () => {
+  const { parts } = await split(`${OWN}\n<Button label="A" />\n\n<Callout>\n  <Button label="B" />\n</Callout>\n\n<Button label="C" />\n`);
+  assert.deepEqual(parts.map((part) => (part.type === 'component' ? part.children : part)), [{ type: 'inline', n: 1 }, [{ type: 'inline', n: 2 }], { type: 'inline', n: 3 }]);
+});
+
+test('what cannot cross to a component is said where it stands: a function, a story, a spread, a sentence', async () => {
+  const message = async (source: string) => {
+    const [part] = (await split(`${OWN}\n${source}\n`)).parts;
+    return part.type === 'problem' ? part.message : part.type;
+  };
+  assert.match(await message(`<Callout onClick={() => alert(1)}>x</Callout>`), /<Callout> on line 7: its prop `onClick` is `\(\) => alert\(1\)`, which is not a literal\. A docs component is given data: a story goes inside it, as a <Canvas>\./);
+  assert.match(await message(`<Callout of={ButtonStories.Primary} />`), /its prop `of` is `ButtonStories.Primary`, which is not a literal/);
+  assert.match(await message(`<Callout {...{ tone: 'x' }} />`), /its props are spread/);
+  assert.match(await message(`A sentence with <Callout>x</Callout> in it.`), /<Callout> on line 7 is inside something else/);
+  assert.match(await message(`<div>\n  <Callout>x</Callout>\n</div>`), /<Callout> on line 8 is inside something else/);
+});
+
+test('a docs component imported from its own file, and not from the manager file, is said: it would be a frame', async () => {
+  const [part] = (await split(`import { Callout } from '../.turbobook/Callout.tsx';\n\n<Callout>x</Callout>\n`)).parts;
+  assert.deepEqual(part, { type: 'problem', message: `<Callout> on line 3 comes from .turbobook/Callout.tsx, which the manager does not draw from. A docs component of your own is exported by the project's manager file, and a page imports it from there.` });
+});
+
+test('a block holds text: words, a string, or a file the page imports', async () => {
+  const { parts } = await split(`import { Markdown, Subtitle } from 'docs/blocks';\nimport readme from './README.md?raw';\n\n<Subtitle>A button, for **one** thing</Subtitle>\n\n<Markdown>\n{\`# Hello\`}\n</Markdown>\n\n<Markdown>{readme}</Markdown>\n`);
+  assert.deepEqual(
+    parts.map((part) => part.type === 'block' && part.props.children),
+    ['A button, for one thing', '# Hello', { $import: { file: '/project/src/README.md', name: 'default' } }],
+  );
+});
+
 test('Markdown on its own: a doc comment becomes HTML, and HTML written in it is left out', async () => {
   assert.equal(await markdown('A `Button` for **one** thing, see [this](javascript:alert(1)).\n\n<script>alert(1)</script>'), '<p>A <code>Button</code> for <strong>one</strong> thing, see <a>this</a>.</p>\n');
 });
@@ -160,7 +243,7 @@ function project() {
   const write = (file: string, text: string) => writeFileSync(path.join(root, file), text);
   write('src/Button.stories.tsx', `const meta = preview.meta({ title: 'Example/Button', tags: ['autodocs'] });\nexport const Primary = meta.story({});\nexport const Large = meta.story({});\n`);
   write('src/Card.stories.tsx', `const meta = preview.meta({ title: 'Example/Card', tags: ['autodocs'] });\nexport const Plain = meta.story({});\n`);
-  const index = () => buildIndex(root, ['src/**/*.stories.tsx', 'src/**/*.mdx'], async (source, importer) => (source === 'docs/blocks' ? BLOCKS : `${path.resolve(path.dirname(importer), source)}.tsx`), new Map(), [BLOCKS]);
+  const index = () => buildIndex(root, ['src/**/*.stories.tsx', 'src/**/*.mdx'], async (source, importer) => (source === 'docs/blocks' ? BLOCKS : `${path.resolve(path.dirname(importer), source)}.tsx`), new Map(), MODULES);
   return { root, write, index };
 }
 
@@ -228,7 +311,7 @@ test('<Meta of> that names no story file says so on the page, also when the file
   write('src/Lost.mdx', `import { Meta } from 'docs/blocks';\nimport * as Gone from './Gone.stories';\n\n<Meta of={Gone} />\n`);
   for (const [found, named] of [[true, 'src/Gone.stories.tsx'], [false, 'src/Gone.stories']] as const) {
     const resolve = async (source: string, importer: string) => (source === 'docs/blocks' ? BLOCKS : found ? `${path.resolve(path.dirname(importer), source)}.tsx` : undefined);
-    const page = (await buildIndex(root, ['src/**/*.stories.tsx', 'src/**/*.mdx'], resolve, new Map(), [BLOCKS])).entries.get('lost--docs');
+    const page = (await buildIndex(root, ['src/**/*.stories.tsx', 'src/**/*.mdx'], resolve, new Map(), MODULES)).entries.get('lost--docs');
     assert.equal(page?.type === 'docs' && page.parts?.[0].type === 'problem' && page.parts[0].message, `<Meta of> names ${named}, and no story of the project is in that file.`);
   }
 });

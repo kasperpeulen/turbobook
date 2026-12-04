@@ -34,7 +34,7 @@ export type Host = {
 const LEFT_TO_THE_BROWSER = '<!--$!-->';
 
 export const serve =
-  ({ pages, panels, apis, basename }: Linked) =>
+  ({ pages, panels, components, apis, basename }: Linked) =>
   (host: Host) => {
     // An address ends in `.json`, in dev and as a file. The routes do not say so.
     const api = new Hono<Env>({ getPath: (request) => new URL(request.url).pathname.replace(/\.json$/, '') })
@@ -60,7 +60,7 @@ export const serve =
     async function document(request: Request) {
       const { pathname, search } = new URL(request.url);
       const page: Page = { basename, live: host.live && { epoch: host.live.epoch, at: host.live.at() }, search, assets: await host.assets() };
-      const handler = createRequestHandler({ request, createRouter: () => createAppRouter({ pages, panels }, page).router });
+      const handler = createRequestHandler({ request, createRouter: () => createAppRouter({ pages, panels, components }, page).router });
       return handler(async ({ router, responseHeaders }) => {
         // A static build chose this URL itself: a route with nothing to show stops it, with the reason.
         const failed = !host.live && router.state.matches.find((match) => match.status === 'error' || match.status === 'notFound');

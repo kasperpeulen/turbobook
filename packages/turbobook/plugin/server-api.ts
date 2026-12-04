@@ -1,6 +1,7 @@
 // What an endpoint of the API gets as `c.var.turbobook`: the list of stories, component meta, and each story with the
 // facts of its last run. It is the same in dev and in a static build; what differs is handed in:
 // how a revision is found, and whether a browser is there to run stories.
+import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
 import { getDescription, getProps } from 'component-meta';
@@ -24,7 +25,7 @@ import {
 import type { ServerApi } from '../src/shared/server-api.ts';
 import type { Collector, Fact } from './collector.ts';
 import type { Declared } from './declared.ts';
-import { markdown } from './mdx.ts';
+import { highlight, markdown } from './mdx.ts';
 import { createReports } from './reports.ts';
 import type { Signal } from './signal.ts';
 import { buildIndex, type Entry, type StoryEntry, type StoryIndex } from './story-index.ts';
@@ -34,8 +35,6 @@ type Options = {
   /** Where Turbobook is served, without a trailing slash. */
   base: string;
   stories: string[];
-  /** The blocks modules of the addons, as files: what an MDX file imports its blocks from. */
-  blocks: () => Promise<string[]>;
   declared: () => Promise<Declared>;
   resolve: (source: string, importer: string) => Promise<string | undefined>;
   /** The revision of what a story's page loads. `null` asks for that of the preview file. */
@@ -61,7 +60,7 @@ const worst = (facts: ServerReport[]): Status | undefined => STATUS_ORDER.find((
 const toolsOf = (facts: ProjectFacts | undefined): Tool[] =>
   Object.entries(facts?.globalTypes ?? {}).flatMap(([global, type]) => (type.toolbar ? [{ ...type.toolbar, title: type.toolbar.title ?? type.description ?? global, global }] : []));
 
-export function createServerApi({ root, base, stories, blocks, declared, resolve, rev, signal, collector, reportsFile, live }: Options) {
+export function createServerApi({ root, base, stories, declared, resolve, rev, signal, collector, reportsFile, live }: Options) {
   const store = createReports(reportsFile);
   const parsed: Parameters<typeof buildIndex>[3] = new Map();
   const meta = new Map<string, Promise<ComponentMeta | undefined>>();
@@ -71,9 +70,7 @@ export function createServerApi({ root, base, stories, blocks, declared, resolve
   // wrong. With no earlier index there is nothing to keep, and the error is the answer.
   let lastIndex: StoryIndex | undefined;
   const readIndex = () =>
-    blocks()
-      .then((blocks) => buildIndex(root, stories, resolve, parsed, blocks))
-      .then(
+    buildIndex(root, stories, resolve, parsed).then(
       (read) => (lastIndex = read),
       (error) => {
         if (!lastIndex) throw error;
@@ -201,6 +198,12 @@ export function createServerApi({ root, base, stories, blocks, declared, resolve
         return entry?.type === 'docs' ? entry : undefined;
       },
       markdown,
+      highlight,
+      // A Markdown file a docs page imports (`<Markdown>{readme}</Markdown>`). Only one of the project's own.
+      async text(file) {
+        if (path.relative(root, file).startsWith('..')) throw new Error(`${file} is not a file of the project.`);
+        return readFile(file, 'utf8');
+      },
       async statuses() {
         touch('statuses');
         const { entries } = await api.index();

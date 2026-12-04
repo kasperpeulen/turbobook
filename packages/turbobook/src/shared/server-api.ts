@@ -16,6 +16,10 @@ export type ServerApi = Omit<Turbobook, 'index' | 'story' | 'report' | 'collect'
   index(): Promise<StoryIndex>;
   /** Markdown as the HTML it stands for, made the way the prose of a docs page is. It is here because the server has the compiler, and an endpoint is linked without one. */
   markdown(text: string): Promise<string>;
+  /** Code as coloured HTML, made the way the code of a docs page is. `lang` is a language's name: `tsx` when there is none. */
+  highlight(code: string, lang?: string): Promise<string>;
+  /** A text file of the project, as it is on disk now. */
+  text(file: string): Promise<string>;
   story(id: string): Promise<(Omit<Story, 'argTypes'> & StoryEntry) | undefined>;
   /**
    * What is declared in Node: the toolbar's tools and the globals a story starts with. It depends
