@@ -13,6 +13,8 @@ import {
   parseStoryPageUrl,
   reports,
   type Args,
+  type RunAsk,
+  type TestRun,
 } from '../packages/turbobook/src/shared/contracts.ts';
 import type { CoreFact, Heard } from './heard.ts';
 
@@ -21,6 +23,20 @@ const base = args.find((arg) => arg.startsWith('http')) ?? 'http://localhost:670
 const live = !args.includes('--static');
 const browserName = args.includes('--browser') ? args[args.indexOf('--browser') + 1] : 'chrome';
 const basename = new URL(base).pathname.replace(/\/$/, '');
+// What the panel and the sidebar say of a story is what a run of it found. A static build ran its
+// stories when it was built. A dev server runs nothing until someone asks: this asks for the stories
+// it reads, the one tagged `!test` too, so what it sees does not depend on what ran before it.
+if (live) {
+  await fetch(`${base}/api/tests/run.json`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({
+      files: ['src/stories/Notice.stories.tsx', 'src/stories/EventCard.stories.tsx'],
+    } satisfies RunAsk),
+  });
+  while (((await (await fetch(`${base}/api/tests.json`)).json()) as TestRun).running)
+    await new Promise((resolve) => setTimeout(resolve, 100));
+}
 
 /** A layout shift, as Chrome reports it. Not in TypeScript's own types of the DOM. */
 type LayoutShift = PerformanceEntry & { value: number; hadRecentInput: boolean };

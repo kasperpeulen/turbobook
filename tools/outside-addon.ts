@@ -1,13 +1,25 @@
 // The addon in `outside-addon/` is a folder with no package.json, no dependencies and no build.
 // This checks that it works as plain imports of `react` and `turbobook/*`, styles included: its
 // manager entry, its endpoints in Node, and its preview entry, whose report the panel shows.
-// Usage: node tools/outside-addon.ts [origin]   against the dev server or the static build.
+// Usage: pnpm node tools/outside-addon.ts [origin]   against the dev server or the static build.
 import { chromium, type Page } from 'playwright-core';
 
+import type { RunAsk, TestRun } from '../packages/turbobook/src/shared/contracts.ts';
 import type { Notes } from './heard.ts';
 
 const origin = process.argv[2] ?? 'http://localhost:6700/__turbobook';
 const url = `${origin}/story/example-button--primary/file`;
+// What the panel shows of the story (how many elements it has) is what a run of it reported. A
+// static build ran it when it was built. A dev server runs nothing until someone asks: this asks,
+// so what the panel shows does not depend on what ran before.
+const asked = await fetch(`${origin}/api/tests/run.json`, {
+  method: 'POST',
+  headers: { 'content-type': 'application/json' },
+  body: JSON.stringify({ storyIds: ['example-button--primary'] } satisfies RunAsk),
+}).catch(() => undefined);
+if (asked?.ok)
+  while (((await (await fetch(`${origin}/api/tests.json`)).json()) as TestRun).running)
+    await new Promise((resolve) => setTimeout(resolve, 100));
 const browser = await chromium.launch({ channel: 'chrome' });
 const out: Notes = {};
 const problems: string[] = [];
