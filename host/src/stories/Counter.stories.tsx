@@ -31,12 +31,12 @@ export const PlayPasses = meta.story({
 });
 
 export const PlayFails = meta.story({
-  tags: ['experimental'],
+  tags: ['experimental', '!test'],
   play: clickAndExpect('Count: 2'),
 });
 
 export const Throws = meta.story({
-  tags: ['experimental'],
+  tags: ['experimental', '!test'],
   render: () => {
     throw new Error('This story throws while it renders.');
   },

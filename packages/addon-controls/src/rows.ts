@@ -1,8 +1,7 @@
 // The rows of the Controls table: what the component's props (React component meta), the story's
 // argTypes and its args say together. It is a function of data to data, so it runs wherever those
 // three are known, and whatever shows the rows (a panel, a docs page) gets the same ones.
-import type { Prepared } from 'turbobook/contracts';
-import { decodeValue, isOpaque, type Condition, type Opaque, type Prop } from 'turbobook/manager';
+import { decodeValue, isOpaque, type Condition, type Opaque, type Prepared, type Prop } from 'turbobook/contracts';
 
 const CONTROLS = ['boolean', 'text', 'number', 'range', 'color', 'date', 'object', 'file', 'radio', 'inline-radio', 'check', 'inline-check', 'select', 'multi-select'] as const;
 /** The control a value gets when the story declares none, by its kind (`string`) or, for a class, its type (`Date`). */

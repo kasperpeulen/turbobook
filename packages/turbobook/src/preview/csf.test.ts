@@ -1,7 +1,7 @@
 // What a story is made of its preview, its meta and itself: the rules taken from Storybook's
 // `composeStory`. They need no browser.
 import assert from 'node:assert/strict';
-import { test } from 'node:test';
+import { test } from 'vitest';
 
 import { compose, runAfterEach, type PlayContext, type StoryContext } from './csf.ts';
 

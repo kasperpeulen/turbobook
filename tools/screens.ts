@@ -88,7 +88,7 @@ export const landmarks = {
   'docs: title': (docs) => docs.getByRole('heading', { level: 1 }),
   'docs: first paragraph': (docs) => docs.getByRole('paragraph'),
   'docs: first story': [(docs) => docs.locator('.sbdocs-preview'), (docs) => docs.getByTestId('docs-story')],
-  'docs: props table': [(docs) => docs.locator('.docblock-argstable'), (docs) => docs.getByTestId('docs-props')],
+  'docs: props table': [(docs) => docs.locator('.docblock-argstable'), (docs) => docs.locator('[data-testid=docs-props], [data-testid=docs-controls]')],
   'docs: heading "Stories"': (docs) => docs.getByRole('heading', { name: 'Stories', level: 2 }),
 } satisfies Record<string, Find | [Find, Find]>;
 

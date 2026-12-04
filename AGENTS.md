@@ -4,9 +4,9 @@ Every builder reads this first. This file is the source: change it here, in a pu
 
 ## What this is
 
-Turbobook is a prototype that rebuilds Storybook from scratch, to learn what its ideal architecture is, and above all how fast Storybook could be when built today with the latest best practices. The product owner is a core Storybook maintainer. Nobody uses this yet. Repository: `kasperpeulen/turbobook` on GitHub (private), default branch `main`. The main checkout is `~/code/github/kasperpeulen/turbobook`. Work is tracked in Linear, in issues `SB-…`; the tracking issue is SB-2634.
+Turbobook is a prototype that rebuilds Storybook from scratch, to learn what its ideal architecture is, and above all how fast Storybook could be when built today with the latest best practices. The product owner is a core Storybook maintainer. Nobody uses this yet. Repository: `kasperpeulen/turbobook` on GitHub (public), default branch `main`. The main checkout is `~/code/github/kasperpeulen/turbobook`. Work is tracked in Linear, in issues `SB-…`; the tracking issue is SB-2634.
 
-Three runtimes: the server (a Vite plugin in the user's app), the manager (its own React 19 app, server-rendered, linked as one graph by the plugin) and the story page (an iframe with the user's React). Page state is a URL. The manager talks to a story page by navigating its frame; the page answers with messages. A story run produces reports: facts and streams.
+Three runtimes: the server (a Vite plugin in the user's app), the manager (its own React 19 app, server-rendered, linked as one graph by the plugin) and the story page (an iframe with the user's React). Page state is a URL. The manager talks to a story page by navigating its frame; the page answers with messages. A story run produces reports: facts and streams. Turbobook is Vite only. That is a property of this design (the server is a Vite plugin), not something the product owner asked for.
 
 ## What the product owner wants, in his words
 
@@ -20,16 +20,16 @@ Three runtimes: the server (a Vite plugin in the user's app), the manager (its o
 * "Ik hou niet van schillen met waterfalls" (for a URL the server returns the complete page; no skeletons or spinners for anything visible on load, no layout shift after first paint). Whether this bends for what only a run of a story can tell is an open question: see question 1 on the tracking issue.
 * "waarom hebben we twee manieren om stories uit te voeren? Dat lijkt me een beetje gekig" (one way to run stories)
 * "A klinkt als een eigen framework" (established libraries used as libraries, not a framework of ours)
-* CSF4 only. Vite only.
+* CSF4 only.
 
 His taste: simple systems, software that feels obvious, YAGNI.
 
 ## Rules of the repository, set on 4 December 2026
 
-* **TypeScript only. No JavaScript files**, also not for scripts, tools, configs or checks. "And please don't use JS / My god / In which age do you live / I ask for the ideal architecture / Node can run TS files for a long time". `pnpm typecheck` fails on a JavaScript file, tracked or new (`tools/no-javascript.ts`). What a build writes is in `.gitignore` and does not count.
+* **TypeScript only. No JavaScript files**, also not for scripts, tools, configs or checks. "And please don't use JS / My god / IN which age do you leave / I ask for the ideal architectur / Node can run TS files for a long time". `pnpm typecheck` fails on a JavaScript file, tracked or new (`tools/no-javascript.ts`). What a build writes is in `.gitignore` and does not count.
 * **Node 26.** It is declared in one place, `devEngines.runtime` in the root `package.json`. `pnpm install` downloads that Node into `node_modules` and pins its exact version in the lockfile, so no version manager is needed: the Node of your shell only has to run pnpm. Everything started through pnpm runs on Node 26: `pnpm dev`, `pnpm test`, and `pnpm node tools/<script>` for a tool by hand. A bare `node` is the Node of your shell, so do not start a tool that way.
 * **The name is Turbobook**, everywhere, also inside the code, and never shorter: no `sb`, no `tb`. "Storybook" means the real Storybook, the product this is compared against.
-* **How it is built matters more than that it is built.** "Het gaat niet alleen om dat je het bouwt, het gaat erom vooral om hoe je het bouwt." A piece that sets architecture starts from a design weighed against prior art, with current documentation read, and gets a second opinion on the design, not only a code review of the diff.
+* **How it is built matters more than that it is built.** "Het gaat niet alleen om dat je het bouwt, het gaat erom vooral om hoe je het bouwt." A piece that sets architecture starts from a design weighed against prior art, with current documentation read, and gets a second opinion on the design, not only a code review of the diff. Its builder shows that design to the orchestrator, who relays it to the product owner, before anything is built on it: a design is not only something a second opinion sees.
 * All agents on Fable 5.2 at high effort. No Opus.
 
 ## The names
@@ -52,9 +52,9 @@ What keeps Storybook's name, because it is Storybook's: the packages `@storybook
 ```sh
 pnpm install --frozen-lockfile   # also installs Node 26
 pnpm typecheck                   # no JavaScript file, and the core, the addons and tools/ in one program
-pnpm test                        # the unit tests, node --test
+pnpm test                        # the unit tests, on Vitest
 pnpm dev                         # http://localhost:6700/__turbobook/ (PORT for another port)
-pnpm build                       # the static build, into host/turbobook-static
+pnpm build                       # the static build, into host/turbobook-static. It runs every story, and fails when one fails
 pnpm serve                       # serves it on http://localhost:6701/ (STATIC_PORT)
 pnpm check                       # the type check, then the checks against the dev server
 pnpm check:static                # and against the static build
@@ -74,14 +74,34 @@ A script in `tools/` is a `.ts` file that Node 26 runs as it is: `pnpm node tool
 
 ## What a builder owns
 
-Its piece, end to end: the solution, the build, a draft pull request against `main`, a review, the merge, and the check afterwards that `main` still works.
+Its piece, end to end: the solution, the build, a draft pull request against `main`, a review, the merge, and a green `main` afterwards.
 
-* Before merging, `pnpm typecheck`, `pnpm test`, `pnpm check` and `pnpm check:static` pass. Nothing else runs them: there is no CI yet. The type check is also what keeps JavaScript out.
+* Before merging, `pnpm check` and `pnpm check:static` pass, by hand: CI runs the type check, the unit tests and the static build (the next section), and not yet these checks in a browser. The type check is also what keeps JavaScript out.
 * Before merging, the whole diff and the pull request description are reviewed by one fresh subagent on Fable at high effort, given the diff and the goal, not the builder's conclusions.
-* Builders merge into `main` themselves and rebase with care for each other's work. After merging: from a clean `main`, install, the dev server and the static build work.
+* Builders merge into `main` themselves, as the next section says, and rebase with care for each other's work.
 * The product owner looks at two servers that run from the main checkout: dev on `http://localhost:6700/__turbobook/` and the static build on `http://localhost:6701/`. After a merge the builder brings them to the new `main`: `git pull --ff-only origin main`, `pnpm install --frozen-lockfile`, `tools/dev.sh`, `pnpm build`, `tools/static.sh`. For its own work a builder picks other ports and leaves 6700, 6701 and 6740 alone.
 * Screenshots of every new or changed screen, in the pull request and in the final report as absolute file paths, kept outside the worktree.
 * Commit messages end with `Co-Authored-By: Claude Fable 5.2 <noreply@anthropic.com>`. Pull request descriptions end with `🤖 Generated with [Claude Code](https://claude.com/claude-code)`.
+
+## How a pull request reaches `main`
+
+Nothing reaches `main` without a pull request and a green `check`. That holds for everyone, the product owner included (the ruleset `main` on GitHub). Nobody pushes to `main`.
+
+* **The job `check`** of `.github/workflows/ci.yml` is `pnpm typecheck`, `pnpm test`, `pnpm build`, on a machine of its own with Chrome, in about a minute. It runs on every push to a pull request, a draft too, and on `main` after every merge. Run the three yourself before you push.
+* **It checks your branch merged with `main`**, not your branch alone, and it runs when you push. So a pull request shows `check` as waiting, without end, when it was opened before 4 December 2026 and has not been pushed to since, or when it conflicts with `main` (GitHub then has nothing to run): merge `main` and push.
+* **To merge**: `gh pr ready <number>`, then `gh pr merge <number> --squash --auto`. GitHub merges when `check` is green and deletes the branch. Squash is the only way in: one pull request is one commit on `main`.
+* A pull request need not be up to date with `main` to merge. So `main` can break although every pull request was green, and that is why **the builder that merged stays until the run of CI on `main` that holds its merge is green**: `gh run list --branch main --workflow CI`. Runs on `main` go one after another, and when merges come fast one run can stand for several of them.
+* **A red `main` is the first job of the builder whose merge made it red**: fix it forward or revert, through a pull request like any other. `check` red on your pull request and also red on `main` is `main`'s problem: do not fix it in your branch. Wait until `main` is green, then merge `main` and push: running the old run again checks the old `main` again.
+* **A unit test** is a `*.test.ts` under `packages/` and imports `test` from `vitest`. A test that still imports it from `node:test` fails with "No test suite found": change the import (`t.after` is `onTestFinished`, `after` is `afterAll`).
+* **A story is a test**: the static build is strict (`strict: true` in `host/vite.config.ts`). It fails when a story fails, when one does not run to its end within ten seconds, when one reports an error (an accessibility finding in a story that says `a11y: { test: 'error' }`), or when no browser starts, and it names the story and says why. A story that does one of those on purpose says so with Storybook's own tag: `tags: ['!test']`. The build is written whole all the same, so a failed `pnpm build` leaves a folder that can be served.
+
+## The demo
+
+`https://turbobook.vercel.app` is public and is the static build of the repository's one Turbobook. The second job of the workflow, `deploy`, uploads the very files `check` built to the Vercel project `turbobook`, which is not connected to Git and builds nothing itself.
+
+* **Every pull request gets a preview** of its own build, linked on the pull request as its deployment. It is behind the product owner's Vercel login.
+* **`main` does not deploy yet.** Its build is only the example stories until the one Turbobook of everything is on `main` (pull request 19), and the demo must never go back to showing only those. Until then the builder of that pull request (SB-2678) deploys its branch by hand, with the Vercel CLI. The pull request that makes `main`'s build the demo changes one line of the `deploy` job, as the comment above that line says.
+* `deploy` is not required for a merge. When it is red (Vercel is down, the token has expired), say so to the product owner and do not wait for it.
 
 ## A branch with scripts from before TypeScript only
 

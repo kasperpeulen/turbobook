@@ -12,6 +12,7 @@ export interface HeaderProps {
   onCreateAccount?: () => void;
 }
 
+/** The bar at the top of a page: the name of the app, and who is logged in. */
 export const Header = ({ user, onLogin, onLogout, onCreateAccount }: HeaderProps) => (
   <header>
     <div className="storybook-header">
