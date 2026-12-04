@@ -18,7 +18,7 @@ export function Tool({ label, children, active, className }: Props) {
     <Tooltip>
       <TooltipTrigger
         render={
-          <Button variant="ghost" size="icon-sm" nativeButton={children.type === 'button'} aria-label={label} aria-pressed={active} className={cn(active ? 'bg-accent text-primary' : 'text-muted-foreground', className)} render={children} />
+          <Button variant="ghost" size="icon-sm" nativeButton={children.type === 'button'} aria-label={label} aria-pressed={active} className={cn(active ? 'bg-accent text-primary hover:bg-accent hover:text-primary' : 'text-muted-foreground', className)} render={children} />
         }
       />
       <TooltipContent side="bottom">{label}</TooltipContent>
