@@ -4,7 +4,7 @@
 // author's file runs here.
 import { useState } from 'react';
 import { StoryControls } from 'sb-addon-controls/story';
-import { api, cn, read, ShareAltIcon, StoryFrame, storyPageUrl, useManager, usePageState, useParams, useSuspenseQuery, type LoaderArgs, type Prop } from 'sb/manager';
+import { api, cn, CopyIcon, MarkupIcon, read, ShareAltIcon, StoryFrame, storyPageUrl, useManager, usePageState, useParams, useSuspenseQuery, type LoaderArgs, type Prop } from 'sb/manager';
 
 import type server from './api.ts';
 import type { ArticlePart, DocsStory } from './api.ts';
@@ -18,11 +18,12 @@ const Code = ({ children }: { children: string }) => <code className="border-bor
 
 /**
  * A frame of the page: a story, or a piece of the author's own JSX, which is a story too. Every
- * frame of a docs page is this one, so what decides its height is in one place: the height the
- * server's browser measured, when it has, and the frame's own default until the story says it.
+ * frame of a docs page is this one, so two things are decided in one place. Its height: what the
+ * server's browser measured, when it has, and the frame's own default until the story says it. And
+ * that the story is shown and not played: this is a page to read.
  */
 function Frame({ story }: { story: DocsStory }) {
-  return <StoryFrame storyId={story.id} title={story.name || 'Story'} height={story.height ?? 'unknown'} className="block w-full border-0" />;
+  return <StoryFrame storyId={story.id} title={story.name || 'Story'} height={story.height ?? 'unknown'} shownOnly className="block w-full border-0" />;
 }
 
 /** The story's own page, with the globals of the session, as its frame has them. */
@@ -41,9 +42,12 @@ const Source = ({ code, className }: { code: string; className?: string }) => (
   </pre>
 );
 
-/** A story as Storybook shows it on a docs page: its frame, a link to its own page, and its code. */
+const quiet = 'text-muted-foreground hover:text-foreground hover:bg-muted flex h-7 items-center gap-1.5 rounded-md px-2 text-[12px] font-bold';
+
+/** A story as Storybook shows it on a docs page: its frame, a link to its own page, and under it its code. */
 function Canvas({ story, code, open: opened = false }: { story: DocsStory; code?: string; open?: boolean }) {
   const [open, setOpen] = useState(opened);
+  const [copied, setCopied] = useState(false);
   return (
     <section className="my-6" data-testid="docs-story" data-story={story.id}>
       <div className="border-border bg-canvas overflow-hidden rounded-md border shadow-sm">
@@ -51,15 +55,20 @@ function Canvas({ story, code, open: opened = false }: { story: DocsStory; code?
           <OpenAlone story={story} />
         </div>
         <Frame story={story} />
-        {code !== undefined && (
-          <div className="border-border flex justify-end border-t">
-            <button type="button" className="text-muted-foreground hover:text-foreground border-border bg-background -mt-px rounded-tl-md border-t border-l px-2.5 py-1 text-[12px] font-bold" aria-expanded={open} onClick={() => setOpen(!open)}>
-              {open ? 'Hide code' : 'Show code'}
-            </button>
-          </div>
-        )}
-        {open && code !== undefined && <Source code={code} />}
       </div>
+      {code !== undefined && (
+        <div className="mt-1.5 flex gap-1">
+          <button type="button" className={quiet} aria-expanded={open} onClick={() => setOpen(!open)}>
+            <MarkupIcon />
+            {open ? 'Hide code' : 'Show code'}
+          </button>
+          <button type="button" className={quiet} onClick={() => void navigator.clipboard.writeText(code).then(() => setCopied(true))} onBlur={() => setCopied(false)}>
+            <CopyIcon />
+            {copied ? 'Copied' : 'Copy code'}
+          </button>
+        </div>
+      )}
+      {open && code !== undefined && <Source code={code} className="mt-1.5 rounded-md" />}
     </section>
   );
 }

@@ -520,6 +520,17 @@ export type TestFact = FactFields & { steps: Step[] };
  */
 export const PAUSE_AFTER = 'pauseAfter';
 
+/**
+ * A host that shows a story to be read, and not to be tested, says so with this global: a docs
+ * page does, for every frame it has. The story is then shown and its run is over: no play
+ * function, no `afterEach`, so no check of an addon either, and nothing they need is loaded. A
+ * play function that takes `mount` is not asked: the story is shown as any other. The run still
+ * ends with `played`, so a host waits for the same phase.
+ * The reason is the page around the frame: a play function that focuses an element scrolls that
+ * page to its frame, and twenty stories that play at once is not what a reader opened the page for.
+ */
+export const SHOWN_ONLY = 'shownOnly';
+
 /** The story as its own code composed it (CSF4 `story.composed`), encoded. */
 export type Prepared = {
   name: string;

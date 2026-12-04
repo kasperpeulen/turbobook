@@ -33,4 +33,4 @@ export { ToggleGroup, ToggleGroupItem } from './components/ui/toggle-group.tsx';
 export { Tooltip, TooltipContent, TooltipTrigger } from './components/ui/tooltip.tsx';
 
 // Storybook's icons, for an addon that does not bring its own. Only these are in the core: the whole set is 250 KB.
-export { ChevronSmallDownIcon, ChevronSmallRightIcon, DocumentIcon, ShareAltIcon, UndoIcon } from '@storybook/icons';
+export { ChevronSmallDownIcon, ChevronSmallRightIcon, CopyIcon, DocumentIcon, MarkupIcon, ShareAltIcon, UndoIcon } from '@storybook/icons';

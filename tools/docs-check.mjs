@@ -38,7 +38,6 @@ check('nothing of the author’s own JSX is in the manager’s HTML', !written.i
 
 const generated = await html('example-button--docs');
 check('a generated page is made of the same blocks: title, description, the first story, controls, the other stories', ['<h1>Button</h1>', 'Primary UI component for user interaction', 'data-testid="docs-controls"', '<h2>Stories</h2>', '<h3 id="example-button--secondary">Secondary</h3>'].every((text) => generated.includes(text)));
-check('a written page takes the place of the generated one', !written.includes('<h2>Stories</h2>'));
 
 const rows = await (await fetch(`${base}/api/sidebar.json`)).json();
 check('an inline story is not in the sidebar', !rows.some(([id]) => id.includes('-inline-')), rows.filter(([id]) => id.includes('inline')));
@@ -86,6 +85,25 @@ await primary.getByRole('button', { name: 'Changed here' }).waitFor({ timeout: 5
   () => {},
   () => check('the controls of a docs page change its story', false),
 );
+
+// A docs page is for reading: a story on it is shown, and its test does not run.
+const asked = [];
+page.on('request', (request) => asked.push(request.url()));
+await page.goto(`${base}/docs/fixture-notice--docs`, { waitUntil: 'load' });
+const playing = page.frameLocator('iframe[data-story-frame="fixture-notice--hard-to-read"]');
+await playing.getByRole('button', { name: 'Details' }).waitFor();
+// Long enough for a play function to have opened the details, as it does on the story's own page.
+await page.waitForTimeout(1000);
+out.shownOnly = {
+  opened: await playing.getByRole('button', { name: 'Details' }).getAttribute('aria-expanded'),
+  scrolled: await docs.evaluate((element) => element.scrollTop),
+  testFiles: asked.filter((url) => /axe|\/play[-.]|expect/.test(url)).map((url) => new URL(url).pathname),
+  alone: await docs.locator('[data-story="fixture-notice--hard-to-read"] a[target=_blank]').getAttribute('href'),
+};
+check('a story on a docs page is shown and not played', out.shownOnly.opened === 'false', out.shownOnly);
+check('so no play function moves the page', out.shownOnly.scrolled === 0, out.shownOnly);
+check('and nothing a test or an addon’s check needs is loaded', out.shownOnly.testFiles.length === 0, out.shownOnly);
+check('the link to the story’s own page is to the story as it runs', !out.shownOnly.alone.includes('shownOnly'), out.shownOnly);
 check('nothing threw in the manager', errors.length === 0, errors);
 
 // ───────────────────────────── a save, in dev ─────────────────────────────

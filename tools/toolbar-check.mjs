@@ -142,7 +142,8 @@ await expect('another story gets the global', shown, { ...plain, theme: 'dark' }
 await page.locator('[data-testid=sidebar] a[href*="/docs/example-button--docs"]').click();
 await page.waitForURL(/\/docs\//);
 await expect('a docs page keeps it in its URL', held, { theme: 'dark' });
-await expect('and every story frame of the page is given it', () => page.locator('iframe[data-story-frame]').evaluateAll((frames) => frames.map((element) => new URL(element.src).searchParams.get('globals'))).then((all) => [all.length > 1, [...new Set(all)]]), [true, [JSON.stringify({ theme: 'dark' })]]);
+// A frame of a docs page is also told that its story is there to be read (`SHOWN_ONLY`).
+await expect('and every story frame of the page is given it', () => page.locator('iframe[data-story-frame]').evaluateAll((frames) => frames.map((element) => new URL(element.src).searchParams.get('globals'))).then((all) => [all.length > 1, [...new Set(all)]]), [true, [JSON.stringify({ theme: 'dark', shownOnly: true })]]);
 await expect('the first of them shows it', () => page.frameLocator('iframe[data-story-frame]').first().locator('.theme').evaluate(themeOf), 'dark');
 await flip('Outline').click();
 await expect('a tool on a docs page reaches the frames that are already there', () => page.frameLocator('iframe[data-story-frame]').first().locator('html').getAttribute('data-sb-outline'), '');
