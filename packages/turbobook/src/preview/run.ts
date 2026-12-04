@@ -180,7 +180,7 @@ export function runStory(
       body.classList.add((layout = next));
     }
     onShow?.();
-    paint(context.globals);
+    paint(context.globals, context.parameters);
     story.render(canvas, context, (error) => fail(error, true));
   };
 

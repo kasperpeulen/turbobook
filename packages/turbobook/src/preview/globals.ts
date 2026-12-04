@@ -1,6 +1,8 @@
-// The two globals of the core's tools that the story page itself shows. The globals a story
-// starts with are its preview file's `initialGlobals`, under those of the page's URL (`csf.ts`).
+// The global of the core's tools that the story page itself shows: `backgrounds`. The globals a
+// story starts with are its preview file's `initialGlobals`, under those of the page's URL (`csf.ts`).
 import type { Globals } from '../shared/contracts.ts';
+import type { ToolbarParameters } from '../shared/contracts.ts';
+import { resolveBackground } from '../shared/toolbar.ts';
 
 const line = (alpha: number, direction = '') =>
   `linear-gradient(${direction}rgb(130 130 130 / ${alpha}) 1px, transparent 1px)`;
@@ -10,11 +12,15 @@ const GRID = {
 };
 
 /**
- * `background` (a CSS colour) and `grid`, painted on the page itself. So a frame in the canvas, a
- * frame on a docs page, the story opened alone and a screenshot of it all show the same.
- * They go over what the app's own stylesheet gives the body, as a tool is expected to.
+ * The background the global names among the story's own options (`parameters.backgrounds`), and
+ * the grid, painted on the page itself. So a frame in the canvas, a frame on a docs page, the story
+ * opened alone and a screenshot of it all show the same. They go over what the app's own stylesheet
+ * gives the body, as a tool is expected to. A key the options do not have paints nothing: the
+ * toolbar says so.
  */
-export function paint({ background, grid }: Globals) {
+export function paint(globals: Globals, parameters: ToolbarParameters) {
+  const { option, grid } = resolveBackground(parameters.backgrounds, globals.backgrounds);
+  const background = parameters.backgrounds?.disable ? undefined : option?.value;
   const { style } = document.body;
   const set = (name: string, value: unknown) => {
     style.removeProperty(name);

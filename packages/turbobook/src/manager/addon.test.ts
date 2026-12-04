@@ -28,8 +28,7 @@ describe('the manager entries of a project', () => {
     expect(pages.map((page) => page.path)).toEqual(['settings/about', 'settings/shortcuts']);
     expect(tools.map((tool) => [tool.name, tool.reader])).toEqual([
       ['zoom', 'manager'],
-      ['grid', 'story'],
-      ['background', 'story'],
+      ['backgrounds', 'story'],
       ['viewport', 'manager'],
       ['budget', 'story'],
     ]);
@@ -46,8 +45,8 @@ describe('the manager entries of a project', () => {
       'The addons "core" and "help" both have a page at "settings/about".',
     );
     expect(() =>
-      link(['lines', { tools: [{ name: 'grid', reader: 'story', title: 'Lines' }] }]),
-    ).toThrow('The addons "core" and "lines" both have a tool named "grid".');
+      link(['lines', { tools: [{ name: 'backgrounds', reader: 'story', title: 'Lines' }] }]),
+    ).toThrow('The addons "core" and "lines" both have a tool named "backgrounds".');
     expect(() =>
       link([
         'twice',

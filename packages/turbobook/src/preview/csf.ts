@@ -4,10 +4,12 @@
 import { meets } from '../shared/conditions.ts';
 import {
   combineTags,
+  deepMerge,
   DEFAULT_TAGS,
   isOpaque,
   type DeclaredArgType,
   type GlobalType,
+  type ToolbarParameters,
 } from '../shared/contracts.ts';
 import { taken } from './takes.ts';
 
@@ -20,7 +22,7 @@ export type CoreParameters = {
   layout?: 'padded' | 'centered' | 'fullscreen';
   /** The story shares its document with no other story: it gets a fresh page. */
   isolate?: boolean;
-};
+} & ToolbarParameters;
 /** What an addon adds to the types of a project that lists it in a preview file: the parameters it reads, by their key. */
 export type AddonTypes = { parameters?: object };
 /** `mapping` turns the value a control holds into the value the story gets. It never leaves the story page. */
@@ -171,19 +173,6 @@ export type TypesOf<TAddons extends readonly PreviewAddon<any>[]> =
   > extends infer TTypes extends AddonTypes
     ? TTypes
     : {};
-
-const isPlain = (value: unknown): value is Record<string, unknown> =>
-  typeof value === 'object' && value !== null && Object.getPrototypeOf(value) === Object.prototype;
-
-/** Plain objects are merged key by key, all the way down. Anything else is replaced, and `undefined` changes nothing. */
-const deepMerge = (target: Record<string, any>, source: Record<string, any> = {}) => {
-  const out = { ...target };
-  for (const [key, value] of Object.entries(source)) {
-    if (value !== undefined)
-      out[key] = isPlain(value) && isPlain(out[key]) ? deepMerge(out[key], value) : value;
-  }
-  return out;
-};
 
 /** Every hook runs, also after one that threw. The first error is the one that counts. */
 export async function runAfterEach(hooks: AfterEach[], context: StoryContext) {

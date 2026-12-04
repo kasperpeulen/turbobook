@@ -223,3 +223,19 @@ export function neighbour(
   while (step < 0 && to > 0 && isLeaf(rows[to - 1]) && group(to - 1) === group(to)) to--;
   return rows[to];
 }
+
+/**
+ * The first story of a docs page's component, the page's own row being the one before it: what the
+ * toolbar offers there is that story's parameters (the component's), as Storybook's docs page has
+ * its component's. A page that is no component's has none.
+ */
+export function firstStoryOf(rows: Row[], docsId: string): string | undefined {
+  const at = rows.findIndex(([id]) => id === docsId);
+  if (at === -1) return undefined;
+  const depth = rows[at][3];
+  for (const [id, , type, rowDepth] of rows.slice(at + 1)) {
+    if (rowDepth !== depth) return undefined;
+    if (type === 's') return id;
+  }
+  return undefined;
+}

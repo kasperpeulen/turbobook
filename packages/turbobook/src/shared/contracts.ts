@@ -708,6 +708,18 @@ export type StoryEntry = {
   /** The doc comment above the story's export, from the text. */
   description?: string;
   component?: ComponentRef;
+  /**
+   * The parameters the toolbar draws from (`parameters.backgrounds` and `parameters.viewport`), of
+   * the preview file, the meta and the story, merged as Storybook merges parameters. From the text,
+   * so the toolbar has them before the story ran. `problems`: what of them is not a literal there.
+   */
+  parameters?: ToolbarParameters;
+  /**
+   * The globals the story sets itself, its meta's and its own (`globals: { theme: 'dark' }`), from
+   * the text. A tool for one of them shows that value and is locked: the story decides it.
+   */
+  globals?: Record<string, Json>;
+  problems?: SourceProblem[];
 };
 export type DocsEntry = {
   type: 'docs';
@@ -746,6 +758,23 @@ export const combineTags = (...tags: string[]): string[] => {
     if (tag.startsWith('!')) result.delete(tag.slice(1));
     else result.add(tag);
   return [...result];
+};
+/** An object written as `{ … }`. One made with `Object.create(null)` is not: a merge takes it whole. */
+const isLiteralObject = (value: unknown): value is Record<string, unknown> =>
+  typeof value === 'object' && value !== null && Object.getPrototypeOf(value) === Object.prototype;
+/**
+ * How parameters merge, as in Storybook: a plain object key by key, all the way down. Anything else
+ * takes the place of what was there, and `undefined` changes nothing. The story page composes a
+ * story's parameters with it, and the server the parameters it reads from the text.
+ */
+export const deepMerge = <T extends Record<string, any>>(target: T, source: object = {}): T => {
+  const out: Record<string, any> = { ...target };
+  for (const [key, value] of Object.entries(source)) {
+    if (value !== undefined)
+      out[key] =
+        isLiteralObject(value) && isLiteralObject(out[key]) ? deepMerge(out[key], value) : value;
+  }
+  return out as T;
 };
 /**
  * A story is a test, as in Storybook, unless it is tagged `!test`. An inline story of a docs page is
@@ -1027,6 +1056,27 @@ export type Tool<TIcon = IconName> = {
     | { reader: 'manager'; default?: Json }
   );
 
+/**
+ * The core's two tools that a project, a component and a story set through `parameters`, in
+ * Storybook's names and shapes (`shared/toolbar.ts` resolves them). A global names an option by its
+ * key: `globals: { backgrounds: { value: 'dark', grid: true } }`, `globals: { viewport: { value:
+ * 'mobile1', isRotated: true } }`.
+ */
+export type Background = { name: string; value: string };
+export type BackgroundsParameter = { options?: Record<string, Background>; disable?: boolean };
+export type ViewportType = 'desktop' | 'mobile' | 'tablet' | 'watch' | 'other';
+export type Viewport = {
+  name: string;
+  styles: { width: string; height: string };
+  type?: ViewportType;
+};
+export type ViewportParameter = { options?: Record<string, Viewport>; disable?: boolean };
+/** The parameters the toolbar draws from. Each level merges over the one before: the preview file's, the meta's, the story's. */
+export type ToolbarParameters = {
+  backgrounds?: BackgroundsParameter;
+  viewport?: ViewportParameter;
+};
+
 /** Where in a file the server could not read something, and why. Shown on the page, with the line. */
 export type SourceProblem = { file: string; line: number; message: string };
 
@@ -1040,6 +1090,8 @@ export type ProjectTools = {
   tools: Tool[];
   initialGlobals: Record<string, Json>;
   problems: SourceProblem[];
+  /** The preview file's `parameters.backgrounds` and `parameters.viewport`: the menus of a page that is not a story's. */
+  parameters?: ToolbarParameters;
 };
 
 // ───────────────────────────── 6. The change signal ─────────────────────────────

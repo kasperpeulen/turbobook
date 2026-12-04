@@ -1,4 +1,4 @@
-import { PROJECT_TOOLS, SHOWN, TOOLS } from '../../../.turbobook/fixtures.ts';
+import { PROJECT_TOOLS, SHOWN, story, TOOLS } from '../../../.turbobook/fixtures.ts';
 import { at, inManager, isWide } from '../../../.turbobook/in-manager.tsx';
 import preview from '../../../.turbobook/preview.tsx';
 import { Toolbar } from './toolbar.tsx';
@@ -22,7 +22,9 @@ export const Default = meta.story({
     await userEvent.click(grid);
     expect(grid).toHaveAttribute('aria-checked', 'true');
     await waitFor(() =>
-      expect(loaded.manager.router.state.location.search.globals).toEqual({ grid: true }),
+      expect(loaded.manager.router.state.location.search.globals).toEqual({
+        backgrounds: { grid: true },
+      }),
     );
     await userEvent.click(grid);
     await waitFor(() =>
@@ -68,13 +70,110 @@ export const GlobalsFromTheUrl = meta.story({
     tools: TOOLS,
     answers: { tools: PROJECT_TOOLS },
     url: at('/', {
-      globals: { grid: true, outline: true, theme: 'dark', zoom: 1.5, background: '#333333' },
+      globals: {
+        backgrounds: { value: 'dark', grid: true },
+        outline: true,
+        theme: 'dark',
+        zoom: 1.5,
+      },
     }),
   }),
   play: ({ canvas, expect }) => {
     expect(canvas.getByRole('switch', { name: 'Grid' })).toHaveAttribute('aria-checked', 'true');
     expect(canvas.getByRole('button', { name: 'Theme: Dark' })).toBeVisible();
     expect(canvas.getByRole('button', { name: 'Zoom: 150%' })).toBeVisible();
+  },
+});
+
+/**
+ * A story gives its own backgrounds and viewports, Storybook's `parameters.backgrounds` and
+ * `parameters.viewport`, which the server read from its file: the menus offer those, merged over the
+ * project's. Their globals name an option by its key, as in Storybook.
+ */
+export const OptionsOfTheStory = meta.story({
+  args: { storyId: SHOWN },
+  parameters: inManager({
+    tools: TOOLS,
+    answers: {
+      tools: PROJECT_TOOLS,
+      [`story/${SHOWN}`]: story(SHOWN, {
+        parameters: {
+          backgrounds: { options: { brand: { name: 'Brand', value: '#ff4785' } } },
+          viewport: {
+            options: {
+              kindle: {
+                name: 'Kindle',
+                styles: { width: '600px', height: '963px' },
+                type: 'tablet',
+              },
+            },
+          },
+        },
+      }),
+    },
+    url: at(`/story/${SHOWN}`, { globals: { viewport: { value: 'kindle' } } }),
+  }),
+  play: async ({ canvas, screen, userEvent, expect }) => {
+    expect(await canvas.findByRole('button', { name: 'Viewport: Kindle' })).toBeVisible();
+    await userEvent.click(canvas.getByRole('button', { name: 'Background' }));
+    // The menu fades in: its item is there before it is fully drawn.
+    expect(await screen.findByRole('menuitemradio', { name: 'Brand' })).toHaveAttribute(
+      'aria-checked',
+      'false',
+    );
+  },
+});
+
+/**
+ * A story that sets globals itself (`globals: { theme: 'dark', backgrounds: { value: 'dark' } }`):
+ * their tools show the story's values, and are locked. The story decides them, as in Storybook.
+ */
+export const LockedByTheStory = meta.story({
+  args: { storyId: SHOWN },
+  parameters: inManager({
+    tools: TOOLS,
+    answers: {
+      tools: PROJECT_TOOLS,
+      [`story/${SHOWN}`]: story(SHOWN, {
+        globals: { theme: 'dark', backgrounds: { value: 'dark', grid: true } },
+      }),
+    },
+    url: at(`/story/${SHOWN}`, {}),
+  }),
+  play: async ({ canvas, expect }) => {
+    const theme = await canvas.findByRole('button', {
+      name: /Theme: Dark\. Theme is set by the story/,
+    });
+    // It stays in the tab order, and its tooltip says why it cannot be changed.
+    expect(theme).toHaveAttribute('aria-disabled', 'true');
+    expect(canvas.getByRole('switch', { name: 'Grid is set by the story' })).toHaveAttribute(
+      'aria-disabled',
+      'true',
+    );
+    expect(canvas.getByRole('switch', { name: 'Grid is set by the story' })).toHaveAttribute(
+      'aria-checked',
+      'true',
+    );
+    expect(canvas.getByRole('button', { name: /Background: dark\./ })).toHaveAttribute(
+      'aria-disabled',
+      'true',
+    );
+    // What the story does not set is the session's, as before.
+    expect(canvas.getByRole('button', { name: 'Zoom: 100%' })).toBeEnabled();
+  },
+});
+
+/** A global that names a key the options do not have is said where the tool is, not shown as nothing. */
+export const AKeyThatIsNoOption = meta.story({
+  parameters: inManager({
+    tools: TOOLS,
+    answers: { tools: PROJECT_TOOLS },
+    url: at('/', { globals: { backgrounds: { value: 'purple' } } }),
+  }),
+  play: ({ canvas, expect }) => {
+    expect(
+      canvas.getByRole('button', { name: 'Background: "purple" is none of the options' }),
+    ).toBeVisible();
   },
 });
 

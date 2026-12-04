@@ -1,7 +1,9 @@
 // Every control of the Controls panel, used as a person would, against the story it changes.
-// Usage: node tools/controls-check.ts [base]      base: http://localhost:6700/__turbobook (dev) or http://localhost:6701 (static)
+// Usage: pnpm node tools/controls-check.ts [base]      base: http://localhost:6700/__turbobook (dev) or http://localhost:6701 (static)
 // Prints JSON. `failed` and `problems` should be empty.
 import { chromium, type Locator } from 'playwright-core';
+
+import { askRun } from './ask-run.ts';
 
 /** What this script keeps on a page: a mark that a reload would lose, the time of every key, and what the story painted when. */
 declare const window: Window &
@@ -12,6 +14,9 @@ declare const window: Window &
   };
 
 const base = process.argv[2] ?? 'http://localhost:6700/__turbobook';
+// The rows of the panel are of what a run of the story found: its argTypes, and the fields of an
+// object arg. This asks for the stories it uses.
+await askRun(base, { files: ['src/stories/EventCard.stories', 'src/stories/Page.stories'] });
 const browser = await chromium.launch({ channel: 'chrome' });
 // A time zone that is not UTC and not the server's: dates must still read the same everywhere.
 const context = await browser.newContext({
