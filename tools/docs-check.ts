@@ -34,16 +34,23 @@ const framesOf = (text: string) => [...text.matchAll(/<iframe[^>]*>/g)].map(([ta
 
 const written = await html('example-header--docs');
 const first = { bytes: written.length, frames: framesOf(written) };
-check('the first HTML of a written page has its prose', written.includes('<h2>One story, three ways</h2>') && written.includes('Your own JSX is not a block.'));
-check('the first HTML has what its blocks show: the title, the description, the controls, the code', ['<h1>Header</h1>', 'The bar at the top of a page', 'data-testid="docs-controls"', 'onCreateAccount', 'export const LoggedOut = meta.story();', '<h2>Every story</h2>'].every((text) => written.includes(text)), first);
+check('the first HTML of a written page has its prose', written.includes('One story, three ways</h2>') && written.includes('Your own JSX is not a block.'));
+check('the first HTML has what its blocks show: the title, the description, the controls, the code', ['<h1>Header</h1>', 'The bar at the top of every page of the app', 'The bar at the top of a page', 'data-testid="docs-controls"', 'onCreateAccount', 'export const LoggedOut = meta.story();', 'Every story</h2>'].every((text) => written.includes(text)), first);
 check('every frame of the page is in the first HTML with the height its story has', first.frames.length === 6 && first.frames.every((frame) => frame.height > 0), first.frames);
 check('the author’s own JSX is one frame of the page: an inline story', first.frames.filter((frame) => frame.story === 'example-header--docs-inline-1').length === 1, first.frames);
 check('nothing of the author’s own JSX is in the manager’s HTML', !written.includes('Ada Lovelace') && !written.includes('like this one'));
 
-check('HTML that is written out is prose, in the first HTML, and no frame', (await html('introduction--docs')).includes('<kbd>K</kbd>'));
+const introduction = await html('introduction--docs');
+check('HTML that is written out is prose, in the first HTML, and no frame', introduction.includes('<kbd>K</kbd>'));
+check('a heading has an id and an anchor, and the page a table of contents of them, in the first HTML', ['<h2 id="docs-components-of-your-own"><a class="turbobook-anchor"', 'aria-labelledby="table-of-contents"', 'href="#what-it-supports"'].every((text) => introduction.includes(text)));
+check('code is coloured by the server', introduction.includes('<pre class="shiki'));
+check('Markdown a <Markdown> block holds is prose', introduction.includes('And Markdown that is a string'));
+// The project's own docs component: drawn by the manager in its first HTML, with a story inside it in its frame.
+const callout = /<aside class="callout" data-tone="tip"[\s\S]*?<\/aside>/.exec(introduction)?.[0] ?? '';
+check('a docs component of the project is drawn by the manager, in the first HTML, with what it holds', callout.includes('Where it runs') && /data-story-frame="example-button--secondary"[^>]* height="\d+"/.test(callout), callout.slice(0, 300));
 
 const generated = await html('example-button--docs');
-check('a generated page is made of the same blocks: title, description, the first story, controls, the other stories', ['<h1>Button</h1>', 'Primary UI component for user interaction', 'data-testid="docs-controls"', '<h2>Stories</h2>', '<h3 id="example-button--secondary">Secondary</h3>'].every((text) => generated.includes(text)));
+check('a generated page is made of the same blocks: title, description, the first story, controls, the other stories', ['<h1>Button</h1>', 'Primary UI component for user interaction', 'data-testid="docs-controls"', '<h2 id="stories">', '<h3 id="anchor--example-button--secondary">', 'aria-label="Zoom in"'].every((text) => generated.includes(text)));
 
 const rows = (await (await fetch(`${base}/api/sidebar.json`)).json()) as Row[];
 // An inline story is the `n`th piece of JSX of a page: `inlineStoryId`. A story called "Inline Radio" is not one.
@@ -106,6 +113,27 @@ await primary.getByRole('button', { name: 'Changed here' }).waitFor({ timeout: 5
   () => {},
   () => check('the controls of a docs page change its story', false),
 );
+// And the code under the story follows them: it is written from the args as they are now.
+const primaryCanvas = docs.locator('[data-testid=docs-story][data-story="example-button--primary"]').first();
+await primaryCanvas.getByRole('button', { name: 'Show code' }).click();
+const shown = (await primaryCanvas.getByTestId('docs-source').textContent()) ?? '';
+check('the code a story block shows follows the args as they are edited', shown.includes('label="Changed here"') && shown.startsWith('<Button'), shown);
+// Zoom and reload, and the frame stays as tall: nothing under it moves.
+const tall = () => primaryCanvas.evaluate((element) => element.getBoundingClientRect().height);
+const before = await tall();
+await primaryCanvas.getByRole('button', { name: 'Zoom in' }).click();
+const zoomedIn = { before, after: await tall() };
+await primaryCanvas.getByRole('button', { name: 'Zoom out' }).click();
+await primaryCanvas.getByRole('button', { name: 'Zoom out' }).click();
+check('a story block zooms, and its frame stays as tall as it was', zoomedIn.after === before && (await tall()) === before, { ...zoomedIn, out: await tall() });
+// The story's own page, from the toolbar: as the story runs, with its args, and not as a docs page shows it.
+const alone = await primaryCanvas.getByRole('link', { name: 'Open canvas in new tab' }).getAttribute('href');
+check('the link to the story’s own page is to the story as it runs', alone !== null && !alone.includes('shownOnly') && alone.includes('Changed'), alone);
+await primaryCanvas.getByRole('button', { name: 'Reload story' }).click();
+await primary.getByRole('button', { name: 'Changed here' }).waitFor({ timeout: 5000 }).then(
+  () => {},
+  () => check('a story block reloads its story, with the args it has', false),
+);
 
 // A docs page is for reading: a story on it is shown, and its test does not run.
 const asked: string[] = [];
@@ -119,12 +147,10 @@ const shownOnly = {
   opened: await playing.getByRole('button', { name: 'Details' }).getAttribute('aria-expanded'),
   scrolled: await docs.evaluate((element) => element.scrollTop),
   testFiles: asked.filter((url) => /axe|\/play[-.]|expect/.test(url)).map((url) => new URL(url).pathname),
-  alone: await docs.locator('[data-story="fixture-notice--hard-to-read"] a[target=_blank]').getAttribute('href'),
 };
 check('a story on a docs page is shown and not played', shownOnly.opened === 'false', shownOnly);
 check('so no play function moves the page', shownOnly.scrolled === 0, shownOnly);
 check('and nothing a test or an addon’s check needs is loaded', shownOnly.testFiles.length === 0, shownOnly);
-check('the link to the story’s own page is to the story as it runs', shownOnly.alone !== null && !shownOnly.alone.includes('shownOnly'), shownOnly);
 check('nothing threw in the manager', errors.length === 0, errors);
 
 // ───────────────────────────── a save, in dev ─────────────────────────────

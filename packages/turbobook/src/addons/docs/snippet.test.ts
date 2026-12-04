@@ -10,7 +10,11 @@ test('one prop on one line, more on a line each, in the order of their names', (
 });
 
 test('each kind of value as it is written, and an arg that is not there is no prop', () => {
-  assert.equal(textOf(printJsx('Box', { a: 1, b: false, c: null, d: 'say "hi"', e: ['x'], f: undefined, g: { $undefined: true }, h: { $element: 'div#x' } })), '<Box\n  a={1}\n  b={false}\n  c={null}\n  d={"say \\"hi\\""}\n  e={["x"]}\n  h={div#x}\n/>');
+  assert.equal(textOf(printJsx('Box', { a: 1, b: false, c: null, d: 'say "hi"', e: ['x'], f: undefined, g: { $undefined: true }, h: { $element: 'div#x' } })), '<Box\n  a={1}\n  b={false}\n  c={null}\n  d={"say \\"hi\\""}\n  e={[\'x\']}\n  h={div#x}\n/>');
+});
+
+test('an object is written as code is', () => {
+  assert.equal(textOf(printJsx('Header', { user: { name: "Jane O'Neil", tags: ['a'], 'aria-x': 1, gone: undefined, onSave: { $fn: 'onSave' } } })), "<Header user={{ name: 'Jane O\\'Neil', tags: ['a'], 'aria-x': 1, onSave: () => {} }} />");
 });
 
 test('text children stand between the tags', () => {

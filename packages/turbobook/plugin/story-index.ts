@@ -230,7 +230,9 @@ export async function buildIndex(root: string, patterns: string[], resolve: Reso
     // A page that names a title which has stories is the page of those too.
     const of = documented?.componentId ?? (stories.some((story) => story.title === title) ? toId(title) : undefined);
     const page: DocsEntry = { type: 'docs', id: `${toId(title)}--docs`, title, name: of ? 'Docs' : title.split('/').at(-1)!, importPath: docs.importPath, tags: [], of };
-    const parts = (page.parts = docs.parts.map((part) => (part.type === 'block' ? { ...part, props: link(part.props) as Record<string, BlockProp> } : part)));
+    // The blocks inside a docs component too.
+    const linked = (part: DocsPart): DocsPart => (part.type === 'block' ? { ...part, props: link(part.props) as Record<string, BlockProp> } : part.type === 'component' ? { ...part, children: part.children.map(linked) } : part);
+    const parts = (page.parts = docs.parts.map(linked));
     // A page has one file. A second file that says it is the same page is not taken, and the page says so.
     const first = written.get(page.id);
     if (first) {

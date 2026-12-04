@@ -218,6 +218,123 @@
 }
 
 /*
+ * The parts of a docs page that are the manager's own: code as Shiki coloured it, the anchor of a
+ * heading, the subtitle and the table of contents.
+ */
+@layer components {
+  /* Shiki writes the light colour on a token and the dark one as a variable: a dark scheme takes the variable. */
+  @media (prefers-color-scheme: dark) {
+    .turbobook-prose .shiki,
+    .turbobook-prose .shiki span {
+      color: var(--shiki-dark) !important;
+    }
+  }
+  /* Code stands in a box of the docs text's own colours, whichever theme coloured it. */
+  .turbobook-prose pre.shiki {
+    background-color: var(--turbobook-prose-muted) !important;
+  }
+  .turbobook-source pre {
+    @apply border-border m-0 overflow-auto rounded-md border p-4 font-mono text-[13px] leading-5;
+  }
+  /* Under a story, inside its box, the code is dark in both schemes, as Storybook has it. */
+  .turbobook-source-dark pre,
+  .turbobook-prose .turbobook-source-dark pre.shiki {
+    @apply rounded-none border-0 px-6 py-5;
+    background-color: #242424 !important;
+  }
+  .turbobook-source-dark .shiki,
+  .turbobook-source-dark .shiki span {
+    color: var(--shiki-dark) !important;
+  }
+
+  /* The anchor of a heading: Storybook's link icon in the margin before it, when the heading is pointed at. */
+  .turbobook-prose :is(h1, h2, h3, h4, h5, h6):has(> .turbobook-anchor) {
+    position: relative;
+  }
+  .turbobook-anchor {
+    position: absolute;
+    top: 50%;
+    right: 100%;
+    width: 28px;
+    height: 28px;
+    margin-top: -14px;
+    margin-right: 4px;
+    border-radius: 4px;
+    color: var(--muted-foreground);
+    opacity: 0;
+    background: currentColor;
+    mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 14 14'%3E%3Cpath d='M11.841 2.159a2.25 2.25 0 00-3.182 0l-2.5 2.5a2.25 2.25 0 000 3.182.5.5 0 01-.707.707 3.25 3.25 0 010-4.596l2.5-2.5a3.25 3.25 0 014.596 4.596l-2.063 2.063a4.27 4.27 0 00-.094-1.32l1.45-1.45a2.25 2.25 0 000-3.182z'/%3E%3Cpath d='M3.61 7.21c-.1-.434-.132-.88-.095-1.321L1.452 7.952a3.25 3.25 0 104.596 4.596l2.5-2.5a3.25 3.25 0 000-4.596.5.5 0 00-.707.707 2.25 2.25 0 010 3.182l-2.5 2.5A2.25 2.25 0 112.159 8.66l1.45-1.45z'/%3E%3C/svg%3E") center / 14px no-repeat;
+  }
+  .turbobook-prose :is(h1, h2, h3, h4, h5, h6):hover > .turbobook-anchor {
+    opacity: 1;
+  }
+
+  .turbobook-subtitle {
+    margin: -8px 0 15px;
+    font-size: 16px;
+    line-height: 20px;
+    color: color-mix(in srgb, var(--foreground) 75%, transparent);
+    @media (min-width: 600px) {
+      font-size: 20px;
+      line-height: 28px;
+      margin-bottom: 24px;
+    }
+  }
+
+  /* Storybook's table of contents: beside the page, where it has room, and the heading in view marked. */
+  .turbobook-toc {
+    display: none;
+    width: 10rem;
+    flex-shrink: 0;
+    font-size: 13px;
+    @container (min-width: 900px) {
+      display: block;
+    }
+  }
+  .turbobook-toc nav {
+    position: sticky;
+    top: 0;
+    max-height: 100dvh;
+    overflow-y: auto;
+    padding: 4rem 0 2rem;
+  }
+  .turbobook-toc ul {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    border-left: 2px solid var(--border);
+  }
+  .turbobook-toc li {
+    position: relative;
+    padding: 3px 0 3px 20px;
+  }
+  .turbobook-toc li[data-level='3'] {
+    padding-left: 32px;
+  }
+  .turbobook-toc li::before {
+    content: '';
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    left: -2px;
+    border-left: 2px solid var(--muted-foreground);
+    opacity: 0;
+    transition: opacity 0.2s;
+  }
+  .turbobook-toc li[data-active]::before {
+    opacity: 1;
+  }
+  .turbobook-toc a {
+    color: var(--foreground);
+    text-decoration: none;
+  }
+  .turbobook-toc li[data-active] > a {
+    font-weight: 600;
+    color: var(--primary);
+  }
+}
+
+/*
  * How far a drawer is closed. It is a property of its own so that opening and closing are animated,
  * and the change of layout when the window crosses the breakpoint is not.
  */

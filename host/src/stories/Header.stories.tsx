@@ -10,6 +10,8 @@ const meta = preview.meta({
   // No `autodocs`: this component's docs page is written, in Header.mdx.
   parameters: {
     layout: 'fullscreen',
+    // What <Subtitle /> shows on its docs page.
+    docs: { subtitle: 'The bar at the top of every page of the app' },
   },
   args: {
     onLogin: fn(),

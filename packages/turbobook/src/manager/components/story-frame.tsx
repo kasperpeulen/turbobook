@@ -172,8 +172,10 @@ export function StoryFrame({ storyId, title, reruns = 0, own, shownOnly, height:
   }, [storyId, reported]);
 
   // Zoomed: the page inside is `scale` times the frame's size, drawn at `1 / scale`. A margin gives back the height the scaling took, or takes what it added.
-  const zoomed = height !== undefined && scale !== 1 ? { width: `${scale * 100}%`, transform: `scale(${1 / scale})`, transformOrigin: '0 0', marginBottom: height - height * scale } : undefined;
-  return <iframe ref={frame} title={title} src={src} className={className} style={zoomed} data-story-frame={storyId} {...(height !== undefined && { loading: 'lazy' as const, height: zoomed ? height * scale : height })} />;
+  // In whole pixels, as a frame's height is: the margin is then exactly what the frame is short of, or over.
+  const inner = height === undefined ? undefined : Math.round(height * scale);
+  const zoomed = height !== undefined && inner !== undefined && scale !== 1 ? { width: `${scale * 100}%`, transform: `scale(${1 / scale})`, transformOrigin: '0 0', marginBottom: height - inner } : undefined;
+  return <iframe ref={frame} title={title} src={src} className={className} style={zoomed} data-story-frame={storyId} {...(height !== undefined && { loading: 'lazy' as const, height: inner })} />;
 }
 
 /**

@@ -6,6 +6,7 @@
 import { controlsOf } from '../controls/rows.ts';
 import { inlineStoryId, isInline } from 'turbobook/contracts';
 import { createApi, everyDocsPage, missing, type BlockProp, type DocsEntry, type DocsPart, type ImportRef, type Prop, type ServerApi, type StoryEntry } from 'turbobook/server';
+import { slug } from 'github-slugger';
 import type { Encoded, Json } from 'turbobook/contracts';
 
 /** A story in a frame. `height` is how tall it is, if the server's browser has run it. */
@@ -159,7 +160,9 @@ const BLOCKS = {
         await canvas(context, story),
       ]),
     );
-    return [{ type: 'heading', level: 2, text: typeof title === 'string' ? title : 'Stories', id: 'stories' }, ...each.flat()];
+    const text = typeof title === 'string' ? title : 'Stories';
+    // Its id is made as a heading of Markdown gets one: of its text.
+    return [{ type: 'heading', level: 2, text, id: slug(text) }, ...each.flat()];
   },
 } satisfies Record<keyof typeof import('./blocks.ts'), (context: Context, props: Props) => ArticlePart[] | Promise<ArticlePart[]>>;
 

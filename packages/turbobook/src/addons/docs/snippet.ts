@@ -25,7 +25,19 @@ function valueOf(value: unknown): Token[] | undefined {
   if (typeof value === 'number' || typeof value === 'boolean' || value === null) return [['plain', '{'], ['constant', String(value)], ['plain', '}']];
   if (typeof value === 'function' || (typeof value === 'object' && '$fn' in value)) return [['plain', '{() '], ['operator', '=>'], ['plain', ' {}}']];
   if (isOpaque(value)) return [['plain', `{${Object.values(value as object)[0]}}`]];
-  return [['plain', `{${JSON.stringify(value)}}`]];
+  return [['plain', `{${literal(value)}}`]];
+}
+
+/** An array or an object as it is written in code: `{ name: 'Jane Doe' }`. */
+function literal(value: unknown): string {
+  if (typeof value === 'string') return `'${value.replace(/\\/g, '\\\\').replace(/'/g, "\\'")}'`;
+  if (typeof value === 'function' || isOpaque(value)) return isOpaque(value) && !('$fn' in value) ? String(Object.values(value)[0]) : '() => {}';
+  if (Array.isArray(value)) return `[${value.map(literal).join(', ')}]`;
+  if (typeof value === 'object' && value !== null) {
+    const entries = Object.entries(value).filter(([, item]) => item !== undefined && !(typeof item === 'object' && item !== null && '$undefined' in item));
+    return entries.length === 0 ? '{}' : `{ ${entries.map(([key, item]) => `${/^[A-Za-z_$][\w$]*$/.test(key) ? key : `'${key}'`}: ${literal(item)}`).join(', ')} }`;
+  }
+  return String(value);
 }
 
 /**

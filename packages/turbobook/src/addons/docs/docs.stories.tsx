@@ -1,11 +1,27 @@
 import { SHOWN } from '../../../.turbobook/fixtures.ts';
 import { inManager, NOT_IN_FRAMES } from '../../../.turbobook/in-manager.tsx';
 import preview from '../../../.turbobook/preview.tsx';
-import type { ArticlePart } from './api.ts';
+import type { ReactNode } from 'react';
+import type { ArticlePart, StoryCode, TocEntry } from './api.ts';
 import DocsPage from './docs.tsx';
 
 const ID = 'example-button--docs';
-const page = (parts: ArticlePart[], title = 'Example/Button') => ({ ...NOT_IN_FRAMES, ...inManager({ path: 'docs/$docsId', url: `/docs/${ID}`, answers: { [`docs/${ID}`]: { title, parts } } }) });
+/** A docs component of a project, as its manager file would export it. */
+function Callout({ tone = 'note', children }: { tone?: 'note' | 'warning'; children?: ReactNode }) {
+  if (tone !== 'note' && tone !== 'warning') throw new Error(`There is no tone "${tone}".`);
+  return (
+    <aside role="note" className={tone === 'warning' ? 'my-6 rounded-md border border-amber-300 bg-amber-50 px-4 text-amber-950' : 'border-border bg-muted my-6 rounded-md border px-4'}>
+      {children}
+    </aside>
+  );
+}
+const components = { '.turbobook/manager.tsx': { Callout } };
+const page = (parts: ArticlePart[], { title = 'Example/Button', toc = [] }: { title?: string; toc?: TocEntry[] } = {}) => ({
+  ...NOT_IN_FRAMES,
+  ...inManager({ path: 'docs/$docsId', url: `/docs/${ID}`, answers: { [`docs/${ID}`]: { title, parts, toc } }, components }),
+});
+/** Code as the server colours it: Shiki's HTML. Here one colour, which is enough for a story of the page. */
+const code = (text: string): StoryCode => ({ text, html: `<pre class="shiki" style="color:#24292e;--shiki-dark:#e1e4e8"><code>${text.replace(/&/g, '&amp;').replace(/</g, '&lt;')}</code></pre>` });
 
 const PROPS = [
   { name: 'label', description: 'The text of the button.', required: true, type: 'string', kind: 'string' as const },
@@ -25,21 +41,91 @@ const meta = preview.meta({
       { type: 'heading', level: 1, text: 'Button' },
       { type: 'prose', html: '<p>Primary UI component for user interaction.</p>' },
       // A story of this Turbobook itself: the frame shows its page, at the height the server knows.
-      { type: 'canvas', story: { id: SHOWN, name: 'Variants', height: 104 } },
+      { type: 'subtitle', text: 'Something to click, and something to do' },
+      // A story of this Turbobook itself: the frame shows its page, at the height the server knows. The first story has its toolbar.
+      { type: 'canvas', story: { id: SHOWN, name: 'Variants', height: 104 }, toolbar: true, code: { ...code('<Button />'), jsx: { component: 'Button', args: { label: 'Button', primary: true, onClick: { $fn: 'onClick' } } } } },
       { type: 'props', props: PROPS },
-      { type: 'heading', level: 2, text: 'Stories' },
-      { type: 'canvas', story: { id: 'shadcn-button--sizes', name: 'Sizes', height: 68 }, code: SIZES },
-    ]),
+      { type: 'heading', level: 2, text: 'Stories', id: 'stories' },
+      { type: 'heading', level: 3, text: 'Sizes', id: 'anchor--shadcn-button--sizes' },
+      { type: 'canvas', story: { id: 'shadcn-button--sizes', name: 'Sizes', height: 68 }, code: code(SIZES) },
+    ], { toc: [{ id: 'stories', text: 'Stories', level: 2 }, { id: 'anchor--shadcn-button--sizes', text: 'Sizes', level: 3 }] }),
   },
 });
 
-/** The page a component tagged `autodocs` gets: its name, its first story, its props, then every other story with its code under it. A story is its own page in a frame. */
+/** The page a component tagged `autodocs` gets: its name, its first story with its toolbar, its props, then every other story with its code under it. A story is its own page in a frame. */
 export const Generated = meta.story({
-  play: async ({ canvas, expect }) => {
+  play: async ({ canvas, expect, userEvent }) => {
     expect(canvas.getByRole('heading', { level: 1 })).toHaveTextContent('Button');
     expect(canvas.getAllByTestId('docs-story')).toHaveLength(2);
     expect(canvas.getByTitle('Sizes')).toHaveAttribute('height', '68');
-    expect(canvas.getByRole('link', { name: 'Open Sizes in a new tab' })).toHaveAttribute('href', expect.stringContaining('/preview/shadcn-button--sizes/'));
+    // Only the first story has its toolbar, as in Storybook.
+    expect(canvas.getAllByRole('toolbar', { name: 'Story tools' })).toHaveLength(1);
+    expect(canvas.getByRole('link', { name: 'Open canvas in new tab' })).toHaveAttribute('href', expect.stringContaining(`/preview/${SHOWN}/`));
+    // The code of a story that is its component and its args is written from its args.
+    await userEvent.click(canvas.getAllByRole('button', { name: 'Show code' })[0]);
+    expect(canvas.getByTestId('docs-source')).toHaveTextContent('<Button label="Button" onClick={() => {}} primary />');
+    // Every heading has an anchor, and the table of contents links to them.
+    const contents = canvas.getByRole('complementary', { name: 'Table of contents' });
+    expect(contents).toHaveTextContent('StoriesSizes');
+  },
+});
+
+/** Zooming a story scales what is shown, and its frame stays as tall as it was: nothing below it moves. */
+export const Zoomed = meta.story({
+  play: async ({ canvas, expect, userEvent }) => {
+    const box = canvas.getAllByTestId('docs-story')[0];
+    const before = box.getBoundingClientRect().height;
+    await userEvent.click(canvas.getByRole('button', { name: 'Zoom in' }));
+    expect(canvas.getByTitle('Variants')).toHaveAttribute('height', String(Math.round(104 * 0.8)));
+    expect(box.getBoundingClientRect().height).toBe(before);
+    await userEvent.click(canvas.getByRole('button', { name: 'Zoom out' }));
+    await userEvent.click(canvas.getByRole('button', { name: 'Zoom out' }));
+    expect(box.getBoundingClientRect().height).toBe(before);
+    await userEvent.click(canvas.getByRole('button', { name: 'Reset zoom' }));
+    expect(canvas.getByTitle('Variants')).toHaveAttribute('height', '104');
+  },
+});
+
+/** A docs component of the project's own: the manager draws it, with what it holds, Markdown, a story and the app's JSX in a frame, inside it. */
+export const WithADocsComponent = meta.story({
+  parameters: page([
+    { type: 'heading', level: 1, text: 'Button' },
+    {
+      type: 'component',
+      module: '.turbobook/manager.tsx',
+      name: 'Callout',
+      props: { tone: 'warning' },
+      line: 7,
+      children: [
+        { type: 'prose', html: '<p>Use a link to go somewhere. <strong>A button does something.</strong></p>' },
+        { type: 'frame', story: { id: SHOWN, name: 'Variants', height: 104 } },
+      ],
+    },
+    { type: 'component', module: '.turbobook/manager.tsx', name: 'Callout', props: {}, line: 13, children: [{ type: 'prose', html: 'One line of <em>text</em>.' }] },
+  ]),
+  play: ({ canvas, expect }) => {
+    const [warning, note] = canvas.getAllByRole('note');
+    expect(warning).toHaveTextContent('A button does something.');
+    expect(warning).toContainElement(canvas.getByTestId('docs-frame'));
+    expect(note).toHaveTextContent('One line of text.');
+  },
+});
+
+/** A docs component that throws, one the manager does not have, and one of a module it does not link: each says so where it stands, and the page is drawn. */
+export const WithABrokenDocsComponent = meta.story({
+  parameters: page([
+    { type: 'heading', level: 1, text: 'Button' },
+    { type: 'component', module: '.turbobook/manager.tsx', name: 'Callout', props: { tone: 'loud' }, line: 7, children: [] },
+    { type: 'component', module: '.turbobook/manager.tsx', name: 'Tabs', props: {}, line: 9, children: [] },
+    { type: 'component', module: '.turbobook/other.tsx', name: 'Callout', props: {}, line: 11, children: [] },
+    { type: 'prose', html: '<p>The rest of the page.</p>' },
+  ]),
+  play: ({ canvas, expect }) => {
+    const [threw, missing, unlinked] = canvas.getAllByRole('alert');
+    expect(threw).toHaveTextContent('<Callout> on line 7 threw: There is no tone "loud".');
+    expect(missing).toHaveTextContent('<Tabs> on line 9: .turbobook/manager.tsx exports no Tabs.');
+    expect(unlinked).toHaveTextContent('<Callout> on line 11: the manager does not link .turbobook/other.tsx.');
+    expect(canvas.getByText('The rest of the page.')).toBeVisible();
   },
 });
 
@@ -50,10 +136,10 @@ export const Written = meta.story({
       { type: 'prose', html: '<h1>Introduction</h1><p>A page of <strong>prose</strong> with <em>emphasis</em>, <code>code</code> and <a href="https://storybook.js.org">a link</a>.</p><h2>A second heading</h2><ul><li>One thing</li><li>Another, with <code>code</code></li><li>A third</li></ul>' },
       { type: 'frame', story: { id: SHOWN, name: 'Variants', height: 104 } },
       { type: 'prose', html: '<h3>A third heading</h3>' },
-      { type: 'source', code: "import preview from '../.turbobook/preview';\n\nexport const Primary = meta.story({ args: { primary: true } });" },
+      { type: 'source', code: code("import preview from '../.turbobook/preview';\n\nexport const Primary = meta.story({ args: { primary: true } });") },
       { type: 'prose', html: '<p>And a closing paragraph.</p>' },
     ],
-    'Introduction',
+    { title: 'Introduction' },
   ),
   play: ({ canvas, expect }) => {
     expect(canvas.getByRole('heading', { level: 1 })).toHaveTextContent('Introduction');
