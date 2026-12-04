@@ -21,7 +21,7 @@ export const HardToRead = meta.story({
 });
 
 /** The same finding, in a story that says a finding is an error. */
-export const HardToReadIsAnError = HardToRead.extend({ parameters: { a11y: { test: 'error' } } });
+export const HardToReadIsAnError = HardToRead.extend({ tags: ['!test'], parameters: { a11y: { test: 'error' } } });
 
 /** The same story, not checked. */
 export const NotChecked = HardToRead.extend({ parameters: { a11y: { test: 'off' } } });

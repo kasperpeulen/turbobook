@@ -5,6 +5,7 @@
 @import 'shadcn/tailwind.css';
 /* The sidebar's own rules: the tree, the search field, what a search found. */
 @import './components/sidebar/sidebar.css';
+@import '../shared/prose.css' layer(components);
 
 @source './';
 
@@ -206,15 +207,12 @@
     @apply bg-destructive/10 text-destructive;
   }
 
-  .turbobook-prose h1 { @apply mt-0 mb-4 text-[32px] leading-10 font-bold; }
-  .turbobook-prose h2 { @apply border-border mt-10 mb-4 border-b pb-2 text-[24px] font-bold; }
-  .turbobook-prose h3 { @apply mt-8 mb-3 text-[20px] font-bold; }
-  .turbobook-prose h4 { @apply mt-6 mb-2 text-[16px] font-bold; }
-  .turbobook-prose p { @apply my-4 text-[14px] leading-6; }
-  .turbobook-prose ul { @apply my-4 list-disc pl-6 text-[14px] leading-6; }
-  .turbobook-prose a { @apply text-primary no-underline hover:underline; }
-  .turbobook-prose :not(pre) > code { @apply border-border bg-muted rounded-sm border px-1 py-0.5 text-[12px]; }
-  .turbobook-prose pre { @apply border-border bg-muted my-4 overflow-auto rounded-md border p-4 text-[13px] leading-5; }
+  /* How Markdown looks is said once, for the manager and for a story page: `shared/prose.css`. Here its colours are the theme's. */
+  .turbobook-prose {
+    --turbobook-prose-border: var(--border);
+    --turbobook-prose-muted: var(--muted);
+    --turbobook-prose-link: var(--primary);
+  }
 }
 
 /*

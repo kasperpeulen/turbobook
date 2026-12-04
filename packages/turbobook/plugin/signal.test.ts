@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { EventEmitter } from 'node:events';
 import type { IncomingMessage, ServerResponse } from 'node:http';
-import { test } from 'node:test';
+import { test } from 'vitest';
 
 import type { ChangeSignal } from '../src/shared/contracts.ts';
 import { createSignal } from './signal.ts';

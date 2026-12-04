@@ -1,11 +1,11 @@
 import { SHOWN } from '../../turbobook/.turbobook/fixtures.ts';
 import { inManager, NOT_IN_FRAMES } from '../../turbobook/.turbobook/in-manager.tsx';
 import preview from '../../turbobook/.turbobook/preview.tsx';
-import type { DocsBlock } from './api.ts';
+import type { ArticlePart } from './api.ts';
 import DocsPage from './docs.tsx';
 
 const ID = 'example-button--docs';
-const page = (blocks: DocsBlock[], title = 'Example/Button') => ({ ...NOT_IN_FRAMES, ...inManager({ path: 'docs/$docsId', url: `/docs/${ID}`, answers: { [`docs/${ID}`]: { title, blocks } } }) });
+const page = (parts: ArticlePart[], title = 'Example/Button') => ({ ...NOT_IN_FRAMES, ...inManager({ path: 'docs/$docsId', url: `/docs/${ID}`, answers: { [`docs/${ID}`]: { title, parts } } }) });
 
 const PROPS = [
   { name: 'label', description: 'The text of the button.', required: true, type: 'string', kind: 'string' as const },
@@ -13,6 +13,7 @@ const PROPS = [
   { name: 'size', description: 'How large should the button be?', required: false, type: "'small' | 'medium' | 'large'", kind: 'enum' as const, defaultValue: "'medium'" },
   { name: 'onClick', description: '', required: false, type: '() => void', kind: 'function' as const },
 ];
+const SIZES = `export const Sizes = meta.story({\n  render: (args) => SIZES.map((size) => <Button key={size} {...args} size={size} />),\n});`;
 
 const meta = preview.meta({
   title: 'Pages/Docs',
@@ -21,18 +22,18 @@ const meta = preview.meta({
   parameters: {
     layout: 'fullscreen',
     ...page([
-      { type: 'heading', level: 1, content: ['Button'] },
-      { type: 'paragraph', content: ['Primary UI component for user interaction.'] },
+      { type: 'heading', level: 1, text: 'Button' },
+      { type: 'prose', html: '<p>Primary UI component for user interaction.</p>' },
       // A story of this Turbobook itself: the frame shows its page, at the height the server knows.
-      { type: 'story', id: SHOWN, story: { id: SHOWN, name: '', height: 104 } },
+      { type: 'canvas', story: { id: SHOWN, name: 'Variants', height: 104 } },
       { type: 'props', props: PROPS },
-      { type: 'heading', level: 2, content: ['Stories'] },
-      { type: 'story', id: 'shadcn-button--sizes', story: { id: 'shadcn-button--sizes', name: 'Sizes', description: 'Every size, with a label and with an icon.', height: 68 } },
+      { type: 'heading', level: 2, text: 'Stories' },
+      { type: 'canvas', story: { id: 'shadcn-button--sizes', name: 'Sizes', height: 68 }, code: SIZES },
     ]),
   },
 });
 
-/** The page a component tagged `autodocs` gets: its description, its first story, its props, then every other story. A story is its own page in a frame. */
+/** The page a component tagged `autodocs` gets: its name, its first story, its props, then every other story with its code under it. A story is its own page in a frame. */
 export const Generated = meta.story({
   play: async ({ canvas, expect }) => {
     expect(canvas.getByRole('heading', { level: 1 })).toHaveTextContent('Button');
@@ -42,32 +43,34 @@ export const Generated = meta.story({
   },
 });
 
-/** A page somebody wrote: everything Markdown has here. */
+/** A page somebody wrote in MDX: what Markdown says arrives as HTML, and between it a story in its frame and a piece of code. */
 export const Written = meta.story({
   parameters: page(
     [
-      { type: 'heading', level: 1, content: ['Introduction'] },
-      { type: 'paragraph', content: ['A page of ', { type: 'strong', text: 'prose' }, ' with ', { type: 'em', text: 'emphasis' }, ', ', { type: 'code', text: 'code' }, ' and ', { type: 'link', text: 'a link', href: 'https://storybook.js.org' }, '.'] },
-      { type: 'heading', level: 2, content: ['A second heading'] },
-      { type: 'list', items: [['One thing'], ['Another, with ', { type: 'code', text: 'code' }], ['A third']] },
-      { type: 'heading', level: 3, content: ['A third heading'] },
-      { type: 'code', lang: 'ts', text: "import preview from '../.turbobook/preview';\n\nexport const Primary = meta.story({ args: { primary: true } });" },
-      { type: 'heading', level: 4, content: ['A fourth heading'] },
-      { type: 'paragraph', content: ['And a closing paragraph.'] },
+      { type: 'prose', html: '<h1>Introduction</h1><p>A page of <strong>prose</strong> with <em>emphasis</em>, <code>code</code> and <a href="https://storybook.js.org">a link</a>.</p><h2>A second heading</h2><ul><li>One thing</li><li>Another, with <code>code</code></li><li>A third</li></ul>' },
+      { type: 'frame', story: { id: SHOWN, name: 'Variants', height: 104 } },
+      { type: 'prose', html: '<h3>A third heading</h3>' },
+      { type: 'source', code: "import preview from '../.turbobook/preview';\n\nexport const Primary = meta.story({ args: { primary: true } });" },
+      { type: 'prose', html: '<p>And a closing paragraph.</p>' },
     ],
     'Introduction',
   ),
+  play: ({ canvas, expect }) => {
+    expect(canvas.getByRole('heading', { level: 1 })).toHaveTextContent('Introduction');
+    expect(canvas.getByTestId('docs-frame')).toBeVisible();
+    expect(canvas.getByTestId('docs-source')).toHaveTextContent('meta.story');
+  },
 });
 
-/** A page that names a story that is not there says so, where the story would be. And a component without props. */
+/** What a page cannot show it says, where it would be. And a component without props. */
 export const WithWhatIsMissing = meta.story({
   parameters: page([
-    { type: 'heading', level: 1, content: ['Button'] },
-    { type: 'story', id: 'example-button--tertiary' },
+    { type: 'heading', level: 1, text: 'Button' },
+    { type: 'problem', message: 'There is no story "example-button--tertiary".' },
     { type: 'props', props: [] },
   ]),
   play: ({ canvas, expect }) => {
-    expect(canvas.getByText('There is no story "example-button--tertiary".')).toBeVisible();
+    expect(canvas.getByRole('alert')).toHaveTextContent('There is no story "example-button--tertiary".');
     expect(canvas.getByText('This component has no props.')).toBeVisible();
   },
 });
@@ -75,8 +78,8 @@ export const WithWhatIsMissing = meta.story({
 /** A story no browser has measured yet: its frame has a default height. */
 export const AStoryOfUnknownHeight = meta.story({
   parameters: page([
-    { type: 'heading', level: 1, content: ['Button'] },
-    { type: 'heading', level: 2, content: ['Stories'] },
-    { type: 'story', id: SHOWN, story: { id: SHOWN, name: 'Variants' } },
+    { type: 'heading', level: 1, text: 'Button' },
+    { type: 'heading', level: 2, text: 'Stories' },
+    { type: 'canvas', story: { id: SHOWN, name: 'Variants' } },
   ]),
 });
