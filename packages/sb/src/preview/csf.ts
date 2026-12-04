@@ -36,6 +36,8 @@ export type Step<TArgs = Args> = (label: string, body: (context: PlayContext<TAr
 export type PlayContext<TArgs = Args> = StoryContext<TArgs> & {
   /** Testing Library's queries, bound to the story's element. */
   canvas: Canvas;
+  /** The same queries, bound to the whole page: for what a story draws outside its own element, as a menu, a tooltip and a dialog are. */
+  screen: Canvas;
   userEvent: import('@testing-library/user-event').UserEvent;
   /** Vitest's `expect`, with Testing Library's matchers for the DOM. */
   expect: import('./expect.ts').Expect;
@@ -56,7 +58,7 @@ export type PlayContext<TArgs = Args> = StoryContext<TArgs> & {
 };
 
 /** The tools: what the play context has on top of the story's. Each loads a library, and each reports steps. */
-const TOOLS: Record<Exclude<keyof PlayContext, keyof StoryContext>, true> = { canvas: true, userEvent: true, expect: true, step: true, mount: true, waitFor: true, spyOn: true };
+const TOOLS: Record<Exclude<keyof PlayContext, keyof StoryContext>, true> = { canvas: true, screen: true, userEvent: true, expect: true, step: true, mount: true, waitFor: true, spyOn: true };
 /** Whether a hook takes a tool in its parameter: `({ canvas, expect }) => …`. One that takes its context whole may use them all. */
 const takesTools = (hook: (...args: never[]) => unknown) => {
   const names = taken(hook);

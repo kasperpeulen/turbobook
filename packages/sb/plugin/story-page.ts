@@ -79,7 +79,11 @@ if (import.meta.hot) import.meta.hot.accept((next) => next && hot(${JSON.stringi
 /** Answers `<base>/preview/…` in dev. `pathname` is the part after the base. */
 export function createStoryPages(server: ViteDevServer, base: string, api: ServerApi) {
   const importsOf = createImportClosure(server.environments.client);
-  const script = `/@fs${PAGE_SCRIPT}`;
+  // The URL Vite itself gives the script when a module imports it (`entry.js` does): from the
+  // project's root when the script is inside it, which it is when the project is this package.
+  // Under any other URL the browser would load the script a second time, and run every story twice.
+  const { root } = server.config;
+  const script = PAGE_SCRIPT.startsWith(`${root}/`) ? PAGE_SCRIPT.slice(root.length) : `/@fs${PAGE_SCRIPT}`;
 
   return async (pathname: string, req: IncomingMessage, res: ServerResponse, next: () => void) => {
     const match = /^\/preview\/([^/]+)\/?$/.exec(pathname);

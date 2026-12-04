@@ -4,3 +4,10 @@
 
 @source '../../addon-*/src';
 @source './';
+
+/* A part of the manager stands on the page's background, except the sidebar, whose stories say so. */
+@layer base {
+  body {
+    @apply bg-background;
+  }
+}

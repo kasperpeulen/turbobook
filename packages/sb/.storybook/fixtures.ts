@@ -1,0 +1,76 @@
+// A small project, as the server would describe it: what the stories of the manager's parts are given.
+import { declare } from '../plugin/declared.ts';
+import type { Statuses } from '../src/shared/contracts.ts';
+import type { Row } from '../src/shared/tree.ts';
+
+/** The sidebar of a project: a page of its own, a section with two components and a group, and a second section. */
+export const ROWS: Row[] = [
+  ['introduction--docs', 'Introduction', 'd', 0],
+  ['example', 'Example', 'r', 0],
+  ['example-button', 'Button', 'c', 1],
+  ['example-button--docs', 'Docs', 'd', 2],
+  ['example-button--primary', 'Primary', 's', 2],
+  ['example-button--secondary', 'Secondary', 's', 2, ['play-fn']],
+  ['example-button--large', 'Large', 's', 2, ['experimental']],
+  ['example-forms', 'Forms', 'g', 1],
+  ['example-forms-subscribe', 'Subscribe', 'c', 2],
+  ['example-forms-subscribe--empty', 'Empty', 's', 3],
+  ['example-forms-subscribe--subscribes', 'Subscribes', 's', 3, ['play-fn']],
+  ['example-forms-subscribe--fails-an-assertion', 'Fails An Assertion', 's', 3, ['play-fn']],
+  ['example-header', 'Header', 'c', 1],
+  ['example-header--logged-in', 'Logged In', 's', 2],
+  ['example-header--logged-out', 'Logged Out', 's', 2],
+  ['pages', 'Pages', 'r', 0],
+  ['pages-login', 'Login', 'c', 1],
+  ['pages-login--default', 'Default', 's', 2, ['play-fn', 'experimental']],
+];
+
+export const STATUSES: Statuses = {
+  'example-button--primary': 'success',
+  'example-button--large': 'warning',
+  'example-forms-subscribe--fails-an-assertion': 'error',
+};
+
+/** The toolbar as a project has it: the built-in tools, and a theme menu of the project's own. */
+export const DECLARED = declare([{ global: 'outline', title: 'Outline', icon: 'outline' }], {
+  tools: [
+    {
+      global: 'theme',
+      title: 'Theme',
+      icon: 'paintbrush',
+      dynamicTitle: true,
+      items: [
+        { value: 'light', title: 'Light', icon: 'sun' },
+        { value: 'dark', title: 'Dark', icon: 'moon' },
+      ],
+    },
+  ],
+  initialGlobals: { theme: 'light' },
+});
+
+/** The panels under a story: one of them has a fact to show in its tab. */
+export const PANELS = [
+  { path: 'controls', title: 'Controls' },
+  { path: 'actions', title: 'Actions' },
+  { path: 'interactions', title: 'Interactions', fact: 'core/test' },
+];
+
+/** A story of this Storybook itself: a frame in a story shows its page, which is a real one. */
+export const SHOWN = 'ui-button--variants';
+
+/** The server's answer at `story/<id>`. */
+export const story = (id: string, more: Record<string, unknown> = {}) => ({
+  id,
+  title: 'Example/Button',
+  name: 'Primary',
+  exportName: 'Primary',
+  importPath: '/src/stories/Button.stories.tsx',
+  componentId: 'example-button',
+  tags: [],
+  rev: 'fixture',
+  page: `/preview/${id}/`,
+  prepared: { name: 'Primary', args: { primary: true, label: 'Button', onClick: { $fn: 'onClick' } }, argTypes: {}, parameters: {}, tags: [], globals: {}, tested: false },
+  status: 'success',
+  facts: {},
+  ...more,
+});

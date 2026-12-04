@@ -33,6 +33,9 @@ export type Manager = {
 /** A story's `parameters`, typed: `parameters: inManager({ url, path, answers })`. */
 export const inManager = (manager: Manager) => ({ manager });
 
+/** A URL of the manager with a query, as its router writes one: text as it is, anything else as JSON. */
+export const at = (pathname: string, search: Record<string, unknown>) => `${pathname}?${new URLSearchParams(Object.entries(search).map(([name, value]) => [name, typeof value === 'string' ? value : JSON.stringify(value)]))}`;
+
 /** What a story's play function finds in `loaded.manager`. */
 export type Loaded = { router: AnyRouter; queryClient: QueryClient };
 
