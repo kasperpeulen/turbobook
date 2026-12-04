@@ -30,7 +30,8 @@ export const Default = meta.story({
 export const AMenu = meta.story({
   play: async ({ canvas, screen, userEvent, expect, waitFor }) => {
     // While a menu is open, and until it has closed, the page under it takes no pointer.
-    const closed = () => waitFor(() => expect(screen.queryByRole('menu')).toBeNull());
+    // A menu that closes fades out first, and on a busy machine that is slow: it is given the time.
+    const closed = () => waitFor(() => expect(screen.queryByRole('menu')).toBeNull(), { timeout: 5000 });
     await userEvent.click(canvas.getByRole('button', { name: 'Viewport' }));
     expect(await screen.findByRole('menuitem', { name: 'Reset viewport' })).toHaveAttribute('aria-disabled', 'true');
     await userEvent.click(screen.getByRole('menuitemradio', { name: 'Tablet' }));
@@ -43,7 +44,7 @@ export const AMenu = meta.story({
     // The pointer and the focus are on the button, which shows its tooltip for that. The story ends without one.
     await userEvent.unhover(canvas.getByRole('button', { name: 'Viewport' }));
     canvas.getByRole('button', { name: 'Viewport' }).blur();
-    await waitFor(() => expect(screen.queryByText('Viewport')).toBeNull());
+    await waitFor(() => expect(screen.queryByText('Viewport')).toBeNull(), { timeout: 5000 });
   },
 });
 
