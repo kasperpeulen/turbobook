@@ -80,7 +80,9 @@ export function createReports(file?: string) {
       const before = facts.get(storyId);
       const said = (kinds: Map<string, ServerReport> | undefined) =>
         JSON.stringify(
-          [...(kinds ?? [])].map(([kind, { rev, value }]) => [kind, rev, value]).sort(),
+          [...(kinds ?? [])]
+            .map(([kind, { rev, value }]) => [kind, rev, value] as const)
+            .sort(([a], [b]) => (a < b ? -1 : 1)),
         );
       const kinds = new Map(reports.map((report) => [report.kind, report]));
       facts.set(storyId, kinds);

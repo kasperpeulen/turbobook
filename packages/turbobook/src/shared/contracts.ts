@@ -734,7 +734,9 @@ export const DEFAULT_TAGS = ['dev', 'test'];
 /** The tags of the levels, from the first to the last: `!tag` takes one away, and a later level gives it back. The last word counts. */
 export const combineTags = (...tags: string[]): string[] => {
   const result = new Set<string>();
-  for (const tag of tags) tag.startsWith('!') ? result.delete(tag.slice(1)) : result.add(tag);
+  for (const tag of tags)
+    if (tag.startsWith('!')) result.delete(tag.slice(1));
+    else result.add(tag);
   return [...result];
 };
 /**

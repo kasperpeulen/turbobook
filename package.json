@@ -5,7 +5,7 @@
   "scripts": {
     "dev": "pnpm --dir host dev",
     "fix": "oxfmt",
-    "lint": "oxfmt --check",
+    "lint": "oxfmt --check && oxlint",
     "build": "pnpm --dir host build-turbobook",
     "build:examples": "pnpm --dir examples/vue build-turbobook && pnpm --dir examples/react-18 build-turbobook",
     "serve": "node tools/serve.ts host/turbobook-static ${STATIC_PORT:-6701}",
@@ -21,6 +21,7 @@
     "@types/node": "^26.0.0",
     "@types/pngjs": "^6.0.5",
     "oxfmt": "0.81.0",
+    "oxlint": "1.96.0",
     "pixelmatch": "^8.0.0",
     "playwright-core": "^1.65.2",
     "pngjs": "^7.0.0",

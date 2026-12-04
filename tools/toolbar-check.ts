@@ -269,7 +269,13 @@ await expect(
 );
 await expect(
   'the first of them shows it',
-  () => page.frameLocator('iframe[data-story-frame]').first().locator('.theme').evaluate(themeOf),
+  () =>
+    page
+      .locator('iframe[data-story-frame]')
+      .first()
+      .contentFrame()
+      .locator('.theme')
+      .evaluate(themeOf),
   'dark',
 );
 await flip('Outline').click();
@@ -277,8 +283,9 @@ await expect(
   'a tool on a docs page reaches the frames that are already there',
   () =>
     page
-      .frameLocator('iframe[data-story-frame]')
+      .locator('iframe[data-story-frame]')
       .first()
+      .contentFrame()
       .locator('html')
       .getAttribute('data-turbobook-outline'),
   '',

@@ -155,7 +155,7 @@ await page
   .locator('iframe[data-story-frame="example-header--docs-inline-1"]')
   .scrollIntoViewIfNeeded();
 await inline.locator('.storybook-header').first().waitFor();
-const piece = await inline.locator('body').evaluate((body) => ({
+const piece = await inline.locator('body').evaluate((body: HTMLElement) => ({
   headers: body.querySelectorAll('.storybook-header').length,
   // What Markdown made of the sentence around the author's JSX, styled as the docs text is.
   paragraph: getComputedStyle(body.querySelector('p.turbobook-md')!).fontSize,
@@ -231,7 +231,10 @@ check(
 
 // The controls of a page change the story they are of, wherever the page shows it.
 await page.goto(`${base}/docs/example-button--docs`, { waitUntil: 'load' });
-const primary = page.frameLocator('iframe[data-story-frame="example-button--primary"]').first();
+const primary = page
+  .locator('iframe[data-story-frame="example-button--primary"]')
+  .first()
+  .contentFrame();
 await primary.locator('button').waitFor();
 await page.getByTestId('docs-controls').locator('[data-arg=label] textarea').fill('Changed here');
 await primary

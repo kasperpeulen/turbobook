@@ -1,5 +1,5 @@
 import { BottomBarToggleIcon, MenuIcon } from '@storybook/icons';
-import { useQuery, useSuspenseQuery } from '@tanstack/react-query';
+import { useQuery } from '@tanstack/react-query';
 import {
   Outlet,
   rootRouteId,
@@ -54,17 +54,15 @@ export async function loader({
 }: LoaderArgs): Promise<SidebarData> {
   // The toolbar, and the test widget: the run someone asked for, and what the runs found.
   const rest = Promise.all([
-    queryClient.fetchQuery(projectTools),
-    queryClient.fetchQuery(tests),
-    queryClient.fetchQuery(found),
+    queryClient.query(projectTools),
+    queryClient.query(tests),
+    queryClient.query(found),
   ]);
   // The browser has the two lists, or waits for them here: the sidebar is made from those.
   if (!import.meta.env.SSR)
-    return Promise.all([
-      queryClient.fetchQuery(sidebarRows),
-      queryClient.fetchQuery(statuses),
-      rest,
-    ]).then(() => IN_THE_LISTS);
+    return Promise.all([queryClient.query(sidebarRows), queryClient.query(statuses), rest]).then(
+      () => IN_THE_LISTS,
+    );
   // Asked without the cache: what is in the cache is in the page.
   const [rows, all] = await Promise.all([ask(api().sidebar), ask(api().statuses), rest]);
   // A page is named by the second part of its path: `/story/<id>/…`, `/docs/<id>`.

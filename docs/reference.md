@@ -25,7 +25,7 @@ The manager reads the server through a JSON API. Three libraries do the work, ea
 
 - **Hono for the endpoints.** An endpoint is a route of a Hono app, and its path is its address: `<base>/api/story/<id>.json`. The dev server answers it, and a static build writes every `GET` as a file at the same address. So the manager, `curl` and an agent read the same thing in the same way, with a server or without one. An address is a path and never a query: a file server ignores a query.
 - **TanStack Router for the pages.** The server and the browser make the same router from the same route table (`src/manager/router.tsx`). A route's loader is ordinary code that runs on both sides: on the server it asks the API inside the same process, in the browser it fetches.
-- **TanStack Query for the answers.** A loader makes sure an answer is there (`queryClient.fetchQuery(…)`) and a component reads it (`useSuspenseQuery(…)`), both with the same words, so it is fetched once however many ask. The answers a page was rendered from travel inside the page: the browser starts with them and fetches nothing again. An answer is kept until the server says it changed.
+- **TanStack Query for the answers.** A loader makes sure an answer is there (`queryClient.query(…)`) and a component reads it (`useSuspenseQuery(…)`), both with the same words, so it is fetched once however many ask. The answers a page was rendered from travel inside the page: the browser starts with them and fetches nothing again. An answer is kept until the server says it changed.
 
 One function ties them together, `read(endpoint, args)` in `src/manager/read.ts`: a call of the typed client, as query options. The key of a read is its address.
 
@@ -33,7 +33,7 @@ One function ties them together, `read(endpoint, args)` in `src/manager/read.ts`
 const story = (storyId: string) => read(api().story[':storyId'], { param: { storyId } });
 
 export const loader = ({ params, context }: LoaderArgs) =>
-  context.queryClient.fetchQuery(story(params.storyId));
+  context.queryClient.query(story(params.storyId));
 
 export default function StoryRoute() {
   const { storyId } = useParams();
@@ -141,7 +141,7 @@ import type server from './api.ts';
 
 const controls = (storyId: string) => read(api<typeof server>().controls[':storyId'], { param: { storyId } });
 
-export const loader = ({ params, context }: LoaderArgs) => context.queryClient.fetchQuery(controls(params.storyId));
+export const loader = ({ params, context }: LoaderArgs) => context.queryClient.query(controls(params.storyId));
 
 export default function ControlsPanel() {
   const { storyId } = useParams();

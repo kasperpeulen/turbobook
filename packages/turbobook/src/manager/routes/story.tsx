@@ -17,7 +17,7 @@ import { leaveStory, useGlobal } from '../session.ts';
 
 /** A story's page asks for the story. A panel under it that reads the same answer finds it there. */
 export const loader = ({ params, context }: LoaderArgs) =>
-  context.queryClient.fetchQuery(storyOf(params.storyId));
+  context.queryClient.query(storyOf(params.storyId));
 
 export default function StoryRoute() {
   const { storyId } = useParams();

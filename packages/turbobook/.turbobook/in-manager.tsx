@@ -88,10 +88,8 @@ const TESTS: TestRun = { total: 0, done: 0, running: false, watching: false };
 const FOUND: Found = {};
 
 const Shown = createContext<() => ReactNode>(() => null);
-const Slot = () => {
-  const Story = use(Shown);
-  return <Story />;
-};
+/** What the route shows inside the story: the story's own render, called here as the slot's content. */
+const Slot = () => use(Shown)();
 
 /** The base this Turbobook is served from: a frame in a story shows a story page of the same build. */
 const basename = () =>

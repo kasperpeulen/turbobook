@@ -38,7 +38,7 @@ type Answer<T> = [JSONValue] extends [T]
     : T;
 
 /**
- * The answer of a `GET` endpoint, as TanStack Query options: for `queryClient.fetchQuery(…)` in a
+ * The answer of a `GET` endpoint, as TanStack Query options: for `queryClient.query(…)` in a
  * loader and `useSuspenseQuery(…)` in a component. Its key is its address, as the change signal
  * names it: `['story', 'example-button--primary']`.
  */

@@ -9,7 +9,13 @@ import { generateSpecs, type OpenAPIDocument } from 'hono-openapi';
 import { csrf } from 'hono/csrf';
 import { HTTPException } from 'hono/http-exception';
 import { routePath } from 'hono/route';
-import { defaultExtensionMap, isSSGContext, toSSG, X_HONO_DISABLE_SSG_HEADER_KEY } from 'hono/ssg';
+import {
+  defaultExtensionMap,
+  defaultPlugin,
+  isSSGContext,
+  toSSG,
+  X_HONO_DISABLE_SSG_HEADER_KEY,
+} from 'hono/ssg';
 
 import type { ServerApi } from '../shared/server-api.ts';
 import { core, type Env } from './api.ts';
@@ -199,8 +205,14 @@ export function createApp(
         dir,
         concurrency: 16,
         extensionMap,
-        beforeRequestHook: (request) =>
-          new Request(request, { headers: { accept: 'text/markdown' } }),
+        // Hono's own plugin first, which writes only an answer of 200: `plugins` takes its place.
+        plugins: [
+          defaultPlugin(),
+          {
+            beforeRequestHook: (request) =>
+              new Request(request, { headers: { accept: 'text/markdown' } }),
+          },
+        ],
       });
       if (!text.success) throw text.error;
       return [...result.files, ...text.files];

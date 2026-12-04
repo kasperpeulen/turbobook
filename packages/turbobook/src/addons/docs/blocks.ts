@@ -23,7 +23,7 @@ export declare const Title: Block<Text>;
 /** The text it holds, or what the meta of the page's component says under its title (`parameters: { docs: { subtitle } }`). `of`: the meta of another story file. */
 export declare const Subtitle: Block<Text & { of?: Stories }>;
 /** What the component's doc comment says, or with `of` that of a story or of another component. */
-export declare const Description: Block<{ of?: Stories | Story | object }>;
+export declare const Description: Block<{ of?: Stories | Story }>;
 /**
  * Markdown it holds: a string (`{\`# Hello\`}`), or a file the page imports as text
  * (`import readme from './README.md?raw'`, then `<Markdown>{readme}</Markdown>`).
@@ -44,6 +44,6 @@ export declare const Source: Block<{ of?: Story; code?: string; language?: strin
 /** The controls of a story, which change that story wherever the page shows it. Without `of`: of the first story of the page's component. */
 export declare const Controls: Block<{ of?: Story }>;
 /** The props of a component, as a table. Without `of`: of the page's component. */
-export declare const ArgTypes: Block<{ of?: Stories | Story | object }>;
+export declare const ArgTypes: Block<{ of?: Stories | Story }>;
 /** Every story of the page's component, each under its name. */
 export declare const Stories: Block<{ title?: string; includePrimary?: boolean }>;

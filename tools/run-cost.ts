@@ -174,7 +174,9 @@ const everyStory = readdirSync(path.join(dir, 'preview'));
         Object.defineProperty(value, 'run', {
           configurable: true,
           get: () => run && timed,
-          set: (next: AxeRun) => (run = next),
+          set: (next: AxeRun) => {
+            run = next;
+          },
         });
       },
     });

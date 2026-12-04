@@ -226,7 +226,9 @@ export function Tree({ rows, statuses, current, isOpen, onToggle, link, below }:
     asked.current = row[0];
     // A story's menu says what the server knows of the story, so it opens once that is here. The pointer
     // was on the row first, and a link asks for its answers then: as a rule there is nothing to wait for.
-    void Promise.resolve(row[2] === 's' && queryClient.ensureQueryData(story(row[0]))).then(
+    void Promise.resolve(
+      row[2] === 's' && queryClient.query({ ...story(row[0]), staleTime: 'static' }),
+    ).then(
       () => asked.current === row[0] && setMenu({ row, mark }),
       () => {},
     );

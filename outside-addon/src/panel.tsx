@@ -9,7 +9,7 @@ const file = (storyId: string) =>
   read(api<typeof server>().file[':storyId'], { param: { storyId } });
 
 export const loader = ({ params, context }: LoaderArgs) =>
-  context.queryClient.fetchQuery(file(params.storyId));
+  context.queryClient.query(file(params.storyId));
 
 /** Where a story comes from. The classes are Tailwind's, compiled when the manager is linked. */
 export default function FilePanel() {

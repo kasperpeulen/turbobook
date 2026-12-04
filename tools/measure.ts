@@ -107,8 +107,9 @@ page.on('pageerror', (error) => problems.push(`pageerror: ${error.message}`));
 await page.goto(deep);
 await page.waitForFunction(() => window.__turbobookHydrated);
 await page
-  .frameLocator('iframe[data-story-frame]')
+  .locator('iframe[data-story-frame]')
   .first()
+  .contentFrame()
   .locator('#turbobook-root > *')
   .first()
   .waitFor();

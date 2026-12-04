@@ -63,7 +63,7 @@ pnpm check                       # the type check, then the checks against the d
 pnpm check:static                # and against the static build
 pnpm compare                     # screens of the real Storybook next to Turbobook's
 pnpm fix                         # formats every file, with Oxfmt (oxfmt.config.ts)
-pnpm lint                        # fails on a file that is not formatted
+pnpm lint                        # fails on a file that is not formatted, and on what Oxlint finds (oxlint.config.ts)
 ```
 
 `pnpm node tools/dev.ts` and `pnpm node tools/static.ts` start the same two servers detached from the shell, restart what this checkout already runs, return once the server listens, and refuse a port another process holds.
@@ -101,7 +101,7 @@ Nothing reaches `main` without a pull request and a green `check`. That holds fo
 
 - **The job `check`** of `.github/workflows/ci.yml` is `pnpm typecheck`, `pnpm test`, `pnpm build`, `pnpm test:stories`, on a Linux machine of its own with Chrome, in about two minutes. It runs on every push to a pull request, a draft too, and on `main` after every merge. Run the four yourself before you push (on a Mac `pnpm test:stories` does not look at pictures).
 - **It checks your branch merged with `main`**, not your branch alone, and it runs when you push. So a pull request shows `check` as waiting, without end, when it was opened before 4 December 2026 and has not been pushed to since, or when it conflicts with `main` (GitHub then has nothing to run): merge `main` and push.
-- **`pnpm lint` is the job's first step**: it fails on a file that Oxfmt would write differently, and names it. `pnpm fix` formats it; run it before you push.
+- **`pnpm lint` is the job's first step**: it fails on a file that Oxfmt would write differently, and names it, and on what Oxlint finds (`oxlint.config.ts`: type-aware, on tsrs, a warning fails too). `pnpm fix` formats; a finding of Oxlint is fixed at its cause, or its rule is switched off in the config with the reason, not disabled on a line. Run it before you push.
 - **To merge**: `gh pr ready <number>`, then `gh pr merge <number> --squash --auto`. GitHub merges when `check` is green and deletes the branch. Squash is the only way in: one pull request is one commit on `main`.
 - A pull request need not be up to date with `main` to merge. So `main` can break although every pull request was green, and that is why **the builder that merged stays until the run of CI on `main` that holds its merge is green**: `gh run list --branch main --workflow CI`. Runs on `main` go one after another, and when merges come fast one run can stand for several of them.
 - **A red `main` is the first job of the builder whose merge made it red**: fix it forward or revert, through a pull request like any other. `check` red on your pull request and also red on `main` is `main`'s problem: do not fix it in your branch. Wait until `main` is green, then merge `main` and push: running the old run again checks the old `main` again.

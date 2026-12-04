@@ -21,7 +21,6 @@ import {
   type Prepared,
   type RunAsk,
   type RunOutcome,
-  type RenderFact,
   type ServerReport,
   type Status,
   type ProjectTools,
@@ -35,7 +34,7 @@ import { readProjectTools } from './project-tools.ts';
 import type { ProjectRenderer } from './renderer.ts';
 import { createReports } from './reports.ts';
 import type { Signal } from './signal.ts';
-import { buildIndex, type Entry, type StoryEntry, type StoryIndex } from './story-index.ts';
+import { buildIndex, type StoryEntry, type StoryIndex } from './story-index.ts';
 import { createTests, type Fact, type Runner } from './tests.ts';
 
 type Options = {
@@ -181,8 +180,8 @@ export function createServerApi({
     const said = () =>
       JSON.stringify(
         Object.entries(store.valid(storyId, storyRev))
-          .map(([kind, fact]) => [kind, statusOf(fact)])
-          .sort(),
+          .map(([kind, fact]) => [kind, statusOf(fact)] as const)
+          .sort(([a], [b]) => (a < b ? -1 : 1)),
       );
     const before = said();
     const own = facts

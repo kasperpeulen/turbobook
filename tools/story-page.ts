@@ -673,7 +673,7 @@ if (only.includes('play')) {
   const named = (steps: Whole<Step>[]) =>
     steps.map(
       (step) =>
-        `${step.parent ? `${step.parent}>` : ''}${step.name}${step.name === 'step' ? `(${step.args[0]})` : ''}`,
+        `${step.parent ? `${step.parent}>` : ''}${step.name}${step.name === 'step' ? `(${typeof step.args[0] === 'string' ? step.args[0] : JSON.stringify(step.args[0])})` : ''}`,
     );
   /** Where a piece of text is in a file of the project, as a stack would say it: line and column from 1. */
   const position = (file: string, text: string, offset = 0) => {
@@ -775,7 +775,7 @@ if (only.includes('play')) {
     fact: { ...ran.render, error: { message: ran.render.error.message, at: ran.render.error.at } },
     step: failedStep && { id: failedStep.id, name: failedStep.name, at: failedStep.error.at },
     expectedAt,
-    after: named(ran.steps.filter((step) => step.id > failedStep?.id!)),
+    after: named(ran.steps.filter((step) => failedStep !== undefined && step.id > failedStep.id)),
     page: await page
       .locator('#turbobook-error')
       .innerText()
@@ -819,7 +819,7 @@ if (only.includes('play')) {
   );
   check(
     'fails: the step says how long it took, not how long its place took to find',
-    failedStep?.ms! < 50,
+    (failedStep?.ms ?? Infinity) < 50,
     failedStep?.ms,
   );
   play.fails.summary = ran.tests.map(({ value }) => ({
@@ -1208,12 +1208,12 @@ if (only.includes('play')) {
   // 8. The step debugger is a global: the play function is held after the step it names.
   const stepsNow = () =>
     page.evaluate(() => {
-      const steps: Record<number, NonNullable<Heard['value']>> = {};
+      const steps: Record<number, Partial<Step>> = {};
       const run = window.__heard.at(-1)!.run;
       for (const { value } of window.__heard.filter(
         (message) => message.kind === 'core/steps' && message.run === run,
       ))
-        steps[value!.id!] = { ...steps[value!.id!], ...value };
+        steps[value!.id!] = { ...steps[value!.id!], ...(value as Partial<Step>) };
       return Object.values(steps).map((step) => `${step.id} ${step.name} ${step.status}`);
     });
   const phaseNow = () =>
@@ -1888,8 +1888,6 @@ if (only.includes('hot') && !isStatic && browserName === 'chrome') {
     frame()
       .locator('body')
       .evaluate(fn as (body: HTMLElement | SVGElement, arg: unknown) => Result, arg);
-  const sidebar = (name: string) =>
-    page.getByTestId('sidebar').getByRole('treeitem', { name, exact: true });
   const runs = () =>
     page.evaluate(
       () => window.__heard.filter((message) => message.value?.phase === 'loading').length,

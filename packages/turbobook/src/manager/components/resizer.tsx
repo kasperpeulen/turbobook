@@ -19,6 +19,10 @@ const KEYS: Record<Edge, [shrink: string, grow: string]> = {
   top: ['ArrowDown', 'ArrowUp'],
 };
 
+/** The size of the part a handle resizes. The stylesheet keeps a part inside the window, so what is remembered is what was on screen. */
+const extentOf = (handle: HTMLElement, edge: Edge) =>
+  Math.round(handle.parentElement!.getBoundingClientRect()[edge === 'top' ? 'height' : 'width']);
+
 /**
  * A handle on the edge of a part of the shell. Dragging it writes a CSS variable on the root
  * element, which the stylesheet reads: React does not render while the part changes size.
@@ -27,9 +31,7 @@ export function Resizer({ size, edge, min, label }: Props) {
   // Where a drag began: the pointer along the handle's axis, and the size of the part.
   const start = useRef({ pointer: 0, extent: 0 });
   const along = (event: PointerEvent) => (edge === 'top' ? event.clientY : event.clientX);
-  // The stylesheet keeps a part inside the window, so what is remembered is what was on screen.
-  const extent = (handle: HTMLElement) =>
-    Math.round(handle.parentElement!.getBoundingClientRect()[edge === 'top' ? 'height' : 'width']);
+  const extent = (handle: HTMLElement) => extentOf(handle, edge);
   const remember = (handle: HTMLElement, wanted = extent(handle)) => {
     set(size, `${Math.max(min, wanted)}px`);
     handle.setAttribute('aria-valuenow', String(extent(handle)));
@@ -39,8 +41,8 @@ export function Resizer({ size, edge, min, label }: Props) {
   // the stylesheet's, so the server's HTML has none, and it is said once the page has come to life.
   const handle = useRef<HTMLDivElement>(null);
   useEffect(
-    () => handle.current!.setAttribute('aria-valuenow', String(extent(handle.current!))),
-    [],
+    () => handle.current!.setAttribute('aria-valuenow', String(extentOf(handle.current!, edge))),
+    [edge],
   );
 
   const onPointerMove = (event: PointerEvent<HTMLDivElement>) => {

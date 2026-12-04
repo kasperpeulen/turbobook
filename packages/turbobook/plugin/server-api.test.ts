@@ -218,7 +218,10 @@ test('a story that is no test keeps the facts of its run and has no status, as i
   await state.idle();
   const story = (await state.api.story('fixture--fails'))!;
   assert.deepEqual(
-    [story.status, (story.reports['core/render']?.value as { status?: string }).status],
+    [
+      story.status,
+      (story.reports['core/render']?.value as { status?: string } | undefined)?.status,
+    ],
     [undefined, 'error'],
   );
   // What the sidebar marks and the test widget counts, and what its lines say: the same stories.
@@ -338,7 +341,7 @@ test('watch mode: a change asks for a run of the stories it reached, and without
   await change();
   await delay(1100);
   assert.deepEqual(ran, []);
-  await state.api.watch(true);
+  state.api.watch(true);
   await change();
   await delay(1100);
   await state.idle();

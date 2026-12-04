@@ -73,7 +73,7 @@ if (args.includes('--docs')) {
         async (docsId) => {
           window.__heard.length = 0;
           const started = performance.now();
-          window.__turbobookRouter.navigate({ to: `/docs/${docsId}` });
+          void window.__turbobookRouter.navigate({ to: `/docs/${docsId}` });
           // Every frame of the new page that had a page alive in it has shown its story.
           await new Promise<void>((resolve) => {
             const poll = () => {
@@ -88,7 +88,8 @@ if (args.includes('--docs')) {
                     (entry) => entry.storyId === frame.dataset.storyFrame && entry.painted,
                   ),
                 );
-              done ? resolve() : setTimeout(poll, 1);
+              if (done) resolve();
+              else setTimeout(poll, 1);
             };
             poll();
           });

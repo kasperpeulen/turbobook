@@ -291,7 +291,12 @@ const CALLS = [
   // The run a page starts with confirms what the page came with: the panel never said that it runs, and no step was put back to waiting.
   await expect(
     'while that run went on, the panel said nothing it had not said in the first HTML, but which step was running',
-    () => loaded.evaluate(() => [...window.__said].filter((status) => status !== 'running').sort()),
+    () =>
+      loaded.evaluate(() =>
+        [...window.__said]
+          .filter((status) => status !== 'running')
+          .sort((a, b) => String(a).localeCompare(String(b))),
+      ),
     ['pass', 'passed'],
   );
   await expect('the browser saw no layout shift', () => loaded.evaluate(() => window.__shifts), []);
@@ -770,7 +775,7 @@ await expect(
 );
 await expect(
   'that run was shown as a run, since there was nothing else to show',
-  () => page.evaluate(() => [...window.__said].sort()),
+  () => page.evaluate(() => [...window.__said].sort((a, b) => String(a).localeCompare(String(b)))),
   ['pass', 'runs'],
 );
 await expect(
