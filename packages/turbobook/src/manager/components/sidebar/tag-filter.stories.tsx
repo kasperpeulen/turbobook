@@ -5,7 +5,7 @@ import { at, inManager } from '../../../../.turbobook/in-manager.tsx';
 import { TagFilter } from './tag-filter.tsx';
 
 const meta = preview.meta({
-  title: 'Sidebar/TagFilter',
+  title: 'Sidebar/Tag Filter',
   component: TagFilter,
   // The menu opens under the button, and is wider than it.
   decorators: [(Story) => <div className="min-h-72 pl-32">{Story()}</div>],

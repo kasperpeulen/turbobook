@@ -3,7 +3,7 @@ import preview from '#turbobook';
 import { Failed, Missing } from './error-page.tsx';
 
 const meta = preview.meta({
-  title: 'Shell/ErrorPage',
+  title: 'Shell/Error Page',
   component: Failed,
   parameters: { layout: 'fullscreen' },
   decorators: [(Story) => <div className="flex h-72 flex-col">{Story()}</div>],

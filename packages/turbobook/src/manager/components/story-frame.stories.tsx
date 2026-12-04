@@ -8,7 +8,7 @@ import { StoryFrame } from './story-frame.tsx';
 const shown = (frame: HTMLElement) => (frame as HTMLIFrameElement).contentDocument?.querySelector('#turbobook-root button');
 
 const meta = preview.meta({
-  title: 'Shell/StoryFrame',
+  title: 'Shell/Story Frame',
   component: StoryFrame,
   parameters: NOT_IN_FRAMES,
   args: { storyId: SHOWN, title: 'Shadcn/Button / Variants' },

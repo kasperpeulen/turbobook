@@ -4,7 +4,7 @@ import { useShortcuts } from '../../shortcuts.ts';
 import { SettingsMenu } from './settings-menu.tsx';
 
 const meta = preview.meta({
-  title: 'Sidebar/SettingsMenu',
+  title: 'Sidebar/Settings Menu',
   component: SettingsMenu,
   decorators: [(Story) => <div className="min-h-80">{Story()}</div>],
   args: { settings: (page) => ({ to: `/settings/${page}`, search: {} }), from: '/story/example-button--primary/controls' },

@@ -12,7 +12,7 @@ const page = (more: Manager = {}) => ({
 });
 
 const meta = preview.meta({
-  title: 'Shell/StoryPage',
+  title: 'Shell/Story Page',
   component: StoryRoute,
   parameters: { layout: 'fullscreen', ...page() },
   // The page under the toolbar is a part of the shell's grid: its canvas above, its panel below.
