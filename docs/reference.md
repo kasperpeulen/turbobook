@@ -349,7 +349,7 @@ const meta = preview.meta({
 });
 ```
 
-Their globals name an option by its key, as in Storybook: `backgrounds: { value: 'ink', grid: true }` and `viewport: { value: 'card', isRotated: true }` (or a size of its own, `value: '600-400'`). `shared/toolbar.ts` says what a key stands for. The story page paints the background from its own parameters; the canvas sizes the frame, and the toolbar draws the two menus, from the parameters the server read from the text of the preview file, the meta and the story (`StoryEntry.parameters`), so the first HTML is right before the story ran. Options that are not literals there cannot be listed: the toolbar says so with the file and the line, as for the preview file. A key that the options do not have is said where the tool is, with a warning, and paints nothing. The cost: a link says `ink`, not the colour, and means something only with the options of its project.
+Their globals name an option by its key, as in Storybook: `backgrounds: { value: 'ink', grid: true }` and `viewport: { value: 'card', isRotated: true }` (or a size of its own, `value: '600-400'`). `shared/toolbar.ts` says what a key stands for. The story page paints the background from its own parameters; the canvas sizes the frame, and the toolbar draws the two menus, from the parameters the server read from the text of the preview file, the meta and the story (`StoryEntry.parameters`), so the first HTML is right before the story ran. Options that are not literals there cannot be listed: the toolbar says so with the file and the line, as for the preview file. What the server cannot see at all, because `parameters` is a spread or a call (`...inManager(…)`), is not said: the toolbar offers the options of the levels it can read, and the story page still paints its own. On a docs page the tools offer what the first story of its component has, as Storybook's docs page has its component's. A key that the options do not have is said where the tool is, with a warning, and paints nothing. The cost: a link says `ink`, not the colour, and means something only with the options of its project.
 
 A project's menu is CSF's own, next to the decorator that reads it:
 
@@ -399,7 +399,7 @@ How it fits together:
 - **An icon** is an imported component in a manager entry, and in a preview file a name of `src/manager/components/icons.ts` (typed). A name it does not know shows the tool's title.
 - **Two buttons are not tools**: "Reload story" and "Open the story page in a new tab". They are about the frame of the page that is open, so the toolbar has them where there is a canvas. They are at the right, with the layout's buttons, so a tool is in the same place on every page.
 
-Not there: a tool's shortcut, a tool that is locked because the story sets its global itself, zoom in and out by steps, the size fields and the rotate switch of the viewport (a story's `isRotated` does turn the frame), and tools in a preview file other than the project's own (`.turbobook/preview.tsx` at the root).
+Not there: a tool's shortcut, a tool that is locked because the story sets its global itself, globals of one story, zoom in and out by steps, the size fields and the rotate switch of the viewport (`isRotated` in a link does turn the frame), Storybook's `parameters.backgrounds.grid` (the size of the grid's cells), and tools in a preview file other than the project's own (`.turbobook/preview.tsx` at the root).
 
 ## Controls
 

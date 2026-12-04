@@ -41,6 +41,7 @@ export type ManagerTool = Tool<ToolIcon> | CodeTool;
 export type CodeTool = {
   name: string;
   reader: 'story' | 'manager';
+  /** `storyId`: the story whose parameters it offers, the open one or a docs page's first. */
   component: ComponentType<{ storyId?: StoryId }>;
 };
 

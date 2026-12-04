@@ -10,12 +10,13 @@
 // A global names an option by its key. What the key stands for is in the parameters, so whoever
 // shows it resolves it here: the story page paints the background from its own parameters, and the
 // manager sizes the frame and draws the menus from the parameters the server read from the text.
-import type {
-  Background,
-  BackgroundsParameter,
-  Json,
-  Viewport,
-  ViewportParameter,
+import {
+  deepMerge,
+  type Background,
+  type BackgroundsParameter,
+  type Json,
+  type Viewport,
+  type ViewportParameter,
 } from './contracts.ts';
 
 /** Storybook's, for a project that gives none. */
@@ -80,19 +81,10 @@ export function resolveViewport(parameter: ViewportParameter | undefined, global
   return { options, ...found, unknown: found.unknown && !custom, size };
 }
 
-/** Storybook's rule for parameters: a plain object merges into the one before, key by key; anything else takes its place. */
-export function mergeParameters<T>(...levels: (T | undefined)[]): T | undefined {
-  const merge = (a: unknown, b: unknown): unknown => {
-    if (b === undefined) return a;
-    if (Object.keys(record(a)).length === 0 || record(b) !== b) return b;
-    const out: Record<string, unknown> = { ...record(a) };
-    for (const [key, value] of Object.entries(b as Record<string, unknown>))
-      out[key] = merge(out[key], value);
-    return out;
-  };
-  return levels.reduce<unknown>((merged, level) => merge(merged, level), undefined) as
-    | T
-    | undefined;
+/** Levels of parameters merged as the story page merges them (`deepMerge`), or nothing when no level has any. */
+export function mergeParameters<T extends object>(...levels: (T | undefined)[]): T | undefined {
+  const given = levels.filter((level): level is T => level !== undefined);
+  return given.length === 0 ? undefined : given.reduce((merged, level) => deepMerge(merged, level));
 }
 
 /**

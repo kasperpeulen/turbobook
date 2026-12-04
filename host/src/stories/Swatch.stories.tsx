@@ -6,7 +6,8 @@ const meta = preview.meta({
   component: Swatch,
   tags: ['autodocs'],
   // A component's own backgrounds and viewports, as Storybook takes them: the toolbar offers these
-  // for every story of it, in the place of the project's.
+  // for every story of it, merged over the project's. This project gives none, so these take the
+  // place of Storybook's defaults.
   parameters: {
     backgrounds: {
       options: {

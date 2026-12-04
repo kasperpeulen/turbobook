@@ -740,6 +740,23 @@ export const combineTags = (...tags: string[]): string[] => {
   for (const tag of tags) tag.startsWith('!') ? result.delete(tag.slice(1)) : result.add(tag);
   return [...result];
 };
+/** An object written as `{ … }`. One made with `Object.create(null)` is not: a merge takes it whole. */
+const isLiteralObject = (value: unknown): value is Record<string, unknown> =>
+  typeof value === 'object' && value !== null && Object.getPrototypeOf(value) === Object.prototype;
+/**
+ * How parameters merge, as in Storybook: a plain object key by key, all the way down. Anything else
+ * takes the place of what was there, and `undefined` changes nothing. The story page composes a
+ * story's parameters with it, and the server the parameters it reads from the text.
+ */
+export const deepMerge = <T extends Record<string, any>>(target: T, source: object = {}): T => {
+  const out: Record<string, any> = { ...target };
+  for (const [key, value] of Object.entries(source)) {
+    if (value !== undefined)
+      out[key] =
+        isLiteralObject(value) && isLiteralObject(out[key]) ? deepMerge(out[key], value) : value;
+  }
+  return out as T;
+};
 /**
  * A story is a test, as in Storybook, unless it is tagged `!test`. An inline story of a docs page is
  * none: it is a piece of a page. A run of every story is a run of these.

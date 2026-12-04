@@ -387,7 +387,7 @@ export async function buildIndex(
   const read = new Map<string, Promise<ReturnType<typeof readPreview>>>();
   const previewOf = (file: string) =>
     read.getOrInsertComputed(file, async () =>
-      readPreview(file, await readFile(file, 'utf8').catch(() => '')),
+      readPreview(file, await readFile(file, 'utf8').catch(() => ''), root),
     );
   const startOf = async (story: StoryEntry) => [
     ...DEFAULT_TAGS,
@@ -404,10 +404,16 @@ export async function buildIndex(
           story.preview ? (await previewOf(story.preview)).parameters : undefined,
           story.parameters,
         );
+        // What of the preview file's the toolbar could not read is the story's too: a project can have more than one.
+        const problems = [
+          ...(story.preview ? (await previewOf(story.preview)).problems : []),
+          ...(story.problems ?? []),
+        ];
         return {
           ...story,
           tags: combineTags(...(await startOf(story)), ...story.tags),
           ...(parameters && { parameters }),
+          ...(problems.length > 0 && { problems }),
         };
       }),
   );

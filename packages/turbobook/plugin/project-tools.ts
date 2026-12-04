@@ -226,40 +226,26 @@ export function readProjectTools(file: string, code: string, root: string): Proj
 export function readPreview(
   file: string,
   code: string,
-): { tags: string[]; parameters?: ToolbarParameters } {
+  root: string,
+): { tags: string[]; parameters?: ToolbarParameters; problems: SourceProblem[] } {
   const { program, errors } = parseSync(file, code, {
     lang: path.extname(file).slice(1) as 'ts' | 'tsx' | 'js' | 'jsx',
   });
   const preview = errors.length === 0 ? previewObject(program as unknown as Node) : undefined;
-  const parameters = readToolbarParameters(preview, () => {});
+  const problems: SourceProblem[] = [];
+  const parameters = readToolbarParameters(preview, (node, what) =>
+    problems.push({
+      file: path.relative(root, file),
+      line: code.slice(0, node.start).split('\n').length,
+      message: `this is ${what}`,
+    }),
+  );
   const node = propertyOf(preview, 'tags');
   const tags = node ? literal(node, () => {}) : [];
   if (Array.isArray(tags) && tags.every((tag) => typeof tag === 'string'))
-    return { tags, parameters };
+    return { tags, parameters, problems };
   console.warn(
     `Turbobook: ${file}, line ${code.slice(0, node!.start).split('\n').length}: the tags of a preview file are read from its text, so they are a list of strings written out.`,
   );
-  return { tags: [], parameters };
-}
-
-/**
- * The tags a preview file gives every story made with it, `definePreview({ tags: ['autodocs'] })`,
- * from its text. They are where every story's tags start, after Storybook's own (`DEFAULT_TAGS`),
- * so they are read as the index reads a story file: a list of strings written as a literal.
- */
-export function readPreviewTags(file: string, code: string): string[] {
-  const { program, errors } = parseSync(file, code, {
-    lang: path.extname(file).slice(1) as 'ts' | 'tsx' | 'js' | 'jsx',
-  });
-  const preview = errors.length === 0 ? previewObject(program as unknown as Node) : undefined;
-  const node = preview?.properties.find(
-    (p: Node) => p.type === 'Property' && !p.computed && (p.key.name ?? p.key.value) === 'tags',
-  )?.value as Node | undefined;
-  if (!node) return [];
-  const tags = literal(node, () => {});
-  if (Array.isArray(tags) && tags.every((tag) => typeof tag === 'string')) return tags;
-  console.warn(
-    `Turbobook: ${file}, line ${code.slice(0, node.start).split('\n').length}: the tags of a preview file are read from its text, so they are a list of strings written out.`,
-  );
-  return [];
+  return { tags: [], parameters, problems };
 }

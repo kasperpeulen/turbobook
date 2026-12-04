@@ -228,10 +228,21 @@ function OpenAlone({ storyId }: { storyId: StoryId }) {
  * and the stylesheet shows the one that fits. So the markup does not depend on the layout, which
  * only the browser knows.
  */
-export function Toolbar({ storyId }: { storyId?: StoryId }) {
+export function Toolbar({
+  storyId,
+  optionsOf = storyId,
+}: {
+  storyId?: StoryId;
+  /** The story whose parameters the tools offer: the open one, or on a docs page its component's first. */
+  optionsOf?: StoryId;
+}) {
   const { tools, defaults, problems: project } = useTools();
-  // What of the open story's parameters the server could not read for the toolbar, with the preview file's.
-  const problems = [...project, ...useToolbarParameters(storyId).problems];
+  // What of that story's parameters the server could not read for the toolbar, with the preview file's.
+  const problems = [...project, ...useToolbarParameters(optionsOf).problems].filter(
+    // The project's preview file is the story's too: each problem once.
+    (problem, i, all) =>
+      all.findIndex((other) => other.file === problem.file && other.line === problem.line) === i,
+  );
   return (
     <div className="turbobook-toolbar" role="toolbar" aria-label="Toolbar" data-testid="toolbar">
       <Tool label="Show sidebar" className="nav-hidden:wide:inline-flex hidden">
@@ -241,7 +252,7 @@ export function Toolbar({ storyId }: { storyId?: StoryId }) {
       </Tool>
       <span className="bg-border nav-hidden:wide:block mx-1 hidden h-5 w-px shrink-0" />
       {tools.map((tool) => {
-        if ('component' in tool) return <tool.component key={tool.name} storyId={storyId} />;
+        if ('component' in tool) return <tool.component key={tool.name} storyId={optionsOf} />;
         const Drawn = tool.items ? Menu : Switch;
         return <Drawn key={tool.name} tool={tool} own={defaults[tool.name]} />;
       })}

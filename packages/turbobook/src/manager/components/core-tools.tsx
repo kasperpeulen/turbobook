@@ -18,6 +18,10 @@ import { compact, resolveBackground, resolveViewport } from '../../shared/toolba
 import { useGlobal, useToolbarParameters, useTools } from '../session.ts';
 import { MenuView, SwitchView } from './toolbar.tsx';
 
+/** The key the project's own global names (`initialGlobals`), against which a menu is lit. */
+const ownKey = (own: unknown) =>
+  typeof own === 'object' && own !== null && 'value' in own ? own.value : undefined;
+
 /** A dot in the colour of a background, as Storybook marks its items. */
 const swatch =
   (color: string) =>
@@ -50,8 +54,9 @@ export function Backgrounds({ storyId }: { storyId?: StoryId }) {
         items={entries.map(([, option]) => ({ title: option.name, icon: swatch(option.value) }))}
         chosen={entries.findIndex(([name]) => name === key)}
         onChoose={(index) => set(entries[index][0], grid)}
-        changed={key !== undefined}
-        onReset={() => set(undefined, grid)}
+        changed={key !== ownKey(own)}
+        // As in Storybook, the whole global: the background and the grid go back to the project's own.
+        onReset={() => setGlobal(undefined)}
         unknown={unknown ? key : undefined}
       />
     </>
@@ -85,8 +90,8 @@ export function Viewport({ storyId }: { storyId?: StoryId }) {
       }))}
       chosen={entries.findIndex(([name]) => name === key)}
       onChoose={(index) => set(entries[index][0])}
-      changed={key !== undefined}
-      onReset={() => set(undefined)}
+      changed={key !== ownKey(own)}
+      onReset={() => setGlobal(undefined)}
       unknown={unknown ? key : undefined}
     />
   );

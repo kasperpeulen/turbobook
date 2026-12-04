@@ -413,13 +413,11 @@ A project lists it in two places: `turbobook({ addons: [a11y()] })` in `vite.con
 **It costs.**
 
 - An addon names the files of its other runtimes by address (`new URL(…, import.meta.url)`): no import can stand there, because Node must not load a panel. A file that is not there stops the server, naming the addon. Astro, Nuxt and Vitest's browser providers do the same.
-- A project's own toolbar menus are literals. One that is not is said in the toolbar and the terminal, with its line, and is not shown.
+- A project's own toolbar menus are literals, and so are the `backgrounds` and `viewport` of a project's, a component's and a story's `parameters`. One that is not is said in the toolbar, with its line, and is not shown.
 - An addon is listed twice: in `vite.config.ts`, and in the preview file for its part on the story page. Nothing is injected into a story page.
 - A change to an addon's Node file needs the dev server to start again, as for a Vite plugin. Its manager entry and its endpoints are loaded again on save.
 
-**Not solved yet.**
-
-- A tool can only set a value. A toolbar button that does something else is not possible.
+A tool in a manager entry is data, a switch or a menu that sets one value, or code, a component that draws itself in the toolbar, as in Storybook. The core's background and viewport are code: what they offer is the open story's parameters.
 
 ### 8. A play function gets its tools from its context
 
