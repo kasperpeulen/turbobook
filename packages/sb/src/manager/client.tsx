@@ -63,17 +63,21 @@ export function start(routes: Routes) {
         named = new Set();
         due = false;
         const isNamed = (query: Query) => paths.has(pathOf(query.queryKey));
+        const failed = (match: { status: string }) => match.status !== 'success';
+        const held = queryClient.getQueryCache().findAll({ predicate: isNamed });
+        // Nothing this tab holds is named, and nothing waits to be tried again.
+        if (held.length === 0 && !router.state.matches.some(failed)) return;
         // An answer that is on its way to a loader may still be the one of before, and its arrival
         // would make it look new. So it is asked for again once it is here.
-        for (const query of queryClient.getQueryCache().findAll({ predicate: isNamed })) {
+        for (const query of held) {
           const restarts = query.isActive() && query.state.data !== undefined;
           if (query.state.fetchStatus === 'fetching' && !restarts) void query.promise?.catch(() => {}).then(() => queryClient.invalidateQueries({ queryKey: query.queryKey, exact: true }));
         }
         void queryClient.invalidateQueries({ predicate: isNamed });
-        // A route that had nothing to show (the story did not exist yet, a file was broken) tries
-        // again, whatever changed: a page the server could not make holds no answer to be named.
-        const failed = (match: { status: string }) => match.status !== 'success';
-        if (router.state.matches.some(failed)) void router.invalidate({ filter: failed });
+        // The loaders of the open page run again. An answer that is gone now (its story was removed)
+        // becomes the problem of its route, and a route that had nothing to show (a file was
+        // broken, on a page the server could not make) tries again.
+        void router.invalidate({ filter: failed });
       };
       listen();
       return () => {
