@@ -38,8 +38,9 @@ export function createHandler({ routes, panels, basename }: Options) {
     async document(request: Request, { context, assets, live }: RenderOptions) {
       const result = await handler.query(request, { requestContext: context });
       if (result instanceof Response) return result;
-      // A failure is a page in dev, where someone is there to read it. A build stops on it.
-      if (!live && result.statusCode >= 500) throw Object.values(result.errors ?? {})[0];
+      // An error is a page in dev, where someone is there to read it. A build chose this URL itself, and stops.
+      const stop = (cause: unknown) => new Error(`${new URL(request.url).pathname} could not be rendered.`, { cause });
+      if (!live && result.errors) throw stop(Object.values(result.errors)[0]);
 
       const { css, fonts, preload, bootstrap } = await assets(result.matches.map((match) => match.route.id));
       // `prerender` resolves when nothing is suspended any more: the markup is final before the first byte.
@@ -58,7 +59,8 @@ export function createHandler({ routes, panels, basename }: Options) {
         try {
           app = await render();
         } catch (error) {
-          if (depth === 0 || !live) throw error;
+          if (!live) throw stop(error);
+          if (depth === 0) throw error;
           result.errors = { [result.matches[depth - 1].route.id]: error };
           result.statusCode = 500;
         }
@@ -109,7 +111,9 @@ ${bootstrap}
         if (error instanceof Response) {
           const location = error.headers.get('location');
           if (location) return { status: 200, body: { $redirect: location.startsWith(basename) ? location.slice(basename.length) : location } };
-          return { status: 200, body: { $error: { status: error.status, message: await error.text() } } };
+          // What a loader threw with `data()` arrives as JSON.
+          const message = error.headers.get('content-type')?.includes('json') ? await error.json() : await error.text();
+          return { status: 200, body: { $error: { status: error.status, message: String(message) } } };
         }
         if (error && typeof error === 'object' && 'status' in error) {
           const { status, data } = error as { status: number; data: unknown };

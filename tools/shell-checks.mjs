@@ -85,9 +85,16 @@ for (const [name, remembered, expected] of [
   await page.keyboard.press('Alt+KeyF');
 
   // 3. Drags.
+  // A drag moves the edge by as much as the pointer moves. Taken by the edge itself, the edge ends where the pointer does.
   const drag = async (label, to) => {
-    const box = await page.getByRole('separator', { name: label }).first().boundingBox();
-    await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+    const from = await page
+      .getByRole('separator', { name: label })
+      .first()
+      .evaluate((handle) => {
+        const box = handle.parentElement.getBoundingClientRect();
+        return handle.dataset.edge === 'top' ? [box.x + box.width / 2, box.top] : [handle.dataset.edge === 'right' ? box.right : box.left, box.y + box.height / 2];
+      });
+    await page.mouse.move(...from);
     await page.mouse.down();
     await page.mouse.move(...to, { steps: 5 });
     await page.mouse.up();
@@ -129,6 +136,11 @@ for (const [name, remembered, expected] of [
   await page.getByRole('button', { name: 'Close addon panel' }).click();
   await page.getByTestId('panel').waitFor({ state: 'hidden' });
   expect('narrow, closing a drawer is not remembered as hiding', await page.evaluate(() => JSON.parse(localStorage.getItem('sb:layout')).panel), undefined);
+  // A drawer belongs to the page it was opened on.
+  await page.getByRole('button', { name: 'Open addon panel' }).click();
+  await page.goBack();
+  await page.waitForURL('**/example-button--primary/**');
+  expect('narrow, another page closes the panel drawer', await page.evaluate(() => document.documentElement.dataset.drawer ?? null), null);
   await page.goto(`${base}/docs/example-button--docs`);
   expect('narrow, no panel button on a page without a panel', await page.getByRole('button', { name: 'Open addon panel' }).isVisible(), false);
   await page.context().close();
@@ -143,6 +155,9 @@ if (!isStatic) {
   await page.getByTestId('sidebar').getByRole('link', { name: 'Primary' }).click();
   await page.getByTestId('canvas').waitFor();
   expect('unknown story, hydration errors', await page.evaluate(() => window.__sbRecoverable), []);
+  // The same when the browser gets there by itself, as after a click on a row whose story is gone.
+  await page.evaluate(() => window.__sbRouter.navigate('/story/nope--nope/controls'));
+  expect('unknown story after a navigation, the message', await page.getByRole('alert').innerText(), 'There is no story "nope--nope".');
   await page.context().close();
 }
 

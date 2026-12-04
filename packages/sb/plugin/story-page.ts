@@ -11,8 +11,9 @@ body.sb-centered{display:flex;justify-content:center;align-items:center;min-heig
 .sb-error{margin:0;padding:1rem;color:#c23400;font:12px/1.5 ui-monospace,Menlo,monospace;white-space:pre-wrap}`;
 
 /**
- * A story file that does not load, or throws before anything has rendered, never gets to report
- * that itself. This script is there before it: it puts the error on the page and tells the manager.
+ * A story file that throws before anything has rendered, or whose script does not arrive, never gets
+ * to report that itself. This script is there before it: it puts the error on the page and tells the
+ * manager. (A file that does not compile in dev never gets this page: Vite answers with its own.)
  * Once the story is on the page, its errors are its own. The message is the `error` of
  * `preview/channel.ts`, written out by hand: nothing can be imported here.
  */

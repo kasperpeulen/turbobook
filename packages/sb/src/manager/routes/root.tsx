@@ -36,10 +36,9 @@ export default function Root() {
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
   }, []);
-  // The sidebar's drawer has done its work once a page was chosen. The panel's stays open from tab to tab.
-  useEffect(() => {
-    if (document.documentElement.dataset.drawer === 'nav') closeDrawer();
-  }, [pathname]);
+  // A drawer belongs to the page it was opened on: the sidebar's has done its work once a page was
+  // chosen, and the panel's is gone with its story. From tab to tab of the panel it stays open.
+  useEffect(closeDrawer, [current ?? pathname]);
 
   return (
     <TooltipProvider delay={400}>

@@ -220,6 +220,16 @@
 }
 
 /*
+ * How far a drawer is closed. It is a property of its own so that opening and closing are animated,
+ * and the change of layout when the window crosses the breakpoint is not.
+ */
+@property --drawer-closed {
+  syntax: '<percentage>';
+  inherits: false;
+  initial-value: 100%;
+}
+
+/*
  * The shell: sidebar, page, and on a story page the toolbar, the canvas and the addon panel.
  * What a browser remembers about it is on the root element before the first paint, so every rule
  * here that reads it is right from the start.
@@ -291,9 +301,9 @@
       box-shadow: 0 0 40px rgb(0 0 0 / 0.2);
       /* Closed: below the screen, and out of reach of the keyboard and of screen readers. */
       visibility: hidden;
-      translate: 0 100%;
+      translate: 0 var(--drawer-closed);
       transition:
-        translate 0.25s ease-out,
+        --drawer-closed 0.25s ease-out,
         visibility 0.25s;
     }
     .sb-nav {
@@ -317,13 +327,13 @@
     :root[data-drawer='nav'] .sb-nav,
     :root[data-drawer='panel'] .sb-panel {
       visibility: visible;
-      translate: 0 0;
+      --drawer-closed: 0%;
     }
     :root[data-drawer] .sb-backdrop {
       visibility: visible;
       opacity: 1;
     }
-    /* What is behind an open drawer is out of reach, for the keyboard too. */
+    /* What is behind an open drawer is out of reach, for the keyboard too (in browsers that know the property). */
     :root[data-drawer='nav'] .sb-main,
     :root[data-drawer] :is(.sb-bar, .sb-toolbar, .sb-canvas) {
       interactivity: inert;
@@ -357,6 +367,10 @@
     .sb-panel {
       position: relative;
       z-index: 1;
+    }
+    /* Where the sidebar's handle runs along the panel, it is the handle that is grabbed. */
+    .sb-nav {
+      z-index: 2;
     }
     /* A remembered size may come from a larger window. Each part leaves room for the one next to it. */
     .sb-nav {

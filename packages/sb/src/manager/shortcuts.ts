@@ -49,9 +49,10 @@ export const run = (id: ShortcutId) => actions[id]?.();
 
 /** The shortcut a key press stands for, if any. */
 export function match(event: KeyboardEvent): ShortcutId | undefined {
-  // Someone who is typing means the character.
+  // Someone who is typing means the character. A checkbox or a radio button takes no characters.
   const { target } = event;
-  if (target instanceof HTMLElement && (target.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName))) return;
+  const typing = target instanceof HTMLInputElement ? !['checkbox', 'radio'].includes(target.type) : target instanceof HTMLElement && (target.isContentEditable || ['TEXTAREA', 'SELECT'].includes(target.tagName));
+  if (typing) return;
   const held: Record<string, boolean> = { alt: event.altKey, shift: event.shiftKey, mod: event.metaKey || event.ctrlKey };
   return (Object.keys(shortcuts) as ShortcutId[]).find((id) => {
     const keys: readonly string[] = shortcuts[id].keys;

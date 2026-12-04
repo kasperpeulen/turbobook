@@ -20,7 +20,9 @@ const KEYS: Record<Edge, [shrink: string, grow: string]> = { left: ['ArrowRight'
  * element, which the stylesheet reads: React does not render while the part changes size.
  */
 export function Resizer({ size, edge, min, label }: Props) {
-  const moved = useRef(false);
+  // Where a drag began: the pointer along the handle's axis, and the size of the part.
+  const start = useRef({ pointer: 0, extent: 0 });
+  const along = (event: PointerEvent) => (edge === 'top' ? event.clientY : event.clientX);
   // The stylesheet keeps a part inside the window, so what is remembered is what was on screen.
   const extent = (handle: HTMLElement) => Math.round(handle.parentElement!.getBoundingClientRect()[edge === 'top' ? 'height' : 'width']);
   const remember = (handle: HTMLElement, wanted = extent(handle)) => {
@@ -30,10 +32,8 @@ export function Resizer({ size, edge, min, label }: Props) {
 
   const onPointerMove = (event: PointerEvent<HTMLDivElement>) => {
     if (!event.currentTarget.hasPointerCapture(event.pointerId)) return;
-    const box = event.currentTarget.parentElement!.getBoundingClientRect();
-    const wanted = edge === 'right' ? event.clientX - box.left : edge === 'left' ? box.right - event.clientX : box.bottom - event.clientY;
-    apply(size, `${Math.max(min, Math.round(wanted))}px`);
-    moved.current = true;
+    const moved = (along(event) - start.current.pointer) * (edge === 'right' ? 1 : -1);
+    apply(size, `${Math.max(min, Math.round(start.current.extent + moved))}px`);
   };
 
   const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
@@ -57,11 +57,12 @@ export function Resizer({ size, edge, min, label }: Props) {
         // No text gets selected on the way. The capture keeps the pointer and its cursor, also over the story's frame.
         event.preventDefault();
         event.currentTarget.setPointerCapture(event.pointerId);
-        moved.current = false;
+        start.current = { pointer: along(event), extent: extent(event.currentTarget) };
       }}
       onPointerMove={onPointerMove}
       onLostPointerCapture={(event) => {
-        if (moved.current) remember(event.currentTarget);
+        // A click on the handle is not a drag: nothing changed, so nothing is remembered.
+        if (extent(event.currentTarget) !== start.current.extent) remember(event.currentTarget);
       }}
       onFocus={(event) => event.currentTarget.setAttribute('aria-valuenow', String(extent(event.currentTarget)))}
       onKeyDown={onKeyDown}
