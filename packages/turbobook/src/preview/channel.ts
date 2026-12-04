@@ -7,7 +7,7 @@ import { showPage } from '../shared/navigate.ts';
 
 declare global {
   interface Window {
-    /** Set by the page's first script (`fail.js`), which is there before any module. */
+    /** Set by the page's first script (`fail.ts`), which is there before any module. */
     __turbobookPage?: { doc: string; started?: boolean };
   }
 }
