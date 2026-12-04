@@ -4,7 +4,7 @@
 //
 // Import it as `turbobook/contracts`, or by its path inside this package. It has no imports and only
 // erasable syntax, so it loads as it is in Node, in Vite and in a browser build.
-// The reasons are in ARCHITECTURE.md at the root. The checks are next to this file: `pnpm test`.
+// The explanation is the README at the root; the design it came from is docs/history/architecture-v2.md. The checks are next to this file: `pnpm test`.
 //
 // Sections 1 to 8 are settled: builders code against these today. How the manager reads the server
 // is not a shape of our own any more, so it is not in this file: an endpoint is a route of a Hono
@@ -973,4 +973,6 @@ export type PreviewChannel = {
   /** The current page state, and every later one. For code that is not a decorator. */
   state(): PageState;
   onState(listener: (state: PageState) => void): () => void;
+  /** The run the page is in, as every message says it (`Run`). What an addon keeps of a run is of that run only. */
+  run(): number;
 };

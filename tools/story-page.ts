@@ -115,7 +115,8 @@ if (only.includes('alone')) {
     await page.getByText('Hi, Ada!').waitFor();
     await settle(page);
     alone.args = { shows: await greeting(), state: await page.getByRole('button', { name: /Clicked/ }).innerText(), messages: (await heard()).slice(before).map((message) => message.kind ?? message.type), sameDocument: await sameDocument() };
-    check('args: state kept, no new run', alone.args.state === 'Clicked 2 times' && alone.args.messages.every((kind: string) => kind === 'core/height') && alone.args.sameDocument, alone.args);
+    // Two facts may change without a run: how tall the story is, and that what the accessibility check found is of the story as it was before.
+    check('args: state kept, no new run', alone.args.state === 'Clicked 2 times' && alone.args.messages.every((kind: string) => kind === 'core/height' || kind === 'a11y/result') && alone.args.sameDocument, alone.args);
 
     // 4. The same URL again is not a change.
     const quiet = (await heard()).length;

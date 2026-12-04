@@ -1,8 +1,10 @@
 # Turbobook: architecture, version 2
 
-This replaces the final advice and its addendum. The contracts are in [`packages/turbobook/src/shared/contracts.ts`](packages/turbobook/src/shared/contracts.ts).
+> **Kept as history.** This is the design document of 4 December 2026 that the second version of the prototype was built from. It is kept for its reasons and its measurements. It is not kept up to date: the explanation of the architecture is the [README](../../README.md), and where the two differ the README is right. One thing to know before reading it: what travels between the runtimes is now told as three wires with two listeners, not as four paths.
 
-> **In the repository since 4 December 2026.** This is where the prototype is going, not where it is: the code on `main` is moved to it piece by piece, and the [README](README.md) describes what runs today. The text is the architect's own. Only this note, the path of the contracts above and the list of files in section 8 were changed when it was put here. It refers to documents of earlier rounds that are not in the repository (the final advice and its addendum, the reviewer's table and numbers, the other architect's project, the delete list): read those references as where a decision came from, not as something to look up.
+This replaces the final advice and its addendum. The contracts are in [`packages/turbobook/src/shared/contracts.ts`](../../packages/turbobook/src/shared/contracts.ts).
+
+> **In the repository since 4 December 2026.** When this note was written, this was where the prototype was going, not where it was: the code on `main` was moved to it piece by piece. The text is the architect's own. Only this note, the path of the contracts above and the list of files in section 8 were changed when it was put here. It refers to documents of earlier rounds that are not in the repository (the final advice and its addendum, the reviewer's table and numbers, the other architect's project, the delete list): read those references as where a decision came from, not as something to look up.
 >
 > **Corrected on 4 December 2026, after two reviews.** One review ran the navigation rule in Chrome 158 and WebKit 27.2, the other read the contracts as code. Where they found the rule wrong or the file silent, the text below now says what the contracts say. [Section 9](#9-corrected-after-two-reviews) lists every decision. **[review ran]** marks what those reviews measured, **[ran, 4 December]** what was measured while correcting.
 
@@ -146,7 +148,7 @@ The Navigation API has been Baseline since January 2026 [docs]. Chrome and WebKi
 
 **Status.** Any fact may carry `status` and `count`. A story's status is the worst among its valid facts, read from `status` and nothing else: a failed render says `status: 'error'` itself. So a failure from old code disappears when the code changes, and returns only if the new run fails.
 
-**The sidebar's statuses** are one value of their own, `Statuses`, which the server gives with `Turbobook.statuses()`: the status of every story that has one. They are not in the index, because the index changes with the source and a status with every run. The change key `statuses` says that one changed.
+**The sidebar's statuses** are one value of their own, `Statuses`, which the server gives with `Turbobook.statuses()`: the status of every story that has one. They are not in the index, because the index changes with the source and a status with every run. The change key `statuses` says that one changed. What a component or a group shows, the worst below it, is worked out from the rows and these statuses where the tree is made (`rowStatuses`), on the server and in the browser alike. **[built, SB-2677]**
 
 **Without Chrome on the machine** the server has no reports. Values and heights come from the tab after first paint, every time. The UI therefore keeps a "not here yet" state. It is not dead code.
 
@@ -242,7 +244,7 @@ So "the docs components" can include ones users write, as addon blocks. The app'
 - **An addon** exports a Hono app from one server file, and a route module per panel or page. The core mounts the first and adds the second to the route table.
 - **The change signal names addresses.** The server learns which keys an answer is computed from while it makes the answer. So a signal says which answers to ask again, and a manager keeps no record of what an answer depends on.
 - **A static build** asks the same server for every `GET` of the API and for the page of every URL, and writes them as files.
-- **The sidebar's rows are the one answer a page does not carry whole.** A page has the rows it shows, and the browser fetches all of them once, next to its scripts.
+- **The sidebar's rows and the statuses of the stories are the two answers a page does not carry whole.** Both grow with the number of stories. A page has the rows it shows, each with the status it shows, and the browser fetches all of both once, next to its scripts.
 
 What it replaced: views, named reads and writes, an answer that lists its keys, and a loader in a module of its own that only the server ran. Not chosen: TanStack Start (its static build stands on a part its docs call experimental, and that part failed without a message in a spike), React Router (as a library its loaders rerun on every change of the query, and it has no preload), and a table of endpoints of our own.
 
@@ -361,8 +363,8 @@ What is still ours here: the call of the typed client as query options (`read`),
 
 | File | What |
 |---|---|
-| [`packages/turbobook/src/shared/contracts.ts`](packages/turbobook/src/shared/contracts.ts) | The contracts. It type-checks under the repository's own settings (`pnpm typecheck`, TypeScript 6.0.3, `strict`). |
-| [`packages/turbobook/src/shared/contracts.test.ts`](packages/turbobook/src/shared/contracts.test.ts) | The 15 round-trip checks of the URL formats and the encoding, and one test per fault the reviews found in the code: 22 tests. `pnpm test` runs them. |
+| [`packages/turbobook/src/shared/contracts.ts`](../../packages/turbobook/src/shared/contracts.ts) | The contracts. It type-checks under the repository's own settings (`pnpm typecheck`, TypeScript 6.0.3, `strict`). |
+| [`packages/turbobook/src/shared/contracts.test.ts`](../../packages/turbobook/src/shared/contracts.test.ts) | The 15 round-trip checks of the URL formats and the encoding, and one test per fault the reviews found in the code: 22 tests. `pnpm test` runs them. |
 
 The four spikes behind the **[ran]** tags are not in the repository: the navigation spike (`nav.mjs`), the browser and server bundles with `createBuilder` (`link-both.mjs`), revisions from the module graph (`graph.mjs`) and the default `Configure.mdx` under the split rule (`split.mjs`). They are one-off scripts with paths of the architect's machine in them, and they changed nothing in either repository.
 
