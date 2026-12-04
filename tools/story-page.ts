@@ -16,7 +16,15 @@
 import { readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { gzipSync } from 'node:zlib';
-import { chromium, firefox, webkit } from 'playwright-core';
+import { chromium, firefox, webkit, type BrowserContextOptions, type Page } from 'playwright-core';
+
+import { reports, type Prepared, type RenderFact, type ServerReport, type Step, type TestFact } from '../packages/turbobook/src/shared/contracts.ts';
+import { reportsOf, valuesOf, type Heard, type Notes, type Whole } from './heard.ts';
+
+/** The summary of a test, as a check reads it. */
+type Test = Omit<Whole<TestFact>, 'steps'> & { steps: Whole<Step>[] };
+/** What this script keeps on a page: what the story page said, and a mark that a new document would not have. */
+declare const window: Window & typeof globalThis & { __heard: Heard[]; __mark?: string };
 
 const args = process.argv.slice(2);
 const base = args.find((arg) => arg.startsWith('http')) ?? 'http://localhost:6700/__turbobook';
@@ -28,56 +36,56 @@ const host = path.join(import.meta.dirname, '../host');
 
 // Playwright starts Chrome with its protection against a flood of navigations switched off. A user's Chrome has it on.
 const browser = await (browserName === 'firefox' ? firefox.launch() : browserName === 'webkit' ? webkit.launch() : chromium.launch({ channel: 'chrome', ignoreDefaultArgs: ['--disable-ipc-flooding-protection'] }));
-const out = { browser: `${browserName} ${browser.version()}${noNavigation ? ', Navigation API taken away' : ''}`, base };
-const newContext = async (options) => {
+const out: Notes = { browser: `${browserName} ${browser.version()}${noNavigation ? ', Navigation API taken away' : ''}`, base };
+const newContext = async (options: BrowserContextOptions) => {
   const context = await browser.newContext(options);
   if (noNavigation) await context.addInitScript(() => Object.defineProperty(window, 'navigation', { value: undefined }));
   return context;
 };
-const problems = [];
-const check = (name, ok, detail) => {
+const problems: string[] = [];
+const check = (name: string, ok: unknown, detail?: unknown) => {
   if (!ok) problems.push(detail === undefined ? name : `${name}: ${JSON.stringify(detail)}`);
   return ok;
 };
-const pageUrl = (storyId, query = {}) => {
+const pageUrl = (storyId: string, query: Record<string, unknown> = {}) => {
   const search = new URLSearchParams(Object.entries(query).map(([key, value]) => [key, JSON.stringify(value)]));
   return `${new URL(base).pathname.replace(/\/$/, '')}/preview/${storyId}/${search.size ? `?${search}` : ''}`;
 };
 const origin = new URL(base).origin;
-const settle = (page, ms = 150) => page.waitForTimeout(ms);
+const settle = (page: Page, ms = 150) => page.waitForTimeout(ms);
 
 // ───────────────────────────── alone ─────────────────────────────
 if (only.includes('alone')) {
   const context = await newContext({ viewport: { width: 958, height: 800 } });
   const page = await context.newPage();
-  const errors = [];
+  const errors: string[] = [];
   page.on('pageerror', (error) => errors.push(error.message));
   // What a host that is not the manager does: listen on the page itself, before it loads.
   await page.addInitScript(() => {
     window.__heard = [];
-    window.addEventListener('message', (event) => event.data?.turbobook === 2 && window.__heard.push(event.data));
+    window.addEventListener('message', (event: MessageEvent<Heard | null>) => event.data?.turbobook === 2 && window.__heard.push(event.data));
   });
   const heard = () => page.evaluate(() => window.__heard);
-  const phases = (messages) => messages.filter((message) => message.kind === 'core/render').map((message) => message.value.phase);
+  const phases = (messages: Heard[]) => valuesOf(messages, reports.render).map((fact) => fact.phase);
   const mark = () => page.evaluate(() => (window.__mark = 'same document'));
   const sameDocument = () => page.evaluate(() => window.__mark === 'same document');
   /** As `showPage` in `src/shared/navigate.ts` does it. */
-  const show = (url) => page.evaluate((url) => void window.navigation.navigate(url, { history: 'replace', info: { turbobook: 2 } }).finished.catch(() => {}), url);
-  const rerun = () => page.evaluate(() => void window.navigation.reload({ info: { turbobook: 2 } }).finished.catch(() => {}));
+  const show = (url: string) => page.evaluate((url) => void window.navigation.navigate(url, { history: 'replace', info: { turbobook: 2 } }).finished?.catch(() => {}), url);
+  const rerun = () => page.evaluate(() => void window.navigation.reload({ info: { turbobook: 2 } }).finished?.catch(() => {}));
   const greeting = () => page.locator('#turbobook-root p').first().innerText();
-  const alone = (out.alone = {});
+  const alone: Notes = (out.alone = {});
 
   // 1. A run, from its first report to its last.
   await page.goto(origin + pageUrl('fixture-greeting--played'));
   await page.waitForFunction(() => window.__heard.some((message) => message.value?.phase === 'played'));
   let messages = await heard();
-  const prepared = messages.find((message) => message.kind === 'core/prepared')?.value;
-  const height = messages.findLast((message) => message.kind === 'core/height')?.value;
+  const prepared = valuesOf(messages, reports.prepared).at(0);
+  const height = valuesOf(messages, reports.height).at(-1);
   alone.firstRun = {
-    order: messages.filter((message) => message.type === 'report').map((message) => (message.kind === 'core/render' ? message.value.phase : message.kind)),
+    order: messages.filter((message) => message.type === 'report').map((message) => (message.kind === 'core/render' ? message.value?.phase : message.kind)),
     envelope: (({ turbobook, doc, run, storyId, url }) => ({ turbobook, doc: typeof doc, run, storyId, url }))(messages[0]),
     prepared: prepared && { name: prepared.name, args: prepared.args, tested: prepared.tested, tags: prepared.tags, layout: prepared.parameters.layout },
-    project: messages.find((message) => message.kind === 'core/project')?.value,
+    project: valuesOf(messages, reports.project).at(0),
     height,
     shows: await greeting(),
     beforeEach: await page.evaluate(() => document.documentElement.dataset.before),
@@ -86,7 +94,7 @@ if (only.includes('alone')) {
   check('first run: phases', phases(messages).join() === 'loading,rendered,played', phases(messages));
   check('first run: prepared before rendered', alone.firstRun.order.indexOf('core/prepared') < alone.firstRun.order.indexOf('rendered'), alone.firstRun.order);
   check('first run: loader and play function ran', alone.firstRun.shows === 'Hello, Storybook!', alone.firstRun.shows);
-  check('first run: the story reports its real args', prepared?.args.name === 'world' && '$fn' in (prepared?.args.onRename ?? {}) && prepared.tested === true, prepared?.args);
+  check('first run: the story reports its real args', prepared?.args.name === 'world' && '$fn' in ((prepared?.args.onRename ?? {}) as object) && prepared.tested === true, prepared?.args);
   check('first run: project facts', alone.firstRun.project?.initialGlobals.theme === 'light' && alone.firstRun.project.globalTypes.theme.toolbar.items.length === 2, alone.firstRun.project);
   check('first run: height and width', height?.width === 958 && height.height > 50, height);
 
@@ -96,7 +104,7 @@ if (only.includes('alone')) {
     await show(pageUrl('fixture-greeting--default'));
     await page.waitForFunction(() => window.__heard.some((message) => message.run === 2 && message.value?.phase === 'played'));
     messages = await heard();
-    alone.switch = { sameDocument: await sameDocument(), shows: await greeting(), cleanup: await page.evaluate(() => document.documentElement.dataset.before), url: await page.evaluate(() => location.pathname + location.search), run: messages.at(-1).run };
+    alone.switch = { sameDocument: await sameDocument(), shows: await greeting(), cleanup: await page.evaluate(() => document.documentElement.dataset.before), url: await page.evaluate(() => location.pathname + location.search), run: messages.at(-1)!.run };
     check('switch: in place', alone.switch.sameDocument && alone.switch.shows === 'Hi, world!' && alone.switch.url === pageUrl('fixture-greeting--default'), alone.switch);
     check('switch: beforeEach cleanup ran', alone.switch.cleanup === 'cleaned up', alone.switch.cleanup);
     check('switch: one document id', new Set(messages.map((message) => message.doc)).size === 1);
@@ -109,7 +117,7 @@ if (only.includes('alone')) {
     await page.getByText('Hi, Ada!').waitFor();
     await settle(page);
     alone.args = { shows: await greeting(), state: await page.getByRole('button', { name: /Clicked/ }).innerText(), messages: (await heard()).slice(before).map((message) => message.kind ?? message.type), sameDocument: await sameDocument() };
-    check('args: state kept, no new run', alone.args.state === 'Clicked 2 times' && alone.args.messages.every((kind) => kind === 'core/height') && alone.args.sameDocument, alone.args);
+    check('args: state kept, no new run', alone.args.state === 'Clicked 2 times' && alone.args.messages.every((kind: string) => kind === 'core/height') && alone.args.sameDocument, alone.args);
 
     // 4. The same URL again is not a change.
     const quiet = (await heard()).length;
@@ -118,7 +126,7 @@ if (only.includes('alone')) {
     check('same URL again: nothing', (await heard()).length === quiet && (await page.getByRole('button', { name: /Clicked/ }).innerText()) === 'Clicked 2 times');
 
     // 5. Run again: explicit, in place, with a fresh component.
-    const runBefore = (await heard()).at(-1).run;
+    const runBefore = (await heard()).at(-1)!.run;
     await rerun();
     await page.waitForFunction((run) => window.__heard.some((message) => message.run === run + 1 && message.value?.phase === 'played'), runBefore);
     alone.rerun = { state: await page.getByRole('button', { name: /Clicked/ }).innerText(), shows: await greeting(), sameDocument: await sameDocument() };
@@ -129,7 +137,7 @@ if (only.includes('alone')) {
     await page.locator('[data-theme="dark"]').waitFor();
     await show(pageUrl('fixture-greeting--dark', { globals: { theme: 'light' } }));
     await page.waitForFunction(() => window.__heard.some((message) => message.storyId === 'fixture-greeting--dark' && message.value?.phase === 'played'));
-    alone.globals = { ownGlobalsWin: await page.locator('#turbobook-root [data-theme]').getAttribute('data-theme'), prepared: (await heard()).findLast((message) => message.kind === 'core/prepared').value.globals };
+    alone.globals = { ownGlobalsWin: await page.locator('#turbobook-root [data-theme]').getAttribute('data-theme'), prepared: valuesOf(await heard(), reports.prepared).at(-1)!.globals };
     check('globals: a story own globals win', alone.globals.ownGlobalsWin === 'dark' && alone.globals.prepared.theme === 'dark', alone.globals);
 
     // 7. What the story does with its own URL is its own business.
@@ -159,9 +167,9 @@ if (only.includes('alone')) {
     await mark();
     await show(pageUrl('fixture-greeting--throws'));
     await page.waitForFunction(() => window.__heard.some((message) => message.value?.phase === 'failed'));
-    const failed = (await heard()).findLast((message) => message.kind === 'core/render').value;
+    const failed = valuesOf(await heard(), reports.render).at(-1)!;
     alone.throws = { fact: { phase: failed.phase, status: failed.status, message: failed.error?.message }, page: (await page.locator('#turbobook-error').innerText()).split('\n')[0], rootHidden: await page.locator('#turbobook-root').isHidden() };
-    check('throws: failed, with status and message, shown on the page', failed.status === 'error' && /throws while it renders/.test(failed.error?.message) && /throws while it renders/.test(alone.throws.page) && alone.throws.rootHidden, alone.throws);
+    check('throws: failed, with status and message, shown on the page', failed.status === 'error' && /throws while it renders/.test(failed.error?.message ?? '') && /throws while it renders/.test(alone.throws.page) && alone.throws.rootHidden, alone.throws);
     await show(pageUrl('fixture-greeting--default'));
     await page.getByText('Hi, world!').waitFor();
     check('throws: the next story shows, in place', (await page.locator('#turbobook-error').isHidden()) && (await sameDocument()));
@@ -177,7 +185,7 @@ if (only.includes('alone')) {
     await show(pageUrl('fixture-greeting--plays-on'));
     await page.getByRole('button', { name: /Clicked [3-9]/ }).waitFor();
     await show(pageUrl('fixture-greeting--default'));
-    await page.waitForFunction(() => window.__heard.some((message) => message.storyId === 'fixture-greeting--default' && message.run > 1 && message.value?.phase === 'played') && document.querySelector('p').textContent === 'Hi, world!');
+    await page.waitForFunction(() => window.__heard.some((message) => message.storyId === 'fixture-greeting--default' && message.run > 1 && message.value?.phase === 'played') && document.querySelector('p')!.textContent === 'Hi, world!');
     await settle(page, 300);
     alone.playsOn = { sameDocument: await sameDocument(), nextStoryUntouched: await page.getByRole('button', { name: /Clicked/ }).innerText() };
     check('play goes on: stopped in place, next story untouched', alone.playsOn.sameDocument && alone.playsOn.nextStoryUntouched === 'Clicked 0 times', alone.playsOn);
@@ -209,13 +217,13 @@ if (only.includes('alone')) {
     await page.locator('body').press('f');
     await page.getByLabel('Name').press('g');
     await settle(page);
-    alone.keys = (await heard()).filter((message) => message.type === 'key').map((message) => message.key.key);
+    alone.keys = (await heard()).filter((message) => message.type === 'key').map((message) => message.key!.key);
     check('keys: only outside a field', alone.keys.join() === 'f', alone.keys);
 
     // 16. A render in place that throws, after the run was played: it fails then, and the next good state runs it again.
     await show(pageUrl('fixture-greeting--default', { args: { name: { not: 'text' } } }));
     await page.waitForFunction(() => window.__heard.at(-1)?.value?.phase === 'failed');
-    const thrown = { shown: await page.locator('#turbobook-error').isVisible(), message: (await heard()).at(-1).value.error.message.slice(0, 60) };
+    const thrown = { shown: await page.locator('#turbobook-error').isVisible(), message: (await heard()).at(-1)!.value!.error!.message.slice(0, 60) };
     await show(pageUrl('fixture-greeting--default', { args: { name: 'Ada' } }));
     await page.getByText('Hi, Ada!').waitFor();
     alone.throwsInPlace = { ...thrown, recovered: await page.locator('#turbobook-error').isHidden(), sameDocument: await sameDocument() };
@@ -223,12 +231,12 @@ if (only.includes('alone')) {
 
     // 17. A play function that failed left its story on the page: other args show it again, they do not run it again.
     await show(pageUrl('fixture-greeting--fails-in-play'));
-    await page.waitForFunction(() => window.__heard.some((message) => message.storyId === 'fixture-greeting--fails-in-play' && message.value?.phase === 'failed' && message.run === window.__heard.at(-1).run));
+    await page.waitForFunction(() => window.__heard.some((message) => message.storyId === 'fixture-greeting--fails-in-play' && message.value?.phase === 'failed' && message.run === window.__heard.at(-1)!.run));
     await page.getByRole('button', { name: /Clicked/ }).click();
-    const runsBefore = (await heard()).at(-1).run;
+    const runsBefore = (await heard()).at(-1)!.run;
     await show(pageUrl('fixture-greeting--fails-in-play', { args: { name: 'Grace' } }));
     await page.getByText('Hi, Grace!').waitFor();
-    alone.afterPlayFailed = { state: await page.getByRole('button', { name: /Clicked/ }).innerText(), newRuns: (await heard()).at(-1).run - runsBefore };
+    alone.afterPlayFailed = { state: await page.getByRole('button', { name: /Clicked/ }).innerText(), newRuns: (await heard()).at(-1)!.run - runsBefore };
     check('play failed: other args do not run the story again', alone.afterPlayFailed.state === 'Clicked 1 times' && alone.afterPlayFailed.newRuns === 0, alone.afterPlayFailed);
 
     // 18. A story that is slow to arrive: the one on the page takes no input meanwhile, and going on to
@@ -241,10 +249,10 @@ if (only.includes('alone')) {
     });
     await show(pageUrl('fixture-greeting--sized'));
     await settle(page, 50);
-    const inert = await page.evaluate(() => document.getElementById('turbobook-root').inert);
+    const inert = await page.evaluate(() => document.getElementById('turbobook-root')!.inert);
     await show(pageUrl('fixture-greeting--dark'));
     await page.locator('[data-theme="dark"]').waitFor();
-    alone.slowStory = { leavingStoryTakesNoInput: inert, wentOnInPlace: await sameDocument(), inputAgain: !(await page.evaluate(() => document.getElementById('turbobook-root').inert)) };
+    alone.slowStory = { leavingStoryTakesNoInput: inert, wentOnInPlace: await sameDocument(), inputAgain: !(await page.evaluate(() => document.getElementById('turbobook-root')!.inert)) };
     check('slow story: the leaving one is inert, and the next switch stays in place', inert && alone.slowStory.wentOnInPlace && alone.slowStory.inputAgain, alone.slowStory);
     await page.unroute('**/fixture-greeting--sized/entry.js*');
 
@@ -260,15 +268,15 @@ if (only.includes('alone')) {
     // 15. A story that is not there, in place: the run fails and says so.
     await show(pageUrl('fixture-greeting--not-there'));
     await page.waitForFunction(() => window.__heard.some((message) => message.storyId === 'fixture-greeting--not-there' && message.value?.phase === 'failed'));
-    alone.notThere = { message: (await heard()).findLast((message) => message.kind === 'core/render').value.error.message.slice(0, 160), sameDocument: await sameDocument() };
+    alone.notThere = { message: valuesOf(await heard(), reports.render).at(-1)!.error!.message.slice(0, 160), sameDocument: await sameDocument() };
   } else {
     alone.note = 'This browser has no Navigation API: every change of state is a fresh document.';
   }
 
   // A fresh page for a story that is not there.
   const missing = await page.goto(origin + pageUrl('fixture-greeting--not-there'));
-  alone.missingPage = missing.status();
-  check('missing story: 404', missing.status() === 404);
+  alone.missingPage = missing!.status();
+  check('missing story: 404', missing!.status() === 404);
   alone.uncaught = errors;
   await context.close();
 }
@@ -279,33 +287,39 @@ if (only.includes('play')) {
   const page = await context.newPage();
   await page.addInitScript(() => {
     window.__heard = [];
-    window.addEventListener('message', (event) => event.data?.turbobook === 2 && window.__heard.push(event.data));
+    window.addEventListener('message', (event: MessageEvent<Heard | null>) => event.data?.turbobook === 2 && window.__heard.push(event.data));
   });
-  const play = (out.play = {});
+  const play: Notes = (out.play = {});
   const ended = () => window.__heard.some((message) => message.value?.phase === 'played' || message.value?.phase === 'failed');
   /** A fresh page for a story, as the server's collector opens it. Resolves to what the run said. */
-  const run = async (storyId, query) => {
+  const run = async (storyId: string, query?: Record<string, unknown>) => {
     await page.goto(origin + pageUrl(storyId, query));
     await page.waitForFunction(ended);
     await settle(page);
     const messages = await page.evaluate(() => window.__heard);
     // What a panel does with the stream: one step per id, the later entry on top of the earlier.
-    const steps = {};
-    for (const { value } of messages.filter((message) => message.kind === 'core/steps')) steps[value.id] = { ...steps[value.id], ...value };
-    const of = (kind) => messages.filter((message) => message.kind === kind);
-    return { messages, steps: Object.values(steps), entries: of('core/steps'), render: of('core/render').at(-1).value, tests: of('core/test'), prepared: of('core/prepared')[0]?.value };
+    const steps: Record<number, Whole<Step>> = {};
+    for (const value of valuesOf(messages, reports.steps)) steps[value.id] = { ...steps[value.id], ...value } as Whole<Step>;
+    return {
+      messages,
+      steps: Object.values(steps),
+      entries: reportsOf(messages, reports.steps),
+      render: valuesOf(messages, reports.render).at(-1) as Whole<RenderFact>,
+      tests: messages.filter((message) => message.kind === reports.test.kind) as (Omit<Heard, 'value'> & { value: Test })[],
+      prepared: valuesOf(messages, reports.prepared)[0] as Whole<Prepared>,
+    };
   };
   /** The summary of a run: one fact, said after the last step and before the run's last word, with the steps of the stream. */
-  const summed = (ran) => {
-    const at = (find) => ran.messages.findLastIndex(find);
+  const summed = (ran: Awaited<ReturnType<typeof run>>) => {
+    const at = (find: (message: Heard) => boolean) => ran.messages.findLastIndex(find);
     return ran.tests.length === 1 && at((message) => message.kind === 'core/steps') < at((message) => message.kind === 'core/test') && at((message) => message.kind === 'core/test') < at((message) => message.kind === 'core/render') && JSON.stringify(ran.tests[0].value.steps) === JSON.stringify(ran.steps) && ran.tests[0].value.count === ran.steps.length && ran.tests[0].mode === 'fact';
   };
-  const named = (steps) => steps.map((step) => `${step.parent ? `${step.parent}>` : ''}${step.name}${step.name === 'step' ? `(${step.args[0]})` : ''}`);
+  const named = (steps: Whole<Step>[]) => steps.map((step) => `${step.parent ? `${step.parent}>` : ''}${step.name}${step.name === 'step' ? `(${step.args[0]})` : ''}`);
   /** Where a piece of text is in a file of the host, as a stack would say it: line and column from 1. */
-  const position = (file, text, offset = 0) => {
+  const position = (file: string, text: string, offset = 0) => {
     const source = readFileSync(path.join(host, file), 'utf8');
     const before = source.slice(0, source.indexOf(text) + offset).split('\n');
-    return { file: `/${file}`, line: before.length, column: before.at(-1).length + 1 };
+    return { file: `/${file}`, line: before.length, column: before.at(-1)!.length + 1 };
   };
   const stories = 'src/stories/Subscribe.stories.tsx';
 
@@ -320,9 +334,9 @@ if (only.includes('play')) {
     named(ran.steps),
   );
   check('passes: every step passed, and says how long it took', ran.steps.every((step) => step.status === 'passed' && typeof step.ms === 'number'), ran.steps);
-  check('passes: a step says that it started before it says how it ended', ran.entries.length === ran.steps.length * 2 && ran.steps.every((step) => ran.entries.find((entry) => entry.value.id === step.id).value.status === 'running'));
+  check('passes: a step says that it started before it says how it ended', ran.entries.length === ran.steps.length * 2 && ran.steps.every((step) => ran.entries.find((entry) => entry.value.id === step.id)!.value.status === 'running'));
   check('passes: a stream, in the envelope of the run', ran.entries.every((entry) => entry.mode === 'stream' && entry.scope === 'story' && entry.run === 1 && entry.storyId === 'fixture-subscribe--subscribes'));
-  check('passes: an element and a spy cross as markers', ran.steps[2].args[0].$element === 'input' && ran.steps[2].args[1] === 'ada@example.com' && '$element' in ran.steps[8].subject && '$fn' in ran.steps[9].subject, [ran.steps[2], ran.steps[8], ran.steps[9]]);
+  check('passes: an element and a spy cross as markers', (ran.steps[2].args[0] as { $element?: string }).$element === 'input' && ran.steps[2].args[1] === 'ada@example.com' && '$element' in (ran.steps[8].subject as object) && '$fn' in (ran.steps[9].subject as object), [ran.steps[2], ran.steps[8], ran.steps[9]]);
   play.passes.canWait = [...new Set(ran.steps.filter((step) => step.waits).map((step) => step.name))];
   check('passes: a step says whether the debugger can hold before it', play.passes.canWait.join() === 'step,userEvent.type,userEvent.click,canvas.findByRole,afterEach' && ran.steps.every((step) => step.waits === true || !('waits' in step)), play.passes.canWait);
   check('passes: the group took as long as what is in it', ran.steps[6].ms >= ran.steps[7].ms && ran.steps[7].ms >= 100, [ran.steps[6].ms, ran.steps[7].ms]);
@@ -338,7 +352,7 @@ if (only.includes('play')) {
     fact: { ...ran.render, error: { message: ran.render.error.message, at: ran.render.error.at } },
     step: failedStep && { id: failedStep.id, name: failedStep.name, at: failedStep.error.at },
     expectedAt,
-    after: named(ran.steps.filter((step) => step.id > failedStep?.id)),
+    after: named(ran.steps.filter((step) => step.id > failedStep?.id!)),
     page: await page.locator('#turbobook-error').innerText().then((text) => text.split('\n\n').slice(0, 3).join(' | ')),
     storyStays: await page.getByRole('alert').isVisible(),
   };
@@ -346,9 +360,9 @@ if (only.includes('play')) {
   check('fails: a message a person can read', ran.render.error.message === 'expect(element).toHaveTextContent()\n\nExpected element to have text content:\n  Thanks!\nReceived:\n  Enter an email address.', ran.render.error.message);
   check('fails: where in the story file', JSON.stringify(ran.render.error.at) === JSON.stringify(expectedAt), [ran.render.error.at, expectedAt]);
   check('fails: the step that failed says the same', failedStep?.name === 'expect.toHaveTextContent' && JSON.stringify(failedStep.error) === JSON.stringify(ran.render.error) && ran.steps.filter((step) => step.status === 'failed').length === 1, failedStep);
-  check('fails: the step is reported before the run', ran.messages.findLastIndex((message) => message.kind === 'core/steps' && message.value.status === 'failed') < ran.messages.findLastIndex((message) => message.kind === 'core/render'));
+  check('fails: the step is reported before the run', ran.messages.findLastIndex((message) => message.kind === 'core/steps' && message.value?.status === 'failed') < ran.messages.findLastIndex((message) => message.kind === 'core/render'));
   check('fails: afterEach still ran, as a group of its own', play.fails.after.join() === 'afterEach,8>canvas.queryAllByRole,8>canvas.queryAllByRole,8>expect.toBeLessThanOrEqual', play.fails.after);
-  check('fails: the step says how long it took, not how long its place took to find', failedStep?.ms < 50, failedStep?.ms);
+  check('fails: the step says how long it took, not how long its place took to find', failedStep?.ms! < 50, failedStep?.ms);
   play.fails.summary = ran.tests.map(({ value }) => ({ status: value.status, count: value.count, failed: value.steps.filter((step) => step.status === 'failed').map((step) => step.name) }));
   check('fails: the summary says error, and has the step that failed with what it said', summed(ran) && ran.tests[0].value.status === 'error' && JSON.stringify(ran.tests[0].value.steps.find((step) => step.status === 'failed')?.error) === JSON.stringify(ran.render.error), play.fails.summary);
   check('fails: the story stays, and the page says why under it', play.fails.storyStays && /^expect\(element\)\.toHaveTextContent\(\) \| Expected element .* \| at \/src\/stories\/Subscribe\.stories\.tsx:\d+:\d+$/s.test(play.fails.page), play.fails.page);
@@ -356,8 +370,8 @@ if (only.includes('play')) {
 
   // 3. A play function that shows the story itself, after it has done something first.
   ran = await run('fixture-subscribe--mounts-itself');
-  play.mounts = { phases: ran.messages.filter((message) => message.kind === 'core/render').map((message) => message.value.phase), steps: named(ran.steps), statuses: ran.steps.map((step) => step.status), shows: await page.getByLabel('Email').inputValue() };
-  check('mount: the story opened with what the play function saved first', play.mounts.shows === 'grace@example.com' && play.mounts.steps[0] === 'mount' && play.mounts.steps[2] === 'expect.toHaveValue' && play.mounts.statuses.every((status) => status === 'passed'), play.mounts);
+  play.mounts = { phases: valuesOf(ran.messages, reports.render).map((fact) => fact.phase), steps: named(ran.steps), statuses: ran.steps.map((step) => step.status), shows: await page.getByLabel('Email').inputValue() };
+  check('mount: the story opened with what the play function saved first', play.mounts.shows === 'grace@example.com' && play.mounts.steps[0] === 'mount' && play.mounts.steps[2] === 'expect.toHaveValue' && play.mounts.statuses.every((status: string) => status === 'passed'), play.mounts);
   check('mount: the same phases as any run', play.mounts.phases.join() === 'loading,rendered,played', play.mounts.phases);
   check('mount: rendered is said inside the mount step', ran.messages.findIndex((message) => message.value?.phase === 'rendered') > ran.messages.findIndex((message) => message.kind === 'core/steps'));
 
@@ -404,7 +418,7 @@ if (only.includes('play')) {
   play.failsWaiting = { during: ran.render.during, step: waited && { status: waited.status, ms: waited.ms, args: waited.args, message: waited.error?.message, at: waited.error?.at }, expectedAt: position(stories, "waitFor(() => expect(canvas.getByRole('alert'))"), steps: named(ran.steps) };
   check(
     'waitFor fails: when its time is up, with what its callback last said and the place of the waitFor',
-    ran.render.during === 'play' && waited?.status === 'failed' && waited.ms >= 300 && waited.ms < 600 && waited.error.message === 'expect(element).toHaveTextContent()\n\nExpected element to have text content:\n  Thanks!\nReceived:\n  Enter an email address.' && waited.error.at?.file === play.failsWaiting.expectedAt.file && waited.error.at.line === play.failsWaiting.expectedAt.line && JSON.stringify(waited.error) === JSON.stringify(ran.render.error),
+    ran.render.during === 'play' && waited?.status === 'failed' && waited.ms >= 300 && waited.ms < 600 && waited.error.message === 'expect(element).toHaveTextContent()\n\nExpected element to have text content:\n  Thanks!\nReceived:\n  Enter an email address.' && waited.error.at?.file === play.failsWaiting.expectedAt.file && waited.error.at?.line === play.failsWaiting.expectedAt.line && JSON.stringify(waited.error) === JSON.stringify(ran.render.error),
     play.failsWaiting,
   );
   check('waitFor: the arguments of the call, its callback first', JSON.stringify(waited?.args) === '[{"$fn":"anonymous"},{"timeout":300}]', waited?.args);
@@ -435,7 +449,7 @@ if (only.includes('play')) {
     await route.continue();
   });
   ran = await run('fixture-subscribe--subscribes');
-  play.shownFirst = { renderedMs: ran.messages.find((message) => message.value?.phase === 'rendered').value.ms, playedMs: ran.render.ms };
+  play.shownFirst = { renderedMs: ran.messages.find((message) => message.value?.phase === 'rendered')!.value!.ms, playedMs: ran.render.ms };
   check('a story that plays is shown before its tools have arrived', play.shownFirst.renderedMs < 700 && play.shownFirst.playedMs >= 1000, play.shownFirst);
   await page.unroute(tools);
 
@@ -449,11 +463,11 @@ if (only.includes('play')) {
     const failed = window.__heard.findIndex((message) => message.value?.phase === 'failed');
     const summary = window.__heard[failed - 1];
     return {
-      fact: (({ phase, during, error }) => ({ phase, during: during ?? null, message: error.message }))(window.__heard[failed].value),
+      fact: (({ phase, during, error }) => ({ phase, during: during ?? null, message: error!.message }))(window.__heard[failed].value!),
       saidAfterwards: window.__heard.slice(failed + 1).map((message) => message.kind),
-      storyStays: !document.getElementById('turbobook-root').hidden,
+      storyStays: !document.getElementById('turbobook-root')!.hidden,
       // The test was under way: it says what it had got to, right before the run says that it failed.
-      summary: summary.kind === 'core/test' && { status: summary.value.status, count: summary.value.count, steps: window.__heard.filter((message) => message.kind === 'core/steps' && message.value.status === 'running').length, lastStep: summary.value.steps.at(-1)?.status },
+      summary: summary.kind === 'core/test' && { status: summary.value!.status, count: summary.value!.count, steps: window.__heard.filter((message) => message.kind === 'core/steps' && message.value?.status === 'running').length, lastStep: summary.value!.steps!.at(-1)?.status },
     };
   });
   check('uncaught while playing: the test says what it had got to, as an error, before the run fails', play.uncaught.summary && play.uncaught.summary.status === 'error' && play.uncaught.summary.count === play.uncaught.summary.steps && play.uncaught.summary.count > 3, play.uncaught.summary);
@@ -477,32 +491,32 @@ if (only.includes('play')) {
   // 8. The step debugger is a global: the play function is held after the step it names.
   const stepsNow = () =>
     page.evaluate(() => {
-      const steps = {};
-      const run = window.__heard.at(-1).run;
-      for (const { value } of window.__heard.filter((message) => message.kind === 'core/steps' && message.run === run)) steps[value.id] = { ...steps[value.id], ...value };
+      const steps: Record<number, NonNullable<Heard['value']>> = {};
+      const run = window.__heard.at(-1)!.run;
+      for (const { value } of window.__heard.filter((message) => message.kind === 'core/steps' && message.run === run)) steps[value!.id!] = { ...steps[value!.id!], ...value };
       return Object.values(steps).map((step) => `${step.id} ${step.name} ${step.status}`);
     });
-  const phaseNow = () => page.evaluate(() => window.__heard.findLast((message) => message.kind === 'core/render').value.phase);
+  const phaseNow = () => page.evaluate(() => window.__heard.findLast((message) => message.kind === 'core/render')!.value!.phase);
   await page.goto(origin + pageUrl('fixture-subscribe--subscribes', { globals: { pauseAfter: 3 } }));
-  await page.waitForFunction(() => window.__heard.some((message) => message.kind === 'core/steps' && message.value.id === 3 && message.value.status === 'passed'));
+  await page.waitForFunction(() => window.__heard.some((message) => message.kind === 'core/steps' && message.value?.id === 3 && message.value.status === 'passed'));
   await settle(page, 400);
   play.pause = { after3: { phase: await phaseNow(), steps: await stepsNow() } };
   check('pause: held after step 3, the run not over', play.pause.after3.phase === 'rendered' && play.pause.after3.steps.join() === '1 step running,2 canvas.getByLabelText passed,3 userEvent.type passed', play.pause.after3);
   if (await page.evaluate(() => Boolean(window.navigation))) {
-    const show = (url) => page.evaluate((url) => void window.navigation.navigate(url, { history: 'replace', info: { turbobook: 2 } }).finished.catch(() => {}), url);
+    const show = (url: string) => page.evaluate((url) => void window.navigation.navigate(url, { history: 'replace', info: { turbobook: 2 } }).finished?.catch(() => {}), url);
     await page.evaluate(() => (window.__mark = 'same document'));
     await show(pageUrl('fixture-subscribe--subscribes', { globals: { pauseAfter: 6 } }));
-    await page.waitForFunction(() => window.__heard.some((message) => message.kind === 'core/steps' && message.value.id === 6 && message.value.status === 'passed'));
+    await page.waitForFunction(() => window.__heard.some((message) => message.kind === 'core/steps' && message.value?.id === 6 && message.value.status === 'passed'));
     await settle(page, 400);
     play.pause.after6 = { phase: await phaseNow(), steps: (await stepsNow()).length };
     await show(pageUrl('fixture-subscribe--subscribes'));
     await page.waitForFunction(ended);
-    play.pause.released = { phase: await phaseNow(), steps: (await stepsNow()).length, runs: await page.evaluate(() => window.__heard.at(-1).run), sameDocument: await page.evaluate(() => window.__mark === 'same document') };
+    play.pause.released = { phase: await phaseNow(), steps: (await stepsNow()).length, runs: await page.evaluate(() => window.__heard.at(-1)!.run), sameDocument: await page.evaluate(() => window.__mark === 'same document') };
     check('pause: another number moves the hold, none lets the play function finish, all in one run', play.pause.after6.phase === 'rendered' && play.pause.after6.steps === 6 && play.pause.released.phase === 'played' && play.pause.released.steps === 16 && play.pause.released.runs === 1 && play.pause.released.sameDocument, play.pause);
     // Going back is a rerun with a lower number.
     await show(pageUrl('fixture-subscribe--subscribes', { globals: { pauseAfter: 1 } }));
-    await page.evaluate(() => void window.navigation.reload({ info: { turbobook: 2 } }).finished.catch(() => {}));
-    await page.waitForFunction(() => window.__heard.some((message) => message.run === 2 && message.kind === 'core/steps' && message.value.id === 2 && message.value.status === 'passed'));
+    await page.evaluate(() => void window.navigation.reload({ info: { turbobook: 2 } }).finished?.catch(() => {}));
+    await page.waitForFunction(() => window.__heard.some((message) => message.run === 2 && message.kind === 'core/steps' && message.value?.id === 2 && message.value.status === 'passed'));
     await settle(page, 300);
     play.pause.back = { phase: await phaseNow(), steps: await stepsNow() };
     check('pause: going back is a rerun that is held earlier', play.pause.back.phase === 'rendered' && play.pause.back.steps.join() === '1 step running,2 canvas.getByLabelText passed', play.pause.back);
@@ -522,31 +536,32 @@ if (only.includes('play')) {
     const native = () => page.evaluate(() => String(Storage.prototype.setItem).includes('[native code]'));
     play.spyRestored = { whileShown: await native() };
     await show(pageUrl('fixture-greeting--default'));
-    await page.waitForFunction(() => window.__heard.findLast((message) => message.kind === 'core/render').storyId === 'fixture-greeting--default' && window.__heard.at(-1).value?.phase === 'played');
+    await page.waitForFunction(() => window.__heard.findLast((message) => message.kind === 'core/render')!.storyId === 'fixture-greeting--default' && window.__heard.at(-1)!.value?.phase === 'played');
     Object.assign(play.spyRestored, { afterTheNextStory: await native(), sameDocument: await page.evaluate(() => window.__mark === 'same document') });
     check('spyOn: the method is the object’s own again when the next story has come, in the same document', play.spyRestored.whileShown === false && play.spyRestored.afterTheNextStory === true && play.spyRestored.sameDocument, play.spyRestored);
   }
 
   // 10. What a story that does not test loads of all this: nothing. And what one that does, loads.
-  const loads = async (storyId) => {
+  type Script = { url: string; bytes: number; gzip: number; text: string };
+  const loads = async (storyId: string) => {
     const fresh = await context.newPage();
-    const scripts = [];
+    const scripts: Promise<Script | undefined>[] = [];
     fresh.on('response', (response) => {
       if (response.request().resourceType() !== 'script') return;
       scripts.push(response.body().then((body) => ({ url: response.url(), bytes: body.length, gzip: gzipSync(body).length, text: body.toString() }), () => undefined));
     });
     await fresh.addInitScript(() => {
       window.__heard = [];
-      window.addEventListener('message', (event) => event.data?.turbobook === 2 && window.__heard.push(event.data));
+      window.addEventListener('message', (event: MessageEvent<Heard | null>) => event.data?.turbobook === 2 && window.__heard.push(event.data));
     });
     await fresh.goto(origin + pageUrl(storyId));
     await fresh.waitForFunction(ended);
     await settle(fresh, 300);
-    const loaded = (await Promise.all(scripts)).filter(Boolean);
+    const loaded = (await Promise.all(scripts)).filter((script) => script !== undefined);
     await fresh.close();
-    const has = (text) => loaded.some((script) => script.text.includes(text));
+    const has = (text: string) => loaded.some((script) => script.text.includes(text));
     // A piece of text that only that library has, and keeps when it is minified.
-    const sum = (key) => loaded.reduce((sum, script) => sum + script[key], 0);
+    const sum = (key: 'bytes' | 'gzip') => loaded.reduce((sum, script) => sum + script[key], 0);
     return { scripts: loaded.length, bytes: sum('bytes'), gzip: sum('gzip'), assertions: has('expect-global'), domMatchers: has('toHaveAccessibleDescription'), userEvents: has('pointerEventsCheck'), spy: has('mockImplementationOnce'), sourceMaps: has('must be greater than 0'), checker: has('dequeuniversity.com/rules') };
   };
   play.loads = { plain: await loads('fixture-deep-deeper-deepest-counter--default'), spyOnly: await loads('example-button--primary'), plays: await loads('fixture-subscribe--subscribes'), fails: await loads('fixture-subscribe--fails-an-assertion') };
@@ -555,21 +570,21 @@ if (only.includes('play')) {
   check('a story without a spy or a play function loads none of the test API, and the accessibility checker', !plain.assertions && !plain.domMatchers && !plain.userEvents && !plain.spy && !plain.sourceMaps && plain.checker, plain);
   check('a story with a spy and no play function loads the spy, and nothing else of it', spyOnly.spy && !spyOnly.assertions && !spyOnly.domMatchers && !spyOnly.userEvents && !spyOnly.sourceMaps, spyOnly);
   check('a story that plays loads the assertions, the user events and the reader of source maps', plays.assertions && plays.domMatchers && plays.userEvents && plays.sourceMaps && fails.sourceMaps, { plays, fails });
-  for (const load of Object.values(play.loads)) for (const key of ['assertions', 'domMatchers', 'userEvents', 'spy', 'sourceMaps', 'checker']) if (!load[key]) delete load[key];
+  for (const load of Object.values<Notes>(play.loads)) for (const key of ['assertions', 'domMatchers', 'userEvents', 'spy', 'sourceMaps', 'checker']) if (!load[key]) delete load[key];
 
   // 11. Dev only: the server's own browser ran the same stories, and kept how they ended. A stream is not kept.
   if (!isStatic) {
-    const kept = JSON.parse(readFileSync(path.join(host, 'node_modules/.cache/turbobook/reports.json'), 'utf8'));
-    const render = (storyId) => kept.find((report) => report.storyId === storyId && report.kind === 'core/render')?.value;
+    const kept: ServerReport[] = JSON.parse(readFileSync(path.join(host, 'node_modules/.cache/turbobook/reports.json'), 'utf8'));
+    const render = (storyId: string) => kept.find((report) => report.storyId === storyId && report.kind === reports.render.kind)?.value as Whole<RenderFact> | undefined;
     const failed = render('fixture-subscribe--fails-an-assertion');
     play.server = { failed: failed && { phase: failed.phase, status: failed.status, during: failed.during, at: failed.error?.at }, passed: render('fixture-subscribe--subscribes')?.phase, kinds: [...new Set(kept.map((report) => report.kind))].sort() };
     check('server: the failed assertion is a failed run there too, with its message and place', failed?.status === 'error' && failed.during === 'play' && /Expected element to have text content/.test(failed.error.message) && failed.error.at?.file === `/${stories}`, play.server);
     check('server: a play function that passed ended its run', play.server.passed === 'played', play.server);
     check('server: no stream is kept', !play.server.kinds.includes('core/steps') && !play.server.kinds.includes('actions/calls'), play.server.kinds);
     // What the stream said is kept all the same, as the fact a run ends with.
-    const test = (storyId) => kept.find((report) => report.storyId === storyId && report.kind === 'core/test')?.value;
-    play.server.summaries = { passed: test('fixture-subscribe--subscribes') && { status: test('fixture-subscribe--subscribes').status, count: test('fixture-subscribe--subscribes').count }, failed: test('fixture-subscribe--fails-an-assertion')?.status, untested: test('fixture-greeting--default') ?? null };
-    check('server: the summary of a run is kept, with its steps, and a story without a test has none', play.server.summaries.passed?.status === 'success' && play.server.summaries.passed.count === 16 && named(test('fixture-subscribe--subscribes').steps).join() === named(passedSteps).join() && play.server.summaries.failed === 'error' && play.server.summaries.untested === null, play.server.summaries);
+    const test = (storyId: string) => kept.find((report) => report.storyId === storyId && report.kind === reports.test.kind)?.value as Test | undefined;
+    play.server.summaries = { passed: test('fixture-subscribe--subscribes') && { status: test('fixture-subscribe--subscribes')!.status, count: test('fixture-subscribe--subscribes')!.count }, failed: test('fixture-subscribe--fails-an-assertion')?.status, untested: test('fixture-greeting--default') ?? null };
+    check('server: the summary of a run is kept, with its steps, and a story without a test has none', play.server.summaries.passed?.status === 'success' && play.server.summaries.passed.count === 16 && named(test('fixture-subscribe--subscribes')!.steps).join() === named(passedSteps).join() && play.server.summaries.failed === 'error' && play.server.summaries.untested === null, play.server.summaries);
   }
   await context.close();
 }
@@ -581,12 +596,12 @@ if (only.includes('manager')) {
   await page.addInitScript(() => {
     if (window !== window.top) return;
     window.__heard = [];
-    window.addEventListener('message', (event) => event.data?.turbobook === 2 && window.__heard.push(event.data));
+    window.addEventListener('message', (event: MessageEvent<Heard | null>) => event.data?.turbobook === 2 && window.__heard.push(event.data));
   });
   const frame = () => page.frameLocator('iframe[data-story-frame]');
-  const inFrame = (fn, arg) => frame().locator('body').evaluate(fn, arg);
-  const sidebar = (name) => page.getByTestId('sidebar').getByRole('treeitem', { name, exact: true });
-  const manager = (out.manager = {});
+  const inFrame = <Result, Arg = undefined>(fn: (body: HTMLElement, arg: Arg) => Result, arg?: Arg) => frame().locator('body').evaluate(fn as (body: HTMLElement | SVGElement, arg: unknown) => Result, arg);
+  const sidebar = (name: string) => page.getByTestId('sidebar').getByRole('treeitem', { name, exact: true });
+  const manager: Notes = (out.manager = {});
   const hasNavigation = await page.evaluate(() => Boolean(window.navigation));
 
   // 1. Switching stories: one frame, one document.
@@ -597,7 +612,7 @@ if (only.includes('manager')) {
   const frames = [];
   for (const name of ['Secondary', 'Large', 'Small', 'Primary']) {
     await sidebar(name).click();
-    await page.waitForFunction((name) => document.querySelector('iframe[data-story-frame]').dataset.storyFrame.endsWith(name.toLowerCase()), name);
+    await page.waitForFunction((name) => document.querySelector<HTMLIFrameElement>('iframe[data-story-frame]')!.dataset.storyFrame!.endsWith(name.toLowerCase()), name);
     await frame().locator(name === 'Large' ? '.storybook-button--large' : name === 'Small' ? '.storybook-button--small' : name === 'Secondary' ? '.storybook-button--secondary' : '.storybook-button--primary.storybook-button--medium').waitFor();
     frames.push(await page.locator('iframe').count());
   }
@@ -650,13 +665,13 @@ if (only.includes('manager')) {
   // 6b. An assertion that fails in a play function: the story stays in the frame with the reason under it, and the shell says so.
   await page.goto(`${base}/story/fixture-subscribe--fails-an-assertion/controls`);
   await page.getByTestId('story-status').waitFor();
-  manager.assertion = { status: await page.getByTestId('story-status').innerText(), title: (await page.getByTestId('story-status').getAttribute('title')).split('\n\n').slice(0, 2).join(' | '), storyStays: await frame().getByRole('alert').isVisible(), frame: (await frame().locator('#turbobook-error').innerText()).split('\n\n').slice(0, 3).join(' | ') };
+  manager.assertion = { status: await page.getByTestId('story-status').innerText(), title: (await page.getByTestId('story-status').getAttribute('title'))!.split('\n\n').slice(0, 2).join(' | '), storyStays: await frame().getByRole('alert').isVisible(), frame: (await frame().locator('#turbobook-error').innerText()).split('\n\n').slice(0, 3).join(' | ') };
   check('manager assertion: the shell says the run failed, with the message', /Expected element to have text content/.test(manager.assertion.title) && manager.assertion.storyStays && /at \/src\/stories\/Subscribe\.stories\.tsx:\d+:\d+/.test(manager.assertion.frame), manager.assertion);
   await page.screenshot({ path: process.env.SHOTS ? `${process.env.SHOTS}/play-fails-manager.png` : undefined }).catch(() => {});
   await page.goto(`${base}/story/fixture-subscribe--subscribes/controls`);
   await frame().getByRole('status').waitFor();
   await page.waitForFunction(() => window.__heard.some((message) => message.storyId === 'fixture-subscribe--subscribes' && message.value?.phase === 'played'));
-  manager.passes = { status: await page.getByTestId('story-status').count(), steps: await page.evaluate(() => new Set(window.__heard.filter((message) => message.kind === 'core/steps' && message.storyId === 'fixture-subscribe--subscribes').map((message) => message.value.id)).size) };
+  manager.passes = { status: await page.getByTestId('story-status').count(), steps: await page.evaluate(() => new Set(window.__heard.filter((message) => message.kind === 'core/steps' && message.storyId === 'fixture-subscribe--subscribes').map((message) => message.value?.id)).size) };
   check('manager: a play function that passes has no failure, and its steps reach the manager', manager.passes.status === 0 && manager.passes.steps === 16, manager.passes);
   await page.screenshot({ path: process.env.SHOTS ? `${process.env.SHOTS}/play-passes-manager.png` : undefined }).catch(() => {});
 
@@ -665,7 +680,7 @@ if (only.includes('manager')) {
   await frame().getByText('Hi, world!').waitFor();
   await inFrame(() => (window.__mark = 'same story page'));
   await page.getByLabel('Set name').evaluate(async (field) => {
-    const setValue = Object.getOwnPropertyDescriptor(Object.getPrototypeOf(field), 'value').set;
+    const setValue = Object.getOwnPropertyDescriptor(Object.getPrototypeOf(field), 'value')!.set!;
     for (let i = 1; i <= 400; i++) {
       setValue.call(field, `value ${i}`);
       field.dispatchEvent(new Event('input', { bubbles: true }));
@@ -687,32 +702,32 @@ if (only.includes('manager')) {
   });
   // The page that loads there is not a story page. The frame sends it back at once.
   await page.waitForFunction(() => {
-    const story = document.querySelector('iframe[data-story-frame]').contentWindow;
+    const story = document.querySelector<HTMLIFrameElement>('iframe[data-story-frame]')!.contentWindow as typeof window;
     return story.__mark === undefined && story.location.pathname.includes('/preview/fixture-greeting--default') && story.document.querySelector('#turbobook-root p');
   });
   manager.silentPage = { backAfterMs: Date.now() - started, shows: await frame().locator('p').first().innerText() };
 
   // 10. Docs: the frames of a page are a pool. On the next page they show other stories, and those that had loaded are not loaded again.
-  const docs = (id) => page.evaluate((id) => void window.__turbobookRouter.navigate({ to: `/docs/${id}` }), id);
+  const docs = (id: string) => page.evaluate((id) => void window.__turbobookRouter.navigate({ to: `/docs/${id}` }), id);
   const docFrames = () =>
     page.evaluate(() =>
-      [...document.querySelectorAll('iframe[data-story-frame]')].map((frame) => ({
+      [...document.querySelectorAll<HTMLIFrameElement>('iframe[data-story-frame]')].map((frame) => ({
         story: frame.dataset.storyFrame,
-        loaded: frame.contentWindow.location.href !== 'about:blank',
-        kept: frame.contentWindow.__mark === 'same story page',
-        shows: frame.contentDocument.getElementById('turbobook-root')?.innerText.trim().slice(0, 30),
+        loaded: frame.contentWindow!.location.href !== 'about:blank',
+        kept: (frame.contentWindow as typeof window).__mark === 'same story page',
+        shows: frame.contentDocument!.getElementById('turbobook-root')?.innerText.trim().slice(0, 30),
       })),
     );
   await page.goto(`${base}/docs/example-button--docs`);
-  await page.waitForFunction(() => [...document.querySelectorAll('iframe[data-story-frame]')].every((frame) => frame.contentDocument?.querySelector('#turbobook-root button')));
-  await page.evaluate(() => document.querySelectorAll('iframe[data-story-frame]').forEach((frame) => (frame.contentWindow.__mark = 'same story page')));
+  await page.waitForFunction(() => [...document.querySelectorAll<HTMLIFrameElement>('iframe[data-story-frame]')].every((frame) => frame.contentDocument?.querySelector('#turbobook-root button')));
+  await page.evaluate(() => document.querySelectorAll<HTMLIFrameElement>('iframe[data-story-frame]').forEach((frame) => ((frame.contentWindow as typeof window).__mark = 'same story page')));
   const first = await docFrames();
   await docs('example-swatch--docs');
-  await page.waitForFunction(() => document.querySelectorAll('iframe[data-story-frame]').length > 4 && document.querySelector('iframe[data-story-frame]').contentDocument?.querySelector('#turbobook-root > *') && document.querySelector('iframe[data-story-frame]').dataset.storyFrame.startsWith('example-swatch'));
+  await page.waitForFunction(() => document.querySelectorAll<HTMLIFrameElement>('iframe[data-story-frame]').length > 4 && document.querySelector<HTMLIFrameElement>('iframe[data-story-frame]')!.contentDocument?.querySelector('#turbobook-root > *') && document.querySelector<HTMLIFrameElement>('iframe[data-story-frame]')!.dataset.storyFrame!.startsWith('example-swatch'));
   await page.waitForTimeout(500);
   const second = await docFrames();
   await docs('example-button--docs');
-  await page.waitForFunction((frames) => document.querySelectorAll('iframe[data-story-frame]').length === frames && [...document.querySelectorAll('iframe[data-story-frame]')].every((frame) => frame.contentDocument?.querySelector('#turbobook-root button')), first.length);
+  await page.waitForFunction((frames) => document.querySelectorAll<HTMLIFrameElement>('iframe[data-story-frame]').length === frames && [...document.querySelectorAll<HTMLIFrameElement>('iframe[data-story-frame]')].every((frame) => frame.contentDocument?.querySelector('#turbobook-root button')), first.length);
   const third = await docFrames();
   manager.docsPool = {
     firstPage: { frames: first.length, loaded: first.filter((frame) => frame.loaded).length },
@@ -736,13 +751,13 @@ if (only.includes('hot') && !isStatic && browserName === 'chrome') {
   await page.addInitScript(() => {
     if (window !== window.top) return;
     window.__heard = [];
-    window.addEventListener('message', (event) => event.data?.turbobook === 2 && window.__heard.push(event.data));
+    window.addEventListener('message', (event: MessageEvent<Heard | null>) => event.data?.turbobook === 2 && window.__heard.push(event.data));
   });
   const frame = () => page.frameLocator('iframe[data-story-frame]');
-  const inFrame = (fn, arg) => frame().locator('body').evaluate(fn, arg);
-  const sidebar = (name) => page.getByTestId('sidebar').getByRole('treeitem', { name, exact: true });
+  const inFrame = <Result, Arg = undefined>(fn: (body: HTMLElement, arg: Arg) => Result, arg?: Arg) => frame().locator('body').evaluate(fn as (body: HTMLElement | SVGElement, arg: unknown) => Result, arg);
+  const sidebar = (name: string) => page.getByTestId('sidebar').getByRole('treeitem', { name, exact: true });
   const runs = () => page.evaluate(() => window.__heard.filter((message) => message.value?.phase === 'loading').length);
-  const hot = (out.hot = {});
+  const hot: Notes = (out.hot = {});
   const storyFile = path.join(host, 'src/stories/Greeting.stories.tsx');
   const componentFile = path.join(host, 'src/stories/Greeting.tsx');
   const story = readFileSync(storyFile, 'utf8');
@@ -769,7 +784,7 @@ if (only.includes('hot') && !isStatic && browserName === 'chrome') {
     await frame().getByText('Good day, Storybook!').waitFor();
 
     // The story's file while another story is on screen: the edit is there when it is shown again.
-    const go = (to) => page.evaluate((to) => void window.__turbobookRouter.navigate({ to }), to);
+    const go = (to: string) => page.evaluate((to) => void window.__turbobookRouter.navigate({ to }), to);
     await go('/story/example-button--primary/controls');
     await frame().getByRole('button', { name: 'Button' }).waitFor();
     before = await runs();
@@ -794,7 +809,7 @@ if (only.includes('hot') && !isStatic && browserName === 'chrome') {
     await page.waitForTimeout(500);
     await page.goto(`${base}/story/fixture-greeting--played/controls`);
     await page.getByTestId('story-status').waitFor();
-    hot.brokenAtLoad = { reason: (await page.getByTestId('story-status').getAttribute('title')).split('\n')[0].slice(0, 200), page: (await frame().locator('#turbobook-error').innerText()).split('\n')[0].slice(0, 200) };
+    hot.brokenAtLoad = { reason: (await page.getByTestId('story-status').getAttribute('title'))!.split('\n')[0].slice(0, 200), page: (await frame().locator('#turbobook-error').innerText()).split('\n')[0].slice(0, 200) };
     writeFileSync(storyFile, story);
     await frame().getByText('Hello, Storybook!').waitFor({ timeout: 10000 });
     hot.brokenAtLoad.recovered = (await page.getByTestId('story-status').count()) === 0;

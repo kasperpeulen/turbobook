@@ -7,21 +7,42 @@
 // hear the same. It prints JSON. `problems` should be empty.
 import { chromium, webkit } from 'playwright-core';
 
+import { a11yResult, type A11yResult, type A11yRule } from '../packages/addon-a11y/src/report.ts';
 import { createCollector } from '../packages/turbobook/plugin/collector.ts';
+import { reports } from '../packages/turbobook/src/shared/contracts.ts';
+import { valuesOf, type CoreFact, type Heard, type Notes } from './heard.ts';
+
+/** A message of the story page, with the time it was heard. */
+type Said = Heard<CoreFact | A11yResult> & { at: number };
+type AxeRun = (...args: unknown[]) => Promise<unknown>;
+/** What this script keeps on a story page. */
+declare const window: Window &
+  typeof globalThis & {
+    __heard: Said[];
+    /** By run: when its story was put on the page, and when axe was asked to look. */
+    __renderedAt: Record<number, number>;
+    __checkStarted: Record<number, number>;
+    /** When the browser made a frame. */
+    __frames: number[];
+    __paintedFirst(run: number): boolean;
+    __slow?: number;
+    __noNavigation?: boolean;
+    __mark?: string;
+  };
 
 const args = process.argv.slice(2);
 const base = args.find((arg) => arg.startsWith('http')) ?? 'http://localhost:6700/__turbobook';
 const browserName = args.includes('--browser') ? args[args.indexOf('--browser') + 1] : 'chrome';
 const origin = new URL(base).origin;
-const pageUrl = (storyId, query = {}) => {
+const pageUrl = (storyId: string, query: Record<string, unknown> = {}) => {
   const search = new URLSearchParams(Object.entries(query).map(([key, value]) => [key, JSON.stringify(value)]));
   return `${new URL(base).pathname.replace(/\/$/, '')}/preview/${storyId}/${search.size ? `?${search}` : ''}`;
 };
 
 const browser = await (browserName === 'webkit' ? webkit.launch() : chromium.launch({ channel: 'chrome' }));
-const out = { browser: `${browserName} ${browser.version()}`, base };
-const problems = [];
-const check = (name, ok, detail) => {
+const out: Notes = { browser: `${browserName} ${browser.version()}`, base };
+const problems: string[] = [];
+const check = (name: string, ok: unknown, detail?: unknown) => {
   if (!ok) problems.push(detail === undefined ? name : `${name}: ${JSON.stringify(detail)}`);
   return ok;
 };
@@ -29,7 +50,7 @@ const check = (name, ok, detail) => {
 // The width the collector runs a story at, so both see the same page.
 const context = await browser.newContext({ viewport: { width: 958, height: 800 } });
 const page = await context.newPage();
-const requests = [];
+const requests: string[] = [];
 page.on('request', (request) => requests.push(request.url()));
 await page.addInitScript(() => {
   window.__heard = [];
@@ -37,31 +58,31 @@ await page.addInitScript(() => {
   window.__renderedAt = {};
   window.__frames = [];
   window.__checkStarted = {};
-  const post = window.postMessage.bind(window);
-  window.postMessage = (message, ...rest) => {
-    if (message?.turbobook === 2 && message.kind === 'core/render' && message.value.phase === 'rendered') window.__renderedAt[message.run] = performance.now();
+  const post = window.postMessage.bind(window) as (...args: unknown[]) => void;
+  window.postMessage = (message: Said | null, ...rest: unknown[]) => {
+    if (message?.turbobook === 2 && message.kind === 'core/render' && message.value?.phase === 'rendered') window.__renderedAt[message.run] = performance.now();
     return post(message, ...rest);
   };
   const frame = window.requestAnimationFrame.bind(window);
   window.requestAnimationFrame = (callback) => frame((time) => (window.__frames.push(performance.now()), callback(time)));
   /** Whether the browser made a frame between the story being put on the page and its check. */
   window.__paintedFirst = (run) => window.__frames.some((at) => at >= window.__renderedAt[run] && at <= window.__checkStarted[run]);
-  window.addEventListener('message', (event) => event.data?.turbobook === 2 && window.__heard.push({ ...event.data, at: performance.now() }));
-  let axe;
+  window.addEventListener('message', (event: MessageEvent<Heard<CoreFact | A11yResult> | null>) => event.data?.turbobook === 2 && window.__heard.push({ ...event.data, at: performance.now() }));
+  let axe: object | undefined;
   Object.defineProperty(window, 'axe', {
     configurable: true,
     get: () => axe,
     // axe puts itself on the window first and gets its `run` after that.
-    set(value) {
+    set(value: object) {
       axe = value;
-      let run;
+      let run: AxeRun | undefined;
       // `__slow` makes a check take that much longer, for the case of a story that is replaced meanwhile.
-      const marked = async (...args) => {
-        window.__checkStarted[window.__heard.at(-1).run] = performance.now();
+      const marked: AxeRun = async (...args) => {
+        window.__checkStarted[window.__heard.at(-1)!.run] = performance.now();
         if (window.__slow) await new Promise((resolve) => setTimeout(resolve, window.__slow));
-        return run.apply(value, args);
+        return run!.apply(value, args);
       };
-      Object.defineProperty(value, 'run', { configurable: true, get: () => run && marked, set: (next) => (run = next) });
+      Object.defineProperty(value, 'run', { configurable: true, get: () => run && marked, set: (next: AxeRun) => (run = next) });
     },
   });
 });
@@ -69,17 +90,17 @@ await page.addInitScript(() => {
 const AXE = /\/axe(-core)?[\w.-]*\.js(\?|$)/;
 const ended = () => window.__heard.some((message) => message.value?.phase === 'played' || message.value?.phase === 'failed');
 /** A fresh page for a story. Resolves to what its run said. */
-const run = async (storyId, query) => {
+const run = async (storyId: string, query?: Record<string, unknown>) => {
   requests.length = 0;
   await page.goto(origin + pageUrl(storyId, query));
   await page.waitForFunction(ended);
   await page.waitForTimeout(150);
   const messages = await page.evaluate(() => window.__heard);
   // The height is said whenever it changes, and steps and calls as they happen: the order of the rest is what is looked at.
-  const said = messages.filter((message) => message.type === 'report' && !['core/height', 'core/steps', 'actions/calls'].includes(message.kind)).map((message) => (message.kind === 'core/render' ? message.value.phase : message.kind));
-  return { messages, said, a11y: messages.filter((message) => message.kind === 'a11y/result').map((message) => message.value), render: messages.findLast((message) => message.kind === 'core/render').value, axeAsked: requests.some((url) => AXE.test(url)) };
+  const said = messages.filter((message) => message.type === 'report' && !['core/height', 'core/steps', 'actions/calls'].includes(message.kind!)).map((message) => (message.kind === 'core/render' ? message.value?.phase : message.kind));
+  return { messages, said, a11y: valuesOf(messages, a11yResult), render: valuesOf(messages, reports.render).at(-1)!, axeAsked: requests.some((url) => AXE.test(url)) };
 };
-const ids = (rules) => rules.map((rule) => rule.id);
+const ids = (rules: A11yRule[]) => rules.map((rule) => rule.id);
 const CONTRAST = { list: 'violations', rule: 'color-contrast' };
 
 // 1. A story with nothing wrong: one result, after the story is shown and before the run is over.
@@ -128,7 +149,7 @@ ran = await run('fixture-notice--not-checked');
 out.notChecked = { results: ran.a11y.length, axeAsked: ran.axeAsked, phase: ran.render.phase };
 check('parameters: with `test: off` nothing is reported, and axe is not even asked for', out.notChecked.results === 0 && !out.notChecked.axeAsked && out.notChecked.phase === 'played', out.notChecked);
 ran = await run('fixture-notice--contrast-not-asked');
-out.ruleOff = { status: ran.a11y[0]?.status, hasRule: ['violations', 'incomplete', 'passes'].some((list) => ids(ran.a11y[0]?.[list] ?? []).includes('color-contrast')) };
+out.ruleOff = { status: ran.a11y[0]?.status, hasRule: (['violations', 'incomplete', 'passes'] as const).some((list) => ids(ran.a11y[0]?.[list] ?? []).includes('color-contrast')) };
 check('parameters: a rule that is switched off is in no list', out.ruleOff.status === 'success' && !out.ruleOff.hasRule, out.ruleOff);
 
 // 5. What a rule cannot decide is a list of its own, and no finding.
@@ -144,11 +165,11 @@ await page.evaluate(() => {
   for (let i = 0; i < 120; i++) document.body.append(Object.assign(document.createElement('button'), { textContent: `Extra ${i}` }));
   window.__heard.length = 0;
   // A fresh page would not have the buttons, so the story runs again in this one.
-  window.navigation ? window.navigation.reload({ info: { turbobook: 2 } }).finished.catch(() => {}) : (window.__noNavigation = true);
+  window.navigation ? window.navigation.reload({ info: { turbobook: 2 } }).finished?.catch(() => {}) : (window.__noNavigation = true);
 });
 if (!(await page.evaluate(() => window.__noNavigation))) {
   await page.waitForFunction(ended);
-  const many = (await page.evaluate(() => window.__heard.find((message) => message.kind === 'a11y/result').value)).passes.find((rule) => rule.id === 'button-name');
+  const many = (await page.evaluate(() => window.__heard.find((message) => message.kind === 'a11y/result')!.value!)).passes!.find((rule) => rule.id === 'button-name')!;
   out.many = { total: many.total, listed: many.nodes.length };
   check('a rule with many elements lists fifty of them, and says how many there are', many.total === 121 && many.nodes.length === 50, out.many);
 }
@@ -161,14 +182,14 @@ ran = await run('fixture-greeting--throws');
 check('a story that threw while rendering is not checked', ran.a11y.length === 0 && ran.render.phase === 'failed', ran.said);
 
 // 7. Highlighting is state: a global in the page's URL, for one finding. No message goes down.
-const outline = (selector) => page.locator(`#turbobook-root ${selector}`).evaluate((element) => `${getComputedStyle(element).outlineStyle} ${getComputedStyle(element).outlineColor}`);
+const outline = (selector: string) => page.locator(`#turbobook-root ${selector}`).evaluate((element) => `${getComputedStyle(element).outlineStyle} ${getComputedStyle(element).outlineColor}`);
 ran = await run('fixture-notice--hard-to-read', { globals: { a11yHighlight: CONTRAST } });
 out.highlight = { finding: { p: await outline('p'), button: await outline('button') } };
 check('highlight: the element of the finding has a line around it, and no other', out.highlight.finding.p === 'solid rgb(212, 57, 0)' && !out.highlight.finding.button.startsWith('solid'), out.highlight.finding);
 if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/a11y-highlight-finding.png`, clip: { x: 0, y: 0, width: 520, height: 200 } });
 if (await page.evaluate(() => Boolean(window.navigation))) {
-  const show = async (query) => {
-    await page.evaluate((url) => void window.navigation.navigate(url, { history: 'replace', info: { turbobook: 2 } }).finished.catch(() => {}), pageUrl('fixture-notice--hard-to-read', query));
+  const show = async (query: Record<string, unknown>) => {
+    await page.evaluate((url) => void window.navigation.navigate(url, { history: 'replace', info: { turbobook: 2 } }).finished?.catch(() => {}), pageUrl('fixture-notice--hard-to-read', query));
     await page.waitForTimeout(150);
   };
   await page.evaluate(() => (window.__mark = 'same document'));
@@ -180,7 +201,7 @@ if (await page.evaluate(() => Boolean(window.navigation))) {
   out.highlight.unknown = { p: await outline('p'), button: await outline('button') };
   await show({});
   out.highlight.none = { p: await outline('p'), button: await outline('button') };
-  out.highlight.state = await page.evaluate(() => ({ sameDocument: window.__mark === 'same document', runs: window.__heard.at(-1).run, checks: window.__heard.filter((message) => message.kind === 'a11y/result').length }));
+  out.highlight.state = await page.evaluate(() => ({ sameDocument: window.__mark === 'same document', runs: window.__heard.at(-1)!.run, checks: window.__heard.filter((message) => message.kind === 'a11y/result').length }));
   check('highlight: another finding moves the line', out.highlight.passed.button === 'solid rgb(42, 125, 46)' && !out.highlight.passed.p.startsWith('solid'), out.highlight.passed);
   check('highlight: a finding the check did not make, or none, draws nothing', [out.highlight.unknown, out.highlight.none].every((lines) => !lines.p.startsWith('solid') && !lines.button.startsWith('solid')), out.highlight);
   check('highlight: all in one run of one document, without another check', out.highlight.state.sameDocument && out.highlight.state.runs === 1 && out.highlight.state.checks === 1, out.highlight.state);
@@ -194,7 +215,7 @@ if (await page.evaluate(() => Boolean(window.navigation))) {
     window.__heard.length = 0;
     window.__slow = 500;
   });
-  const go = (storyId) => page.evaluate((url) => (window.navigation.navigate(url, { history: 'replace', info: { turbobook: 2 } }).finished.catch(() => {}), performance.now()), pageUrl(storyId));
+  const go = (storyId: string) => page.evaluate((url) => (window.navigation.navigate(url, { history: 'replace', info: { turbobook: 2 } }).finished?.catch(() => {}), performance.now()), pageUrl(storyId));
   await go('example-page--logged-out');
   await page.waitForFunction(() => 2 in window.__checkStarted);
   await page.evaluate(() => (window.__slow = 0));
@@ -202,9 +223,9 @@ if (await page.evaluate(() => Boolean(window.navigation))) {
   await page.waitForFunction(() => window.__heard.some((message) => message.storyId === 'fixture-notice--hard-to-read' && message.value?.phase === 'played'));
   await page.waitForTimeout(300);
   out.replaced = await page.evaluate((replacedAt) => {
-    const after = (find) => Math.round(window.__heard.find(find).at - replacedAt);
+    const after = (find: (message: Said) => unknown) => Math.round(window.__heard.find(find)!.at - replacedAt);
     return {
-      results: window.__heard.filter((message) => message.kind === 'a11y/result').map((message) => ({ storyId: message.storyId, run: message.run, violations: message.value.violations.map((rule) => rule.id) })),
+      results: window.__heard.filter((message) => message.kind === 'a11y/result').map((message) => ({ storyId: message.storyId, run: message.run, violations: message.value!.violations!.map((rule) => rule.id) })),
       shownAfterMs: after((message) => message.run === 3 && message.value?.phase === 'rendered'),
       checkedAfterMs: after((message) => message.run === 3 && message.kind === 'a11y/result'),
       sameDocument: window.__mark === 'same document',
@@ -221,12 +242,12 @@ await browser.close();
 // 9. The server's own browser hears the same result as a tab.
 const collector = createCollector({ url: (storyId) => origin + pageUrl(storyId), concurrency: 2 });
 const collected = await collector.run('fixture-notice--hard-to-read');
-const kept = collected?.find((fact) => fact.kind === 'a11y/result')?.value;
+const kept = collected?.find((fact) => fact.kind === a11yResult.kind)?.value as A11yResult | undefined;
 const off = await collector.run('fixture-notice--not-checked');
 await collector.close();
 // The collector is Chrome. A tab of another engine finds the same rules, and writes an element a little differently.
-const comparable = (found) => JSON.stringify(browserName === 'chrome' ? found : found && ['violations', 'incomplete', 'passes'].map((list) => ids(found[list])));
-out.collector = collected === null ? 'no Chrome on this machine' : { kinds: collected.map((fact) => fact.kind).sort(), sameAsTheTab: comparable(kept) === comparable(hardToRead), bytes: JSON.stringify(kept ?? null).length, notChecked: off.map((fact) => fact.kind).sort() };
+const comparable = (found: A11yResult | undefined) => JSON.stringify(browserName === 'chrome' ? found : found && (['violations', 'incomplete', 'passes'] as const).map((list) => ids(found[list])));
+out.collector = collected === null ? 'no Chrome on this machine' : { kinds: collected.map((fact) => fact.kind).sort(), sameAsTheTab: comparable(kept) === comparable(hardToRead), bytes: JSON.stringify(kept ?? null).length, notChecked: off!.map((fact) => fact.kind).sort() };
 if (collected !== null) {
   check('collector: the same result as in a tab, kept as a fact next to the summary of the test', out.collector.sameAsTheTab && out.collector.kinds.join() === 'a11y/result,core/height,core/prepared,core/project,core/render,core/test', out.collector);
   check('collector: a story that is not checked has no result there either', !out.collector.notChecked.includes('a11y/result') && out.collector.notChecked.includes('core/test'), out.collector.notChecked);
