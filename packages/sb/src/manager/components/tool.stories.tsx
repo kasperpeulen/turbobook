@@ -7,7 +7,7 @@ import { Tool } from './tool.tsx';
 const onPress = fn().mockName('onPress');
 
 const meta = preview.meta({
-  title: 'Manager/Tool',
+  title: 'Shell/Tool',
   component: Tool,
   parameters: { layout: 'centered' },
   decorators: [(Story) => <div className="p-10">{Story()}</div>],

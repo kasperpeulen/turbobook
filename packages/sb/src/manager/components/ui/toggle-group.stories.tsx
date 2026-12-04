@@ -10,7 +10,7 @@ const items = ['left', 'center', 'right'].map((side) => (
 ));
 
 const meta = preview.meta({
-  title: 'UI/ToggleGroup',
+  title: 'Kit/ToggleGroup',
   component: ToggleGroup,
   args: { 'aria-label': 'Align', defaultValue: ['center'], onValueChange: fn(), children: items },
   argTypes: {

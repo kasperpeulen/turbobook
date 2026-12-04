@@ -1,7 +1,7 @@
 import { Autocomplete } from '@base-ui/react/autocomplete';
 import { CloseIcon, SearchIcon, TrashIcon } from '@storybook/icons';
 import Fuse, { type FuseResultMatch } from 'fuse.js/basic';
-import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Link } from '@tanstack/react-router';
 
 import { isLeaf, type Row } from '../../../shared/tree.ts';
@@ -95,6 +95,7 @@ export function Search({ rows, current, link, tools, children }: Props) {
   const [query, setQuery] = useState('');
   const [focused, setFocused] = useState(false);
   const input = useRef<HTMLInputElement>(null);
+  const list = useId();
   const recent = useRecent();
   useShortcuts({
     search: () => {
@@ -159,6 +160,9 @@ export function Search({ rows, current, link, tools, children }: Props) {
             ref={input}
             placeholder={focused ? 'Type to find...' : 'Find components'}
             aria-label="Find components"
+            // The library says "expanded" for as long as the list is part of the page. To a screen
+            // reader the field is expanded while there is a list, which it names by the list's id.
+            aria-expanded={showList}
             onFocus={() => setFocused(true)}
             onBlur={() => setFocused(false)}
             onKeyDown={(event) => event.key === 'Escape' && escape()}
@@ -184,7 +188,7 @@ export function Search({ rows, current, link, tools, children }: Props) {
               </button>
             </div>
           )}
-          <Autocomplete.List aria-label={searching ? 'Search results' : 'Recently opened'}>
+          <Autocomplete.List id={list} aria-label={searching ? 'Search results' : 'Recently opened'}>
             {(item: Item) => (
               // The arrow keys choose a result, from the field. So a result is not a stop for the Tab key.
               <Autocomplete.Item key={item.row[0]} value={item} className="sb-result" data-type={item.row[2]} render={<Link {...link(item.target)} tabIndex={-1} />} onClick={leave}>

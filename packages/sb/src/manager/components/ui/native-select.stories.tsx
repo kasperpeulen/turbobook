@@ -4,7 +4,7 @@ import { fn } from 'sb/test';
 import { NativeSelect, NativeSelectOptGroup, NativeSelectOption } from './native-select.tsx';
 
 const meta = preview.meta({
-  title: 'UI/NativeSelect',
+  title: 'Kit/NativeSelect',
   component: NativeSelect,
   args: {
     'aria-label': 'Size',

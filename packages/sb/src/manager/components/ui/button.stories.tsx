@@ -9,7 +9,7 @@ const SIZES = ['xs', 'sm', 'default', 'lg'] as const;
 const ICON_SIZES = ['icon-xs', 'icon-sm', 'icon', 'icon-lg'] as const;
 
 const meta = preview.meta({
-  title: 'UI/Button',
+  title: 'Kit/Button',
   component: Button,
   args: { children: 'Button', onClick: fn() },
   argTypes: {
@@ -85,7 +85,7 @@ export const Disabled = meta.story({
 
 /**
  * The button on another element. It is a button to a screen reader all the same: a link that should
- * read as a link takes the button's look and not the button (see Manager/Tool).
+ * read as a link takes the button's look and not the button (see Shell/Tool).
  */
 export const AsLink = meta.story({
   args: { variant: 'outline', nativeButton: false, render: <a href="https://storybook.js.org/docs" />, children: 'Documentation', onClick: undefined },

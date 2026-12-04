@@ -30,8 +30,20 @@ export type Manager = {
   live?: boolean;
 };
 
-/** A story's `parameters`, typed: `parameters: inManager({ url, path, answers })`. */
-export const inManager = (manager: Manager) => ({ manager });
+/**
+ * A story's `parameters`, typed: `parameters: inManager({ url, path, answers })`. A story says its
+ * manager whole. Parameters are merged key by key, all the way down, which suits settings and not
+ * data: an answer of a story would keep the fields its meta's answer has. So this is not a plain
+ * object, which a merge replaces.
+ */
+export const inManager = (manager: Manager): { manager: Manager } => ({ manager: Object.assign(Object.create(null), manager) });
+
+/**
+ * For a story that shows a story page in a frame: the accessibility check stays out of the frame.
+ * It would ask of that page what is asked of a whole page (one `main`, a first heading), and what
+ * is in it is a story of its own, which is checked there.
+ */
+export const NOT_IN_FRAMES = { a11y: { options: { iframes: false } } };
 
 /** A URL of the manager with a query, as its router writes one: text as it is, anything else as JSON. */
 export const at = (pathname: string, search: Record<string, unknown>) => `${pathname}?${new URLSearchParams(Object.entries(search).map(([name, value]) => [name, typeof value === 'string' ? value : JSON.stringify(value)]))}`;

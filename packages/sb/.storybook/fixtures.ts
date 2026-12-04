@@ -56,7 +56,7 @@ export const PANELS = [
 ];
 
 /** A story of this Storybook itself: a frame in a story shows its page, which is a real one. */
-export const SHOWN = 'ui-button--variants';
+export const SHOWN = 'kit-button--variants';
 
 /** The server's answer at `story/<id>`. */
 export const story = (id: string, more: Record<string, unknown> = {}) => ({

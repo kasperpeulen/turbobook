@@ -3,7 +3,7 @@ import preview from '#storybook';
 import { Resizer } from './resizer.tsx';
 
 const meta = preview.meta({
-  title: 'Manager/Resizer',
+  title: 'Shell/Resizer',
   component: Resizer,
   // The handle sits on an edge of the part it resizes, and writes that part's size on the root element.
   args: { size: '--nav-width', edge: 'right', min: 240, label: 'Resize the sidebar' },

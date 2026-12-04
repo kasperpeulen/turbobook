@@ -3,7 +3,7 @@ import preview from '#storybook';
 import { Failed, Missing } from './error-page.tsx';
 
 const meta = preview.meta({
-  title: 'Manager/ErrorPage',
+  title: 'Shell/ErrorPage',
   component: Failed,
   parameters: { layout: 'fullscreen' },
   decorators: [(Story) => <div className="flex h-72 flex-col">{Story()}</div>],

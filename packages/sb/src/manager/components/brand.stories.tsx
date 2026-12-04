@@ -5,7 +5,7 @@ import { Brand, Logo } from './brand.tsx';
 import { Tool } from './tool.tsx';
 
 const meta = preview.meta({
-  title: 'Manager/Brand',
+  title: 'Shell/Brand',
   component: Brand,
   decorators: [(Story) => <div className="bg-sidebar w-[300px]">{Story()}</div>],
 });

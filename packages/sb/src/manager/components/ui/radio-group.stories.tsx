@@ -6,7 +6,7 @@ import { RadioGroup, RadioGroupItem } from './radio-group.tsx';
 const SIZES = ['small', 'medium', 'large'];
 
 const meta = preview.meta({
-  title: 'UI/RadioGroup',
+  title: 'Kit/RadioGroup',
   component: RadioGroup,
   args: {
     'aria-label': 'Size',

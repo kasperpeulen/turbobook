@@ -44,7 +44,7 @@ const items = (
 );
 
 const meta = preview.meta({
-  title: 'UI/DropdownMenu',
+  title: 'Kit/DropdownMenu',
   component: DropdownMenu,
   // The menu is drawn on the page, under its trigger: the story leaves it room.
   decorators: [(Story) => <div className="min-h-64">{Story()}</div>],

@@ -6,7 +6,7 @@ import Shortcuts from '../routes/shortcuts.tsx';
 import { SettingsPage } from './settings-page.tsx';
 
 const meta = preview.meta({
-  title: 'Manager/SettingsPage',
+  title: 'Shell/SettingsPage',
   component: SettingsPage,
   parameters: { layout: 'fullscreen', ...inManager({ url: '/settings/about' }) },
   decorators: [(Story) => <div className="flex h-[640px] flex-col">{Story()}</div>],

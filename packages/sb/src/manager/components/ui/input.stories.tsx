@@ -4,7 +4,7 @@ import { fn } from 'sb/test';
 import { Input } from './input.tsx';
 
 const meta = preview.meta({
-  title: 'UI/Input',
+  title: 'Kit/Input',
   component: Input,
   args: { 'aria-label': 'Name', placeholder: 'Edit string...', onChange: fn() },
   decorators: [(Story) => <div className="w-64">{Story()}</div>],

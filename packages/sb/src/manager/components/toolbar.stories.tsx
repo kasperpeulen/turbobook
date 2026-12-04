@@ -5,7 +5,7 @@ import { at, inManager } from '../../../.storybook/in-manager.tsx';
 import { Toolbar } from './toolbar.tsx';
 
 const meta = preview.meta({
-  title: 'Manager/Toolbar',
+  title: 'Shell/Toolbar',
   component: Toolbar,
   parameters: { layout: 'fullscreen', ...inManager({ answers: { declared: DECLARED } }) },
   // The menus open under the strip.
@@ -40,6 +40,8 @@ export const AMenu = meta.story({
     // A menu that is opened again right after it closed takes no pointer for a moment.
     await waitFor(() => userEvent.click(reset));
     await waitFor(() => expect(canvas.getByRole('button', { name: 'Viewport' })).toBeVisible());
+    // The menu gave the focus back to its button, which shows its tooltip for that. The story ends without one.
+    canvas.getByRole('button', { name: 'Viewport' }).blur();
   },
 });
 

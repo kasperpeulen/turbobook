@@ -31,7 +31,8 @@ export function SettingsPage({ title, children }: { title: string; children: Rea
           <CloseIcon />
         </Link>
       </nav>
-      <div className="min-h-0 flex-1 overflow-auto" data-testid="settings">
+      {/* A stop for the Tab key, so the arrow keys scroll a page that has nothing else to focus. */}
+      <div className="min-h-0 flex-1 overflow-auto outline-none focus-visible:ring-2 focus-visible:ring-inset" tabIndex={0} data-testid="settings">
         {children}
       </div>
     </>

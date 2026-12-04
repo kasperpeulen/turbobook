@@ -1,4 +1,4 @@
-import { useRef, type KeyboardEvent, type PointerEvent } from 'react';
+import { useEffect, useRef, type KeyboardEvent, type PointerEvent } from 'react';
 
 import { apply, set, type Size } from '../layout.ts';
 
@@ -30,6 +30,11 @@ export function Resizer({ size, edge, min, label }: Props) {
     handle.setAttribute('aria-valuenow', String(extent(handle)));
   };
 
+  // A handle that can be focused says how large its part is. Only the browser knows: the size is
+  // the stylesheet's, so the server's HTML has none, and it is said once the page has come to life.
+  const handle = useRef<HTMLDivElement>(null);
+  useEffect(() => handle.current!.setAttribute('aria-valuenow', String(extent(handle.current!))), []);
+
   const onPointerMove = (event: PointerEvent<HTMLDivElement>) => {
     if (!event.currentTarget.hasPointerCapture(event.pointerId)) return;
     const moved = (along(event) - start.current.pointer) * (edge === 'right' ? 1 : -1);
@@ -45,6 +50,7 @@ export function Resizer({ size, edge, min, label }: Props) {
 
   return (
     <div
+      ref={handle}
       role="separator"
       tabIndex={0}
       aria-label={label}

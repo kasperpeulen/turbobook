@@ -4,7 +4,7 @@ import { Button } from './button.tsx';
 import { Tooltip, TooltipContent, TooltipTrigger } from './tooltip.tsx';
 
 const meta = preview.meta({
-  title: 'UI/Tooltip',
+  title: 'Kit/Tooltip',
   component: Tooltip,
   parameters: { layout: 'centered' },
   // Room for the tooltip on every side of the button.

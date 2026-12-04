@@ -5,7 +5,7 @@ import { fn } from 'sb/test';
 import { Toggle } from './toggle.tsx';
 
 const meta = preview.meta({
-  title: 'UI/Toggle',
+  title: 'Kit/Toggle',
   component: Toggle,
   args: { children: 'Bold', onPressedChange: fn() },
   argTypes: {

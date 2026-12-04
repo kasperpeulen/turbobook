@@ -4,7 +4,7 @@ import { fn } from 'sb/test';
 import { Checkbox } from './checkbox.tsx';
 
 const meta = preview.meta({
-  title: 'UI/Checkbox',
+  title: 'Kit/Checkbox',
   component: Checkbox,
   args: { 'aria-label': 'Accept', onCheckedChange: fn() },
 });

@@ -4,7 +4,7 @@ import { fn } from 'sb/test';
 import { Slider } from './slider.tsx';
 
 const meta = preview.meta({
-  title: 'UI/Slider',
+  title: 'Kit/Slider',
   component: Slider,
   args: { 'aria-label': 'Opacity', defaultValue: [40], min: 0, max: 100, step: 1, onValueChange: fn() },
   decorators: [(Story) => <div className="w-64 py-2">{Story()}</div>],
