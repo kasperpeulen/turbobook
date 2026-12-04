@@ -65,7 +65,7 @@ export function storybook({ stories = ['src/**/*.stories.tsx'], addons = [], bas
       building = command === 'build' && mode === 'storybook';
       hostPlugins = new Set((await flatten(userConfig.plugins ?? [])).filter((plugin) => plugin && plugin.name !== 'sb'));
       const root = path.resolve(userConfig.root ?? process.cwd());
-      const storyFiles = building ? (await Array.fromAsync(glob(stories, { cwd: root }))).filter((file) => !file.endsWith('.md')).sort() : [];
+      const storyFiles = building ? (await Array.fromAsync(glob(stories, { cwd: root }))).filter((file: string) => !file.endsWith('.md')).sort() : [];
       const componentRoutes = building ? (await collectRoutes(root, addons)).filter((route) => route.component) : [];
       return {
         environments: {
@@ -95,7 +95,7 @@ export function storybook({ stories = ['src/**/*.stories.tsx'], addons = [], bas
                 outDir,
                 emptyOutDir: false,
                 modulePreload: false,
-                rolldownOptions: { input: Object.fromEntries(storyFiles.map((file, i) => [`story-${i}`, `${VIRTUAL}story:/${file}`])) },
+                rolldownOptions: { input: Object.fromEntries(storyFiles.map((file: string, i: number) => [`story-${i}`, `${VIRTUAL}story:/${file}`])) },
               },
             },
           }),

@@ -92,6 +92,12 @@ function object(node: Node | undefined, code: string): Record<string, any> {
   );
 }
 
+/** A property of an object literal, read as data. `undefined` when the object does not have it. */
+const value = (node: Node | undefined, name: string, code: string): unknown => {
+  const found = property(node, name);
+  return found ? literal(found, code) : undefined;
+};
+
 const property = (node: Node | undefined, name: string): Node | undefined =>
   node?.type === 'ObjectExpression' ? node.properties.find((p: Node) => p.type === 'Property' && (p.key.name ?? p.key.value) === name)?.value : undefined;
 
@@ -140,7 +146,7 @@ export async function parseStoryFile(file: string, root: string, resolve: Resolv
   if (!metaName) return [];
 
   const importPath = `/${path.relative(root, file).split(path.sep).join('/')}`;
-  const title = (literal(property(metaInput, 'title') ?? ({ type: 'Identifier', name: 'undefined' } as Node), code) as string) ?? autoTitle(importPath);
+  const title = (value(metaInput, 'title', code) as string | undefined) ?? autoTitle(importPath);
   const componentNode = property(metaInput, 'component');
   const componentImport = componentNode?.type === 'Identifier' ? imports.get(componentNode.name) : undefined;
   const componentFile = componentImport && (await resolve(componentImport.source, file));
@@ -149,13 +155,13 @@ export async function parseStoryFile(file: string, root: string, resolve: Resolv
     args: object(property(metaInput, 'args'), code),
     argTypes: object(property(metaInput, 'argTypes'), code),
     parameters: object(property(metaInput, 'parameters'), code),
-    tags: (literal(property(metaInput, 'tags') ?? ({ type: 'ArrayExpression', elements: [] } as any), code) as string[]) ?? [],
+    tags: (value(metaInput, 'tags', code) as string[] | undefined) ?? [],
   };
 
   const byExport = new Map<string, StoryEntry>();
   for (const story of stories) {
     const base = (story.base && byExport.get(story.base)) || meta;
-    const name = (literal(property(story.input, 'name') ?? ({ type: 'Identifier', name: 'undefined' } as Node), code) as string) ?? startCase(story.exportName);
+    const name = (value(story.input, 'name', code) as string | undefined) ?? startCase(story.exportName);
     byExport.set(story.exportName, {
       type: 'story',
       id: `${toId(title)}--${toId(startCase(story.exportName))}`,
@@ -164,7 +170,7 @@ export async function parseStoryFile(file: string, root: string, resolve: Resolv
       exportName: story.exportName,
       importPath,
       componentId: toId(title),
-      tags: [...base.tags, ...((literal(property(story.input, 'tags') ?? ({ type: 'ArrayExpression', elements: [] } as any), code) as string[]) ?? [])],
+      tags: [...base.tags, ...((value(story.input, 'tags', code) as string[] | undefined) ?? [])],
       args: { ...base.args, ...object(property(story.input, 'args'), code) },
       argTypes: { ...base.argTypes, ...object(property(story.input, 'argTypes'), code) },
       parameters: { ...base.parameters, ...object(property(story.input, 'parameters'), code) },

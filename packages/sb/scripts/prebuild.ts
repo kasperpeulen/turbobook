@@ -43,7 +43,7 @@ await build({
   define: { 'process.env.NODE_ENV': '"production"' },
   plugins: [
     tailwindcss(),
-    process.env.SB_ANALYZE && {
+    !!process.env.SB_ANALYZE && {
       name: 'analyze',
       generateBundle(_options: unknown, bundle: Record<string, any>) {
         // What each package contributes to each chunk, before minification.

@@ -2,6 +2,7 @@ import { prerender } from 'react-dom/static';
 import { createStaticHandler, createStaticRouter, StaticRouterProvider, type RouteObject } from 'react-router';
 
 import type { ServerApi } from '../shared/server-api.ts';
+import { ErrorPage } from './components/error-page.tsx';
 import { ManagerContext, type Panel } from './context.tsx';
 
 export type Assets = {
@@ -26,7 +27,8 @@ const FAVICON = `data:image/svg+xml,${encodeURIComponent('<svg xmlns="http://www
 const escapeAttribute = (value: string) => value.replace(/&/g, '&amp;').replace(/"/g, '&quot;');
 
 export function createHandler({ routes, panels, basename }: Options) {
-  const handler = createStaticHandler(routes, { basename });
+  // The same error page as in the browser, or the two would not agree on what was rendered.
+  const handler = createStaticHandler(routes.map((route) => ({ ...route, ErrorBoundary: ErrorPage }) as RouteObject), { basename });
 
   return {
     /** The complete document for a URL: every loader has run and the whole route tree is rendered. */

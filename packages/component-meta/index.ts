@@ -28,7 +28,8 @@ const presets = { apply: async (name: string, fallback: unknown) => (name === 'f
 
 /** The props of an exported React component, read from its TypeScript types. */
 export async function getProps(file: string, exportName: string, configDir: string): Promise<Prop[]> {
-  preset ??= import('@storybook/react/preset') as any;
+  // @ts-expect-error The preset ships no types: it is an internal entry.
+  preset ??= import('@storybook/react/preset');
   const { internal_getArgTypesData } = await preset;
   const argTypes = await internal_getArgTypesData(null, { componentFilePath: file, componentExportName: exportName, presets, configDir });
   return Object.values(argTypes ?? {}).map((argType) => ({
