@@ -5,7 +5,7 @@
   "type": "module",
   "description": "Prototype core of a Storybook designed from scratch: Vite plugin, manager, preview runtime.",
   "scripts": {
-    "storybook": "vite --port ${PORT:-6780} --strictPort --host 0.0.0.0",
+    "storybook": "vite --port ${SELF_PORT:-6780} --strictPort --host 0.0.0.0",
     "build-storybook": "vite build --mode storybook"
   },
   "exports": {

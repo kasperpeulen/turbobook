@@ -22,9 +22,13 @@ pnpm install
 pnpm dev                      # http://localhost:6700/__storybook/  (the host app is at /)
 pnpm build                    # the static build, into host/storybook-static
 pnpm serve                    # serves it on http://localhost:6701/ with a plain file server
+
+pnpm dev:self                 # the manager's own Storybook: http://localhost:6780/__storybook/
+pnpm build:self               # its static build, into packages/sb/storybook-static
+pnpm serve:self               # serves that on http://localhost:6781/
 ```
 
-To keep servers running after the shell is gone, use `tools/dev.sh` and `tools/static.sh` instead: they start detached, on all interfaces, and restart what already runs.
+To keep servers running after the shell is gone, use `tools/dev.sh` and `tools/static.sh` instead: they start detached, on all interfaces, and restart what already runs. Both take a project: `PORT=6780 tools/dev.sh packages/sb` and `STATIC_PORT=6781 tools/static.sh packages/sb/storybook-static` are the manager's own Storybook.
 
 **Working in a second checkout?** Give it its own ports: `PORT=6710 pnpm dev`, `STATIC_PORT=6711 pnpm serve`, and the same variables for the two scripts. Ports 6700 and 6701 belong to the main checkout.
 
@@ -45,6 +49,7 @@ Things that will bite you otherwise:
 | `host/` | The user's app: Vite 8, React 18.3.1, `@vitejs/plugin-react`. `storybook()` is one line in its `vite.config.ts`. Stories are CSF4. |
 | `packages/sb/plugin/` | The Vite plugin: the link of the manager (`link.ts`), dev middleware, story index, static build, and the reports (`collector.ts`, `revisions.ts`, `reports.ts`, `signal.ts`). Runs on the user's machine. |
 | `packages/sb/src/manager/` | The manager core: React 19, TanStack Router and TanStack Query as libraries, shadcn/ui on Base UI. Plain source with normal dependencies; linked by `plugin/link.ts`. `router.tsx` is the route table, `read.ts` the typed client, `server.tsx` and `client.tsx` the two sides. |
+| `packages/sb/.storybook/`, `packages/sb/vite.config.ts`, `**/*.stories.tsx` | The manager's own Storybook: this package is a second project of the prototype. See [The manager's own Storybook](#the-managers-own-storybook). |
 | `packages/sb/src/server/api.ts` | The JSON API: the core's endpoints, and what an addon's server file imports as `sb/server`. A Hono app. See [The manager's data](#the-managers-data). |
 | `packages/sb/src/manager/components/sidebar/` | The sidebar's parts: the tree, the search, the tag filter, the settings menu. `shared/tree.ts` holds what the server and the browser both do with the rows. |
 | `packages/sb/src/manager/shortcuts.ts` | The keyboard shortcuts: one table, one key listener. A component supplies what its shortcuts do. |
@@ -56,7 +61,7 @@ Things that will bite you otherwise:
 | `outside-addon/` | An addon that is not a workspace package: no `package.json`, no dependencies, no build, its own CSS file. It proves the addon contract. |
 | `packages/component-meta/` | The seam around Storybook's own React component meta extractor. |
 | `real/` | The real Storybook over the host's story files: the other side of `pnpm compare`. |
-| `tools/` | Measurements: `measure.mjs`, `profile.mjs`, `shift.mjs`, `docs-measure.mjs`, `e2e.mjs`, `state-checks.mjs`, `sidebar-checks.mjs`, `shell-checks.mjs`, `sidebar-scale.mjs`, `outside-addon.mjs`, `link-time.mjs`, `save-to-seen.mjs`, `generate.mjs`. The UI comparison: `compare.mjs`, `screens.mjs`. |
+| `tools/` | Every story of a Storybook as its server last ran it, and one story page alone: `stories-report.mjs`, `story-run.mjs`. Measurements: `measure.mjs`, `profile.mjs`, `shift.mjs`, `docs-measure.mjs`, `e2e.mjs`, `state-checks.mjs`, `sidebar-checks.mjs`, `shell-checks.mjs`, `sidebar-scale.mjs`, `outside-addon.mjs`, `link-time.mjs`, `save-to-seen.mjs`, `generate.mjs`. The UI comparison: `compare.mjs`, `screens.mjs`. |
 
 ## The manager's data
 
@@ -256,6 +261,64 @@ How it fits together:
 
 Not there: a tool's shortcut (`keys`), a tool that is locked because the story sets its global itself, globals of one story, zoom in and out by steps, and the size fields of the viewport.
 
+## The manager's own Storybook
+
+`packages/sb` is a project of the prototype, like any component library: a `vite.config.ts` with `storybook()`, a preview file in `.storybook/`, and stories next to the components. It is the second project the prototype is tried on, after `host/`: React 19, Tailwind 4, Base UI, a router, a query client and a session, where the example app is React 18 with plain CSS.
+
+```sh
+pnpm dev:self                                         # http://localhost:6780/__storybook/
+pnpm build:self && pnpm serve:self                    # http://localhost:6781/
+pnpm check:self                                       # every story as the dev server last ran it: which failed and why, what the accessibility check found
+node tools/story-run.mjs http://localhost:6780/__storybook kit-button--default   # one story page alone: its steps, its failure, its violations
+```
+
+What has stories, by what a thing is and not by the package it is in today:
+
+| Section | What | Where the stories are |
+| -- | -- | -- |
+| Kit | The shadcn/ui components, every variant and state | `src/manager/components/ui/*.stories.tsx` |
+| Shell | The brand, a tool, the toolbar, the resizer, the story frame, a story's page (canvas and tabs), the settings pages, the error page | `src/manager/components/*.stories.tsx`, `src/manager/routes/story.stories.tsx` |
+| Sidebar | The whole sidebar, the tree, the search, the tag filter, the settings menu | `src/manager/components/sidebar*` |
+| Panels | Controls (every control type, the table, the wired panel), Actions, Interactions (the panel, and a call as it is written) | `packages/addon-*/src/*.stories.tsx` |
+| Pages | A docs page | `packages/addon-docs/src/docs.stories.tsx` |
+
+**A story renders the real component, in a manager of its own.** A part of the manager reads three things from the world around it: where the router is, what the server answers, and what the story pages of the tab reported. A story says those three, and gets the real ones (`.storybook/in-manager.tsx`): the manager's router on a history in memory, its cache with the answers in it, its store of reports. Nothing of the component is stood in for.
+
+```tsx
+import preview from '#storybook';
+import { at, inManager } from '../../../.storybook/in-manager.tsx';
+
+const meta = preview.meta({
+  title: 'Panels/Controls/Panel',
+  component: ControlsPanel,
+  parameters: inManager({
+    path: 'story/$storyId/controls',                  // the route, as an addon's manifest writes it: `useParams()` has `storyId`
+    url: '/story/example-button--primary/controls',   // where the router is; `at(url, { globals: { theme: 'dark' } })` adds a query
+    answers: { 'controls/example-button--primary': { rows, args, props: [] } },   // what the server answers, by address; any other address answers 404
+    reports: [{ def: reports.render, storyId, value: { phase: 'played', ms: 12 } }],   // what a story page reported
+  }),
+});
+
+export const Default = meta.story({
+  play: async ({ canvas, userEvent, expect, waitFor, loaded }) => {
+    await userEvent.type(canvas.getByRole('textbox', { name: 'Set label' }), '!');
+    // The story's own router: a control changed the session, and the URL followed.
+    await waitFor(() => expect(loaded.manager.router.state.location.search.args).toEqual({ label: 'Button!' }));
+  },
+});
+```
+
+- **`#storybook`** is the preview file, by Node's own subpath imports (`imports` in `packages/sb/package.json`). The addons are other packages, so their stories name it by its path: `../../sb/.storybook/preview.tsx`.
+- **`inManager()` is said whole.** Parameters are merged key by key all the way down, which suits settings and not data: a story's answer would keep the fields its meta's answer has. So what `inManager` returns is not a plain object, which a merge replaces.
+- **A story of a route** hands over the route's `loader` too (`inManager({ loader })`): it asks before the component reads, and a problem it meets is shown as the manager shows it.
+- **A frame in a story shows a real story page**, one of this Storybook itself (`SHOWN` in `.storybook/fixtures.ts`). Such a story keeps the accessibility check out of the frame (`NOT_IN_FRAMES`): what is in it is checked as its own story.
+- **The theme menu** of the toolbar sets `data-theme` on the story page's root element. The manager's palette is `light-dark()` pairs on `color-scheme`, which follows the system and which an element with `data-theme` overrides (`src/manager/styles.css`), so no story depends on the system's setting.
+- **A story page has a storage of its own** while a story is shown (`ownStorage` in the preview file). A story page is on the origin of the manager that shows it, and here both are a manager: a story that resizes a sidebar would otherwise resize the real one.
+- **The accessibility check waits for animations to end** (`settled` in the preview file, an `afterEach` that runs before the addon's): a menu that is half faded in fails on contrast.
+- **For a screenshot**: nothing on screen comes from a clock or a random value. Two things still follow the machine: the browser's own file and date fields are written in its language, and a font that is not there yet is not swapped in.
+
+Not there: a story of the whole shell (the root route renders the document itself), of the drawers below 600 px, and of a drag of the resizer (a play function's pointer is not a real one, so the handle cannot capture it; the arrow keys are tested). The Accessibility panel gets its stories with the piece that builds it.
+
 ## Check it
 
 ```sh
@@ -321,7 +384,7 @@ A story is a page: `<base>/preview/<story id>/?args=…&globals=…`. Its URL is
 | `src/preview/channel.ts` | Everything the page says, as one `postMessage` to its host: reports, proposals, keys. |
 | `src/preview/api.ts` | What story code imports as `sb/preview`: `updateArgs`, `updateGlobals`, `showStory`, and `channel` for an addon's preview half. |
 | `src/preview/csf.ts`, `react.tsx` | What a CSF4 story is made of (its preview, its meta, itself) and its lifecycle; how React shows one. `csf.test.ts` holds the rules. |
-| `src/preview/play.ts`, `expect.ts`, `where.ts`, `takes.ts` | What a story does once it can be shown: its play function with `canvas`, `userEvent`, `expect`, `step`, `mount`, `waitFor` and `spyOn`, then `afterEach`, each call reported as a step. Only a story that plays loads these. |
+| `src/preview/play.ts`, `expect.ts`, `where.ts`, `takes.ts` | What a story does once it can be shown: its play function with `canvas`, `screen`, `userEvent`, `expect`, `step`, `mount`, `waitFor` and `spyOn`, then `afterEach`, each call reported as a step. Only a story that plays loads these. |
 | `src/preview/test.ts` | What story code imports as `sb/test`: `fn()`, a spy. |
 | `src/preview/fail.js` | The page's first script, inline: it reports what fails before the page's own script runs. |
 | `src/shared/navigate.ts` | The way down, for any host: `showPage(window, url)` and `rerunPage(window, url)`. |
@@ -351,7 +414,7 @@ A story is a page: `<base>/preview/<story id>/?args=…&globals=…`. Its URL is
 | `beforeEach`: in order, and what each returns runs, last first, before the next story starts | `argsEnhancers`, `argTypesEnhancers` (the server merges argTypes with component meta) |
 | Decorators: the story's own closest to the component | Mocking a module |
 | `addons` in `definePreview`: each is a level of annotations outside the preview file's own | |
-| `play` with `canvas` (Testing Library, bound to the story), `userEvent`, `expect`, `step`, `mount`, and an `abortSignal` | |
+| `play` with `canvas` (Testing Library, bound to the story), `screen` (the same, bound to the page: a menu, a tooltip and a dialog are drawn outside the story), `userEvent`, `expect`, `step`, `mount`, and an `abortSignal` | |
 | `mount`: a play function that takes it in its parameter runs before the story is shown, and shows it itself | |
 | `afterEach`: after the play function, the story's own first, every hook also after one that threw. Unlike Storybook's, also after a play function that failed | |
 | A story that changes ends the run before it: every tool of the play context throws from then on | |
@@ -362,7 +425,7 @@ A story is a page: `<base>/preview/<story id>/?args=…&globals=…`. Its URL is
 
 ## A play function is a test
 
-Everything a play function tests with arrives in its context, and belongs to that one run: `canvas`, `userEvent`, `expect`, `step`, `mount`, `waitFor`, `spyOn`. `sb/test` has one export, `fn()`, because a spy is made where the args are written.
+Everything a play function tests with arrives in its context, and belongs to that one run: `canvas`, `screen`, `userEvent`, `expect`, `step`, `mount`, `waitFor`, `spyOn`. `sb/test` has one export, `fn()`, because a spy is made where the args are written.
 
 ```tsx
 // Subscribe.stories.tsx
@@ -411,7 +474,7 @@ beforeEach() {
 },
 ```
 
-**The libraries.** `expect` is Vitest's (`@vitest/expect`: Jest's matchers on Chai) with Testing Library's matchers for the DOM (`@testing-library/jest-dom`). `fn()` is Vitest's spy (`@vitest/spy`), which also reports each call to the Actions panel. `canvas`, `userEvent` and `waitFor` are Testing Library's, `spyOn` is Vitest's. Ours is the glue `@vitest/expect` asks for, and the stand-ins below.
+**The libraries.** `expect` is Vitest's (`@vitest/expect`: Jest's matchers on Chai) with Testing Library's matchers for the DOM (`@testing-library/jest-dom`). `fn()` is Vitest's spy (`@vitest/spy`), which also reports each call to the Actions panel. `canvas`, `screen`, `userEvent` and `waitFor` are Testing Library's, `spyOn` is Vitest's. Ours is the glue `@vitest/expect` asks for, and the stand-ins below.
 
 **Steps.** Nothing is patched to learn what a play function did. The page hands out the tools, and what it hands out stands in front of the library: a call goes through it, and is reported as a step of the run. That is the stream `core/steps` (`StepEntry` in the contracts). A step has two entries with the same `id`, one when it starts and one when it ends. From `FailsAnAssertion`:
 

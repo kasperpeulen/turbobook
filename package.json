@@ -7,11 +7,16 @@
     "dev": "pnpm --dir host dev",
     "build": "pnpm --dir host build-storybook",
     "serve": "node tools/serve.mjs host/storybook-static ${STATIC_PORT:-6701}",
+    "dev:self": "pnpm --dir packages/sb storybook",
+    "build:self": "pnpm --dir packages/sb build-storybook",
+    "serve:self": "node tools/serve.mjs packages/sb/storybook-static ${SELF_STATIC_PORT:-6781}",
     "typecheck": "pnpm --dir packages/sb exec tsc --noEmit -p .",
     "test": "node --test \"packages/**/*.test.ts\"",
     "compare": "node tools/compare.mjs",
     "check": "node tools/e2e.mjs http://localhost:${PORT:-6700}/__storybook && node tools/state-checks.mjs http://localhost:${PORT:-6700}/__storybook && node tools/sidebar-checks.mjs http://localhost:${PORT:-6700}/__storybook && node tools/shell-checks.mjs http://localhost:${PORT:-6700}/__storybook && node tools/outside-addon.mjs http://localhost:${PORT:-6700}/__storybook && node tools/controls-check.mjs http://localhost:${PORT:-6700}/__storybook && node tools/session-check.mjs http://localhost:${PORT:-6700}/__storybook && node tools/toolbar-check.mjs http://localhost:${PORT:-6700}/__storybook && node tools/story-page.mjs http://localhost:${PORT:-6700}/__storybook && node tools/interactions-check.mjs http://localhost:${PORT:-6700}/__storybook && node tools/a11y-check.mjs http://localhost:${PORT:-6700}/__storybook",
-    "check:static": "node tools/e2e.mjs http://localhost:${STATIC_PORT:-6701} --static && node tools/state-checks.mjs http://localhost:${STATIC_PORT:-6701} --static && node tools/sidebar-checks.mjs http://localhost:${STATIC_PORT:-6701} && node tools/shell-checks.mjs http://localhost:${STATIC_PORT:-6701} --static && node tools/outside-addon.mjs http://localhost:${STATIC_PORT:-6701} && node tools/controls-check.mjs http://localhost:${STATIC_PORT:-6701} && node tools/session-check.mjs http://localhost:${STATIC_PORT:-6701} --static && node tools/toolbar-check.mjs http://localhost:${STATIC_PORT:-6701} --static && node tools/story-page.mjs http://localhost:${STATIC_PORT:-6701} --static && node tools/interactions-check.mjs http://localhost:${STATIC_PORT:-6701} --static && node tools/a11y-check.mjs http://localhost:${STATIC_PORT:-6701} && node tools/shift.mjs http://localhost:${STATIC_PORT:-6701} static"
+    "check:static": "node tools/e2e.mjs http://localhost:${STATIC_PORT:-6701} --static && node tools/state-checks.mjs http://localhost:${STATIC_PORT:-6701} --static && node tools/sidebar-checks.mjs http://localhost:${STATIC_PORT:-6701} && node tools/shell-checks.mjs http://localhost:${STATIC_PORT:-6701} --static && node tools/outside-addon.mjs http://localhost:${STATIC_PORT:-6701} && node tools/controls-check.mjs http://localhost:${STATIC_PORT:-6701} && node tools/session-check.mjs http://localhost:${STATIC_PORT:-6701} --static && node tools/toolbar-check.mjs http://localhost:${STATIC_PORT:-6701} --static && node tools/story-page.mjs http://localhost:${STATIC_PORT:-6701} --static && node tools/interactions-check.mjs http://localhost:${STATIC_PORT:-6701} --static && node tools/a11y-check.mjs http://localhost:${STATIC_PORT:-6701} && node tools/shift.mjs http://localhost:${STATIC_PORT:-6701} static",
+    "check:self": "node tools/stories-report.mjs http://localhost:${SELF_PORT:-6780}/__storybook",
+    "check:self:static": "node tools/stories-report.mjs http://localhost:${SELF_STATIC_PORT:-6781}"
   },
   "devDependencies": {
     "@polka/compression": "^1.0.0-next.28",
