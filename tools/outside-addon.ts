@@ -1,15 +1,18 @@
 // The addon in `outside-addon/` is a folder with no package.json, no dependencies and no build.
 // This checks that it works as plain imports of `react` and `turbobook/*`, styles included: its
 // manager entry, its endpoints in Node, and its preview entry, whose report the panel shows.
-// Usage: node tools/outside-addon.ts [origin] [--static]   against the dev server or the static build.
+// Usage: pnpm node tools/outside-addon.ts [origin] [--static]   against the dev server or the static build.
 import { chromium, type Page } from 'playwright-core';
 
+import { askRun } from './ask-run.ts';
 import type { Notes } from './heard.ts';
 import { projectFile } from './project.ts';
 
 const origin = process.argv[2] ?? 'http://localhost:6700/__turbobook';
 const isStatic = process.argv.includes('--static');
 const url = `${origin}/story/example-button--primary?panel=file`;
+// What the panel shows of the story (how many elements it has) is what a run of it reported.
+await askRun(origin, { storyIds: ['example-button--primary'] });
 const browser = await chromium.launch({ channel: 'chrome' });
 const out: Notes = {};
 const problems: string[] = [];
