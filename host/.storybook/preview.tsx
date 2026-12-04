@@ -12,7 +12,7 @@ export default definePreview({
     withOutline,
     // The theme menu is declared in vite.config.ts, where the server reads it. This is its other half: the story reads the global.
     (Story, { globals }) => (
-      <div data-theme={globals.theme}>
+      <div className={`theme theme-${globals.theme}`}>
         <Story />
       </div>
     ),

@@ -48,12 +48,14 @@ const story = () => page.frameLocator('iframe[data-story-frame]:not([data-loadin
 /** The globals the manager's URL holds, and those of the frame's own URL. Both are only what differs from the project's own. */
 const held = () => parseManagerHref(basename, page.url().replace(/(\/story\/[^/]+)\/[^/?]+/, '$1'))?.globals;
 const sent = () => frame().evaluate((element) => element.contentWindow.location.href).then((href) => parseStoryPageUrl(basename, href)?.globals);
+/** The theme the preview file's decorator rendered: its element has the class `theme-<name>`. */
+const themeOf = (element) => [...(element?.classList ?? [])].find((name) => name.startsWith('theme-'))?.slice(6);
 /** What the story page did with them. */
 const shown = () =>
   story()
     .locator('body')
     .evaluate((body) => ({
-      theme: body.querySelector('[data-theme]')?.dataset.theme,
+      theme: [...(body.querySelector('.theme')?.classList ?? [])].find((name) => name.startsWith('theme-'))?.slice(6),
       background: body.style.backgroundColor,
       grid: body.style.backgroundImage !== '',
       outline: document.documentElement.hasAttribute('data-sb-outline'),
@@ -141,7 +143,7 @@ await page.locator('[data-testid=sidebar] a[href*="/docs/example-button--docs"]'
 await page.waitForURL(/\/docs\//);
 await expect('a docs page keeps it in its URL', held, { theme: 'dark' });
 await expect('and every story frame of the page is given it', () => page.locator('iframe[data-story-frame]').evaluateAll((frames) => frames.map((element) => new URL(element.src).searchParams.get('globals'))).then((all) => [all.length > 1, [...new Set(all)]]), [true, [JSON.stringify({ theme: 'dark' })]]);
-await expect('the first of them shows it', () => page.frameLocator('iframe[data-story-frame]').first().locator('[data-theme]').getAttribute('data-theme'), 'dark');
+await expect('the first of them shows it', () => page.frameLocator('iframe[data-story-frame]').first().locator('.theme').evaluate(themeOf), 'dark');
 await flip('Outline').click();
 await expect('a tool on a docs page reaches the frames that are already there', () => page.frameLocator('iframe[data-story-frame]').first().locator('html').getAttribute('data-sb-outline'), '');
 await flip('Outline').click();
@@ -195,19 +197,22 @@ await expect('the story is outlined', () => story().getByRole('button').evaluate
 await flip('Outline').click();
 await expect('and not when it is off', shown, plain);
 
-// A story keeps its own state while a tool changes: the frame is not loaded again.
-await story().locator('body').evaluate(() => (window.__kept = true));
+// ───────────── What a story holds itself, and "Reload story" ─────────────
+
+await page.goto(at('/story/fixture-deep-deeper-deepest-counter--default/controls'));
+const count = story().getByRole('button');
+await count.click();
+await count.click();
+await expect('a story that counts its clicks', () => count.innerText(), 'Count: 2');
 await choose('Zoom', '150%');
 await flip('Grid').click();
-await expect('a tool does not load the story page again', () => story().locator('body').evaluate(() => window.__kept), true);
+await choose('Theme', 'Dark');
+await expect('a tool shows the story again and leaves what the story holds itself', async () => [await count.innerText(), (await shown()).grid], ['Count: 2', true]);
+await toolbar().getByRole('button', { name: 'Reload story' }).click();
+await expect('reload story runs the story again, with the globals it had', async () => [await count.innerText(), (await shown()).theme], ['Count: 0', 'dark']);
 await choose('Zoom', '100%');
 await flip('Grid').click();
-
-// ───────────── Reload story ─────────────
-
-await story().locator('body').evaluate(() => (window.__mark = true));
-await toolbar().getByRole('button', { name: 'Reload story' }).click();
-await expect('reload story: the story page is loaded again', () => story().locator('body').evaluate(() => [window.__mark === undefined, Boolean(document.querySelector('.storybook-button'))]), [true, true]);
+await choose('Theme', 'Light');
 
 // ───────────── A link someone shares ─────────────
 
@@ -242,9 +247,9 @@ await started.context().close();
 
 // A story page opened alone has the project's globals without being told, and its URL's on top.
 await page.goto(at(`/preview/${button}/`));
-await expect('a story page alone starts with the project’s own globals', () => page.locator('[data-theme]').getAttribute('data-theme'), 'light');
+await expect('a story page alone starts with the project’s own globals', () => page.locator('.theme').evaluate(themeOf), 'light');
 await page.goto(new URL(storyPageUrl(basename, { storyId: button, args: {}, globals: { theme: 'dark', grid: true } }), base).href);
-await expect('and takes those of its URL', () => page.evaluate(() => [document.querySelector('[data-theme]').dataset.theme, document.body.style.backgroundImage !== '']), ['dark', true]);
+await expect('and takes those of its URL', () => page.locator('.theme').evaluate((element) => [[...element.classList].find((name) => name.startsWith('theme-')).slice(6), document.body.style.backgroundImage !== '']), ['dark', true]);
 
 // ───────────── A narrow screen ─────────────
 

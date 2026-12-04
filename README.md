@@ -116,7 +116,7 @@ storybook({
 export default definePreview({
   decorators: [
     (Story, { globals }) => (
-      <div data-theme={globals.theme}>
+      <div className={`theme theme-${globals.theme}`}>
         <Story />
       </div>
     ),

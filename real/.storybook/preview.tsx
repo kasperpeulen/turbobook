@@ -28,7 +28,7 @@ export default definePreview({
   initialGlobals: { theme: 'light' },
   decorators: [
     (Story, { globals }) => (
-      <div data-theme={globals.theme}>
+      <div className={`theme theme-${globals.theme}`}>
         <Story />
       </div>
     ),
