@@ -81,7 +81,7 @@ await tree.getByRole('link', { name: 'Logged Out' }).first().waitFor();
 out.shortcuts.expandAll = (await rowNames()).length;
 await page.keyboard.press('ControlOrMeta+Shift+ArrowUp');
 await tree.getByRole('link', { name: 'Primary' }).waitFor({ state: 'detached' });
-out.shortcuts.collapseAll = expect('collapse all leaves sections open', await rowNames(), ['Example', 'Button', 'Header', 'Page', 'Swatch', 'Introduction']);
+out.shortcuts.collapseAll = expect('collapse all leaves sections open', await rowNames(), ['Example', 'Button', 'Header', 'Page', 'Swatch', 'Fixture', 'Deep', 'Every control', 'Introduction']);
 await shot('collapsed');
 
 // Search: recently opened, fuzzy results with the match marked, keys, nothing found.
@@ -134,7 +134,7 @@ await page.getByRole('menuitemcheckbox', { name: /Play/ }).click();
 await page.waitForURL(/tags=play-fn/);
 await page.keyboard.press('Escape');
 await tree.getByRole('button', { name: 'Button' }).waitFor({ state: 'detached' });
-out.tags = { play: expect('only the branch with a story that plays is left', await rowNames(), ['Example', 'Page']) };
+out.tags = { play: expect('only the branch with a story that plays is left', await rowNames(), ['Example', 'Page', 'Fixture', 'Deep']) };
 await page.reload();
 await page.waitForFunction(() => window.__sbRouter?.state.initialized);
 out.tags.afterReload = expect('the server renders the filtered tree', await rowNames(), out.tags.play);
