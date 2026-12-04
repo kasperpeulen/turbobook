@@ -19,7 +19,7 @@ pnpm build                    # the static build, into host/turbobook-static
 pnpm serve                    # serves it on http://localhost:6701/ with a plain file server
 ```
 
-To keep servers running after the shell is gone, use `tools/dev.sh` and `tools/static.sh` instead: they start detached, on all interfaces, and restart what already runs.
+To keep servers running after the shell is gone, use `pnpm node tools/dev.ts` and `pnpm node tools/static.ts` instead: they start detached, on all interfaces, and restart what already runs.
 
 **Working in a second checkout?** Give it its own ports: `PORT=6710 pnpm dev`, `STATIC_PORT=6711 pnpm serve`, and the same variables for the two scripts. Ports 6700 and 6701 belong to the main checkout.
 
@@ -29,7 +29,7 @@ Things that will bite you otherwise:
 - **After a change to what is linked, restart the dev server**: the list of addons, an addon's Node half (`addon.ts`), adding or removing `.turbobook/manager.*`.
 - The dev server's memory grows with every link (about 2 GB after 200 saves). Restart it now and then when you work on the manager all day.
 - **After a change in `packages/turbobook/plugin`, restart the dev server.** Vite does not watch the plugin.
-- **After a static build, restart the file server** (`tools/static.sh`). It reads the list of files once.
+- **After a static build, restart the file server** (`pnpm node tools/static.ts`). It reads the list of files once.
 - Only one dev server per checkout: Vite refuses a second one for the same project. The two scripts keep their pid files in the checkout, so they never stop another worktree's server.
 - **Icons are `@storybook/icons`, drawn on a 14 px grid.** `shadcn add` writes Lucide imports (it has no setting for this set): swap them for Storybook's names, as in `components/ui/dropdown-menu.tsx`.
 
