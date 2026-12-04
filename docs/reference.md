@@ -318,7 +318,8 @@ A story is a page: `<base>/preview/<story id>/?args=…&globals=…`. Its URL is
 
 | File | What |
 | -- | -- |
-| `packages/turbobook/src/preview/page.ts` | The page's script: reads the URL, takes the navigations its host marks, runs a story from its first report to its last. |
+| `packages/turbobook/src/preview/page.ts` | The page's script: reads the URL, takes the navigations its host marks, loads a story and calls its run. What is its own is its document: the run that is replaced, where an error is written, hot updates. |
+| `src/preview/run.ts` | A run of a story from its first report to its last: loaders, `beforeEach`, the story shown, play, `afterEach`. Every story has it as `story.run(…)` (CSF4's `run`), the same for every renderer: the story page calls it, and so does a test. |
 | `src/preview/channel.ts` | Everything the page says, as one `postMessage` to its host: reports, proposals, keys. |
 | `src/preview/api.ts` | What story code imports as `turbobook/preview`: `updateArgs`, `updateGlobals`, `showStory`, and `channel` for an addon's preview half. |
 | `src/preview/csf.ts`, `react.tsx` | What a CSF4 story is made of (its preview, its meta, itself) and its lifecycle; how React shows one. `csf.test.ts` holds the rules. |
