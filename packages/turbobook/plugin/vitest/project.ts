@@ -8,6 +8,9 @@ import path from 'node:path';
 export const RUN_WIDTH = 958;
 export const HOST = path.join(import.meta.dirname, 'host.ts');
 export const NAME = 'turbobook';
+
+/** The line Vitest's own server puts in front of a worker: a context that is not its test page. A story page it serves is one too. */
+export const NOT_A_TEST_PAGE = 'globalThis.__vitest_browser_runner__ ??= { wrapDynamicImport: (f, specifier) => f(specifier) };';
 /** How long a story may take, as the static build has always given it. */
 export const STORY_MS = 10_000;
 

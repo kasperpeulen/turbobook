@@ -20,8 +20,8 @@ import { createServerApi } from './server-api.ts';
 import { createSignal } from './signal.ts';
 import type { StoryEntry } from './story-index.ts';
 import type { ServerApi } from '../src/shared/server-api.ts';
-import { entryId, loadEntry, storyPageBundle } from './story-page.ts';
-import { HOST, NAME, storiesProject } from './vitest/project.ts';
+import { createStoryPages, entryId, loadEntry, storyPageBundle } from './story-page.ts';
+import { HOST, NAME, NOT_A_TEST_PAGE, storiesProject } from './vitest/project.ts';
 import type { Told } from './vitest/host.ts';
 import { createRunner } from './vitest/runner.ts';
 
@@ -95,7 +95,8 @@ export function turbobook({ stories = ['src/**/*.stories.tsx', 'src/**/*.mdx'], 
   /** The stories of such a file. */
   const storiesIn = async (file: string) => (!isTestFile(file) || !api ? [] : [...(await api.index()).entries.values()].filter((entry): entry is StoryEntry => entry.type === 'story' && path.join(config.root, entry.importPath) === file));
   const concurrency = typeof run === 'object' ? run.concurrency : undefined;
-  const basename = () => (building ? config.base : base).replace(/\/$/, '');
+  // Under Vitest the story pages are at the root of its server: a page of a story reads its base from its own URL, and so does a story in Vitest's page.
+  const basename = () => (underVitest ? '' : building ? config.base : base).replace(/\/$/, '');
   const getAddons = () => (found ??= collectAddons(config.root, addons));
   const getDeclared = () => (declared ??= getAddons().then(({ tools }) => declare(tools, declarations)));
 
@@ -202,7 +203,8 @@ export function turbobook({ stories = ['src/**/*.stories.tsx', 'src/**/*.mdx'], 
       // The one crossing from the plugin's options to a story page: the globals a story starts with.
       if (id === `\0${GLOBALS}`) return globalsModule(await getDeclared());
       // Under Vitest a story file itself is the story's tests, and `?story` is its code (see `turbobook:vitest`).
-      if (api) return loadEntry(api, id);
+      // Under Vitest a story file itself is its stories' tests, and `?story` is its code (see `turbobook:vitest`).
+      if (api) return loadEntry(api, id, (importPath) => (underVitest ? `${importPath}?story` : importPath));
     },
 
     // An addon's half for the story page is the preview file's to import. One that it leaves out is said, every time the file is compiled.
@@ -252,8 +254,18 @@ export function turbobook({ stories = ['src/**/*.stories.tsx', 'src/**/*.mdx'], 
         live: true,
       });
       api = state.api;
-      // Under Vitest the story files are its tests (`turbobook:vitest`): it needs none of the manager, and no runner of its own.
-      if (underVitest) return;
+      if (underVitest) {
+        // Under Vitest the story files are its tests (`turbobook:vitest`): no manager, and no runner of
+        // its own. A story page it serves all the same: a story that shows another story in a frame
+        // (the manager's own) needs one.
+        const pages = createStoryPages(server, basename(), state.api);
+        server.middlewares.use((req, res, next) => {
+          const pathname = new URL(req.url ?? '', 'http://localhost').pathname;
+          if (!pathname.startsWith(`${basename()}/preview/`)) return next();
+          void pages(pathname.slice(basename().length), req, res, next);
+        });
+        return;
+      }
       // Linked once now, and again whenever a file of the manager's graph changes. The manager has no
       // hot module replacement, so a browser loads the new files by loading the page again.
       const managerDir = path.join(config.root, 'node_modules/.cache/turbobook/dev/client');
@@ -376,6 +388,13 @@ export function turbobook({ stories = ['src/**/*.stories.tsx', 'src/**/*.mdx'], 
         // Added after the code, so every line of the author's file stays where it was.
         return { code: `${code}\nimport { test as __turbobookTest } from 'vitest';\nimport { runStory as __turbobookRun } from ${js(`/@fs${HOST}`)};\n${tests.join('\n')}\n`, map: null };
       },
+    },
+
+    // Vitest's server rewrites every dynamic import to a call of a global of its test page. A story
+    // page it serves is not that page, so it gets what Vitest gives a worker.
+    transformIndexHtml(_html, { path: url }) {
+      if (!underVitest || !url.includes('/preview/')) return;
+      return [{ tag: 'script', injectTo: 'head-prepend', children: NOT_A_TEST_PAGE }];
     },
   };
 

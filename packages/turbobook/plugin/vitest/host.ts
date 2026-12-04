@@ -30,7 +30,7 @@ let running: Running | undefined;
 /**
  * One root for the document, as a story page has one: the stories of a file run one after another
  * in it, and the next one takes the last one's place, as in the manager's frame. Made with the story
- * page's own stylesheet, which decides a story's place and so its height.
+ * page's own stylesheet and elements, which decide a story's place and so its height.
  */
 let root: HTMLElement | undefined;
 
@@ -38,7 +38,8 @@ function document_() {
   if (root) return root;
   document.head.append(Object.assign(document.createElement('style'), { textContent: STYLE }));
   root = Object.assign(document.createElement('div'), { id: 'turbobook-root' });
-  document.body.append(root);
+  // The story page's own two elements, so what looks at the page (the accessibility check) finds the same document.
+  document.body.append(root, Object.assign(document.createElement('pre'), { id: 'turbobook-error', hidden: true }));
   hearAs((message) => listening?.(message));
   // A story that changes its own args is shown with them, as its host would answer it.
   onProposal((state) => running?.update(state));

@@ -84,10 +84,9 @@ const prepare = (story: Story, name: string): Prepared => ({
   tested: story.tested,
 });
 
-export function runStory(story: Story, { canvas, state, name, signal: stopped, since = performance.now(), styled, onShow, onFail }: RunOptions): Running {
+export function runStory(story: Story, { canvas, state, name, signal: told, since = performance.now(), styled, onShow, onFail }: RunOptions): Running {
   const abort = new AbortController();
   const { signal } = abort;
-  stopped?.addEventListener('abort', () => abort.abort(), { once: true });
   const ms = () => Math.round(performance.now() - since);
   const body = canvas.ownerDocument.body;
   let context: StoryContext | undefined;
@@ -96,6 +95,8 @@ export function runStory(story: Story, { canvas, state, name, signal: stopped, s
   let done = false;
   /** Another run took this one's place. A run that failed is not that: its story can still be on the page, and grow. */
   let stopped = false;
+  // Whoever asked stops the run as a run that takes its place would.
+  told?.addEventListener('abort', () => ((stopped = true), abort.abort()), { once: true });
   /** The state the run shows: what it was given, and what it was told since. */
   let current = { ...state };
   let measured: { height?: number; width?: number } = {};
