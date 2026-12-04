@@ -80,7 +80,7 @@ pnpm compare --proto http://localhost:6701/   # against a static build
 pnpm compare --help                     # the rest: --real <url>, --out <dir>
 ```
 
-It builds and serves the real Storybook itself (a second), so the only thing to have running is the prototype. In `compare-out/` (not in git) it leaves one picture per screen, the real Storybook left and the prototype right, and `report.md`, which is also what it prints. Per screen that is a list, here with most of its 20 lines cut:
+It builds and serves the real Storybook itself (a second), so the only thing to have running is the prototype. In `compare-out/` (not in git) it leaves one picture per screen, the real Storybook left and the prototype right, and `report.md`, which is also what it prints. Per screen that is a list, here with most of its 21 lines cut:
 
 ```
 ## shell-story
@@ -95,7 +95,7 @@ How to read it:
 
 - A line is a **landmark**: a named part of the UI, found on both sides, with its box and its background compared. The real value comes first.
 - Of a part's text, the first that one can see is looked at. When both sides show the same text there, its size, weight, family and color are compared. When they do not, the line gives the two texts, `first text "Set boolean" → "False"`, and compares no more of it: the part is filled differently.
-- A part is compared where it is in both pictures. One that is scrolled out of view, or that a menu or dialog lies over, is left out for that screen.
+- A part is compared where it is in both pictures. One that is scrolled out of view, or that a menu or dialog lies over, is left out for that screen. Colors are compared when the whole part is in view.
 - **Not found** is what the locator says. The part may be there under another role or name; then give it the real one's, or add a second locator.
 - The **pixel scores** say where to look, not how alike the two are: a tree that sits 28 pixels lower scores a few percent.
 - A difference of 2 pixels or less is left out. The bar is that the UI reads as Storybook's, not that it matches to the pixel, so nothing here fails. It is a list for a person to judge by.

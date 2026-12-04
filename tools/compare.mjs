@@ -132,14 +132,16 @@ const look = async (element, popup) => {
   const box = element.getBoundingClientRect();
   const { intersectionRatio } = await new Promise((resolve) => new IntersectionObserver(([entry], observer) => resolve(entry) || observer.disconnect()).observe(element));
   const seen = { inView: intersectionRatio, inPopup: Boolean(element.closest(popup)) };
-  const texts = document.createTreeWalker(element, NodeFilter.SHOW_TEXT);
-  let holder = element.matches('input, textarea') ? element : undefined;
-  let text = holder?.value || holder?.placeholder;
-  while (!text && texts.nextNode()) {
-    const parent = texts.currentNode.parentElement;
-    const { width, height } = parent.getBoundingClientRect();
+  // A text is a piece of text in the page, or what a field to type in shows: its value or its placeholder.
+  const nodes = document.createTreeWalker(element, NodeFilter.SHOW_TEXT | NodeFilter.SHOW_ELEMENT);
+  let holder;
+  let text;
+  for (let node = element; node && !text; node = nodes.nextNode()) {
+    const field = node.matches?.('textarea, input:is(:not([type]), [type=text], [type=search], [type=number])');
+    const candidate = field ? node : node.nodeType === Node.TEXT_NODE ? node.parentElement : undefined;
     // Text for screen readers only sits in a box of a pixel.
-    if (width > 1 && height > 1) [holder, text] = [parent, texts.currentNode.data.trim()];
+    const { width, height } = candidate?.getBoundingClientRect() ?? {};
+    if (width > 1 && height > 1) [holder, text] = [candidate, field ? node.value || node.placeholder : node.data.trim()];
   }
   if (!text) return seen;
   const style = getComputedStyle(holder);
@@ -149,9 +151,10 @@ const look = async (element, popup) => {
   paint.fillStyle = style.color;
   paint.fillRect(0, 0, 1, 1);
   const at = holder.getBoundingClientRect();
+  const line = (shown[style.textTransform]?.() ?? text).replace(/\s+/g, ' ');
   return {
     ...seen,
-    text: (shown[style.textTransform]?.() ?? text).replace(/\s+/g, ' ').slice(0, 30),
+    text: line.length > 30 ? `${line.slice(0, 30)}…` : line,
     font: `${style.fontSize} ${style.fontWeight}`,
     family: style.fontFamily.split(',')[0].replaceAll('"', ''),
     ink: [...paint.getImageData(0, 0, 1, 1).data],
@@ -197,11 +200,11 @@ async function measure(page, side, png) {
         const [bounds, { ink, textAt, ...seen }] = await Promise.all([target.boundingBox(), target.evaluate(look, popup)]);
         const round = ({ x, y, width, height }) => ({ x: Math.round(x), y: Math.round(y), w: Math.round(width), h: Math.round(height) });
         const box = round(bounds);
-        // Colors are read from the picture, so a part has them when all of it is in the picture.
-        const inPicture = box.x >= 0 && box.y >= 0 && box.x + box.w <= png.width && box.y + box.h <= png.height && box.w > 0 && box.h > 0;
-        const background = inPicture && backgroundOf(png, box);
+        // Colors are read from the picture, so a part has them when all of it is in view.
+        const whole = seen.inView > 0.99 && clip(box, png);
+        const background = whole && backgroundOf(png, whole);
         // The text lies over what is behind it, where it is: a label can sit on a pill of its own.
-        const behind = textAt && clip(round({ x: bounds.x + textAt.x, y: bounds.y + textAt.y, width: textAt.w, height: textAt.h }), png);
+        const behind = whole && textAt && clip(round({ x: bounds.x + textAt.x, y: bounds.y + textAt.y, width: textAt.w, height: textAt.h }), png);
         const color = behind && hex(backgroundOf(png, behind).map((channel, i) => (ink[i] * ink[3] + channel * (255 - ink[3])) / 255));
         return [name, { ...box, ...seen, color: color || undefined, background: background ? hex(background) : undefined }];
       } catch {
@@ -210,11 +213,11 @@ async function measure(page, side, png) {
     }),
   );
   const all = Object.fromEntries(measured);
-  // A part is seen when at least half of it is in view and no popup lies over it: a popup is on top of the rest of the page.
+  // A part is seen when some of it is in view and no popup lies over it: a popup is on top of the rest of the page.
   const over = all.popup;
   const overlap = (a, b) => Math.min(a.x + a.w, b.x + b.w) - Math.max(a.x, b.x) > PIXELS && Math.min(a.y + a.h, b.y + b.h) - Math.max(a.y, b.y) > PIXELS;
   for (const part of Object.values(all)) {
-    if (part) part.seen = part.inView >= 0.5 && !(over && !part.inPopup && overlap(part, over));
+    if (part) part.seen = part.inView > 0 && !(over && !part.inPopup && overlap(part, over));
   }
   return all;
 }

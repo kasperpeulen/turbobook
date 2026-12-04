@@ -66,7 +66,8 @@ export const landmarks = {
   'panel: column header "Name"': (panel) => panel.getByRole('columnheader', { name: 'Name' }),
   'panel: first name cell': (panel) => panel.getByRole('cell').nth(0),
   'panel: first control cell': (panel) => panel.getByRole('cell').nth(1),
-  'panel: text control': (panel) => panel.getByPlaceholder('Edit string...'),
+  // The row of a string arg: "label" of the button, "text" of the "Every control" stories.
+  'panel: text control': (panel) => panel.getByRole('row', { name: /^(label|text)\b/ }).getByRole('textbox'),
   'panel: color control': (panel) => panel.getByPlaceholder('Choose color...'),
   'panel: first action': [(panel) => panel.getByRole('tree'), (panel) => panel.getByTestId('action')],
   // The rows of the "Every control" stories that a screen scrolls to.
