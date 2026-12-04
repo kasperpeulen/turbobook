@@ -16,8 +16,11 @@
     "@turbobook/addon-outline": "workspace:*",
     "@turbobook/vue": "workspace:*",
     "@vitejs/plugin-vue": "^6.1.1",
+    "@vitest/browser-playwright": "5.1.2",
+    "playwright": "1.65.2",
     "turbobook": "workspace:*",
     "typescript": "^6.0.3",
-    "vite": "8.4.1"
+    "vite": "8.4.1",
+    "vitest": "5.1.2"
   }
 }

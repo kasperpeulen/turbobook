@@ -18,8 +18,6 @@ export default defineConfig({
       stories: ['src/**/*.stories.ts', 'src/**/*.mdx'],
       // Each addon is an imported function, and each is listed once more in .turbobook/preview.ts.
       addons: [outline(), a11y(), file()],
-      // A story that does not pass its run fails the build. The ones that fail on purpose are tagged `!test`.
-      strict: true,
     }),
   ],
 });

@@ -45,7 +45,9 @@ export type Annotations<TArgs = Args, TTypes extends AddonTypes = {}> = BaseAnno
 
 /** The props of a component, as its args. A `.vue` file the type checker cannot read takes any args. */
 export type PropsOf<TComponent> = TComponent extends new (...args: any) => { $props: infer P }
-  ? Omit<P, `$${string}` | 'class' | 'style' | 'key' | 'ref' | 'ref_for' | 'ref_key'>
+  ? unknown extends P
+    ? Args
+    : Omit<P, `$${string}` | 'class' | 'style' | 'key' | 'ref' | 'ref_for' | 'ref_key'>
   : TComponent extends (props: infer P, ...rest: any) => any
     ? P
     : Args;

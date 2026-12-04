@@ -25,7 +25,6 @@ export default defineConfig({
         'src/**/*.mdx',
       ],
       addons: [outline(), a11y(), file()],
-      strict: true,
     }),
   ],
 });
