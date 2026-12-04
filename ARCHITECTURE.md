@@ -37,7 +37,7 @@ A static build is the server frozen as files. The collector, a test run and a vi
 1. **Page state is a URL.** Story, args and globals. Changing it is a navigation.
 2. **A report** is what a run of a story says: a fact (the latest counts) or a stream (a log, in the tab only).
 3. **An endpoint** is a route of the server's JSON API: a path, with JSON out. The manager calls it through a client that is typed by the route.
-4. **An addon declares** tools, commands, panels and pages in Node, brings its own endpoints in a server file, and preview annotations (CSF4) for the story page.
+4. **An addon declares** tools, commands, panels and pages in Node, brings its own endpoints in a server file, and preview annotations (CSF4) for the story page. Those annotations are a level outside the preview file's own, and the preview file lists them: `definePreview({ addons: [a11y] })`.
 
 ### What crosses
 
@@ -136,7 +136,7 @@ The Navigation API has been Baseline since January 2026 [docs]. Chrome and WebKi
 - The collector costs 188 ms to launch once and 22 ms per story in dev, on light stories [reviewer ran].
 - After a restart, revisions are rebuilt from stored file hashes. [reasoned]
 
-**Facts and streams.** A fact is replaced by the next one: render state (which says whether it was the play function that failed), prepared values, height, accessibility result. A stream is appended to and lives only in the tab: action calls, interaction steps. The message says which, so a host needs no registry.
+**Facts and streams.** A fact is replaced by the next one: render state (which says whether it was the play function that failed), prepared values, height, accessibility result. A stream is appended to and lives only in the tab: action calls, interaction steps. The message says which, so a host needs no registry. What a stream said and a page that was not there must show, is said once more as a fact when it is complete: a run ends its test with `core/test`, the steps as one list and how it went, so the server has them. **[built, SB-2663]**
 
 **Story and project.** A report is about one story or about the project. The message says which.
 
@@ -267,7 +267,7 @@ What is still ours here: the call of the typed client as query options (`read`),
 | The user's manager file | Needs none. The brand is a plugin option. |
 | Project tags | Plugin option `tags` |
 | What a hot update does | Section 3 of the file |
-| An outside addon is registered twice | Kept. `Addon.preview` lets the plugin warn when the preview import is missing. |
+| An outside addon is registered twice | Kept. `Addon.preview` lets the plugin warn when the preview import is missing. Built that way (SB-2663): the half is annotations, the preview file lists it in `addons`, and the plugin reads the preview file's imports each time it compiles it. |
 | `vite` does not say which graph | The user's graph only. The manager's graph takes no plugins. |
 
 ## 5. The cut
@@ -339,6 +339,7 @@ What is still ours here: the call of the typed client as query options (`read`),
 | Revisions after a restart | Edit a fixture while the server is down; the story's reports must be invalid at start. |
 | The first load of a docs page with many visible frames | Measure at 300 and 1,000 modules, with heights from the cache. |
 | The step debugger on state alone | Build it on a story global. If it needs an event, the reserved `Down` shape is there. **The page's side is built that way (SB-2654):** the global `pauseAfter` holds a play function after step n, moves the hold and lets go, and going back is a rerun. No event was needed. Open: the controls, and that a step which cannot wait (`getBy`, a plain `expect`) runs on to the next one that can. |
+| An addon's check on a page that is busy | The accessibility check runs axe on the story page's own thread, after the story is painted and its test is over: 2 to 14 ms on the example stories once axe is in the page, and 60 to 80 ms more in a fresh page, most of it fetching and compiling axe. A frame shares that thread with the manager. Measure it on a page with thousands of elements, and decide then whether the check should wait for idle time or for someone to ask. |
 
 ## 8. Files
 

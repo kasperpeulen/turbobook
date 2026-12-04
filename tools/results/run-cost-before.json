@@ -1,0 +1,85 @@
+{
+  "dir": "host/storybook-static",
+  "times": 9,
+  "pages": {
+    "example-button--primary": {
+      "scripts": 10,
+      "gzipKb": 55,
+      "firstPaintMs": 44,
+      "renderedMs": 28,
+      "overMs": 28
+    },
+    "fixture-deep-deeper-deepest-counter--default": {
+      "scripts": 7,
+      "gzipKb": 52.1,
+      "firstPaintMs": 32,
+      "renderedMs": 23,
+      "overMs": 23
+    },
+    "fixture-subscribe--subscribes": {
+      "scripts": 10,
+      "gzipKb": 162.4,
+      "firstPaintMs": 40,
+      "renderedMs": 24,
+      "overMs": 283
+    },
+    "example-page--logged-out": {
+      "scripts": 9,
+      "gzipKb": 53.5,
+      "firstPaintMs": 44,
+      "renderedMs": 27,
+      "overMs": 28
+    }
+  },
+  "collector": [
+    {
+      "stories": 59,
+      "concurrency": 8,
+      "ms": 3466,
+      "rounds": [
+        3429,
+        3439,
+        3466,
+        3490,
+        3470
+      ],
+      "perStoryMs": 58.7,
+      "facts": {
+        "core/render": 59,
+        "core/prepared": 59,
+        "core/project": 59,
+        "core/height": 57
+      }
+    },
+    {
+      "stories": 59,
+      "concurrency": 1,
+      "ms": 6318,
+      "rounds": [
+        6281,
+        6360,
+        6316,
+        6334,
+        6318
+      ],
+      "perStoryMs": 107.1,
+      "facts": {
+        "core/render": 59,
+        "core/prepared": 59,
+        "core/project": 59,
+        "core/height": 57
+      }
+    }
+  ],
+  "buildReport": {
+    "link manager": 196,
+    "bundle story pages": 65,
+    "index": 7,
+    "story pages": 15,
+    "run stories": 4053,
+    "answers": 482,
+    "render": 441,
+    "total": 5281
+  },
+  "of": "main at 41fbb55, without the accessibility addon"
+}
