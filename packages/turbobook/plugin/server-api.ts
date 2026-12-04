@@ -20,6 +20,7 @@ import {
   type Asked,
   type Changed,
   type Prepared,
+  type RunAsk,
   type RunOutcome,
   type RenderFact,
   type ServerReport,
@@ -146,7 +147,7 @@ export function createServerApi({
         for (const [kind, fact] of Object.entries(facts)) {
           const status = statusOf(fact);
           if (!status) continue;
-          const kept = kinds.get(kind) ?? kinds.set(kind, { count: 0, first: {} }).get(kind)!;
+          const kept = kinds.getOrInsertComputed(kind, () => ({ count: 0, first: {} }));
           if (status === 'error' || status === 'warning') kept.count++;
           kept.first[status] ??= entry.id;
         }
@@ -270,7 +271,7 @@ export function createServerApi({
         touch('tests');
         return tests.state();
       },
-      async run({ storyIds, files, pictures } = {}) {
+      async run({ storyIds, files, pictures }: RunAsk = {}) {
         // A file that was just written may not have reached the watcher yet.
         if (files?.length) await refresh(files.map((file) => path.resolve(root, file)));
         const named = new Set(

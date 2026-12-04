@@ -1,0 +1,14 @@
+{
+  // How the manager's link compiles the manager and every addon (`tsconfig` in plugin/link.ts):
+  // the same options wherever a file lives, here and in a user's project. It holds no files: the
+  // type check is the repository's one program, in the root tsconfig.json, which is what an editor
+  // finds for a file of the core.
+  "compilerOptions": {
+    "target": "es2023",
+    "module": "esnext",
+    "jsx": "react-jsx",
+    "verbatimModuleSyntax": true,
+    "erasableSyntaxOnly": true
+  },
+  "files": []
+}

@@ -5,9 +5,10 @@
   "scripts": {
     "dev": "pnpm --dir host dev",
     "fix": "oxfmt",
+    "lint": "oxfmt --check",
     "build": "pnpm --dir host build-turbobook",
     "serve": "node tools/serve.ts host/turbobook-static ${STATIC_PORT:-6701}",
-    "typecheck": "node tools/no-javascript.ts && pnpm --dir packages/turbobook exec tsc --noEmit -p .",
+    "typecheck": "node tools/no-javascript.ts && tsrs --noEmit",
     "test": "vitest run",
     "compare": "node tools/compare.ts",
     "test:stories": "pnpm --dir host exec vitest run",
@@ -23,7 +24,9 @@
     "playwright-core": "^1.65.2",
     "pngjs": "^7.0.0",
     "sirv": "^3.0.2",
-    "typescript": "^6.0.3",
+    "tsrs": "7.1.0-beta.tsrs9",
+    "typescript": "7.1.0-beta",
+    "vite": "8.4.1",
     "vitest": "5.1.2"
   },
   "devEngines": {

@@ -7,7 +7,7 @@ import {
   StatusWarnIcon,
 } from '@storybook/icons';
 import { useNavigate, useSearch } from '@tanstack/react-router';
-import { useMemo, type ReactNode } from 'react';
+import type { ReactNode } from 'react';
 
 import type { Status, Statuses } from '../../../shared/contracts.ts';
 import {
@@ -49,8 +49,8 @@ const FOUND: Partial<Record<Status, [label: string, icon: ReactNode]>> = {
 export function Filter({ rows, statuses }: { rows?: Row[]; statuses?: Statuses }) {
   const chosen = readFilter(useSearch({ strict: false }));
   const navigate = useNavigate();
-  const counts = useMemo(() => rows && countTags(rows), [rows]);
-  const found = useMemo(() => rows && statuses && countStatuses(rows, statuses), [rows, statuses]);
+  const counts = rows && countTags(rows);
+  const found = rows && statuses && countStatuses(rows, statuses);
   // The tags somebody wrote: those on a page, and those the URL asks for.
   const written = [...new Set([...(counts?.keys() ?? []), ...chosen.tags])]
     .filter((tag) => !BUILT_IN.some(([builtIn]) => builtIn === tag))

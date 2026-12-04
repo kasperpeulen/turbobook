@@ -82,7 +82,7 @@
   --color-hover: var(--hover);
   --color-hover-foreground: var(--hover-foreground);
   /* From here up the sidebar and the panel are part of the page. Below it they are drawers. */
-  --breakpoint-wide: 600px;
+  --breakpoint-wide: 600px; /* `WIDE` in layout.ts says the same. */
   --radius-sm: 3px;
   --radius-md: 4px;
   --radius-lg: 4px;
@@ -403,7 +403,8 @@
 
   /*
    * A narrow screen: the page has the screen, with a bar under it. The sidebar and the panel are
-   * drawers that slide up over a dimmed page. The root element says which one is open.
+   * drawers that slide up over a dimmed page. The root element says which one is open, and what is
+   * behind it is `inert` (see layout.ts).
    */
   @variant max-wide {
     .turbobook-bar {
@@ -458,11 +459,6 @@
     :root[data-drawer] .turbobook-backdrop {
       visibility: visible;
       opacity: 1;
-    }
-    /* What is behind an open drawer is out of reach, for the keyboard too (in browsers that know the property). */
-    :root[data-drawer='nav'] .turbobook-main,
-    :root[data-drawer] :is(.turbobook-bar, .turbobook-toolbar, .turbobook-canvas) {
-      interactivity: inert;
     }
     .turbobook-resizer {
       display: none;

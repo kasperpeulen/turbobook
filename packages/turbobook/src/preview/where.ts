@@ -22,8 +22,7 @@ export async function where(stack = ''): Promise<SourceLocation | undefined> {
   const [, url, line, column] = /(https?:\/\/[^\s)]+?):(\d+):(\d+)/.exec(stack) ?? [];
   if (!url || url.includes('/node_modules/')) return;
   try {
-    if (!maps.has(url)) maps.set(url, mapOf(url));
-    const map = await maps.get(url);
+    const map = await maps.getOrInsertComputed(url, mapOf);
     // A stack counts columns from 1, a source map from 0.
     const found =
       map && originalPositionFor(map, { line: Number(line), column: Number(column) - 1 });

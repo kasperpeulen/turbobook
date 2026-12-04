@@ -53,7 +53,7 @@ What keeps Storybook's name, because it is Storybook's: the packages `@storybook
 
 ```sh
 pnpm install --frozen-lockfile   # also installs Node 26
-pnpm typecheck                   # no JavaScript file, and the core, the addons and tools/ in one program
+pnpm typecheck                   # no JavaScript file, and every TypeScript file in one program (tsconfig.json), by tsrs
 pnpm test                        # the unit tests, on Vitest
 pnpm test:stories                # every story that is a test, on Vitest in Chrome; on Linux also against its picture
 pnpm dev                         # http://localhost:6700/__turbobook/ (PORT for another port)
@@ -63,6 +63,7 @@ pnpm check                       # the type check, then the checks against the d
 pnpm check:static                # and against the static build
 pnpm compare                     # screens of the real Storybook next to Turbobook's
 pnpm fix                         # formats every file, with Oxfmt (oxfmt.config.ts)
+pnpm lint                        # fails on a file that is not formatted
 ```
 
 `pnpm node tools/dev.ts` and `pnpm node tools/static.ts` start the same two servers detached from the shell, and restart what already runs.
@@ -87,7 +88,7 @@ A script in `tools/` is a `.ts` file that Node 26 runs as it is: `pnpm node tool
 
 Its piece, end to end: the solution, the build, a draft pull request against `main`, a review, the merge, and a green `main` afterwards.
 
-- Before merging, `pnpm check` and `pnpm check:static` pass, by hand: CI runs the type check, the unit tests and the static build (the next section), and not yet these checks in a browser. The type check is also what keeps JavaScript out.
+- Before merging, `pnpm check` and `pnpm check:static` pass, by hand: CI runs the format check, the type check, the unit tests and the static build (the next section), and not yet these checks in a browser. The type check is also what keeps JavaScript out.
 - Before merging, the whole diff and the pull request description are reviewed by one fresh subagent on Fable at high effort, given the diff and the goal, not the builder's conclusions.
 - Builders merge into `main` themselves, as the next section says, and rebase with care for each other's work.
 - The product owner looks at two servers that run from the main checkout: dev on `http://localhost:6700/__turbobook/` and the static build on `http://localhost:6701/`. After a merge the builder brings them to the new `main`: `git pull --ff-only origin main`, `pnpm install --frozen-lockfile`, `pnpm node tools/dev.ts`, `pnpm build`, `pnpm node tools/static.ts`. For its own work a builder picks other ports and leaves 6700, 6701 and 6740 alone.
@@ -100,6 +101,7 @@ Nothing reaches `main` without a pull request and a green `check`. That holds fo
 
 - **The job `check`** of `.github/workflows/ci.yml` is `pnpm typecheck`, `pnpm test`, `pnpm build`, `pnpm test:stories`, on a Linux machine of its own with Chrome, in about two minutes. It runs on every push to a pull request, a draft too, and on `main` after every merge. Run the four yourself before you push (on a Mac `pnpm test:stories` does not look at pictures).
 - **It checks your branch merged with `main`**, not your branch alone, and it runs when you push. So a pull request shows `check` as waiting, without end, when it was opened before 4 December 2026 and has not been pushed to since, or when it conflicts with `main` (GitHub then has nothing to run): merge `main` and push.
+- **`pnpm lint` is the job's first step**: it fails on a file that Oxfmt would write differently, and names it. `pnpm fix` formats it; run it before you push.
 - **To merge**: `gh pr ready <number>`, then `gh pr merge <number> --squash --auto`. GitHub merges when `check` is green and deletes the branch. Squash is the only way in: one pull request is one commit on `main`.
 - A pull request need not be up to date with `main` to merge. So `main` can break although every pull request was green, and that is why **the builder that merged stays until the run of CI on `main` that holds its merge is green**: `gh run list --branch main --workflow CI`. Runs on `main` go one after another, and when merges come fast one run can stand for several of them.
 - **A red `main` is the first job of the builder whose merge made it red**: fix it forward or revert, through a pull request like any other. `check` red on your pull request and also red on `main` is `main`'s problem: do not fix it in your branch. Wait until `main` is green, then merge `main` and push: running the old run again checks the old `main` again.
