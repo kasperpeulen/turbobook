@@ -253,7 +253,7 @@ A story is a page: `<base>/preview/<story id>/?args=…&globals=…`. Its URL is
 | `src/preview/csf.ts`, `react.tsx` | What a CSF4 story is made of (its preview, its meta, itself) and its lifecycle; how React shows one. `csf.test.ts` holds the rules. |
 | `src/preview/play.ts`, `expect.ts`, `where.ts`, `takes.ts` | What a story does once it can be shown: its play function with `canvas`, `userEvent`, `expect`, `step`, `mount`, `waitFor` and `spyOn`, then `afterEach`, each call reported as a step. Only a story that plays loads these. |
 | `src/preview/test.ts` | What story code imports as `turbobook/test`: `fn()`, a spy. |
-| `src/preview/fail.js` | The page's first script, inline: it reports what fails before the page's own script runs. |
+| `src/preview/fail.ts` | The page's first script, inline: it reports what fails before the page's own script runs. |
 | `src/shared/navigate.ts` | The way down, for any host: `showPage(window, url)` and `rerunPage(window, url)`. |
 | `plugin/story-page.ts` | Serves the page and, next to it, `entry.js`, whose default export is the story. In dev that is a module of the user's Vite; a static build writes both as files. |
 | `src/manager/components/story-frame.tsx` | The one frame, for the canvas and for docs. |
@@ -265,7 +265,7 @@ A story is a page: `<base>/preview/<story id>/?args=…&globals=…`. Its URL is
 
 **One run of a story** reports `core/render` `loading`, then `core/prepared` (the story's real args, argTypes, parameters, tags and globals) and `core/project` (what only the preview file knows), then `rendered` and `core/height`, then `played`. Every run that does not fail ends with `played`, with or without a play function, so a host waits for one phase. A failure is `failed` with `status: 'error'` and the error, which the page also shows. A play function or an `afterEach` that fails is `failed` with `during: 'play'`: it is the story's test that failed. Without `during` the story itself failed: it did not load, it threw while rendering, or it threw something nobody caught. A story that got as far as the page stays there, with the error under it; otherwise the error is where the story would be. A run that failed is over: a play function that is still running stops at its next step. Other args or globals for the same story are shown again and are not a run: the component keeps its state and play does not run again. That also holds after a play function failed, since the story is still there. A run that left nothing on the page (it did not load, or it threw while rendering, also later) runs again with its next state.
 
-**What a story can ask.** `updateArgs({ name })` and `updateGlobals({ theme })` change the session, and `showStory(id)` goes to another story with an entry in the history. The page shows what it asked for at once and the host's navigation follows: an input that shows an arg would otherwise lose keys while the answer is on its way. Args cross whole, as the contracts say, built from the state the page has. That state can be one gap behind the session, so a proposal sent within 66 ms of a change to another arg in the manager undoes that change (`tools/story-proposals.mjs` shows it). Without a host (the page opened alone) the page navigates itself, and Back returns to the story before a link.
+**What a story can ask.** `updateArgs({ name })` and `updateGlobals({ theme })` change the session, and `showStory(id)` goes to another story with an entry in the history. The page shows what it asked for at once and the host's navigation follows: an input that shows an arg would otherwise lose keys while the answer is on its way. Args cross whole, as the contracts say, built from the state the page has. That state can be one gap behind the session, so a proposal sent within 66 ms of a change to another arg in the manager undoes that change (`tools/story-proposals.ts` shows it). Without a host (the page opened alone) the page navigates itself, and Back returns to the story before a link.
 
 **A story file that is deleted** is not taken away from a page that has it loaded: Vite would have the page import the file again, which can only fail, so the plugin stops that update. The index and the sidebar follow as for any change.
 
@@ -288,7 +288,7 @@ A story is a page: `<base>/preview/<story id>/?args=…&globals=…`. Its URL is
 
 **In dev** `entry.js` accepts its own hot updates. An edit to the story's file or to the preview file runs the story again in place. An edit to a component under it is Fast Refresh: shown again, not a run. An edit to the file of a story that is not on screen is there when that story is shown. A file that does not load fails the run with Vite's reason, and runs again once it is fixed.
 
-`host/src/stories/Greeting.stories.tsx` has one story for each of these. `tools/story-page.mjs` checks them: the page alone (as the server's collector and a test runner meet it), in the manager, and hot updates.
+`host/src/stories/Greeting.stories.tsx` has one story for each of these. `tools/story-page.ts` checks them: the page alone (as the server's collector and a test runner meet it), in the manager, and hot updates.
 
 ## A play function is a test
 
@@ -374,7 +374,7 @@ So a list is `steps[id] = { ...steps[id], ...entry }`, which is `foldSteps` of t
 - `mount` is found in the play function's source, as Vitest and Playwright find a test's fixtures: it has to be taken in the parameter, `({ mount }) => …`. Called without that, it fails and says so.
 - The place of a failure is the first frame of the stack. An error that a dependency threw, with no step around it, has none.
 
-**What it costs** a story page of the static build, in JavaScript, against `main` before this (`tools/story-page.mjs` prints these as `play.loads`):
+**What it costs** a story page of the static build, in JavaScript, against `main` before this (`tools/story-page.ts` prints these as `play.loads`):
 
 | A story | Before | Now | |
 | -- | -- | -- | -- |
@@ -386,7 +386,7 @@ A story that plays is not shown later for it: the 62 KB arrive after the story i
 
 What is not there: `expect.soft` and `expect.poll`, mounting something other than the story, `spyOn` outside a play function (in a `beforeEach`), and the steps of the try that ended a `waitFor`.
 
-`host/src/stories/Subscribe.stories.tsx` has a story for each of these, four of them failing on purpose. `tools/story-page.mjs --only play` checks them, in dev and with `--static`.
+`host/src/stories/Subscribe.stories.tsx` has a story for each of these, four of them failing on purpose. `tools/story-page.ts --only play` checks them, in dev and with `--static`.
 
 ## An addon on the story page
 
@@ -465,7 +465,7 @@ The line is a rule in a style sheet of the page's own (`adoptedStyleSheets`), by
 
 **When it runs.** After the browser has made a frame of the story, after its test, and before the run's last word, `played` or `failed`: a host that waits for the end of a run has the result. It waits for that frame 100 ms at most: a story frame below the fold, or in a tab nobody looks at, gets no frame for seconds. A test that failed leaves a story to check; a story that never came up does not. Other args or globals are not a run, so they are not checked again: running the story again is. A story that is replaced while its check is under way does not wait for it, and what that check finds is dropped.
 
-**What it costs**, on the static build of this repository, against `main` without the addon. `pnpm node tools/run-cost.mjs <dir>` measures it: the median of 9 loads in a browser with nothing cached. Every number below is in `tools/results/run-cost-before.json` or `run-cost-after.json`.
+**What it costs**, on the static build of this repository, against `main` without the addon. `pnpm node tools/run-cost.ts <dir>` measures it: the median of 9 loads in a browser with nothing cached. Every number below is in `tools/results/run-cost-before.json` or `run-cost-after.json`.
 
 | A story page | JavaScript, gzip | First paint | Story on the page | Run over |
 | -- | -- | -- | -- | -- |
@@ -494,7 +494,7 @@ To know:
 
 Not there: the panel, a tool that switches the check off for a session, simulating how colours are seen, and checking again without running the story again.
 
-`host/src/stories/Notice.stories.tsx` has a story for each of these. `tools/a11y-check.mjs` checks them, in dev and on a build, in Chrome and WebKit.
+`host/src/stories/Notice.stories.tsx` has a story for each of these. `tools/a11y-check.ts` checks them, in dev and on a build, in Chrome and WebKit.
 
 ## The Interactions panel
 
@@ -544,7 +544,7 @@ So the panel is 3.7 KB of JavaScript, the same on every URL. A story that does n
 
 Not there: collapsing a group, a button that scrolls to the end or to the error, the note that a story changed while it was debugged, and `PAUSED` in the tab (a tab shows a fact, and a hold is not one).
 
-`tools/interactions-check.mjs` checks all of this against the stories of `host/src/stories/Subscribe.stories.tsx`, in dev and with `--static`, in Chrome and with `--browser webkit`.
+`tools/interactions-check.ts` checks all of this against the stories of `host/src/stories/Subscribe.stories.tsx`, in dev and with `--static`, in Chrome and with `--browser webkit`.
 
 ## Reports: what a story says once it has run
 

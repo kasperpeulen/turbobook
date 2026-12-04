@@ -8,5 +8,5 @@ hosts-generated
 *.log
 generated
 compare-out
-# Written by tools/shift.mjs
+# Written by tools/shift.ts. The folders of this name that are tracked are records of a day (see AGENTS.md).
 shots/film-*

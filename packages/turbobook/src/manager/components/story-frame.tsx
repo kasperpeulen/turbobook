@@ -71,7 +71,7 @@ export function StoryFrame({ storyId, title, reruns = 0, own, height: known, cla
     let timer: ReturnType<typeof setTimeout>;
     const loaded = () => {
       clearTimeout(timer);
-      // The id a story page gives its document (`fail.js`). A page that is no story page has none,
+      // The id a story page gives its document (`fail.ts`). A page that is no story page has none,
       // and need not be waited for. A page on another origin cannot be asked.
       let doc: string | undefined;
       try {

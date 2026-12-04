@@ -51,7 +51,7 @@ Things that will bite you otherwise:
 | `outside-addon/` | An addon that is not a workspace package: no `package.json`, no dependencies, no build, its own CSS file. It proves the addon contract. |
 | `packages/component-meta/` | The seam around Storybook's own React component meta extractor. |
 | `real/` | The real Storybook over the host's story files: the other side of `pnpm compare`. |
-| `tools/` | Measurements: `measure.mjs`, `profile.mjs`, `shift.mjs`, `docs-measure.mjs`, `e2e.mjs`, `state-checks.mjs`, `sidebar-checks.mjs`, `shell-checks.mjs`, `sidebar-scale.mjs`, `outside-addon.mjs`, `link-time.mjs`, `save-to-seen.mjs`, `generate.mjs`. The UI comparison: `compare.mjs`, `screens.mjs`. |
+| `tools/` | Measurements: `measure.ts`, `profile.ts`, `shift.ts`, `docs-measure.ts`, `e2e.ts`, `state-checks.ts`, `sidebar-checks.ts`, `shell-checks.ts`, `sidebar-scale.ts`, `outside-addon.ts`, `link-time.ts`, `save-to-seen.ts`, `generate.ts`. The UI comparison: `compare.ts`, `screens.ts`. |
 
 ## Check it
 
@@ -60,27 +60,27 @@ pnpm typecheck
 pnpm test                                            # the contracts, revisions, the report store, the change signal, argTypes, the rules of the sidebar tree, the rows and the debugger of the Interactions panel: no browser needed
 pnpm check                                           # against the dev server: the three ways state changes, the state checks, the sidebar checks, the shell checks, the addon from outside, the story page, the Interactions panel, the accessibility addon
 pnpm check:static                                    # the same against the static build that `pnpm serve` serves, as far as it needs no server
-pnpm node tools/reports-check.mjs http://localhost:6700/__turbobook   # values in the first HTML, a save reaches exactly its stories, a dropped connection
-pnpm node tools/e2e.mjs http://localhost:6701 --static    # the same without a server
-pnpm node tools/state-checks.mjs http://localhost:6701 --static
-pnpm node tools/shell-checks.mjs http://localhost:6700/__turbobook     # the shell: remembered layout before the JavaScript, shortcuts, drags, drawers (add --static for the build)
-pnpm node tools/outside-addon.mjs http://localhost:6701
-pnpm node tools/shift.mjs http://localhost:6701 static    # layout shifts on a docs page, blank frames on a story switch
-pnpm node tools/sidebar-checks.mjs http://localhost:6700/__turbobook   # the first paint, what the tree says to a screen reader, its keys, shortcuts (also from inside a story), search, tag filter, typing in a control, settings pages
-pnpm node tools/sidebar-checks.mjs http://localhost:6701 --browser webkit   # the same in another engine (also `firefox`)
-pnpm node tools/controls-check.mjs http://localhost:6701   # every control of the Controls panel, used against the story it changes
-pnpm node tools/session-check.mjs http://localhost:6701 --static   # args per story, globals, and both URLs against the contract's URL functions
-pnpm node tools/story-page.mjs http://localhost:6700/__turbobook   # the story page and its protocol: alone, play functions that test, in the manager, hot updates (--static for the build, --browser webkit, --no-navigation, --only alone,play,manager,hot)
-pnpm node tools/toolbar-check.mjs http://localhost:6701 --static   # the toolbar on every page before any script ran, and every tool against the story, the session and both URLs
-pnpm node tools/a11y-check.mjs http://localhost:6700/__turbobook   # the accessibility addon on the story page: what it reports, `parameters.a11y`, the highlight by URL, the first paint, the same result from the server's browser (the static build's address for the build, --browser webkit)
-pnpm node tools/interactions-check.mjs http://localhost:6700/__turbobook   # the Interactions panel: the steps in the first HTML, how they read, a failure, the tab, the step debugger against the story (--static, --browser webkit)
+pnpm node tools/reports-check.ts http://localhost:6700/__turbobook   # values in the first HTML, a save reaches exactly its stories, a dropped connection
+pnpm node tools/e2e.ts http://localhost:6701 --static    # the same without a server
+pnpm node tools/state-checks.ts http://localhost:6701 --static
+pnpm node tools/shell-checks.ts http://localhost:6700/__turbobook     # the shell: remembered layout before the JavaScript, shortcuts, drags, drawers (add --static for the build)
+pnpm node tools/outside-addon.ts http://localhost:6701
+pnpm node tools/shift.ts http://localhost:6701 static    # layout shifts on a docs page, blank frames on a story switch
+pnpm node tools/sidebar-checks.ts http://localhost:6700/__turbobook   # the first paint, what the tree says to a screen reader, its keys, shortcuts (also from inside a story), search, tag filter, typing in a control, settings pages
+pnpm node tools/sidebar-checks.ts http://localhost:6701 --browser webkit   # the same in another engine (also `firefox`)
+pnpm node tools/controls-check.ts http://localhost:6701   # every control of the Controls panel, used against the story it changes
+pnpm node tools/session-check.ts http://localhost:6701 --static   # args per story, globals, and both URLs against the contract's URL functions
+pnpm node tools/story-page.ts http://localhost:6700/__turbobook   # the story page and its protocol: alone, play functions that test, in the manager, hot updates (--static for the build, --browser webkit, --no-navigation, --only alone,play,manager,hot)
+pnpm node tools/toolbar-check.ts http://localhost:6701 --static   # the toolbar on every page before any script ran, and every tool against the story, the session and both URLs
+pnpm node tools/a11y-check.ts http://localhost:6700/__turbobook   # the accessibility addon on the story page: what it reports, `parameters.a11y`, the highlight by URL, the first paint, the same result from the server's browser (the static build's address for the build, --browser webkit)
+pnpm node tools/interactions-check.ts http://localhost:6700/__turbobook   # the Interactions panel: the steps in the first HTML, how they read, a failure, the tab, the step debugger against the story (--static, --browser webkit)
 ```
 
 `pnpm test` is Node's own runner over `packages/**/*.test.ts`. Node strips the types and knows no JSX, so it can test what has no `.tsx` in its imports (`src/shared`, most of `plugin`): a test that imports a `.tsx` module fails, and a `*.test.tsx` is not found at all. Tests of components need a runner that is not here yet.
 
 The sidebar checks work out what the tree should show from the story index, so adding a story to `host/` does not break them. They run in system Chrome, or with `--browser` in Playwright's WebKit or Firefox (`pnpm exec playwright-core install webkit firefox`).
 
-`pnpm typecheck` covers the core and the addons, the one outside the workspace too: the paths in `packages/turbobook/tsconfig.json` are how that folder finds `turbobook` and `react`. `pnpm check` takes `PORT` and runs the controls, session and toolbar checks too. The scripts print JSON; `problems` and `failed` should be empty, `jumpedBack` false, and `shift.mjs` should report no layout shifts and no blank periods.
+`pnpm typecheck` covers the core, the addons (the one outside the workspace too: the paths in `packages/turbobook/tsconfig.json` are how that folder finds `turbobook` and `react`) and the scripts in `tools/`, as one program. Before that it fails on any JavaScript file (`tools/no-javascript.ts`): the scripts are TypeScript that Node runs as it is, typed by the contracts they check. `AGENTS.md` says how one is written. `pnpm check` takes `PORT` and runs the controls, session and toolbar checks too. The scripts print JSON; `problems` and `failed` should be empty, `jumpedBack` false, and `shift.ts` should report no layout shifts and no blank periods.
 
 ## Compare it with the real Storybook
 
@@ -117,7 +117,7 @@ How to read it:
 - A difference of 2 pixels or less is left out. The bar is that the UI reads as Storybook's, not that it matches to the pixel, so nothing here fails. It is a list for a person to judge by.
 - In a run of several screens, a line is given at the first screen that has it, and after that only counted. Run one screen to see all of its lines. What went wrong in a capture (a step that could not be done, an error in the page) is always given at its screen.
 
-Everything to edit is in `tools/screens.mjs`:
+Everything to edit is in `tools/screens.ts`:
 
 - **A screen** is a name, where it is on each side, and optionally steps (click, hover, fill, scroll to, press a key) and a size. Start the name with the part of the UI it is about. The URLs of the prototype are made in one place there, `story` and `docs`.
 - **A landmark** is a name and a Playwright locator, one for both sides when the prototype gives the part the role and the accessible name the real one has. When you build a part that was not found, this is where you say how to find it.
@@ -139,19 +139,19 @@ Known limits: date and file inputs show in the language of your Chrome, on both 
 ## Measure it
 
 ```sh
-pnpm node tools/measure.mjs http://localhost:6701 static  # HTML without JavaScript, request waves, JavaScript bytes
-pnpm node tools/profile.mjs http://localhost:6701/story/example-button--primary/controls --label static --net fast4g
-pnpm node tools/docs-measure.mjs http://localhost:6701    # a docs page with 24 story frames: timing and memory
-pnpm node tools/link-time.mjs                             # how long the manager takes to link
-pnpm node tools/save-to-seen.mjs http://localhost:6700/__turbobook   # from saving an addon file to seeing it
-pnpm node tools/generate.mjs 2000 && (cd generated/large && npx vite build --mode turbobook)
-pnpm node tools/story-switch.mjs http://localhost:6700/__turbobook    # a story switch, click to rendered: in place, or --no-navigation for a fresh page each time; --docs for a docs page
-pnpm node tools/heavy-preview.mjs 1000 && (cd generated/heavy && npx vite --port 6712 --strictPort)   # a host with 1,000 modules behind its preview file, to measure against
-pnpm node tools/story-proposals.mjs http://localhost:6700/__turbobook   # a story that changes its own args: typing in a controlled input, a proposal against a newer value, a drag (--video <dir> records it)
-pnpm node tools/navigation-budget.mjs http://localhost:6700/__turbobook --browser webkit   # do a page and its frames share one budget of navigations?
-pnpm node tools/serve.mjs generated/large/turbobook-static 6701 & pnpm node tools/sidebar-scale.mjs http://localhost:6701   # the sidebar with 2,000 stories
-pnpm node tools/generate.mjs 2000 && pnpm node tools/collector-measure.mjs generated/large 6790   # what the background browser costs: start, per story, memory, a save
-pnpm node tools/run-cost.mjs host/turbobook-static       # what a run of a story costs on a build: JavaScript per story page, first paint, when the run is over, and the server's browser over every story
+pnpm node tools/measure.ts http://localhost:6701 static  # HTML without JavaScript, request waves, JavaScript bytes
+pnpm node tools/profile.ts http://localhost:6701/story/example-button--primary/controls --label static --net fast4g
+pnpm node tools/docs-measure.ts http://localhost:6701    # a docs page with 24 story frames: timing and memory
+pnpm node tools/link-time.ts                             # how long the manager takes to link
+pnpm node tools/save-to-seen.ts http://localhost:6700/__turbobook   # from saving an addon file to seeing it
+pnpm node tools/generate.ts 2000 && (cd generated/large && npx vite build --mode turbobook)
+pnpm node tools/story-switch.ts http://localhost:6700/__turbobook    # a story switch, click to rendered: in place, or --no-navigation for a fresh page each time; --docs for a docs page
+pnpm node tools/heavy-preview.ts 1000 && (cd generated/heavy && npx vite --port 6712 --strictPort)   # a host with 1,000 modules behind its preview file, to measure against
+pnpm node tools/story-proposals.ts http://localhost:6700/__turbobook   # a story that changes its own args: typing in a controlled input, a proposal against a newer value, a drag (--video <dir> records it)
+pnpm node tools/navigation-budget.ts http://localhost:6700/__turbobook --browser webkit   # do a page and its frames share one budget of navigations?
+pnpm node tools/serve.ts generated/large/turbobook-static 6701 & pnpm node tools/sidebar-scale.ts http://localhost:6701   # the sidebar with 2,000 stories
+pnpm node tools/generate.ts 2000 && pnpm node tools/collector-measure.ts generated/large 6790   # what the background browser costs: start, per story, memory, a save
+pnpm node tools/run-cost.ts host/turbobook-static       # what a run of a story costs on a build: JavaScript per story page, first paint, when the run is over, and the server's browser over every story
 ```
 
 Results of the runs in the report are in `tools/results/`; those of the story page in `tools/results/story-page/`.

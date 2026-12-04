@@ -56,7 +56,7 @@ And Vite's dev server serves only its `client` environment, so the plugin served
 
 That table was measured before the sidebar and the shell were on `main`. With them, and after the review of this change: a link takes 196 to 248 ms, saving to seeing 189 ms (180 to 289), a story URL is 206.7 KB in 14 files and a docs URL 204.5 KB in 12.
 
-All **[V]** (`tools/link-time.mjs`, `tools/save-to-seen.mjs`, `tools/measure.mjs`; raw numbers in `tools/results/link.json`). The link gives the same output, within 0.6% in size, on Vite 8.0.0, 8.1.0, 8.2.0, 8.3.0 and 8.4.1, and on 8.0.0 the static build passes the checks. **[V]**
+All **[V]** (`tools/link-time.ts`, `tools/save-to-seen.ts`, `tools/measure.ts`; raw numbers in `tools/results/link.json`). The link gives the same output, within 0.6% in size, on Vite 8.0.0, 8.1.0, 8.2.0, 8.3.0 and 8.4.1, and on 8.0.0 the static build passes the checks. **[V]**
 
 The bundler drops almost nothing today: the core already uses nearly all it ships. Code from packages is kept in files of its own: React, the router, and what at least two pages share. Without that last file a story URL was 4 KB and three files more. **[V]**
 
@@ -158,7 +158,7 @@ All **[V]**. In the static build a URL with a query string hydrates at the URL t
 | Fast 4G | 485 ms | 2,351 ms | 2,398 ms |
 | Dev, local | 78 ms | not measured again | 426 ms |
 
-Same harness for both (`tools/profile.mjs`), same session. **[V]** The manager's first contentful paint: 28 ms against 140 ms locally, 296 ms against 1,332 ms on Fast 4G. **[V]**
+Same harness for both (`tools/profile.ts`), same session. **[V]** The manager's first contentful paint: 28 ms against 140 ms locally, 296 ms against 1,332 ms on Fast 4G. **[V]**
 
 On Fast 4G the prototype is slower than the plain React page of the brief (230 ms) because the story page is a document inside a document: one more round trip, and it shares the line with the manager's scripts. **[J]**
 
@@ -194,7 +194,7 @@ All **[V]**. The story page is React 18, the story file and a 115-line runtime.
 
 All **[V]**. The page carries only the 221 sidebar rows that are open on it; the rest arrives in parallel and replaces them without a visible change.
 
-**The sidebar at this size** (static build, `tools/sidebar-scale.mjs`, results in `tools/results/sidebar-scale-2000.json`). A deep URL paints with the selected row in the middle of the tree, and nothing in the sidebar moves after the first paint. A script at the end of the tree's HTML places it, from the first layout, in every browser; it does not wait for the manager's JavaScript, but with JavaScript switched off altogether the tree stays at its top. (Until SB-2650 this was the CSS property `scroll-initial-target`, which only Chromium knows.) The tree is not virtualized: a row is one element, and opening all 2,410 rows takes 40 to 70 ms from key press to paint. A key in the search field takes one frame; previous and next story 12 to 37 ms. **[V]**
+**The sidebar at this size** (static build, `tools/sidebar-scale.ts`, results in `tools/results/sidebar-scale-2000.json`). A deep URL paints with the selected row in the middle of the tree, and nothing in the sidebar moves after the first paint. A script at the end of the tree's HTML places it, from the first layout, in every browser; it does not wait for the manager's JavaScript, but with JavaScript switched off altogether the tree stays at its top. (Until SB-2650 this was the CSS property `scroll-initial-target`, which only Chromium knows.) The tree is not virtualized: a row is one element, and opening all 2,410 rows takes 40 to 70 ms from key press to paint. A key in the search field takes one frame; previous and next story 12 to 37 ms. **[V]**
 
 **The output folder is the real cost.** Every story times every panel is a complete page. With 10 panels this project would be about 1.2 GB. **[J]**
 

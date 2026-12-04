@@ -291,7 +291,7 @@ window.addEventListener('keydown', (event) => {
   sendKey(event);
 });
 
-// From here on a failure is this script's to report (before it, `fail.js` did). What nobody caught
+// From here on a failure is this script's to report (before it, `fail.ts` did). What nobody caught
 // while a run was under way is that run's failure. After it, it is the console's. And while the
 // story before is still on the page it may be that story's: the run that is loading is not blamed.
 function uncaught(reason: unknown) {
