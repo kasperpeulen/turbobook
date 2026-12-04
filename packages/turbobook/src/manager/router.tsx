@@ -86,7 +86,7 @@ export function createAppRouter({ components, ...linked }: Routes, page: Page) {
     getParentRoute: () => rootRoute,
     path: '/',
     loader: async ({ context }) => {
-      const first = (await context.queryClient.fetchQuery(sidebarRows)).find(isLeaf);
+      const first = (await context.queryClient.query(sidebarRows)).find(isLeaf);
       if (!first) throw notFound({ data: 'No stories found.' });
       throw redirect({ to: pathTo(first, panels[0]?.name), search: true });
     },

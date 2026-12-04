@@ -45,7 +45,7 @@ const article = (docsId: string) =>
   read(api<typeof server>().docs[':docsId'], { param: { docsId } });
 
 export const loader = ({ params, context }: LoaderArgs) =>
-  context.queryClient.fetchQuery(article(params.docsId));
+  context.queryClient.query(article(params.docsId));
 
 const Code = ({ children }: { children: string }) => (
   <code className="border-border bg-muted text-muted-foreground rounded-sm border px-1 py-0.5 font-mono text-[12px]">

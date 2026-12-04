@@ -8,7 +8,7 @@ const controls = (storyId: string) =>
   read(api<typeof server>().controls[':storyId'], { param: { storyId } });
 
 export const loader = ({ params, context }: LoaderArgs) =>
-  context.queryClient.fetchQuery(controls(params.storyId));
+  context.queryClient.query(controls(params.storyId));
 
 /** The Controls panel: the controls of the story that is open. */
 export default function ControlsPanel() {

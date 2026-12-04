@@ -24,7 +24,7 @@ const show = (value: unknown) => (typeof value === 'string' ? value : JSON.strin
 const story = (storyId: string) => read(api().story[':storyId'], { param: { storyId } });
 
 export const loader = ({ params, context }: LoaderArgs) =>
-  context.queryClient.fetchQuery(story(params.storyId));
+  context.queryClient.query(story(params.storyId));
 
 export default function ActionsPanel() {
   const { storyId } = useParams();

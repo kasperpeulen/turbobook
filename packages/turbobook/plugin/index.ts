@@ -154,9 +154,7 @@ export function turbobook({
       building = command === 'build' && mode === 'turbobook';
       const root = path.resolve(userConfig.root ?? process.cwd());
       const leftToVite =
-        !userConfig.optimizeDeps?.entries &&
-        !userConfig.build?.rolldownOptions?.input &&
-        !userConfig.build?.rollupOptions?.input;
+        !userConfig.optimizeDeps?.entries && !userConfig.build?.rolldownOptions?.input;
       const storyFiles = building
         ? (await Array.fromAsync(glob(stories, { cwd: root, withFileTypes: true })))
             .filter((entry) => entry.isFile())

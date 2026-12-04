@@ -86,7 +86,6 @@ process.env.TURBOBOOK_EVERY_STORY = '1';
 try {
   const { createVitest } = await import('vitest/node');
   const vitest = await createVitest(
-    'test',
     {
       root: start.root,
       config: start.configFile,

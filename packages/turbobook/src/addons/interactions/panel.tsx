@@ -44,8 +44,8 @@ const story = (storyId: string) => read(api().story[':storyId'], { param: { stor
 
 export const loader = ({ params, context }: LoaderArgs) =>
   Promise.all([
-    context.queryClient.fetchQuery(interactions(params.storyId)),
-    context.queryClient.fetchQuery(story(params.storyId)),
+    context.queryClient.query(interactions(params.storyId)),
+    context.queryClient.query(story(params.storyId)),
   ]);
 
 /** How a run ended: its steps, whether it failed, and what it failed with. */
