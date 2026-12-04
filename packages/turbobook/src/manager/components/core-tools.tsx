@@ -13,7 +13,7 @@ import {
   TabletIcon,
 } from '@storybook/icons';
 
-import type { StoryId, ViewportType } from '../../shared/contracts.ts';
+import type { Json, StoryId, ViewportType } from '../../shared/contracts.ts';
 import { compact, resolveBackground, resolveViewport } from '../../shared/toolbar.ts';
 import { useGlobal, useToolbarParameters, useTools } from '../session.ts';
 import { MenuView, SwitchView } from './toolbar.tsx';
@@ -31,9 +31,11 @@ const Swatch = ({ color }: { color: string }) => (
 );
 
 /** The background and the grid. `disable` takes both away, as in Storybook. */
-export function Backgrounds({ storyId }: { storyId?: StoryId }) {
+export function Backgrounds({ storyId, locked }: { storyId?: StoryId; locked?: Json }) {
   const { parameters } = useToolbarParameters(storyId);
-  const [global, setGlobal] = useGlobal<{ value?: string; grid?: boolean }>('backgrounds');
+  const [held, setGlobal] = useGlobal<{ value?: string; grid?: boolean }>('backgrounds');
+  // What the story sets itself, as `globals: { backgrounds: { value: 'dark' } }`, goes over the session's.
+  const global = (locked as typeof held) ?? held;
   // The project's own (`initialGlobals`): the session holds only what differs from it.
   const own = useTools().defaults.backgrounds;
   if (parameters.backgrounds?.disable) return null;
@@ -43,7 +45,13 @@ export function Backgrounds({ storyId }: { storyId?: StoryId }) {
   const entries = Object.entries(options);
   return (
     <>
-      <SwitchView title="Grid" icon={<GridIcon />} on={grid} onToggle={() => set(key, !grid)} />
+      <SwitchView
+        title="Grid"
+        icon={<GridIcon />}
+        on={grid}
+        onToggle={() => set(key, !grid)}
+        locked={locked !== undefined}
+      />
       <MenuView
         title="Background"
         icon={<PhotoIcon />}
@@ -59,6 +67,7 @@ export function Backgrounds({ storyId }: { storyId?: StoryId }) {
         // As in Storybook, the whole global: the background and the grid go back to the project's own.
         onReset={() => setGlobal(undefined)}
         unknown={unknown ? key : undefined}
+        locked={locked !== undefined}
       />
     </>
   );
@@ -71,9 +80,10 @@ const VIEWPORT_ICONS: Partial<Record<ViewportType, typeof MobileIcon>> = {
 };
 
 /** The size of a story's frame. Only the manager reads it: the canvas gives the frame that size. */
-export function Viewport({ storyId }: { storyId?: StoryId }) {
+export function Viewport({ storyId, locked }: { storyId?: StoryId; locked?: Json }) {
   const { parameters } = useToolbarParameters(storyId);
-  const [global, setGlobal] = useGlobal<{ value?: string; isRotated?: boolean }>('viewport');
+  const [held, setGlobal] = useGlobal<{ value?: string; isRotated?: boolean }>('viewport');
+  const global = (locked as typeof held) ?? held;
   const own = useTools().defaults.viewport;
   if (parameters.viewport?.disable) return null;
   const { options, key, unknown } = resolveViewport(parameters.viewport, global);
@@ -94,6 +104,7 @@ export function Viewport({ storyId }: { storyId?: StoryId }) {
       changed={key !== ownKey(own)}
       onReset={() => setGlobal(undefined)}
       unknown={unknown ? key : undefined}
+      locked={locked !== undefined}
     />
   );
 }

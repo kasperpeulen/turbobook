@@ -234,3 +234,23 @@ test('the sorters of the project order every page; what is under one branch stay
     ['shell', 'shell-toolbar', 'shell-toolbar--default', 'shell-brand', 'shell-brand--default'],
   );
 });
+
+test("a story's own globals are read from the text, over its meta's; what is not a literal is a problem with its line", async () => {
+  const [plain, own, unread] = await read(
+    'Theme.stories.tsx',
+    `import preview from '../.turbobook/preview';
+const meta = preview.meta({ title: 'Kit/Theme', globals: { theme: 'dark', backgrounds: { value: 'dark' } } });
+export const Plain = meta.story();
+export const Own = meta.story({ globals: { theme: 'light' } });
+export const Unread = meta.story({ globals: { theme: chosen } });
+`,
+  );
+  assert.deepEqual(plain.globals, { theme: 'dark', backgrounds: { value: 'dark' } });
+  assert.deepEqual(own.globals, { theme: 'light', backgrounds: { value: 'dark' } });
+  // What the server cannot read is not known: the meta's value for it is not the story's, and locks nothing.
+  assert.deepEqual(unread.globals, { backgrounds: { value: 'dark' } });
+  assert.deepEqual(
+    unread.problems?.map(({ line, message }) => [line, message]),
+    [[5, 'this is not a literal']],
+  );
+});

@@ -4,7 +4,7 @@
 // alike, so the tabs and the tools are in the first HTML.
 import type { ComponentType, ReactNode } from 'react';
 
-import type { FactFields, IconName, ReportDef, StoryId, Tool } from '../shared/contracts.ts';
+import type { FactFields, IconName, Json, ReportDef, StoryId, Tool } from '../shared/contracts.ts';
 import type { LoaderArgs } from './router.tsx';
 
 /** A route's loader: it asks for what its component reads, before anything is shown, on the server as in the browser. */
@@ -41,8 +41,11 @@ export type ManagerTool = Tool<ToolIcon> | CodeTool;
 export type CodeTool = {
   name: string;
   reader: 'story' | 'manager';
-  /** `storyId`: the story whose parameters it offers, the open one or a docs page's first. */
-  component: ComponentType<{ storyId?: StoryId }>;
+  /**
+   * `storyId`: the story whose parameters it offers, the open one or a docs page's first.
+   * `locked`: what the open story sets its global to itself, if it does. It then shows that, locked.
+   */
+  component: ComponentType<{ storyId?: StoryId; locked?: Json }>;
 };
 
 /** What an addon brings to the manager. Every part is optional. */

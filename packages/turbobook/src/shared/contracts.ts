@@ -714,6 +714,11 @@ export type StoryEntry = {
    * so the toolbar has them before the story ran. `problems`: what of them is not a literal there.
    */
   parameters?: ToolbarParameters;
+  /**
+   * The globals the story sets itself, its meta's and its own (`globals: { theme: 'dark' }`), from
+   * the text. A tool for one of them shows that value and is locked: the story decides it.
+   */
+  globals?: Record<string, Json>;
   problems?: SourceProblem[];
 };
 export type DocsEntry = {
