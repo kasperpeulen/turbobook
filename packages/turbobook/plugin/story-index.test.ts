@@ -6,6 +6,7 @@ import path from 'node:path';
 
 import { onTestFinished, test } from 'vitest';
 
+import type { StorySort } from '../src/shared/contracts.ts';
 import { buildIndex, parseStoryFile } from './story-index.ts';
 
 const story = (title: string) =>
@@ -181,4 +182,55 @@ export const Asks = meta.story({ tags: ['autodocs', '!dev'] });
     ],
   );
   assert.deepEqual(index.previews, [path.join(root, '.turbobook/preview.tsx')]);
+});
+
+test('the sorters of the project order every page; what is under one branch stays together', async () => {
+  const root = realpathSync(mkdtempSync(path.join(tmpdir(), 'turbobook-index-')));
+  onTestFinished(() => rmSync(root, { recursive: true, force: true }));
+  for (const [file, content] of Object.entries(FILES)) {
+    mkdirSync(path.dirname(path.join(root, file)), { recursive: true });
+    writeFileSync(path.join(root, file), content);
+  }
+  const rows = async (storySorts: StorySort[]) =>
+    (
+      await buildIndex(
+        root,
+        ['kit/**/*.stories.tsx', 'app/**/*.stories.tsx'],
+        async () => undefined,
+        {
+          storySorts,
+        },
+      )
+    ).rows
+      .map(([id]) => id)
+      .filter((id) => !id.includes('-'));
+  // Without sorters: the order of the patterns, then by name.
+  assert.deepEqual(await rows([]), ['kit', 'shell', 'animals', 'example']);
+  assert.deepEqual(await rows([{ order: ['Example', 'Shell'] }]), [
+    'example',
+    'shell',
+    'kit',
+    'animals',
+  ]);
+  assert.deepEqual(await rows([{ order: ['Example', '*', 'Kit'] }]), [
+    'example',
+    'shell',
+    'animals',
+    'kit',
+  ]);
+  // A comparator, as Storybook hands one: what is under a branch stays together.
+  const ids = (
+    await buildIndex(
+      root,
+      ['kit/**/*.stories.tsx', 'app/**/*.stories.tsx'],
+      async () => undefined,
+      {
+        storySorts: [(x, y) => y.title.localeCompare(x.title)],
+      },
+    )
+  ).rows.map(([id]) => id);
+  assert.deepEqual(
+    ids.filter((id) => id.startsWith('shell')),
+    ['shell', 'shell-toolbar', 'shell-toolbar--default', 'shell-brand', 'shell-brand--default'],
+  );
 });

@@ -27,6 +27,7 @@ import {
   type SourceProblem,
   type Statuses,
   type StoryId,
+  type StorySort,
 } from '../src/shared/contracts.ts';
 import type { ServerApi } from '../src/shared/server-api.ts';
 import { highlight, markdown } from './mdx.ts';
@@ -62,6 +63,8 @@ type Options = {
   live: boolean;
   /** Tags every story starts with, after Storybook's own: `screenshot` when the project compares every story with its picture. */
   tags?: string[];
+  /** The project's sorters of the sidebar (`TurbobookOptions.storySorts`). */
+  storySorts?: StorySort[];
 };
 
 /** Statuses that change within this time are told as one change: a round of runs can change many. */
@@ -103,11 +106,12 @@ export function createServerApi({
   reportsFile,
   live,
   tags = [],
+  storySorts,
 }: Options) {
   /** The project's tools, kept for the text of the preview file they were read from. */
   let tools: { code: string; read: ProjectTools } | undefined;
   const store = createReports(reportsFile);
-  const parsed: Parameters<typeof buildIndex>[3] = new Map();
+  const parsed: NonNullable<NonNullable<Parameters<typeof buildIndex>[3]>['cache']> = new Map();
   const meta = new Map<string, Promise<ComponentMeta | undefined>>();
   /** The files an answer read as text (`text`). */
   const read = new Set<string>();
@@ -117,7 +121,7 @@ export function createServerApi({
   // wrong. With no earlier index there is nothing to keep, and the error is the answer.
   let lastIndex: StoryIndex | undefined;
   const readIndex = () =>
-    buildIndex(root, stories, resolve, parsed, undefined, tags).then(
+    buildIndex(root, stories, resolve, { cache: parsed, tags, storySorts }).then(
       (read) => (lastIndex = read),
       (error) => {
         if (!lastIndex) throw error;
