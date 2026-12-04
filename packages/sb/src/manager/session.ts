@@ -63,8 +63,6 @@ const EMPTY: SessionState = { tab: Math.random().toString(36).slice(2), globals:
 let session: SessionState | undefined;
 /** What the URL the router is at says about the session, and what this tab last wrote there itself. */
 let at = '';
-/** The story the router is at. */
-let shown: StoryId | undefined;
 let written: string | undefined;
 let settling: ReturnType<typeof setTimeout> | undefined;
 const listeners = new Set<() => void>();
@@ -79,7 +77,6 @@ function current(): SessionState {
   if (!session) {
     session = rendered = arrive(EMPTY, here());
     at = said(here());
-    shown = storyOf(here());
   }
   return session;
 }
@@ -110,13 +107,6 @@ if (typeof navigation !== 'undefined') {
     const before = at;
     const url = here();
     at = said(url);
-    // A story's own globals (where its debugger stands) last while the story is open. No URL holds
-    // them, so a story that is opened again would otherwise be in a state nothing on the page explains.
-    // They go when the story is arrived at, not when it is left: its frame is on its way to
-    // another story then, and must not be sent another state of this one first.
-    const arrived = storyOf(url);
-    if (arrived && arrived !== shown && session.stories[arrived]) change(withStory(session, arrived, { globals: {} }));
-    shown = arrived;
     // This tab's own write coming back, which may be older than what has been typed since.
     if (at === written) return void (written = undefined);
     // A URL that says what the last one said (another panel, another tag filter) was not made to change the session.
@@ -162,8 +152,16 @@ export function useSession(): SessionState {
   return useSyncExternalStore(subscribe, current, typeof window === 'undefined' ? () => asked : asRendered);
 }
 
-/** What a frame of this story is given: the globals and the story's args. */
-export const usePageState = (storyId: StoryId): PageState => pageStateFor(useSession(), storyId);
+/**
+ * What a page of this story is given: the globals and the story's args. `own` adds the story's
+ * own globals. Those are not for sharing, so only the canvas asks for them, which shows the story
+ * that is open. A link to the story's page and a frame on a docs page do not.
+ */
+export function usePageState(storyId: StoryId, { own = false } = {}): PageState {
+  const session = useSession();
+  const state = pageStateFor(session, storyId);
+  return own ? state : { ...state, globals: session.globals };
+}
 
 /** The args that replace a story's own, a way to set some, and a way to take some of them, or all, out again. */
 export function useArgs(storyId: StoryId): [args: Args, setArgs: (patch: Args) => void, resetArgs: (names?: string[]) => void] {
@@ -209,9 +207,10 @@ export function useGlobal<T>(key: string): [value: T | undefined, setGlobal: (va
 
 /**
  * A global of one story's own: addon state that belongs to that story and is not for sharing,
- * such as the step its debugger stands at. The story page sees it on top of the session's globals.
- * It is in the tab's memory and in the story page's URL, and in no URL of the manager, so the
- * server never renders with it; `undefined` takes it out.
+ * such as the step its debugger stands at. The story in the canvas sees it on top of the session's
+ * globals. It is in the tab's memory and in the URL of the canvas's frame, and in no URL of the
+ * manager or link to the story, so the server never renders with it. `undefined` takes it out,
+ * and it lasts while the story is open (`leaveStory`).
  */
 export function useStoryGlobal<T>(storyId: StoryId, key: string): [value: T | undefined, setGlobal: (value: T | undefined) => void] {
   const value = useSession().stories[storyId]?.globals[key] as T | undefined;
@@ -222,6 +221,14 @@ export function useStoryGlobal<T>(storyId: StoryId, key: string): [value: T | un
       return withStory(session, storyId, { globals: next === undefined ? rest : { ...rest, [key]: next } });
     }, router);
   return [value, set];
+}
+
+/**
+ * The story is no longer the one that is open: its own globals go. No URL holds them, so a story
+ * that is opened again later would otherwise be in a state that nothing on the page explains.
+ */
+export function leaveStory(storyId: StoryId) {
+  if (session?.stories[storyId]) change(withStory(session, storyId, { globals: {} }));
 }
 
 /**

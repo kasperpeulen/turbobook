@@ -1,6 +1,6 @@
 import { CheckIcon, FastForwardIcon, PlayBackIcon, PlayIcon, PlayNextIcon, RewindIcon, StopAltIcon, SyncIcon } from '@storybook/icons';
 import { useEffect, useMemo, useRef, useState, type ReactElement } from 'react';
-import { foldSteps, PAUSE_AFTER, reports, type ErrorInfo, type SourceLocation, type TestFact } from 'sb/contracts';
+import { foldSteps, PAUSE_AFTER, reports, type ErrorInfo, type SourceLocation, type Step } from 'sb/contracts';
 import { api, cn, read, rerun, Tool, useOpenInEditor, useParams, useReport, useStoryGlobal, useStream, useSuspenseQuery, type LoaderArgs } from 'sb/manager';
 
 import type server from './api.ts';
@@ -13,6 +13,9 @@ const interactions = (storyId: string) => read(api<typeof server>().interactions
 const story = (storyId: string) => read(api().story[':storyId'], { param: { storyId } });
 
 export const loader = ({ params, context }: LoaderArgs) => Promise.all([context.queryClient.fetchQuery(interactions(params.storyId)), context.queryClient.fetchQuery(story(params.storyId))]);
+
+/** How a run ended: its steps, whether it failed, and what it failed with. */
+type Result = { steps: Step[]; failed: boolean; error?: ErrorInfo };
 
 /**
  * The Interactions panel. Three things say what it shows:
@@ -33,30 +36,36 @@ export default function InteractionsPanel() {
   const tested = (useReport(reports.prepared, storyId) ?? entry.prepared)?.tested;
   const started = useMemo(() => foldSteps(entries), [entries]);
   const run: Run | undefined = render && { steps: reported?.steps ?? started, over: reported !== undefined || render.phase === 'failed' || render.phase === 'played' };
+  const live = run !== undefined && !run.over;
 
-  // The last test that finished: this tab's own, and before it has one, the server's. A run that
-  // starts takes its facts away, so the panel keeps the last one it saw for the story.
-  const [kept, keep] = useState<{ storyId: string; test: TestFact }>();
-  if (reported && kept?.test !== reported) keep({ storyId, test: reported });
-  const last = reported ?? (kept?.storyId === storyId ? kept.test : undefined) ?? data.test;
+  // The last run that finished: this tab's own, and before it has one, the server's. A run that
+  // starts takes the facts of the one before away, so the panel keeps how that one ended.
+  const ended: Result | undefined = render && run?.over ? { steps: run.steps, failed: reported?.status === 'error' || render.phase === 'failed', error: (render.phase === 'failed' && render.error) || undefined } : undefined;
+  const [kept, keep] = useState<{ storyId: string; render: unknown; reported: unknown; result: Result }>();
+  if (ended && (kept?.render !== render || kept?.reported !== reported)) keep({ storyId, render, reported, result: ended });
+  const served: Result | undefined = data.test || data.error ? { steps: data.test?.steps ?? [], failed: data.test?.status === 'error' || data.error !== null, error: data.error ?? undefined } : undefined;
+  const last = ended ?? (kept?.storyId === storyId ? kept.result : undefined) ?? served;
 
-  const rows = rowsOf(run, last?.steps ?? []);
+  // A run is watched when someone holds it, or asked for it here. The run a page starts with is
+  // not: it confirms what the page arrived with, so the page stays as it is unless that run differs.
   const [pauseAfter, setPauseAfter] = useStoryGlobal<number>(storyId, PAUSE_AFTER);
+  const [asked, ask] = useState<string>();
+  const watched = typeof pauseAfter === 'number' || asked === storyId;
+  const rows = rowsOf(run, last?.steps ?? [], watched);
   const debug = debuggerOf({ run, rows, pauseAfter });
   const move = ({ pauseAfter, rerun: again }: Move) => {
+    ask(storyId);
     setPauseAfter(pauseAfter);
     if (again) rerun();
   };
 
-  const failed = run ? run.over && (reported?.status === 'error' || render?.phase === 'failed') : last?.status === 'error';
-  const status = run && !run.over ? (debug.held ? 'paused' : 'runs') : failed ? 'fail' : 'pass';
-  // What the run failed with, when no step says it: a play function that threw outside every step, or a story that never got to its test.
-  const error = (run ? render?.phase === 'failed' && render.error : data.error) || undefined;
+  // A watched run says where it is. At any other time the panel says how the last finished run went.
+  const status = live && (watched || !last) ? (debug.held ? 'paused' : 'runs') : last?.failed ? 'fail' : 'pass';
+  // What that run failed with, when no step says it: a play function that threw outside every step, or a story that never got to its test.
+  const error = live && watched ? undefined : last?.error;
   const unsaid = error && !rows.some((row) => row.status === 'failed' && row.error);
 
-  if (rows.length === 0 && !unsaid && !last && (tested !== true || !run)) {
-    // Nothing is said about a story before it is known whether it has a test.
-    if (tested !== false) return <div data-testid="interactions" />;
+  if (tested === false && rows.length === 0) {
     return (
       <div className="text-muted-foreground px-5 py-8 text-center text-[13px]" data-testid="interactions">
         <p className="text-foreground font-bold">This story has no test</p>
@@ -66,6 +75,8 @@ export default function InteractionsPanel() {
       </div>
     );
   }
+  // Nothing is said about a story before anything is known about its test.
+  if (rows.length === 0 && !last && !(live && tested)) return <div data-testid="interactions" />;
 
   return (
     <div data-testid="interactions" data-status={status}>
@@ -105,7 +116,7 @@ export default function InteractionsPanel() {
           </li>
         )}
       </ol>
-      {rows.length === 0 && !unsaid && <p className="text-muted-foreground px-5 py-4 text-[13px]">The test of this story used none of the tools of its context, so it has no steps to show.</p>}
+      {rows.length === 0 && !unsaid && !live && <p className="text-muted-foreground px-5 py-4 text-[13px]">The test of this story used none of the tools of its context, so it has no steps to show.</p>}
       {unsaid && (
         <div className="px-[15px] py-3" data-testid="run-error">
           <p className="text-destructive mb-1 text-[13px] font-bold">The story failed outside a step of its test</p>

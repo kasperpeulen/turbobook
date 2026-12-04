@@ -2,8 +2,9 @@
 // of the list, and what each button of the step debugger would ask for.
 import type { Step } from 'sb/contracts';
 
-/** `waiting`: the run in this tab has not come to this step yet. It is known from the run before. */
-export type Row = (Step | (Omit<Step, 'status' | 'ms' | 'error'> & { status: 'waiting' })) & {
+/** A step the run in this tab has not come to yet. It is known from the run before. */
+type Waiting = Pick<Step, 'id' | 'name' | 'args' | 'parent' | 'subject' | 'waits'> & { status: 'waiting' };
+export type Row = (Step | Waiting) & {
   /** How many groups the step is inside of. */
   depth: number;
 };
@@ -13,12 +14,15 @@ export type Run = { steps: Step[]; over: boolean };
 
 /**
  * The rows of the list. A run that is over shows its own steps. While a run is on its way, the
- * steps it has not come to are the ones of the last run that finished (`last`), still waiting: a
- * list does not start empty and grow, and the debugger has something to point at. Without a run in
- * this tab the list is the last run's, which the server kept.
+ * steps it has not come to are those of the last run that finished (`last`): a list does not start
+ * empty and grow. A run somebody is watching (they asked for it, or hold it) shows those steps as
+ * still waiting, so the debugger has something to point at. A run nobody asked for, the one a page
+ * starts with, leaves them as they ended last time: it confirms what the page arrived with, and
+ * says so step by step. Without a run in this tab the list is the last run's, which the server kept.
  */
-export function rowsOf(run: Run | undefined, last: Step[]): Row[] {
-  const steps: (Step | Row)[] = !run ? last : run.over ? run.steps : [...run.steps, ...last.slice(run.steps.length).map(({ id, name, args, parent, subject, waits }) => ({ id, name, args, parent, subject, waits, status: 'waiting' as const, depth: 0 }))];
+export function rowsOf(run: Run | undefined, last: Step[], watched: boolean): Row[] {
+  const rest = !run || run.over ? [] : last.slice(run.steps.length);
+  const steps: (Step | Waiting)[] = !run ? last : [...run.steps, ...(watched ? rest.map(({ id, name, args, parent, subject, waits }): Waiting => ({ id, name, args, parent, subject, waits, status: 'waiting' })) : rest)];
   const depths = new Map<number, number>();
   return steps.map((step) => {
     const depth = step.parent === undefined ? 0 : (depths.get(step.parent) ?? 0) + 1;
@@ -41,6 +45,9 @@ export type Move = { pauseAfter: number | undefined; rerun: boolean };
  * The debugger stands before a step that can wait (`waits`), and nowhere else: a step that cannot
  * wait (`getBy`, a plain `expect`) runs on to the next one that can. So every place a button leads
  * to is such a step, and `before` is where the run really stands, not where it was sent.
+ *
+ * The buttons count from where the run was told to hold, not from how far it has come: a second
+ * click that comes before the story has followed the first goes one step further all the same.
  */
 export function debuggerOf({ run, rows, pauseAfter }: { run: Run | undefined; rows: Row[]; pauseAfter: number | undefined }) {
   const steps = run?.steps ?? [];
@@ -48,14 +55,14 @@ export function debuggerOf({ run, rows, pauseAfter }: { run: Run | undefined; ro
   const over = !run || run.over;
   const asked = typeof pauseAfter === 'number';
   const held = !over && asked && started >= pauseAfter && steps.every((step) => step.status !== 'running' || isGroup(step));
-  /** The last step the run could have been held before: going there is a step back. */
-  const previous = (over ? rows : steps).findLast((step) => step.waits)?.id;
+  /** The steps the debugger can stand before, as far as the list knows them. */
+  const stops = rows.filter((row) => row.waits).map((row) => row.id);
+  /** The step the run stands before, or is on its way to: the first stop after where it was told to hold. Unknown when the list does not reach that far and the run has not come there. */
+  const standing = asked && !over ? (stops.find((id) => id > pauseAfter) ?? (held ? started + 1 : undefined)) : undefined;
+  /** A step back: the last stop that the run, told to hold where it is, has passed. */
+  const previous = stops.findLast((id) => id <= (asked ? pauseAfter : over ? Infinity : started));
   /** Holds the next run before this step. A run that is already past it starts again. */
   const goTo = (id: number): Move => ({ pauseAfter: id - 1, rerun: over || started >= id });
-  // Forward: the step it is held before runs, and so does everything up to the next step that can
-  // wait. When the list says there is no such step, there is nothing left to hold for.
-  const ahead = rows.slice(started + 1);
-  const forward: Move = { pauseAfter: rows.length > started && !ahead.some((row) => row.waits) ? undefined : started + 1, rerun: false };
   return {
     held,
     /** The step the run is held before: the next one to start. */
@@ -64,7 +71,9 @@ export function debuggerOf({ run, rows, pauseAfter }: { run: Run | undefined; ro
     /** Each is `undefined` when there is nothing to do: its button is disabled. */
     start: previous === undefined ? undefined : ({ pauseAfter: 0, rerun: true } satisfies Move),
     back: previous === undefined ? undefined : goTo(previous),
-    forward: held ? forward : undefined,
+    // The step it stands before runs, and so does everything up to the next stop. When the list
+    // knows that step and no stop after it, there is nothing left to hold for, and the run is let go.
+    forward: standing === undefined ? undefined : ({ pauseAfter: rows.length >= standing && !stops.some((id) => id > standing) ? undefined : standing, rerun: false } satisfies Move),
     end: !over && asked ? ({ pauseAfter: undefined, rerun: false } satisfies Move) : undefined,
     rerun: { pauseAfter: undefined, rerun: true } satisfies Move,
   };

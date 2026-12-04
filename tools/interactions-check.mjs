@@ -24,9 +24,16 @@ async function open() {
   await context.addInitScript(() => localStorage.setItem('sb:layout', JSON.stringify({ '--panel-height': '700px' })));
   const page = await context.newPage();
   page.setDefaultTimeout(5000);
-  page.on('pageerror', (error) => problems.push(`pageerror: ${error.message}`));
-  // Three stories fail on purpose, and a story page says so in its console.
-  page.on('console', (message) => message.type() === 'error' && !/Subscribe\.stories|expect\(|Failed to load resource/.test(message.text()) && problems.push(`console: ${message.text().slice(0, 300)}`));
+  // Some stories fail on purpose, and a story page says so in its console.
+  const meant = /Subscribe\.stories|expect\(|Failed to load resource|This story throws|The above error occurred|Expected the button to say/;
+  page.on('pageerror', (error) => meant.test(error.message) || problems.push(`pageerror: ${error.message}`));
+  page.on('console', (message) => message.type() === 'error' && !meant.test(message.text()) && problems.push(`console: ${message.text().slice(0, 300)}`));
+  // The stories whose run in this tab has said its last word, as the manager hears it.
+  await page.addInitScript(() => {
+    if (window.top !== window) return;
+    window.__ended = [];
+    addEventListener('message', ({ data }) => data?.sb === 2 && data.kind === 'core/render' && /played|failed/.test(data.value?.phase) && window.__ended.push(data.storyId));
+  });
   await page.route('**/__open-in-editor**', (route) => (opened.push(decodeURIComponent(new URL(route.request().url()).search)), route.fulfill({ status: 200, body: '' })));
   return page;
 }
@@ -52,9 +59,10 @@ async function expect(name, read, expected) {
 
 const SUBSCRIBES = 'fixture-subscribe--subscribes';
 const at = (storyId, panel = 'interactions') => `${base}/story/${storyId}/${panel}`;
+/** Opens a story, and waits until the page is alive and the story's run in the tab is over. */
 const go = async (storyId, panel) => {
   await page.goto(at(storyId, panel), { waitUntil: 'load' });
-  await page.waitForFunction(() => window.__sbHydrated);
+  await page.waitForFunction((id) => window.__sbHydrated && window.__ended.includes(id), storyId);
 };
 const story = () => page.frameLocator('iframe[data-story-frame]');
 const panel = (target = page) => target.getByTestId('interactions');
@@ -104,6 +112,14 @@ const CALLS = [
     } catch {
       // Only Chromium reports layout shifts. The boxes of the rows are compared in every browser.
     }
+    // Everything the panel says while the page comes alive: its status, and how each step went.
+    window.__said = new Set();
+    const note = () => {
+      const panel = document.querySelector('[data-testid=interactions]');
+      if (panel?.dataset.status) window.__said.add(panel.dataset.status);
+      for (const step of document.querySelectorAll('[data-testid=step]')) window.__said.add(step.dataset.status);
+    };
+    new MutationObserver(note).observe(document, { subtree: true, childList: true, attributes: true, attributeFilter: ['data-status'] });
   });
   // First what the server sent, with no script ever run, the story's included; then the same page alive.
   await loaded.goto(at(SUBSCRIBES), { waitUntil: 'networkidle' });
@@ -118,6 +134,8 @@ const CALLS = [
   await loaded.waitForFunction(() => window.__sbHydrated);
   await expect('alive, the tab’s own run says the same', async () => [(await rows(loaded)).map(([id, , call]) => [id, call]), counts(await statuses(loaded)), await badge(loaded), await tabSays(loaded)], [CALLS, { passed: 16 }, 'PASS', ['16', 'success']]);
   await expect('and no row moved', () => boxes(loaded), first.boxes);
+  // The run a page starts with confirms what the page came with: the panel never said that it runs, and no step was put back to waiting.
+  await expect('while that run went on, the panel said nothing it had not said in the first HTML, but which step was running', () => loaded.evaluate(() => [...window.__said].filter((status) => status !== 'running').sort()), ['pass', 'passed']);
   await expect('the browser saw no layout shift', () => loaded.evaluate(() => window.__shifts), []);
   await expect('hydration found nothing to repair', () => loaded.evaluate(() => window.__sbRecoverable), []);
   await loaded.context().close();
@@ -161,6 +179,13 @@ if (live) {
 }
 await go('fixture-subscribe--fails-with-diff');
 await expect('two values that differ come as a diff, coloured by side', () => page.getByTestId('step-error').evaluate((pre) => [...pre.children].map((line) => [line, line.textContent.replace(/^\n/, '')]).filter(([, text]) => /^[-+] /.test(text)).map(([line, text]) => [text.slice(0, 10), /destructive/.test(line.className) ? 'received' : 'expected'])), [['- Expected', 'expected'], ['+ Received', 'received'], ['-   "email', 'expected'], ['-   "says"', 'expected'], ['+   "email', 'received'], ['+   "says"', 'received']]);
+const OUTSIDE = 'fixture-deep-deeper-deepest-counter--play-fails';
+const html = async (storyId) => (await page.request.get(at(storyId))).text();
+await expect('a play function that throws outside every step: the first HTML says that it failed', async () => /data-testid="interactions" data-status="fail"/.test(await html(OUTSIDE)), true);
+await go(OUTSIDE);
+await expect('and so does the page alive, with what it threw and where, under its one step', async () => [await badge(), await statuses(), await page.getByTestId('run-error').getByTestId('step-error').innerText(), await page.getByTestId('run-error').getByTestId('place').innerText()], ['FAIL', ['passed'], 'Expected the button to say "Count: 2", but it says "Count: 1".', 'src/stories/Counter.stories.tsx:24:46']);
+await go('fixture-deep-deeper-deepest-counter--throws');
+await expect('a story without a test that throws while it renders has no test to show: the canvas says what it threw', async () => (await panel().innerText()).split('\n')[0], 'This story has no test');
 await go('fixture-subscribe--fails-afterwards');
 await expect('a check after the play function that fails: the group and the step in it', async () => (await rows()).filter(([, status]) => status === 'failed').map(([, , call]) => call), ['afterEach()', 'expect(2).toBeLessThanOrEqual(1)']);
 
@@ -195,13 +220,16 @@ await expect('back from a finished run: before the last step that can wait', asy
 await control('Go forward').click();
 await expect('forward from there finishes the run, and lets go', async () => [await badge(), await sent(), await heldBefore()], ['PASS', null, null]);
 
-// Faster than a frame is navigated: every click is one more step, and the last one counts.
+// Faster than the story follows: every click counts from where the run was told to hold, so each is one more step.
 await control('Go to start').click();
 await expect('held at the start', heldBefore, 1);
-for (let i = 0; i < 3; i++) {
-  await expect(`a quick step forward (${i + 1})`, async () => (await control('Go forward').isEnabled()) && (await control('Go forward').click(), true), true);
-}
+for (let i = 0; i < 3; i++) await control('Go forward').click();
 await expect('three steps forward, one right after the other: held three stops further', async () => [await heldBefore(), await badge()], [6, 'PAUSED']);
+await page.getByTestId('step').nth(12).getByRole('button').click();
+await expect('held before the check afterwards', heldBefore, 13);
+for (let i = 0; i < 2; i++) await control('Go back').click();
+await expect('two steps back, one right after the other: held two stops before', async () => [await heldBefore(), await sent()], [7, 6]);
+await expect('the link to the story’s own page does not say where the debugger stands: that is not for sharing', () => page.locator('a[aria-label="Open the story page in a new tab"]').getAttribute('href'), `${basename}/preview/${SUBSCRIBES}/`);
 await control('Rerun').click();
 await expect('run again: from the start to the end', async () => [await badge(), await heldBefore(), await sent(), counts(await statuses())], ['PASS', null, null, { passed: 16 }]);
 

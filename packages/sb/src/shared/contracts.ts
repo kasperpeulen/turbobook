@@ -141,9 +141,9 @@ export type PageState = { storyId: StoryId; args: Args; globals: Globals };
 /**
  * What the top-level page owns. A global is session-wide. Addon state that belongs to one story and
  * is not for sharing (highlighted elements, the step the debugger stopped at) sits under that story.
- * The story page sees one `globals` object: the session's, with the story's on top.
- * A story's own globals are in no URL of the manager, and they last while that story is open: a
- * story that is opened again later starts without them.
+ * The story in the canvas sees one `globals` object: the session's, with the story's on top.
+ * A story's own globals are in no URL of the manager and in no link to the story, and they last
+ * while that story is the one that is open.
  */
 export type SessionState = {
   /** An id for this tab, made once. Nothing reads it yet; it is the seam for shared state later. */
