@@ -1,4 +1,4 @@
-// Runs on the server. The props come from React component meta (TypeScript). The story's own args,
+// Runs on the server. The props come from the renderer's component meta (TypeScript). The story's own args,
 // argTypes and parameters are what its last run reported, so a spread, an imported fixture or a
 // computed value is there like any literal. No story code runs in the manager for this panel.
 import { createApi, everyStory, missing } from 'turbobook/server';

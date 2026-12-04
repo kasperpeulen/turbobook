@@ -19,10 +19,10 @@
       "turbobook/server": ["./src/server/api.ts"],
       "turbobook/vite": ["./plugin/index.ts"],
       "turbobook/preview": ["./src/preview/api.ts"],
-      "turbobook/react": ["./src/preview/react.tsx"],
+      "@turbobook/react": ["../react/src/index.tsx"],
       "react": ["./node_modules/@types/react"],
       "react/*": ["./node_modules/@types/react/*"]
     }
   },
-  "include": ["src", "plugin", ".turbobook", "../addon-*/**/*", "../../outside-addon/**/*", "../../tools", "../../docs/diagrams"]
+  "include": ["src", "plugin", ".turbobook", "../addon-*/**/*", "../react/**/*", "../../outside-addon/**/*", "../../tools", "../../docs/diagrams"]
 }

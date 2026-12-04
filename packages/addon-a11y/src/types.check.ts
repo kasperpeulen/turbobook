@@ -1,6 +1,6 @@
 // For the type checker only, never run: listing the addon in a preview file types its parameters,
 // in that file, in a meta and in a story.
-import { definePreview } from 'turbobook/react';
+import { definePreview } from '@turbobook/react';
 
 import a11y from './preview.ts';
 

@@ -3,7 +3,7 @@
 // how a revision is found, and what runs a story when someone asks for a run.
 import { readFile } from 'node:fs/promises';
 import path from 'node:path';
-import { getDescription, getProps } from 'component-meta';
+import { isCSSRequest } from 'vite';
 
 import {
   isInline,
@@ -27,6 +27,7 @@ import {
 import type { ServerApi } from '../src/shared/server-api.ts';
 import { highlight, markdown } from './mdx.ts';
 import { readProjectTools } from './project-tools.ts';
+import type { ProjectRenderer } from './renderer.ts';
 import { createReports } from './reports.ts';
 import type { Signal } from './signal.ts';
 import { createTests, type Fact, type Runner } from './tests.ts';
@@ -39,6 +40,8 @@ type Options = {
   stories: string[];
   /** The project's preview file, where its own tools are declared. */
   previewFile?: string;
+  /** The project's renderer, which reads a component's props. */
+  renderer?: () => Promise<ProjectRenderer | undefined>;
   /** Told once per text of the preview file, when the server could not read a tool in it. */
   onProblems?: (problems: SourceProblem[]) => void;
   resolve: (source: string, importer: string) => Promise<string | undefined>;
@@ -53,14 +56,13 @@ type Options = {
   live: boolean;
 };
 
-const SCRIPT = /\.(m|c)?[jt]sx?$/;
 /** Statuses that change within this time are told as one change: a round of runs can change many. */
 const STATUSES_MS = 1_000;
 
 const statusOf = (fact: ServerReport | undefined) => (fact?.value as FactFields | null | undefined)?.status;
 const worst = (facts: ServerReport[]): Status | undefined => STATUS_ORDER.find((status) => facts.some((fact) => statusOf(fact) === status));
 
-export function createServerApi({ root, base, stories, previewFile, onProblems, resolve, rev, signal, run, reportsFile, live }: Options) {
+export function createServerApi({ root, base, stories, previewFile, renderer = async () => undefined, onProblems, resolve, rev, signal, run, reportsFile, live }: Options) {
   /** The project's tools, kept for the text of the preview file they were read from. */
   let tools: { code: string; read: ProjectTools } | undefined;
   const store = createReports(reportsFile);
@@ -234,8 +236,8 @@ export function createServerApi({ root, base, stories, previewFile, onProblems, 
         touch(`component:${ref.file}`);
         const key = `${ref.file}#${ref.exportName}`;
         if (!meta.has(key)) {
-          // The extractor names a kind with a string. They are the names the contracts list.
-          const found = getProps(ref.file, ref.exportName, path.join(root, '.turbobook')).then((props) => ({ ref, description: getDescription(ref.file, ref.exportName), props: props as ComponentMeta['props'] }));
+          // The renderer reads them: what a component's props are depends on its framework.
+          const found = renderer().then(async (found) => found && { ref, ...(await found.node.component(ref.file, ref.exportName, root)) });
           meta.set(key, found);
         }
         return meta.get(key)!;
@@ -279,8 +281,9 @@ export function createServerApi({ root, base, stories, previewFile, onProblems, 
       for (const entry of entries.values()) if (entry.type === 'docs' && files.includes(path.join(root, entry.importPath))) signal.bump(`docs:${entry.id}`);
 
       // Component meta is read from TypeScript's types. Those follow imports that Vite's graph does
-      // not have (type-only ones), so a change to any script asks again for every meta that was handed out.
-      if (files.some((file) => SCRIPT.test(file))) {
+      // not have (type-only ones), and a component may be a file of another kind than a script
+      // (`.vue`), so a change to any file but a stylesheet asks again for every meta that was handed out.
+      if (files.some((file) => !isCSSRequest(file))) {
         for (const file of new Set([...meta.keys()].map((key) => key.slice(0, key.lastIndexOf('#'))))) signal.bump(`component:${file}`);
         meta.clear();
       }

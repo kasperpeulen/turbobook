@@ -19,7 +19,7 @@ pnpm build                    # the static build, into host/turbobook-static
 pnpm serve                    # serves it on http://localhost:6701/ with a plain file server
 ```
 
-To keep servers running after the shell is gone, use `tools/dev.sh` and `tools/static.sh` instead: they start detached, on all interfaces, and restart what already runs.
+To keep servers running after the shell is gone, use `pnpm node tools/dev.ts` and `pnpm node tools/static.ts` instead: they start detached, on all interfaces, and restart what already runs.
 
 **Working in a second checkout?** Give it its own ports: `PORT=6710 pnpm dev`, `STATIC_PORT=6711 pnpm serve`, and the same variables for the two scripts. Ports 6700 and 6701 belong to the main checkout.
 
@@ -29,7 +29,7 @@ Things that will bite you otherwise:
 - **After a change to what is linked, restart the dev server**: the list of addons, an addon's Node half (`addon.ts`), adding or removing `.turbobook/manager.*`.
 - The dev server's memory grows with every link (about 2 GB after 200 saves). Restart it now and then when you work on the manager all day.
 - **After a change in `packages/turbobook/plugin`, restart the dev server.** Vite does not watch the plugin.
-- **After a static build, restart the file server** (`tools/static.sh`). It reads the list of files once.
+- **After a static build, restart the file server** (`pnpm node tools/static.ts`). It reads the list of files once.
 - Only one dev server per checkout: Vite refuses a second one for the same project. The two scripts keep their pid files in the checkout, so they never stop another worktree's server.
 - **Icons are `@storybook/icons`, drawn on a 14 px grid.** `shadcn add` writes Lucide imports (it has no setting for this set): swap them for Storybook's names, as in `components/ui/dropdown-menu.tsx`.
 
@@ -45,12 +45,12 @@ Things that will bite you otherwise:
 | `packages/turbobook/src/manager/components/sidebar/` | The sidebar's parts: the tree with the status of its rows, the menu of a story, the search, the filter, the settings menu, the test widget. `shared/tree.ts` holds what the server and the browser both do with the rows. |
 | `packages/turbobook/src/manager/shortcuts.ts` | The keyboard shortcuts: one table, one key listener. A component supplies what its shortcuts do. |
 | `packages/turbobook/src/manager/layout.ts` | The layout a browser remembers. See [The shell](reference.md#the-shell). |
-| `packages/turbobook/src/preview/` | The story page: its script and what it says to its host, CSF4 and its lifecycle, how React shows a story, and what a play function tests with. See [The story page](reference.md#the-story-page) and [A play function is a test](reference.md#a-play-function-is-a-test). |
+| `packages/turbobook/src/preview/` | The story page: its script and what it says to its host, CSF4 and its lifecycle apart from any renderer, and what a play function tests with. See [The story page](reference.md#the-story-page) and [A play function is a test](reference.md#a-play-function-is-a-test). |
 | `packages/turbobook/src/addons/` | What is core: Controls, Actions, Interactions and Docs. The rule: delete a feature's folder, and if what is left (the contracts, the play context, the index) still names it, it is core. They are always there, and a project lists nothing for them (`BUILT_IN` in `plugin/builtin.ts`). Each is still made as an addon is: an `addon.ts`, the function whose Node half names its other files with `new URL`; a manager entry (`manager.tsx`, `defineManagerAddon`) with its panels or pages; and an `api.ts` with its endpoints where it has any. They import `react`, `turbobook/manager` and `turbobook/server` by name, as an addon in a package of its own does. Docs also has the blocks of a docs page: see [Docs pages](reference.md#docs-pages). |
 | `packages/addon-outline` | `@turbobook/addon-outline`, an addon that is a tool: one tool in its manager entry, and a hook on the story page that needs no renderer. |
 | `packages/addon-a11y` | `@turbobook/addon-a11y`, Accessibility: the story page's half checks every story with axe once it has run, and reports what it found. See [An addon on the story page](reference.md#an-addon-on-the-story-page) and [Accessibility](reference.md#accessibility). Its panel lists what was found and highlights it in the story: [The Accessibility panel](reference.md#the-accessibility-panel). |
 | `outside-addon/` | An addon that is not a workspace package: no `package.json`, no dependencies, no build, its own CSS file. It has all three halves (a manager entry, endpoints in Node, a preview entry that reports a fact), so it proves the addon contract from a folder outside the project. |
-| `packages/component-meta/` | The seam around Storybook's own React component meta extractor. |
+| `packages/react/` | `@turbobook/react`, the React renderer: how React shows a story, and in Node (`node.ts`) what a React component's props are, through Storybook's own extractor. See [The renderer](reference.md#the-renderer). |
 | `real/` | The real Storybook over the host's story files: the other side of `pnpm compare`. |
 | `docs/` | This manual, [how each part works](reference.md), the README's diagrams as data with the program that draws them (`diagrams/`), and two documents kept as history (`history/`). |
 | `tools/` | Every story as the server last ran it, and one story page alone: `stories-report.ts`, `story-run.ts`. Measurements: `measure.ts`, `profile.ts`, `shift.ts`, `docs-measure.ts`, `e2e.ts`, `state-checks.ts`, `sidebar-checks.ts`, `shell-checks.ts`, `sidebar-scale.ts`, `outside-addon.ts`, `link-time.ts`, `save-to-seen.ts`, `generate.ts`. The UI comparison: `compare.ts`, `screens.ts`. |

@@ -12,6 +12,7 @@ import { isInline, isTest, reports, storyPageUrl, type FactFields, type RenderFa
 import type { Link } from './link.ts';
 import type { Addons } from './addons.ts';
 import { loadApis } from './apis.ts';
+import type { ProjectRenderer } from './renderer.ts';
 import { createServerApi } from './server-api.ts';
 import { createSignal } from './signal.ts';
 import { storyPageFiles } from './story-page.ts';
@@ -24,6 +25,8 @@ type Options = {
   addons: Addons;
   /** The project's preview file, where its own tools are declared. */
   previewFile?: string;
+  /** The project's renderer, which reads a component's props. */
+  renderer: () => Promise<ProjectRenderer | undefined>;
   stories: string[];
   /** The path the build will be served from, without a trailing slash. */
   basename: string;
@@ -52,7 +55,7 @@ export function shortfall({ tags, reports: facts, status }: { tags: string[]; re
 const redirectPage = (url: string) =>
   `<!doctype html>\n<meta charset="utf-8">\n<title>Turbobook</title>\n<link rel="canonical" href="${url}">\n<meta http-equiv="refresh" content="0;url=${url}">\n<script>location.replace(${JSON.stringify(url)} + location.search)</script>\n`;
 
-export async function buildTurbobook(builder: ViteBuilder, { config, link, addons, previewFile, stories, basename, outDir, preview: previewName, run }: Options) {
+export async function buildTurbobook(builder: ViteBuilder, { config, link, addons, previewFile, renderer, stories, basename, outDir, preview: previewName, run }: Options) {
   const started = performance.now();
   const out = path.resolve(config.root, outDir);
   const timings: Record<string, number> = {};
@@ -73,6 +76,7 @@ export async function buildTurbobook(builder: ViteBuilder, { config, link, addon
     base: basename,
     stories,
     previewFile,
+    renderer,
     onProblems: (problems) => problems.forEach(({ file, line, message }) => config.logger.warn(`Turbobook: ${file}:${line}: ${message}, so the toolbar leaves it out. The server reads the toolbar from the preview file without running it: what is there is a literal.`)),
     resolve: (source, importer) => resolve(builder.environments[previewName], source, importer),
     // Every report of a build is of the run of that build, so there is one revision.

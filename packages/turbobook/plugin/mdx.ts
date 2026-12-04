@@ -9,7 +9,7 @@
 //   `import` and `export` lines                   module code, shared by the stories of the file
 //
 // So nothing of the MDX file runs in the manager, and the author's app code runs where a story runs:
-// on a story page, with the app's React and styles. What runs in the manager is what the manager
+// on a story page, with the app's renderer and styles. What runs in the manager is what the manager
 // links: the core, and the docs components the project's manager file exports. Both halves come
 // from one run of MDX's own compiler, with one plugin in it: the parts for the manager are read off
 // the tree, and what is left of the tree (the module code, and a component per piece of the
@@ -387,10 +387,10 @@ function split({ file, modules, resolve, out }: { file: string; modules: Modules
  * Splits an MDX file. `file` is where it is (its imports are resolved from there), `modules` the
  * modules whose elements the manager draws.
  */
-export async function splitMdx(source: string, file: string, { modules, resolve }: { modules: Modules; resolve: Resolve }): Promise<Split> {
+export async function splitMdx(source: string, file: string, { modules, resolve, jsxImportSource }: { modules: Modules; resolve: Resolve; jsxImportSource?: string }): Promise<Split> {
   const out: Omit<Split, 'code'> = { parts: [], inline: [], warnings: [] };
   // Every heading gets an id from its text, once for the whole file, so no two are the same.
-  const compiled = await compile({ value: source, path: file }, { rehypePlugins: [rehypeSlug, [split, { file, modules, resolve, out }]] });
+  const compiled = await compile({ value: source, path: file }, { jsxImportSource, rehypePlugins: [rehypeSlug, [split, { file, modules, resolve, out }]] });
   return { ...out, code: String(compiled) };
 }
 
@@ -404,11 +404,12 @@ export async function markdown(text: string): Promise<string> {
 
 /**
  * An MDX file in the user's own graph: the module a story page loads. It is a story file. Each
- * piece of the author's JSX is a story of the project's preview file, so it gets the app's React,
+ * piece of the author's JSX is a story of the project's preview file, so it gets the app's renderer,
  * its styles and the preview file's decorators like any story, and nothing of it is special to a
- * story page. `Inline<n>` is the export the index names (`contracts.ts`).
+ * story page. The JSX is the renderer's: it is compiled against the renderer's package
+ * (`@turbobook/vue/jsx-runtime`). `Inline<n>` is the export the index names (`contracts.ts`).
  */
-export function mdxStories(options: () => Promise<{ modules: Modules; preview?: string; isDocsPage: (file: string) => boolean }>): Plugin {
+export function mdxStories(options: () => Promise<{ modules: Modules; preview?: string; jsxImportSource?: string; isDocsPage: (file: string) => boolean }>): Plugin {
   return {
     name: 'turbobook:mdx',
     enforce: 'pre',
@@ -417,10 +418,10 @@ export function mdxStories(options: () => Promise<{ modules: Modules; preview?: 
       filter: { id: /\.mdx(\?story)?$/ },
       async handler(source, query) {
         const id = query.replace(/\?story$/, '');
-        const { modules, preview, isDocsPage } = await options();
+        const { modules, preview, jsxImportSource, isDocsPage } = await options();
         // An MDX file that is no docs page is the app's own, for whatever the app reads MDX with.
         if (!isDocsPage(id)) return;
-        const { code, inline } = await splitMdx(source, id, { modules, resolve: async (specifier, importer) => (await this.resolve(specifier, importer))?.id });
+        const { code, inline } = await splitMdx(source, id, { modules, jsxImportSource, resolve: async (specifier, importer) => (await this.resolve(specifier, importer))?.id });
         if (inline.length === 0) return { code, map: null };
         if (!preview) this.error(`${id} has JSX of its own, which is shown as a story, and a story is made with the project's preview file. There is no .turbobook/preview file.`);
         const js = JSON.stringify;

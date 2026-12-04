@@ -1,0 +1,30 @@
+{
+  "name": "@turbobook/react",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "The React renderer of Turbobook: how a story is shown with the app's React, and, in Node, what a React component's props are.",
+  "exports": {
+    ".": "./src/index.tsx",
+    "./jsx-runtime": "./src/jsx-runtime.ts",
+    "./node": "./node.ts",
+    "./package.json": "./package.json"
+  },
+  "dependencies": {
+    "@storybook/react": "11.1.0-alpha.0",
+    "storybook": "11.1.0-alpha.0",
+    "typescript": "^6.0.3"
+  },
+  "peerDependencies": {
+    "react": ">=18",
+    "react-dom": ">=18",
+    "turbobook": "workspace:*"
+  },
+  "devDependencies": {
+    "@types/react": "^19.3.3",
+    "@types/react-dom": "^19.3.0",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "turbobook": "workspace:*"
+  }
+}

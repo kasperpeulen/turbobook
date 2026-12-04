@@ -37,7 +37,8 @@ His taste: simple systems, software that feels obvious, YAGNI.
 
 | What | Name |
 | -- | -- |
-| The core package | `turbobook`, in `packages/turbobook`. It is imported as `turbobook/vite`, `turbobook/manager`, `turbobook/server`, `turbobook/preview`, `turbobook/react`, `turbobook/test`, `turbobook/contracts` and `turbobook/blocks` (the blocks of a docs page) |
+| The core package | `turbobook`, in `packages/turbobook`. It is imported as `turbobook/vite`, `turbobook/manager`, `turbobook/server`, `turbobook/preview`, `turbobook/test`, `turbobook/contracts` and `turbobook/blocks` (the blocks of a docs page). It holds no renderer |
+| A renderer package | `@turbobook/<name>`, in `packages/<name>`: `@turbobook/react` in `packages/react`. A project's preview file imports `definePreview` from it; Node loads its `@turbobook/<name>/node` |
 | An addon package | `@turbobook/addon-<name>`, in `packages/addon-<name>`. Its default export is a function, `a11y()`; its other entries are `<package>/preview` and `<package>/manager` |
 | The plugin, in a project's `vite.config.ts` | `turbobook()` from `turbobook/vite`, with `TurbobookOptions` |
 | A project's own folder | `.turbobook/`, with `preview.tsx` and `manager.tsx` |
@@ -61,9 +62,10 @@ pnpm serve                       # serves it on http://localhost:6701/ (STATIC_P
 pnpm check                       # the type check, then the checks against the dev server
 pnpm check:static                # and against the static build
 pnpm compare                     # screens of the real Storybook next to Turbobook's
+pnpm fix                         # formats every file, with Oxfmt (oxfmt.config.ts)
 ```
 
-`tools/dev.sh` and `tools/static.sh` start the same two servers detached from the shell, and restart what already runs.
+`pnpm node tools/dev.ts` and `pnpm node tools/static.ts` start the same two servers detached from the shell, and restart what already runs.
 
 ## The documents
 
@@ -88,7 +90,7 @@ Its piece, end to end: the solution, the build, a draft pull request against `ma
 * Before merging, `pnpm check` and `pnpm check:static` pass, by hand: CI runs the type check, the unit tests and the static build (the next section), and not yet these checks in a browser. The type check is also what keeps JavaScript out.
 * Before merging, the whole diff and the pull request description are reviewed by one fresh subagent on Fable at high effort, given the diff and the goal, not the builder's conclusions.
 * Builders merge into `main` themselves, as the next section says, and rebase with care for each other's work.
-* The product owner looks at two servers that run from the main checkout: dev on `http://localhost:6700/__turbobook/` and the static build on `http://localhost:6701/`. After a merge the builder brings them to the new `main`: `git pull --ff-only origin main`, `pnpm install --frozen-lockfile`, `tools/dev.sh`, `pnpm build`, `tools/static.sh`. For its own work a builder picks other ports and leaves 6700, 6701 and 6740 alone.
+* The product owner looks at two servers that run from the main checkout: dev on `http://localhost:6700/__turbobook/` and the static build on `http://localhost:6701/`. After a merge the builder brings them to the new `main`: `git pull --ff-only origin main`, `pnpm install --frozen-lockfile`, `pnpm node tools/dev.ts`, `pnpm build`, `pnpm node tools/static.ts`. For its own work a builder picks other ports and leaves 6700, 6701 and 6740 alone.
 * Screenshots of every new or changed screen, in the pull request and in the final report as absolute file paths, kept outside the worktree.
 * Commit messages end with `Co-Authored-By: Claude Fable 5.2 <noreply@anthropic.com>`. Pull request descriptions end with `🤖 Generated with [Claude Code](https://claude.com/claude-code)`.
 
@@ -112,6 +114,16 @@ Nothing reaches `main` without a pull request and a green `check`. That holds fo
 * **Every pull request gets a preview** of its own build, linked on the pull request as its deployment. It is behind the product owner's Vercel login.
 * **Every push to `main` deploys** `https://turbobook.vercel.app`, the one Turbobook of the repository.
 * `deploy` is not required for a merge. When it is red (Vercel is down, the token has expired), say so to the product owner and do not wait for it.
+
+## A branch from before the format
+
+`main` is formatted by Oxfmt (`pnpm fix`, by `oxfmt.config.ts`), in a commit of its own that is exactly what `pnpm fix` wrote and nothing else. A branch that started before it follows with one command, from a clean working tree:
+
+```sh
+git fetch origin && git show origin/main:tools/follow-format.ts > /tmp/follow-format.ts && pnpm node /tmp/follow-format.ts
+```
+
+It merges what `main` was just before the format, runs `pnpm fix` on the branch, and merges the format commit keeping the branch's side, which is that same formatter run on more files. Then it merges the rest of `main` and installs. So a line that only changed its form does not conflict, and a conflict it stops on is a real one: resolve it, commit, run it again. A later format (a new version of Oxfmt formats differently) is followed by the same command: a commit on `main` whose title starts with "Format the repository with Oxfmt" is one, and it is nothing but what `pnpm fix` wrote on the commit before it: a new version of Oxfmt, or a change to its config, lands in a pull request of its own before it. When a format commit holds more, the command says so and stops before it merges it.
 
 ## A branch with scripts from before TypeScript only
 

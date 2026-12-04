@@ -12,6 +12,7 @@
   },
   "scripts": {
     "dev": "pnpm --dir host dev",
+    "fix": "oxfmt",
     "build": "pnpm --dir host build-turbobook",
     "serve": "node tools/serve.ts host/turbobook-static ${STATIC_PORT:-6701}",
     "typecheck": "node tools/no-javascript.ts && pnpm --dir packages/turbobook exec tsc --noEmit -p .",
@@ -25,6 +26,7 @@
     "@polka/compression": "^1.0.0-next.28",
     "@types/node": "^26.0.0",
     "@types/pngjs": "^6.0.5",
+    "oxfmt": "0.81.0",
     "pixelmatch": "^8.0.0",
     "playwright-core": "^1.65.2",
     "pngjs": "^7.0.0",

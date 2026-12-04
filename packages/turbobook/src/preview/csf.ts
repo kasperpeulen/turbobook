@@ -32,6 +32,8 @@ export type StoryContext<TArgs = Args> = {
   /** What the loaders returned, merged. */
   loaded: Record<string, any>;
   canvasElement: HTMLElement;
+  /** The meta's component, as in Storybook: what a renderer shows when the story has no `render` of its own. */
+  component?: unknown;
   /** Aborted when another run takes the place of this one, and when the run has failed: its `reason` is then what it failed with. */
   abortSignal: AbortSignal;
 };
@@ -124,7 +126,7 @@ export type PreviewAddon<TTypes extends AddonTypes = AddonTypes> = Annotations &
  *
  * A preview file lists it, `definePreview({ addons: [a11y()] })`, and from then on `parameters.a11y`
  * is checked there, in every `preview.meta()` and in every `meta.story()`. This one needs no
- * renderer; a preview entry with a decorator uses the one of the renderer, `turbobook/react`.
+ * renderer; a preview entry with a decorator uses the one of its renderer (`@turbobook/react`).
  */
 export const definePreviewAddon = <TTypes extends AddonTypes = {}>(annotations: Annotations): PreviewAddon<TTypes> => annotations;
 
@@ -238,6 +240,8 @@ export function compose(levels: ProjectAnnotations[], projectLevels = 1) {
 /** What the story page needs of a story, whatever renders it. */
 export type Story = ReturnType<typeof compose> & {
   input: { name?: string };
+  /** The meta's component. */
+  component?: unknown;
   /** Shows the story in `target`, or shows it again with what `context` now holds. One context is one mounted story. */
   render(target: HTMLElement, context: StoryContext, onError: (error: Error) => void): void;
   /**
