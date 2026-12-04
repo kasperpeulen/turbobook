@@ -14,6 +14,8 @@ const CORE_ROUTES: RouteDefinition[] = [
   { id: 'home', parent: 'root', index: true, loader: 'sb/internal/routes/home.loader' },
   { id: 'story', parent: 'root', path: 'story/:storyId', component: 'sb/internal/routes/story', loader: 'sb/internal/routes/story.loader' },
   { id: 'story-index', parent: 'story', index: true, loader: 'sb/internal/routes/story-index.loader' },
+  { id: 'about', parent: 'root', path: 'settings/about', component: 'sb/internal/routes/about' },
+  { id: 'shortcuts', parent: 'root', path: 'settings/shortcuts', component: 'sb/internal/routes/shortcuts' },
 ];
 
 export async function collectRoutes(root: string, addons: string[]): Promise<Route[]> {

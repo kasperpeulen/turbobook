@@ -111,7 +111,8 @@ hydrate({ routes, preloaded: { ${matched.map((id, i) => `${JSON.stringify(id)}: 
 
     const { entries } = await time('index', () => api.index());
     const panels = routes.filter((route) => route.parent === 'story' && route.path);
-    const pathnames = ['/'];
+    // Every URL there is: the pages of the index, and the routes that are one page each (the settings pages).
+    const pathnames = ['/', ...routes.filter((route) => route.component && route.id !== 'root' && !route.pattern.includes(':')).map((route) => route.pattern)];
     for (const page of entries.values()) {
       if (page.type === 'docs') pathnames.push(`/docs/${page.id}`);
       else pathnames.push(`/story/${page.id}`, ...panels.map((panel) => `/story/${page.id}/${panel.path}`));

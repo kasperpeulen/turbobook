@@ -56,6 +56,8 @@ export function StoryFrame({ storyId, title, args, height: known, onReady, loadi
       const element = frame.current;
       if (!element || event.source !== element.contentWindow || event.data?.sb !== 1) return;
       const message = event.data;
+      // A key pressed in the story is pressed again here, where the shortcuts listen.
+      if (message.type === 'key') return void window.dispatchEvent(new KeyboardEvent('keydown', message));
       if (message.type !== 'height') {
         record(storyId, message);
         if (message.type === 'rendered' || message.type === 'error') ready.current?.();
