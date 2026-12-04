@@ -15,7 +15,7 @@ for (let i = 0; i < runs; i++) {
     if (window === window.top) return;
     const attach = () => {
       const check = () => {
-        if (window.__painted || !(document.getElementById('storybook-root')?.childElementCount > 0)) return false;
+        if (window.__painted || !(document.getElementById('turbobook-root')?.childElementCount > 0)) return false;
         requestAnimationFrame(() => setTimeout(() => (window.__painted = performance.timeOrigin + performance.now()), 0));
         return true;
       };

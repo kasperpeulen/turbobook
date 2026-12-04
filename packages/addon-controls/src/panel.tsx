@@ -1,6 +1,6 @@
 import { useMemo } from 'react';
-import { reports } from 'sb/contracts';
-import { api, read, sameArg, useArgs, useGlobals, useParams, useReport, useSuspenseQuery, type LoaderArgs } from 'sb/manager';
+import { reports } from 'turbobook/contracts';
+import { api, read, sameArg, useArgs, useGlobals, useParams, useReport, useSuspenseQuery, type LoaderArgs } from 'turbobook/manager';
 
 import type server from './api.ts';
 import { controlsOf } from './rows.ts';

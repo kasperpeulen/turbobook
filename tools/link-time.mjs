@@ -6,21 +6,21 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 
 const repo = path.join(import.meta.dirname, '..');
-const { link } = await import(path.join(repo, 'packages/sb/plugin/link.ts'));
-const { addonFile, clientEntryModule, collectRoutes, serverEntryModule } = await import(path.join(repo, 'packages/sb/plugin/routes.ts'));
-const { version } = await import(path.join(repo, 'packages/sb/node_modules/vite/dist/node/index.js'));
+const { link } = await import(path.join(repo, 'packages/turbobook/plugin/link.ts'));
+const { addonFile, clientEntryModule, collectRoutes, serverEntryModule } = await import(path.join(repo, 'packages/turbobook/plugin/routes.ts'));
+const { version } = await import(path.join(repo, 'packages/turbobook/node_modules/vite/dist/node/index.js'));
 
 const [runs = '5', ...extra] = process.argv.slice(2);
 const root = path.join(repo, 'host');
-const addons = ['sb-addon-controls', 'sb-addon-actions', 'sb-addon-docs', '../outside-addon/addon.ts', ...extra.map((file) => path.relative(root, path.resolve(file)).replace(/^(?!\.)/, './'))];
+const addons = ['turbobook-addon-controls', 'turbobook-addon-actions', 'turbobook-addon-docs', '../outside-addon/addon.ts', ...extra.map((file) => path.relative(root, path.resolve(file)).replace(/^(?!\.)/, './'))];
 const routes = await collectRoutes(root, addons);
 const times = [];
 let out;
 for (let run = 0; run < Number(runs); run++) {
-  const workDir = mkdtempSync(path.join(tmpdir(), 'sb-link-'));
+  const workDir = mkdtempSync(path.join(tmpdir(), 'turbobook-link-'));
   const started = performance.now();
   const linked = await link({
-    pkgDir: path.join(repo, 'packages/sb'),
+    pkgDir: path.join(repo, 'packages/turbobook'),
     workDir,
     outDir: path.join(workDir, 'client'),
     client: clientEntryModule(routes),

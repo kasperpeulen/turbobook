@@ -1,6 +1,6 @@
-import preview from '../../.storybook/preview';
+import preview from '../../.turbobook/preview';
 
-import { fn } from 'sb/test';
+import { fn } from 'turbobook/test';
 
 import { Header } from './Header';
 

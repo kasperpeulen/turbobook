@@ -64,11 +64,11 @@ const summarize = ({ shifts, heights }) => ({ layoutShifts: shifts.length, shift
     window.__shifts.length = 0;
     const sample = () => {
       // The frame the user sees: the last one that is not hidden.
-      const frames = [...document.querySelectorAll('.sb-canvas iframe')].filter((frame) => getComputedStyle(frame).visibility !== 'hidden' && getComputedStyle(frame).opacity !== '0');
+      const frames = [...document.querySelectorAll('.turbobook-canvas iframe')].filter((frame) => getComputedStyle(frame).visibility !== 'hidden' && getComputedStyle(frame).opacity !== '0');
       const frame = frames.at(-1);
       let state = 'no frame';
       try {
-        const root = frame?.contentDocument?.getElementById('storybook-root');
+        const root = frame?.contentDocument?.getElementById('turbobook-root');
         state = root && root.childElementCount > 0 ? frame.dataset.storyFrame : 'blank';
       } catch {
         state = 'blank';

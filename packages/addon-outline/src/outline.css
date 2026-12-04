@@ -1,13 +1,13 @@
 /* After Pesticide (mrmrs, MIT), which Storybook's own outline uses: a colour per kind of element. */
-[data-sb-outline] #storybook-root * {
+[data-turbobook-outline] #turbobook-root * {
   outline: 1px solid #2980b9 !important;
 }
-[data-sb-outline] #storybook-root :is(h1, h2, h3, h4, h5, h6, p, span, a, label) {
+[data-turbobook-outline] #turbobook-root :is(h1, h2, h3, h4, h5, h6, p, span, a, label) {
   outline-color: #e67e22 !important;
 }
-[data-sb-outline] #storybook-root :is(button, input, select, textarea) {
+[data-turbobook-outline] #turbobook-root :is(button, input, select, textarea) {
   outline-color: #c0392b !important;
 }
-[data-sb-outline] #storybook-root :is(img, svg, picture, video, canvas) {
+[data-turbobook-outline] #turbobook-root :is(img, svg, picture, video, canvas) {
   outline-color: #27ae60 !important;
 }

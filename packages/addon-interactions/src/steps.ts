@@ -1,6 +1,6 @@
 // What the panel shows, worked out from what a run said. Plain data in, plain data out: the rows
 // of the list, and what each button of the step debugger would ask for.
-import type { Step } from 'sb/contracts';
+import type { Step } from 'turbobook/contracts';
 
 /** A step the run in this tab has not come to yet. It is known from the run before. */
 type Waiting = Pick<Step, 'id' | 'name' | 'args' | 'parent' | 'subject' | 'waits'> & { status: 'waiting' };
