@@ -5,7 +5,15 @@ const page = await (await browser.newContext({ viewport: { width: 1440, height: 
 const origin = new URL(process.argv[2]).origin;
 page.on('requestfinished', async (r) => {
   const response = await r.response();
-  console.log(response?.status(), r.frame() === page.mainFrame() ? 'manager' : 'preview', r.url().replace(origin, '').replace(/\/Users\/[^?]*\/turbobook/, '~').slice(0, 150));
+  console.log(
+    response?.status(),
+    r.frame() === page.mainFrame() ? 'manager' : 'preview',
+    r
+      .url()
+      .replace(origin, '')
+      .replace(/\/Users\/[^?]*\/turbobook/, '~')
+      .slice(0, 150),
+  );
 });
 page.on('requestfailed', (r) => console.log('FAILED', r.url()));
 await page.goto(process.argv[2], { waitUntil: 'networkidle' });

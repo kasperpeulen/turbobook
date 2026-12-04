@@ -22,7 +22,13 @@ const meta = preview.meta({
   render: (args) => <Held {...args} />,
   // As wide as the column of the table it stands in.
   decorators: [(Story) => <div className="w-72 text-[13px]">{Story()}</div>],
-  args: { label: 'Set value', control: { type: 'text' }, value: undefined, disabled: false, onChange: fn() },
+  args: {
+    label: 'Set value',
+    control: { type: 'text' },
+    value: undefined,
+    disabled: false,
+    onChange: fn(),
+  },
   argTypes: { value: { control: 'object' } },
 });
 
@@ -48,7 +54,9 @@ export const Text = meta.story({
 });
 
 /** A text with a limit counts, and says when it is reached. */
-export const TextAtItsLimit = meta.story({ args: { control: { type: 'text', maxLength: 12 }, value: 'Twelve chars' } });
+export const TextAtItsLimit = meta.story({
+  args: { control: { type: 'text', maxLength: 12 }, value: 'Twelve chars' },
+});
 
 export const NumberControl = meta.story({
   name: 'Number',
@@ -75,7 +83,10 @@ export const Range = meta.story({
 
 /** The swatch shows the colour in whatever spelling it has. The browser's own picker sits on top of it. */
 export const Color = meta.story({
-  args: { control: { type: 'color', presetColors: ['#ff4785', '#1ea7fd', '#66bf3c'] }, value: '#ff4785' },
+  args: {
+    control: { type: 'color', presetColors: ['#ff4785', '#1ea7fd', '#66bf3c'] },
+    value: '#ff4785',
+  },
   play: async ({ args, canvas, userEvent, expect }) => {
     const field = canvas.getByRole('textbox', { name: 'Set value' });
     await userEvent.clear(field);
@@ -96,14 +107,28 @@ export const DateControl = meta.story({
 /** An object is a tree whose values are edited in place, or the same value as raw JSON. */
 export const ObjectControl = meta.story({
   name: 'Object',
-  args: { control: { type: 'object' }, value: { name: 'Ada', tags: ['math', 'engines'], active: true, visits: 3 } },
+  args: {
+    control: { type: 'object' },
+    value: { name: 'Ada', tags: ['math', 'engines'], active: true, visits: 3 },
+  },
   play: async ({ args, canvas, userEvent, expect }) => {
     const name = canvas.getByRole('textbox', { name: 'Set value.name' });
     await userEvent.clear(name);
     await userEvent.type(name, 'Grace');
-    expect(args.onChange).toHaveBeenLastCalledWith({ name: 'Grace', tags: ['math', 'engines'], active: true, visits: 3 });
+    expect(args.onChange).toHaveBeenLastCalledWith({
+      name: 'Grace',
+      tags: ['math', 'engines'],
+      active: true,
+      visits: 3,
+    });
     await userEvent.click(canvas.getByRole('button', { name: 'Set value as raw JSON' }));
-    expect(canvas.getByRole('textbox', { name: 'Set value' })).toHaveValue(JSON.stringify({ name: 'Grace', tags: ['math', 'engines'], active: true, visits: 3 }, null, 2));
+    expect(canvas.getByRole('textbox', { name: 'Set value' })).toHaveValue(
+      JSON.stringify(
+        { name: 'Grace', tags: ['math', 'engines'], active: true, visits: 3 },
+        null,
+        2,
+      ),
+    );
   },
 });
 
@@ -119,7 +144,9 @@ export const ObjectAsTextThatIsNotJson = meta.story({
 });
 
 export const FileControl = meta.story({
-  name: 'File', args: { control: { type: 'file', accept: 'image/*' } } });
+  name: 'File',
+  args: { control: { type: 'file', accept: 'image/*' } },
+});
 
 export const Radio = meta.story({
   args: { control: { type: 'radio', options: SIZES }, value: 'medium' },
@@ -128,7 +155,9 @@ export const Radio = meta.story({
     expect(args.onChange).toHaveBeenLastCalledWith('large');
   },
 });
-export const InlineRadio = meta.story({ args: { control: { type: 'inline-radio', options: SIZES }, value: 'medium' } });
+export const InlineRadio = meta.story({
+  args: { control: { type: 'inline-radio', options: SIZES }, value: 'medium' },
+});
 
 /** The value lists what is checked in the order of the options, whatever was clicked first. */
 export const Check = meta.story({
@@ -138,7 +167,9 @@ export const Check = meta.story({
     expect(args.onChange).toHaveBeenLastCalledWith(['small', 'large']);
   },
 });
-export const InlineCheck = meta.story({ args: { control: { type: 'inline-check', options: SIZES }, value: ['small', 'medium'] } });
+export const InlineCheck = meta.story({
+  args: { control: { type: 'inline-check', options: SIZES }, value: ['small', 'medium'] },
+});
 
 export const Select = meta.story({
   args: { control: { type: 'select', options: SIZES }, value: 'small' },
@@ -174,19 +205,40 @@ const EVERY: ControlProps['control'][] = [
   { type: 'select', options: SIZES },
   { type: 'multi-select', options: SIZES },
 ];
-const VALUES: Record<string, unknown> = { boolean: true, text: 'Button', number: 3, range: 40, color: '#ff4785', date: new Date('2026-01-15T09:30:00Z'), object: { name: 'Ada' }, 'inline-radio': 'medium', 'inline-check': ['small'], select: 'small', 'multi-select': ['medium'] };
+const VALUES: Record<string, unknown> = {
+  boolean: true,
+  text: 'Button',
+  number: 3,
+  range: 40,
+  color: '#ff4785',
+  date: new Date('2026-01-15T09:30:00Z'),
+  object: { name: 'Ada' },
+  'inline-radio': 'medium',
+  'inline-check': ['small'],
+  select: 'small',
+  'multi-select': ['medium'],
+};
 
 /** A row that is read-only shows its value, and no control of it can change it. */
 export const Disabled = meta.story({
   render: (args) => (
     <div className="flex flex-col gap-4">
       {EVERY.map((control) => (
-        <ControlFor key={control.type} {...args} label={`Set ${control.type}`} control={control} value={VALUES[control.type]} disabled />
+        <ControlFor
+          key={control.type}
+          {...args}
+          label={`Set ${control.type}`}
+          control={control}
+          value={VALUES[control.type]}
+          disabled
+        />
       ))}
     </div>
   ),
   play: async ({ args, canvas, userEvent, expect }) => {
-    await userEvent.setup({ pointerEventsCheck: 0 }).click(canvas.getByRole('button', { name: 'false' }));
+    await userEvent
+      .setup({ pointerEventsCheck: 0 })
+      .click(canvas.getByRole('button', { name: 'false' }));
     expect(args.onChange).not.toHaveBeenCalled();
   },
 });

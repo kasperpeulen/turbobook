@@ -2,11 +2,21 @@
 // router from the same route table, so a loader is ordinary code that runs on both sides: it asks
 // the API for what its page shows, and TanStack Query keeps the answers.
 import { QueryClient } from '@tanstack/react-query';
-import { createRootRouteWithContext, createRoute, createRouter, notFound, redirect, useParams as useRouteParams, type AnyRoute, type ParsedLocation } from '@tanstack/react-router';
+import {
+  createRootRouteWithContext,
+  createRoute,
+  createRouter,
+  notFound,
+  redirect,
+  useParams as useRouteParams,
+  type AnyRoute,
+  type ParsedLocation,
+} from '@tanstack/react-router';
 import { setupRouterSsrQueryIntegration } from '@tanstack/react-router-ssr-query';
+
 import { isLeaf, type Row } from '../shared/tree.ts';
-import { Failed, Missing } from './components/error-page.tsx';
 import { linkAddons, type Component, type Linked, type Loader } from './addon.ts';
+import { Failed, Missing } from './components/error-page.tsx';
 import type { Context, DocsComponents, Page } from './context.tsx';
 import { sidebarRows } from './read.ts';
 import * as root from './routes/root.tsx';
@@ -27,7 +37,11 @@ declare module '@tanstack/react-router' {
 export const useParams = (): Record<string, string> => useRouteParams({ strict: false });
 
 /** What a loader is handed: the parameters in its path, where the router is going, and the cache its answers go into. */
-export type LoaderArgs = { params: Record<string, string>; location: ParsedLocation; context: Context };
+export type LoaderArgs = {
+  params: Record<string, string>;
+  location: ParsedLocation;
+  context: Context;
+};
 
 /**
  * What is only known on the user's machine: the manager entries of the core and the addons
@@ -36,22 +50,36 @@ export type LoaderArgs = { params: Record<string, string>; location: ParsedLocat
 export type Routes = Linked & { components: DocsComponents };
 
 /** The manager path of a page: a story opens with a panel, a docs page on its own. */
-export const pathTo = ([id, , type]: Row, panel: string | undefined) => (type === 'd' ? `/docs/${id}` : `/story/${id}${panel ? `/${panel}` : ''}`);
+export const pathTo = ([id, , type]: Row, panel: string | undefined) =>
+  type === 'd' ? `/docs/${id}` : `/story/${id}${panel ? `/${panel}` : ''}`;
 
 export function createAppRouter({ components, ...linked }: Routes, page: Page) {
   const { panels, pages, tools } = linkAddons(linked);
   // An answer is kept until the server says it changed. A static build has no server, so it never does.
-  const queryClient = new QueryClient({ defaultOptions: { queries: { staleTime: Infinity, retry: false } } });
+  const queryClient = new QueryClient({
+    defaultOptions: { queries: { staleTime: Infinity, retry: false } },
+  });
 
   // The document is the root's shell, and not its component: when the root itself has nothing to
   // show (the first list of stories could not be read), its problem is still a page that has its
   // stylesheet and its script, and that hears when the problem is gone.
-  const rootRoute = createRootRouteWithContext<Context>()({ loader: root.loader, component: root.default, shellComponent: root.Document });
+  const rootRoute = createRootRouteWithContext<Context>()({
+    loader: root.loader,
+    component: root.default,
+    shellComponent: root.Document,
+  });
   // A page or a panel: its component, and its loader, which makes sure the answers the component
   // reads are there before anything is shown. What a loader returns is not kept: its answers are
   // in the cache, and one copy of them is in the page.
-  const route = (parent: AnyRoute) => ({ path, component, loader }: { path: string; component: Component; loader?: Loader }) =>
-    createRoute({ getParentRoute: () => parent, path, loader: async (args) => void (await loader?.(args)), component });
+  const route =
+    (parent: AnyRoute) =>
+    ({ path, component, loader }: { path: string; component: Component; loader?: Loader }) =>
+      createRoute({
+        getParentRoute: () => parent,
+        path,
+        loader: async (args) => void (await loader?.(args)),
+        component,
+      });
 
   /** Turbobook's front page is its first page. */
   const home = createRoute({
@@ -63,7 +91,12 @@ export function createAppRouter({ components, ...linked }: Routes, page: Page) {
       throw redirect({ to: pathTo(first, panels[0]?.name), search: true });
     },
   });
-  const storyRoute = createRoute({ getParentRoute: () => rootRoute, path: 'story/$storyId', loader: async (args) => void (await story.loader(args)), component: story.default });
+  const storyRoute = createRoute({
+    getParentRoute: () => rootRoute,
+    path: 'story/$storyId',
+    loader: async (args) => void (await story.loader(args)),
+    component: story.default,
+  });
   /** A story without a panel in its URL opens the first panel, with the args and globals the URL has. */
   const firstPanel = createRoute({
     getParentRoute: () => storyRoute,
@@ -73,11 +106,24 @@ export function createAppRouter({ components, ...linked }: Routes, page: Page) {
     },
   });
 
-  const routeTree = rootRoute.addChildren([home, storyRoute.addChildren([...(panels.length > 0 ? [firstPanel] : []), ...panels.map((panel) => route(storyRoute)({ ...panel, path: panel.name }))]), ...pages.map(route(rootRoute))]);
+  const routeTree = rootRoute.addChildren([
+    home,
+    storyRoute.addChildren([
+      ...(panels.length > 0 ? [firstPanel] : []),
+      ...panels.map((panel) => route(storyRoute)({ ...panel, path: panel.name })),
+    ]),
+    ...pages.map(route(rootRoute)),
+  ]);
   const router = createRouter({
     routeTree,
     basepath: page.basename,
-    context: { queryClient, panels: panels.map(({ name, title, fact }) => ({ name, title, fact: fact?.kind })), tools, page, components },
+    context: {
+      queryClient,
+      panels: panels.map(({ name, title, fact }) => ({ name, title, fact: fact?.kind })),
+      tools,
+      page,
+      components,
+    },
     // The answers of a link are asked for when the pointer is on it, so a click finds them there.
     // Every time: the cache decides what is fetched, not the router.
     defaultPreload: 'intent',

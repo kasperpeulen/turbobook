@@ -3,7 +3,9 @@
 import type { Step } from 'turbobook/contracts';
 
 /** A step the run in this tab has not come to yet. It is known from the run before. */
-type Waiting = Pick<Step, 'id' | 'name' | 'args' | 'parent' | 'subject' | 'waits'> & { status: 'waiting' };
+type Waiting = Pick<Step, 'id' | 'name' | 'args' | 'parent' | 'subject' | 'waits'> & {
+  status: 'waiting';
+};
 export type Row = (Step | Waiting) & {
   /** How many groups the step is inside of. */
   depth: number;
@@ -22,7 +24,22 @@ export type Run = { steps: Step[]; over: boolean };
  */
 export function rowsOf(run: Run | undefined, last: Step[], watched: boolean): Row[] {
   const rest = !run || run.over ? [] : last.slice(run.steps.length);
-  const steps: (Step | Waiting)[] = !run ? last : [...run.steps, ...(watched ? rest.map(({ id, name, args, parent, subject, waits }): Waiting => ({ id, name, args, parent, subject, waits, status: 'waiting' })) : rest)];
+  const steps: (Step | Waiting)[] = !run
+    ? last
+    : [
+        ...run.steps,
+        ...(watched
+          ? rest.map(({ id, name, args, parent, subject, waits }): Waiting => ({
+              id,
+              name,
+              args,
+              parent,
+              subject,
+              waits,
+              status: 'waiting',
+            }))
+          : rest),
+      ];
   const depths = new Map<number, number>();
   return steps.map((step) => {
     const depth = step.parent === undefined ? 0 : (depths.get(step.parent) ?? 0) + 1;
@@ -32,7 +49,8 @@ export function rowsOf(run: Run | undefined, last: Step[], watched: boolean): Ro
 }
 
 /** A step that other steps happen in. It is running for as long as they are. */
-export const isGroup = (step: Pick<Step, 'name'>) => step.name === 'step' || step.name === 'afterEach';
+export const isGroup = (step: Pick<Step, 'name'>) =>
+  step.name === 'step' || step.name === 'afterEach';
 
 /** What a button asks for: the story's `pauseAfter` global, and whether the story runs again from its start. */
 export type Move = { pauseAfter: number | undefined; rerun: boolean };
@@ -49,16 +67,31 @@ export type Move = { pauseAfter: number | undefined; rerun: boolean };
  * The buttons count from where the run was told to hold, not from how far it has come: a second
  * click that comes before the story has followed the first goes one step further all the same.
  */
-export function debuggerOf({ run, rows, pauseAfter }: { run: Run | undefined; rows: Row[]; pauseAfter: number | undefined }) {
+export function debuggerOf({
+  run,
+  rows,
+  pauseAfter,
+}: {
+  run: Run | undefined;
+  rows: Row[];
+  pauseAfter: number | undefined;
+}) {
   const steps = run?.steps ?? [];
   const started = steps.length;
   const over = !run || run.over;
   const asked = typeof pauseAfter === 'number';
-  const held = !over && asked && started >= pauseAfter && steps.every((step) => step.status !== 'running' || isGroup(step));
+  const held =
+    !over &&
+    asked &&
+    started >= pauseAfter &&
+    steps.every((step) => step.status !== 'running' || isGroup(step));
   /** The steps the debugger can stand before, as far as the list knows them. */
   const stops = rows.filter((row) => row.waits).map((row) => row.id);
   /** The step the run stands before, or is on its way to: the first stop after where it was told to hold. Unknown when the list does not reach that far and the run has not come there. */
-  const standing = asked && !over ? (stops.find((id) => id > pauseAfter) ?? (held ? started + 1 : undefined)) : undefined;
+  const standing =
+    asked && !over
+      ? (stops.find((id) => id > pauseAfter) ?? (held ? started + 1 : undefined))
+      : undefined;
   /** A step back: the last stop that the run, told to hold where it is, has passed. */
   const previous = stops.findLast((id) => id <= (asked ? pauseAfter : over ? Infinity : started));
   /** Holds the next run before this step. A run that is already past it starts again. */
@@ -73,7 +106,14 @@ export function debuggerOf({ run, rows, pauseAfter }: { run: Run | undefined; ro
     back: previous === undefined ? undefined : goTo(previous),
     // The step it stands before runs, and so does everything up to the next stop. When the list
     // knows that step and no stop after it, there is nothing left to hold for, and the run is let go.
-    forward: standing === undefined ? undefined : ({ pauseAfter: rows.length >= standing && !stops.some((id) => id > standing) ? undefined : standing, rerun: false } satisfies Move),
+    forward:
+      standing === undefined
+        ? undefined
+        : ({
+            pauseAfter:
+              rows.length >= standing && !stops.some((id) => id > standing) ? undefined : standing,
+            rerun: false,
+          } satisfies Move),
     end: !over && asked ? ({ pauseAfter: undefined, rerun: false } satisfies Move) : undefined,
     rerun: { pauseAfter: undefined, rerun: true } satisfies Move,
   };

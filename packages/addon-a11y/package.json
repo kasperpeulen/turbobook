@@ -14,11 +14,11 @@
     "@storybook/icons": "^2.2.0",
     "axe-core": "^4.14.1"
   },
-  "peerDependencies": {
+  "devDependencies": {
+    "@types/react": "^19.3.3",
     "turbobook": "workspace:*"
   },
-  "devDependencies": {
-    "turbobook": "workspace:*",
-    "@types/react": "^19.3.3"
+  "peerDependencies": {
+    "turbobook": "workspace:*"
   }
 }

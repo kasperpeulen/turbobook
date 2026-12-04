@@ -14,7 +14,11 @@ export function fn<T extends Procedure = Procedure>(implementation?: T): Mock<T>
   const mock = spy(implementation).mockName('fn');
   return new Proxy(mock, {
     apply(target, self, args) {
-      report(actionCalls, { name: mock.getMockName(), args: args.map((arg) => serialize(arg)), at: Date.now() });
+      report(actionCalls, {
+        name: mock.getMockName(),
+        args: args.map((arg) => serialize(arg)),
+        at: Date.now(),
+      });
       return Reflect.apply(target, self, args);
     },
   });
@@ -26,7 +30,10 @@ function serialize(value: unknown, depth = 0): Json {
   if (typeof value === 'bigint' || typeof value === 'symbol') return String(value);
   if (value === null || typeof value !== 'object') return (value ?? null) as Json;
   if (value instanceof Element) {
-    const classes = typeof value.className === 'string' && value.className ? `.${value.className.split(/\s+/).join('.')}` : '';
+    const classes =
+      typeof value.className === 'string' && value.className
+        ? `.${value.className.split(/\s+/).join('.')}`
+        : '';
     return `<${value.tagName.toLowerCase()}${value.id ? `#${value.id}` : ''}${classes}>`;
   }
   // React's synthetic events and DOM events: what was done, and to what.

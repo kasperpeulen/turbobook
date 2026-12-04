@@ -1,7 +1,22 @@
-import { AlertIcon, BottomBarIcon, CloseIcon, ExpandIcon, MenuIcon, RefreshIcon, ShareAltIcon, SidebarAltIcon, SyncIcon } from '@storybook/icons';
+import {
+  AlertIcon,
+  BottomBarIcon,
+  CloseIcon,
+  ExpandIcon,
+  MenuIcon,
+  RefreshIcon,
+  ShareAltIcon,
+  SidebarAltIcon,
+  SyncIcon,
+} from '@storybook/icons';
 
 import { sameArg } from '../../shared/conditions.ts';
-import { storyPageUrl, type Json, type SourceProblem, type StoryId } from '../../shared/contracts.ts';
+import {
+  storyPageUrl,
+  type Json,
+  type SourceProblem,
+  type StoryId,
+} from '../../shared/contracts.ts';
 import type { ManagerTool, ToolIcon } from '../addon.ts';
 import { useManager } from '../context.tsx';
 import { toggle, toggleFullScreen } from '../layout.ts';
@@ -11,14 +26,23 @@ import { useGlobal, usePageState, useTools } from '../session.ts';
 import { iconOf } from './icons.ts';
 import { Tool } from './tool.tsx';
 import { Button } from './ui/button.tsx';
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuSeparator, DropdownMenuTrigger } from './ui/dropdown-menu.tsx';
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuRadioGroup,
+  DropdownMenuRadioItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from './ui/dropdown-menu.tsx';
 import { Tooltip, TooltipContent, TooltipTrigger } from './ui/tooltip.tsx';
 
 /** A tool as the toolbar draws it, and `own`: what its value is while the session does not hold it. */
 type Props = { tool: ManagerTool; own: unknown };
 
 /** An icon a tool gives: a component of its own, or a name of the manager's icon set. A name it does not know has none. */
-const drawn = (icon: ToolIcon | undefined) => (typeof icon === 'string' || icon === undefined ? iconOf(icon) : icon);
+const drawn = (icon: ToolIcon | undefined) =>
+  typeof icon === 'string' || icon === undefined ? iconOf(icon) : icon;
 
 /** A tool without items: on or off. */
 function Switch({ tool, own }: Props) {
@@ -26,9 +50,17 @@ function Switch({ tool, own }: Props) {
   const Icon = drawn(tool.icon);
   const on = Boolean(value);
   return (
-    <Tool label={tool.title} className={cn(on && 'bg-accent text-primary', !Icon && 'w-auto px-2 text-[12px] font-bold')}>
+    <Tool
+      label={tool.title}
+      className={cn(on && 'bg-accent text-primary', !Icon && 'w-auto px-2 text-[12px] font-bold')}
+    >
       {/* The other state. Where that is the project's own, the session lets go of the global instead. */}
-      <button type="button" role="switch" aria-checked={on} onClick={() => setGlobal(on === Boolean(own) ? !on : undefined)}>
+      <button
+        type="button"
+        role="switch"
+        aria-checked={on}
+        onClick={() => setGlobal(on === Boolean(own) ? !on : undefined)}
+      >
         {Icon ? <Icon /> : tool.title}
       </button>
     </Tool>
@@ -58,7 +90,10 @@ function Menu({ tool, own }: Props) {
                   size="icon-sm"
                   // What is on screen is part of the name: "Theme: Dark".
                   aria-label={shown ? `${tool.title}: ${shown.title}` : tool.title}
-                  className={cn(changed ? 'bg-accent text-primary' : 'text-muted-foreground', text && 'w-auto gap-1.5 px-2 text-[12px] font-bold')}
+                  className={cn(
+                    changed ? 'bg-accent text-primary' : 'text-muted-foreground',
+                    text && 'w-auto gap-1.5 px-2 text-[12px] font-bold',
+                  )}
                 />
               }
             />
@@ -81,7 +116,10 @@ function Menu({ tool, own }: Props) {
           </>
         )}
         {/* An item is known by its place in the list: its value can be anything JSON can say. */}
-        <DropdownMenuRadioGroup value={chosen} onValueChange={(index: number) => setGlobal(items[index].value)}>
+        <DropdownMenuRadioGroup
+          value={chosen}
+          onValueChange={(index: number) => setGlobal(items[index].value)}
+        >
           {items.map((item, index) => {
             const ItemIcon = drawn(item.icon);
             return (
@@ -174,7 +212,16 @@ function Unread({ problems }: { problems: SourceProblem[] }) {
   const text = problems.map(({ file, line, message }) => `${file}:${line}: ${message}`).join('\n');
   return (
     <Tooltip>
-      <TooltipTrigger render={<span className="text-destructive inline-flex size-7 items-center justify-center" role="img" aria-label={`Tools not shown. ${text}`} data-testid="unread-tools" />}>
+      <TooltipTrigger
+        render={
+          <span
+            className="text-destructive inline-flex size-7 items-center justify-center"
+            role="img"
+            aria-label={`Tools not shown. ${text}`}
+            data-testid="unread-tools"
+          />
+        }
+      >
         <AlertIcon />
       </TooltipTrigger>
       <TooltipContent side="bottom" className="max-w-96 whitespace-pre-wrap">

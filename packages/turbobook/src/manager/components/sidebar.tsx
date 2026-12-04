@@ -1,16 +1,29 @@
-import { memo, useCallback, useMemo, useState } from 'react';
 import { Link, useLocation, useNavigate } from '@tanstack/react-router';
+import { memo, useCallback, useMemo, useState } from 'react';
 
 import type { Statuses } from '../../shared/contracts.ts';
-import { ALL, countStatuses, filterRows, storiesBelow, isOpenIn, leadingTo, neighbour, readFilter, rowStatuses, visibleRows, type Row, type Sidebar as SidebarData } from '../../shared/tree.ts';
+import {
+  ALL,
+  countStatuses,
+  filterRows,
+  storiesBelow,
+  isOpenIn,
+  leadingTo,
+  neighbour,
+  readFilter,
+  rowStatuses,
+  visibleRows,
+  type Row,
+  type Sidebar as SidebarData,
+} from '../../shared/tree.ts';
 import { pathTo } from '../router.tsx';
 import { useLinkSearch, type Search as Query } from '../session.ts';
 import { useShortcuts } from '../shortcuts.ts';
 import { Brand } from './brand.tsx';
 import { Filter } from './sidebar/filter.tsx';
 import { Search } from './sidebar/search.tsx';
-import { TestWidget } from './sidebar/test-widget.tsx';
 import { SettingsMenu } from './sidebar/settings-menu.tsx';
+import { TestWidget } from './sidebar/test-widget.tsx';
 import { Tree } from './sidebar/tree.tsx';
 
 type Props = {
@@ -31,7 +44,13 @@ export type To = { to: string; search: Query };
  * are open for the current page, each with the status it shows; the full lists arrive next to the
  * scripts and replace them without a visible change.
  */
-export const Sidebar = memo(function Sidebar({ rendered, rows: all, statuses: known, current, panel }: Props) {
+export const Sidebar = memo(function Sidebar({
+  rendered,
+  rows: all,
+  statuses: known,
+  current,
+  panel,
+}: Props) {
   const pathname = useLocation({ select: (location) => location.pathname });
   const href = useLocation({ select: (location) => location.href });
   const cameFrom = useLocation({ select: (location) => location.state.from });
@@ -47,17 +66,26 @@ export const Sidebar = memo(function Sidebar({ rendered, rows: all, statuses: kn
   }, [rendered, all, known, tags, status]);
 
   // What the test widget counts is every story, whatever the filter leaves. Until both lists are here it is what the page came with.
-  const counts = useMemo(() => (all && known ? countStatuses(all, known) : rendered.counts), [rendered, all, known]);
+  const counts = useMemo(
+    () => (all && known ? countStatuses(all, known) : rendered.counts),
+    [rendered, all, known],
+  );
 
   // A run of a component is of every story below it, whatever the filter leaves and whatever is open.
-  const below = useCallback((id: string) => storiesBelow(all ?? rendered.rows, id), [all, rendered]);
+  const below = useCallback(
+    (id: string) => storiesBelow(all ?? rendered.rows, id),
+    [all, rendered],
+  );
 
   // What is open is derived from the page, by the same rule as on the server, so the two agree
   // without storing it: the branches that lead to the page. On top of that, what was opened or
   // closed by hand, in memory.
   const [open, setOpen] = useState(() => leadingTo(rows, current));
   // The page that is open, when the tree has it: a filter can leave it out.
-  const here = useMemo(() => (rows.some((row) => row[0] === current) ? current : undefined), [rows, current]);
+  const here = useMemo(
+    () => (rows.some((row) => row[0] === current) ? current : undefined),
+    [rows, current],
+  );
   const [shown, setShown] = useState(here);
   if (shown !== here) {
     // Going to another page opens the way to it, and leaves the rest as it was: no row moves under
@@ -66,11 +94,17 @@ export const Sidebar = memo(function Sidebar({ rendered, rows: all, statuses: kn
     setOpen((before) => ({ ...before, ...leadingTo(rows, here) }));
   }
   const visible = useMemo(() => visibleRows(rows, isOpenIn(open)), [rows, open]);
-  const toggle = useCallback((row: Row) => setOpen((before) => ({ ...before, [row[0]]: !isOpenIn(before)(row) })), []);
+  const toggle = useCallback(
+    (row: Row) => setOpen((before) => ({ ...before, [row[0]]: !isOpenIn(before)(row) })),
+    [],
+  );
 
   // The globals, the filter and the toolbar's settings travel along. Args belong to one story: a link to a story has the args that story has.
   const linkSearch = useLinkSearch();
-  const link = (row: Row): To => ({ to: pathTo(row, panel), search: linkSearch(row[2] === 's' ? row[0] : undefined) });
+  const link = (row: Row): To => ({
+    to: pathTo(row, panel),
+    search: linkSearch(row[2] === 's' ? row[0] : undefined),
+  });
   const go = (row: Row | undefined) => row && navigate(link(row));
   const settings = (page: string): To => ({ to: `/settings/${page}`, search: linkSearch() });
   // A settings page goes back to the page it was opened from.
@@ -94,16 +128,35 @@ export const Sidebar = memo(function Sidebar({ rendered, rows: all, statuses: kn
       <Brand>
         <SettingsMenu settings={settings} from={from} />
       </Brand>
-      <Search rows={rows} current={current} link={link} tools={<Filter rows={all} statuses={known} />}>
+      <Search
+        rows={rows}
+        current={current}
+        link={link}
+        tools={<Filter rows={all} statuses={known} />}
+      >
         {rows.length === 0 && (tags || status) && (
           <p className="text-muted-foreground px-5 pb-3 text-[13px]" data-testid="sidebar-empty">
             The filter leaves no page.{' '}
-            <Link to="." search={(before: Query) => ({ ...before, tags: undefined, status: undefined })} replace resetScroll={false} className="text-primary no-underline hover:underline">
+            <Link
+              to="."
+              search={(before: Query) => ({ ...before, tags: undefined, status: undefined })}
+              replace
+              resetScroll={false}
+              className="text-primary no-underline hover:underline"
+            >
               Show everything
             </Link>
           </p>
         )}
-        <Tree rows={visible} statuses={statuses} current={current} isOpen={isOpenIn(open)} onToggle={toggle} link={link} below={below} />
+        <Tree
+          rows={visible}
+          statuses={statuses}
+          current={current}
+          isOpen={isOpenIn(open)}
+          onToggle={toggle}
+          link={link}
+          below={below}
+        />
       </Search>
       <TestWidget counts={counts} />
     </nav>

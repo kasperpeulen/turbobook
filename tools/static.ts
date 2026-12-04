@@ -7,5 +7,10 @@ import { startDetached } from './detached.ts';
 
 const port = process.env.STATIC_PORT ?? '6701';
 const [dir = 'host/turbobook-static'] = process.argv.slice(2);
-const pid = await startDetached({ name: 'static', port, cwd: path.join(import.meta.dirname, '..'), args: ['tools/serve.ts', dir, port] });
+const pid = await startDetached({
+  name: 'static',
+  port,
+  cwd: path.join(import.meta.dirname, '..'),
+  args: ['tools/serve.ts', dir, port],
+});
 console.log(`static build: http://localhost:${port}/ (pid ${pid})`);

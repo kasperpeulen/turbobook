@@ -8,9 +8,18 @@ import { useOpenInEditor } from '../../editor.ts';
 import { story as storyOf } from '../../read.ts';
 import { useLinkSearch } from '../../session.ts';
 import { useTests } from '../../tests.ts';
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator } from '../ui/dropdown-menu.tsx';
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+} from '../ui/dropdown-menu.tsx';
 
-type Props = { storyId: string; /** The mark the menu was opened from: it stands there, and its row gets the focus back. */ mark: HTMLElement; onClose: () => void };
+type Props = {
+  storyId: string;
+  /** The mark the menu was opened from: it stands there, and its row gets the focus back. */ mark: HTMLElement;
+  onClose: () => void;
+};
 
 /**
  * The menu of a story in the sidebar: what its last run found, one line per panel that shows it,
@@ -26,26 +35,50 @@ export function StoryMenu({ storyId, mark, onClose }: Props) {
   const live = Boolean(usePage().live);
   const { run } = useTests();
   const failed = story.facts[reports.render.kind]?.status === 'error';
-  const found = panels.flatMap((panel) => (panel.fact && story.facts[panel.fact] ? [{ ...panel, ...story.facts[panel.fact] }] : []));
+  const found = panels.flatMap((panel) =>
+    panel.fact && story.facts[panel.fact] ? [{ ...panel, ...story.facts[panel.fact] }] : [],
+  );
 
   return (
     <DropdownMenu open onOpenChange={(open) => !open && onClose()}>
-      <DropdownMenuContent anchor={mark} finalFocus={() => mark.parentElement} align="start" side="bottom" sideOffset={6} className="w-56" aria-label={`${story.name}: what its last run found`} data-testid="story-menu">
+      <DropdownMenuContent
+        anchor={mark}
+        finalFocus={() => mark.parentElement}
+        align="start"
+        side="bottom"
+        sideOffset={6}
+        className="w-56"
+        aria-label={`${story.name}: what its last run found`}
+        data-testid="story-menu"
+      >
         {failed && (
-          <DropdownMenuItem render={<Link to="/story/$storyId" params={{ storyId }} search={linkSearch(storyId)} />}>
+          <DropdownMenuItem
+            render={<Link to="/story/$storyId" params={{ storyId }} search={linkSearch(storyId)} />}
+          >
             The story failed
             <span className="turbobook-fact ml-auto" data-status="error" />
           </DropdownMenuItem>
         )}
         {found.map((panel) => (
-          <DropdownMenuItem key={panel.name} render={<Link to={`/story/$storyId/${panel.name}`} params={{ storyId }} search={linkSearch(storyId)} />}>
+          <DropdownMenuItem
+            key={panel.name}
+            render={
+              <Link
+                to={`/story/$storyId/${panel.name}`}
+                params={{ storyId }}
+                search={linkSearch(storyId)}
+              />
+            }
+          >
             {panel.title}
             <span className="turbobook-fact ml-auto" data-status={panel.status}>
               {panel.count ?? ''}
             </span>
           </DropdownMenuItem>
         ))}
-        {!failed && found.length === 0 && <DropdownMenuItem disabled>Nothing is known of a run of this story.</DropdownMenuItem>}
+        {!failed && found.length === 0 && (
+          <DropdownMenuItem disabled>Nothing is known of a run of this story.</DropdownMenuItem>
+        )}
         {(live || open) && <DropdownMenuSeparator />}
         {live && (
           <DropdownMenuItem onClick={() => run([storyId])}>
@@ -65,11 +98,30 @@ export function StoryMenu({ storyId, mark, onClose }: Props) {
 }
 
 /** The menu of a component or a group, where a server stays: it asks for a run of the stories below it. */
-export function BranchMenu({ name, storyIds, mark, onClose }: { name: string; storyIds: string[]; mark: HTMLElement; onClose: () => void }) {
+export function BranchMenu({
+  name,
+  storyIds,
+  mark,
+  onClose,
+}: {
+  name: string;
+  storyIds: string[];
+  mark: HTMLElement;
+  onClose: () => void;
+}) {
   const { run } = useTests();
   return (
     <DropdownMenu open onOpenChange={(open) => !open && onClose()}>
-      <DropdownMenuContent anchor={mark} finalFocus={() => mark.parentElement} align="start" side="bottom" sideOffset={6} className="w-56" aria-label={`${name}: its tests`} data-testid="branch-menu">
+      <DropdownMenuContent
+        anchor={mark}
+        finalFocus={() => mark.parentElement}
+        align="start"
+        side="bottom"
+        sideOffset={6}
+        className="w-56"
+        aria-label={`${name}: its tests`}
+        data-testid="branch-menu"
+      >
         <DropdownMenuItem disabled={storyIds.length === 0} onClick={() => run(storyIds)}>
           <PlayHollowIcon />
           Run {storyIds.length} {storyIds.length === 1 ? 'test' : 'tests'}

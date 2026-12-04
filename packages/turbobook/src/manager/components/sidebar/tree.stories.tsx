@@ -1,19 +1,31 @@
-import preview from '../../../../.turbobook/preview.tsx';
 import { fn } from 'turbobook/test';
 
 import { ROWS, STATUSES } from '../../../../.turbobook/fixtures.ts';
+import preview from '../../../../.turbobook/preview.tsx';
 import { ALL, isOpenIn, visibleRows, type Row } from '../../../shared/tree.ts';
 import { Tree } from './tree.tsx';
 
 const everything = isOpenIn({ [ALL]: true });
-const link = (row: Row) => ({ to: row[2] === 'd' ? `/docs/${row[0]}` : `/story/${row[0]}`, search: {} });
+const link = (row: Row) => ({
+  to: row[2] === 'd' ? `/docs/${row[0]}` : `/story/${row[0]}`,
+  search: {},
+});
 
 const meta = preview.meta({
   title: 'Sidebar/Tree',
   component: Tree,
-  decorators: [(Story) => <div className="bg-sidebar flex h-[560px] w-[300px] flex-col">{Story()}</div>],
+  decorators: [
+    (Story) => <div className="bg-sidebar flex h-[560px] w-[300px] flex-col">{Story()}</div>,
+  ],
   parameters: { layout: 'fullscreen' },
-  args: { rows: visibleRows(ROWS, everything), statuses: {}, current: 'example-forms-subscribe--subscribes', isOpen: everything, onToggle: fn(), link },
+  args: {
+    rows: visibleRows(ROWS, everything),
+    statuses: {},
+    current: 'example-forms-subscribe--subscribes',
+    isOpen: everything,
+    onToggle: fn(),
+    link,
+  },
 });
 
 /** Every kind of row, at every depth: a page of its own, a section, a group, a component, a docs page, a story. The line marks the rows next to the selected one. */
@@ -37,17 +49,30 @@ export const EveryRow = meta.story({
 export const WithStatuses = meta.story({
   args: { statuses: STATUSES },
   play: ({ canvas, expect }) => {
-    expect(canvas.getByRole('treeitem', { name: 'Fails An Assertion' })).toHaveAttribute('aria-description', 'Status: error');
-    expect(canvas.getByRole('treeitem', { name: 'Large' })).toHaveAttribute('aria-description', 'Status: warning');
+    expect(canvas.getByRole('treeitem', { name: 'Fails An Assertion' })).toHaveAttribute(
+      'aria-description',
+      'Status: error',
+    );
+    expect(canvas.getByRole('treeitem', { name: 'Large' })).toHaveAttribute(
+      'aria-description',
+      'Status: warning',
+    );
     // A story that passed says so too; one that never ran says nothing.
-    expect(canvas.getByRole('treeitem', { name: 'Primary' })).toHaveAttribute('aria-description', 'Status: success');
-    expect(canvas.getByRole('treeitem', { name: 'Secondary' })).not.toHaveAttribute('aria-description');
+    expect(canvas.getByRole('treeitem', { name: 'Primary' })).toHaveAttribute(
+      'aria-description',
+      'Status: success',
+    );
+    expect(canvas.getByRole('treeitem', { name: 'Secondary' })).not.toHaveAttribute(
+      'aria-description',
+    );
   },
 });
 
 const closed = isOpenIn({});
 /** A tree nobody touched: the sections are open, and nothing below them. */
-export const Collapsed = meta.story({ args: { rows: visibleRows(ROWS, closed), isOpen: closed, current: undefined } });
+export const Collapsed = meta.story({
+  args: { rows: visibleRows(ROWS, closed), isOpen: closed, current: undefined },
+});
 
 /** No page is selected: the first row is the stop for the Tab key. */
 export const NothingSelected = meta.story({
@@ -57,6 +82,13 @@ export const NothingSelected = meta.story({
   },
 });
 
-const deep: Row[] = Array.from({ length: 9 }, (_, depth): Row => [`level-${depth}`, depth === 8 ? 'A story nine levels down, with a name that does not fit the sidebar' : `Level ${depth + 1}`, depth === 8 ? 's' : depth === 0 ? 'r' : depth === 7 ? 'c' : 'g', depth]);
+const deep: Row[] = Array.from({ length: 9 }, (_, depth): Row => [
+  `level-${depth}`,
+  depth === 8
+    ? 'A story nine levels down, with a name that does not fit the sidebar'
+    : `Level ${depth + 1}`,
+  depth === 8 ? 's' : depth === 0 ? 'r' : depth === 7 ? 'c' : 'g',
+  depth,
+]);
 /** Any depth is indented, and a name that does not fit is cut short. */
 export const DeepAndLong = meta.story({ args: { rows: deep, current: 'level-8' } });

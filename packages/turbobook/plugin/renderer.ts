@@ -6,6 +6,7 @@ import { readFile } from 'node:fs/promises';
 import { createRequire, findPackageJSON } from 'node:module';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
+
 import { parseSync } from 'vite';
 
 import type { Prop } from '../src/shared/contracts.ts';
@@ -13,7 +14,11 @@ import type { Prop } from '../src/shared/contracts.ts';
 /** A renderer's half in Node: what the server cannot know without knowing the framework. */
 export type Renderer = {
   /** A component's props and its description, read from its source without running it: Controls rows and docs pages have them before any story has run. */
-  component(file: string, exportName: string, root: string): Promise<{ description: string; props: Prop[] }>;
+  component(
+    file: string,
+    exportName: string,
+    root: string,
+  ): Promise<{ description: string; props: Prop[] }>;
 };
 
 /** The project's renderer: its package (the author's JSX in a docs page is compiled against it) and its half for Node. */
@@ -21,18 +26,32 @@ export type ProjectRenderer = { name: string; node: Renderer };
 
 /** The module the preview file imports `definePreview` from, under whatever name it gives it here. The file is parsed, not run. */
 export function definePreviewSource(file: string, code: string): string | undefined {
-  const { staticImports } = parseSync(file, code, { lang: path.extname(file).slice(1) as 'ts' | 'tsx' | 'js' | 'jsx' }).module;
-  return staticImports.find((statement) => statement.entries.some((entry) => entry.importName.kind === 'Name' && entry.importName.name === 'definePreview'))?.moduleRequest.value;
+  const { staticImports } = parseSync(file, code, {
+    lang: path.extname(file).slice(1) as 'ts' | 'tsx' | 'js' | 'jsx',
+  }).module;
+  return staticImports.find((statement) =>
+    statement.entries.some(
+      (entry) => entry.importName.kind === 'Name' && entry.importName.name === 'definePreview',
+    ),
+  )?.moduleRequest.value;
 }
 
 /** Follows the preview file's import of `definePreview` to its package, and loads `<package>/node`. */
-export async function findRenderer(previewFile: string | undefined): Promise<ProjectRenderer | undefined> {
+export async function findRenderer(
+  previewFile: string | undefined,
+): Promise<ProjectRenderer | undefined> {
   if (!previewFile) return;
   const source = definePreviewSource(previewFile, await readFile(previewFile, 'utf8'));
   if (!source) return;
   const manifest = findPackageJSON(source, pathToFileURL(previewFile));
-  if (!manifest) throw new Error(`${previewFile} imports definePreview from "${source}", and that is in no package.`);
+  if (!manifest)
+    throw new Error(
+      `${previewFile} imports definePreview from "${source}", and that is in no package.`,
+    );
   const { name } = JSON.parse(await readFile(manifest, 'utf8')) as { name: string };
   const node = createRequire(manifest).resolve(`${name}/node`);
-  return { name, node: ((await import(pathToFileURL(node).href)) as { default: Renderer }).default };
+  return {
+    name,
+    node: ((await import(pathToFileURL(node).href)) as { default: Renderer }).default,
+  };
 }

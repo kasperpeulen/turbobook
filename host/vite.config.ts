@@ -1,7 +1,7 @@
 import tailwindcss from '@tailwindcss/vite';
-import react from '@vitejs/plugin-react';
 import a11y from '@turbobook/addon-a11y';
 import outline from '@turbobook/addon-outline';
+import react from '@vitejs/plugin-react';
 import { turbobook } from 'turbobook/vite';
 import { defineConfig } from 'vite';
 
@@ -18,7 +18,12 @@ export default defineConfig({
     turbobook({
       // The one Turbobook of this repository. The order here is the order of the sidebar: the
       // shadcn/ui components, the manager's own parts and its panels, then the app's examples and fixtures.
-      stories: ['../packages/turbobook/src/manager/components/ui/*.stories.tsx', '../packages/*/src/**/*.stories.tsx', 'src/**/*.stories.tsx', 'src/**/*.mdx'],
+      stories: [
+        '../packages/turbobook/src/manager/components/ui/*.stories.tsx',
+        '../packages/*/src/**/*.stories.tsx',
+        'src/**/*.stories.tsx',
+        'src/**/*.mdx',
+      ],
       // Each addon is an imported function, and each is listed once more in .turbobook/preview.tsx.
       // Controls, Actions, Interactions and Docs are core: nothing is listed for them.
       addons: [outline(), a11y(), file()],

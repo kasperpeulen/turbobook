@@ -28,7 +28,8 @@ export function start(routes: Routes) {
 
   // A static file is the same for every query string. Hydrate at the URL the server rendered, then move to the real one.
   const actual = location.pathname + location.search + location.hash;
-  if (location.search !== search) history.replaceState(history.state, '', location.pathname + search + location.hash);
+  if (location.search !== search)
+    history.replaceState(history.state, '', location.pathname + search + location.hash);
 
   const { router, queryClient } = createAppRouter(routes, window.__turbobook);
 
@@ -36,7 +37,8 @@ export function start(routes: Routes) {
     useEffect(() => {
       // For the checks in `tools/`: the page has come to life.
       window.__turbobookHydrated = true;
-      if (location.pathname + location.search + location.hash !== actual) void router.navigate({ href: actual, replace: true });
+      if (location.pathname + location.search + location.hash !== actual)
+        void router.navigate({ href: actual, replace: true });
       if (!live) return;
       // The change signal names the answers that changed. The ones this tab holds are asked for
       // again: at once when they are on screen, and otherwise when they are next shown. After a
@@ -50,7 +52,8 @@ export function start(routes: Routes) {
         events.onmessage = heard;
         // After an answer that is no event stream (a proxy's error page while the server restarts)
         // the browser gives up. Then this asks again.
-        events.onerror = () => events.readyState === EventSource.CLOSED && (again = setTimeout(listen, 1000));
+        events.onerror = () =>
+          events.readyState === EventSource.CLOSED && (again = setTimeout(listen, 1000));
       };
       /** The addresses the signals of one moment name. One save can name an answer several times, and it is asked for once. */
       let named = new Set<string>();
@@ -78,7 +81,10 @@ export function start(routes: Routes) {
         // would make it look new. So it is asked for again once it is here.
         for (const query of held) {
           const restarts = query.isActive() && query.state.data !== undefined;
-          if (query.state.fetchStatus === 'fetching' && !restarts) void query.promise?.catch(() => {}).then(() => queryClient.invalidateQueries({ queryKey: query.queryKey, exact: true }));
+          if (query.state.fetchStatus === 'fetching' && !restarts)
+            void query.promise
+              ?.catch(() => {})
+              .then(() => queryClient.invalidateQueries({ queryKey: query.queryKey, exact: true }));
         }
         void queryClient.invalidateQueries({ predicate: isNamed });
         // The loaders of the open page run again. An answer that is gone now (its story was removed)
@@ -105,5 +111,7 @@ export function start(routes: Routes) {
       <Hydrated />
     </>
   );
-  hydrateRoot(document, <RouterClient router={router} />, { onRecoverableError: (error) => recoverable.push(String(error)) });
+  hydrateRoot(document, <RouterClient router={router} />, {
+    onRecoverableError: (error) => recoverable.push(String(error)),
+  });
 }

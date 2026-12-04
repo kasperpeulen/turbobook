@@ -17,4 +17,3 @@ const core: Addon = { name: 'core', manager: new URL('../src/manager/core.tsx', 
  * play context or the index would still name it.
  */
 export const BUILT_IN: Addon[] = [core, controls(), actions(), interactions(), docs()];
-
