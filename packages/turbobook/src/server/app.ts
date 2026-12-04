@@ -31,7 +31,7 @@ export function createApp(apis: { name: string; app: Hono<any, any, any> }[], tu
       c.set('turbobook', turbobook(c.req.path.slice('/api/'.length)));
       await next();
     })
-    .onError((error, c) => (error instanceof HTTPException ? c.json({ message: error.message || 'A write is a POST with JSON, from a page of this server.' }, error.status) : c.json({ message: error.message }, 500)))
+    .onError((c) => (c.error instanceof HTTPException ? c.json({ message: c.error.message || 'A write is a POST with JSON, from a page of this server.' }, c.error.status) : c.json({ message: c.error?.message ?? 'Something went wrong.' }, 500)))
     .notFound((c) => c.json({ message: `There is no answer at ${c.req.path}.` }, 404));
   app.route('/api', core);
   for (const { name, app: api } of apis) {
