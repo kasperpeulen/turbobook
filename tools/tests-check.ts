@@ -172,7 +172,7 @@ if (live) {
 
     await widget.getByTestId('tests-found-accessibility').click();
     await expect('a press on a dot opens the first story with that worst status, on the panel that shows it', () => new URL(page.url()).pathname, `${new URL(base).pathname}/story/${found['a11y/result'].storyId}/accessibility`);
-    await expect('whose tab says the same', () => page.getByTestId('tab-fact').getAttribute('data-status'), found['a11y/result'].status);
+    await expect('whose tab says the same', () => page.getByRole('link', { name: /^Accessibility/ }).getByTestId('tab-fact').getAttribute('data-status'), found['a11y/result'].status);
     await expect('no layout shift while all of this arrived', () => page.evaluate(() => window.__shifts.filter((shift) => shift > 0.001)), []);
   }
 
@@ -187,7 +187,8 @@ if (live) {
     await expect('the menu of a story asks for a run of that story', async () => [await over(), (await run()).total, (await run()).done], [true, 1, 1]);
     await expect('which the widget says, also while it is closed for this page', async () => (await widget.getByTestId('tests-said').textContent())!.startsWith('Ran 1 test in '), true);
 
-    const component = page.getByRole('treeitem', { name: 'Button', exact: true });
+    // The component of the story that is open: another one can have the same name.
+    const component = page.getByRole('treeitem', { name: 'Button', exact: true, expanded: true });
     await component.hover();
     await component.locator('.turbobook-mark').click();
     const below = storiesBelow(rows, 'example-button');
@@ -262,7 +263,7 @@ if (live) {
   await widget.getByTestId('tests-errors').click();
   await expect('a count narrows the sidebar here too', () => new URL(page.url()).searchParams.get('status'), 'error');
   await widget.getByTestId('tests-errors').click();
-  const component = page.getByRole('treeitem', { name: 'Button', exact: true });
+  const component = page.getByRole('treeitem', { name: 'Button', exact: true, expanded: true });
   await expect('a component has no menu: there is nothing to ask', () => component.locator('.turbobook-mark[data-menu]').count(), 0);
   await page.getByRole('treeitem', { name: 'Primary', exact: true }).hover();
   await page.getByRole('treeitem', { name: 'Primary', exact: true }).locator('.turbobook-mark').click();
