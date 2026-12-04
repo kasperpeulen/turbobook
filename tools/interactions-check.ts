@@ -19,15 +19,15 @@ const base = args.find((arg) => arg.startsWith('http')) ?? 'http://localhost:670
 const live = !args.includes('--static');
 const browserName = args.includes('--browser') ? args[args.indexOf('--browser') + 1] : 'chrome';
 const basename = new URL(base).pathname.replace(/\/$/, '');
-// In dev nothing runs until someone asks. A page whose story nobody ran waits for the server to run
-// it, and a story left and opened again inside that wait keeps its hold (see the pull request of
-// SB-2697). This check is about the panel, so it asks for a run of every story first, as a person
-// at the test widget would.
-if (live) {
+// In dev nothing runs until someone asks, and the first HTML of a page says what the last run that
+// was asked for found. This check is about the panel, so it asks for a run first, as a person at the
+// test widget would: of every story that is a test, or of these.
+const runOf = async (storyIds?: string[]) => {
+  if (!live) return;
   const post = await fetch(`${base}/api/tests/run.json`, {
     method: 'POST',
     headers: { 'content-type': 'application/json' },
-    body: '{}',
+    body: JSON.stringify({ storyIds }),
   });
   for (
     let run = (await post.json()) as TestRun;
@@ -35,7 +35,8 @@ if (live) {
     run = await (await fetch(`${base}/api/tests.json`)).json()
   )
     await new Promise((resolve) => setTimeout(resolve, 100));
-}
+};
+await runOf();
 
 /** A layout shift, as Chrome reports it. Not in TypeScript's own types of the DOM. */
 type LayoutShift = PerformanceEntry & { value: number; hadRecentInput: boolean };
@@ -462,6 +463,8 @@ await expect(
 );
 const OUTSIDE = 'fixture-deep-deeper-deepest-counter--play-fails';
 const html = async (storyId: string) => (await page.request.get(at(storyId))).text();
+// A story tagged `!test` is not in a run of every test: this one is asked for by itself.
+await runOf([OUTSIDE]);
 await expect(
   'a play function that throws outside every step: the first HTML says that it failed',
   async () => /data-testid="interactions" data-status="fail"/.test(await html(OUTSIDE)),

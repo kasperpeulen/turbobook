@@ -10,6 +10,7 @@ import path from 'node:path';
 import type { Rolldown, ViteDevServer } from 'vite';
 
 import { EARLY_FAILURES } from '../src/preview/fail.ts';
+import { STYLE } from '../src/preview/style.ts';
 import type { ServerApi, StoryEntry } from '../src/shared/server-api.ts';
 import { createImportClosure } from './preload.ts';
 
@@ -22,13 +23,6 @@ const FAIL_SCRIPT = EARLY_FAILURES;
 const ENTRY_ID = '\0turbobook:entry:';
 const escape = (value: string) =>
   value.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;');
-
-/** The layouts of Storybook: `padded`, `centered` and `fullscreen`. */
-const STYLE = `html,body{margin:0}
-body.turbobook-padded{padding:1rem}
-body.turbobook-centered{display:flex;flex-direction:column;justify-content:center;align-items:center;min-height:100vh;box-sizing:border-box;padding:1rem}
-#turbobook-error{margin:0;padding:1rem;color:#c23400;font:12px/1.5 ui-monospace,Menlo,monospace;white-space:pre-wrap}
-#turbobook-error.under{margin-top:1rem;border-top:1px solid #f3b9a7;background:#fff5f2}`;
 
 function storyPage(story: StoryEntry, script: string, head: string[]) {
   return `<!doctype html>
@@ -70,12 +64,16 @@ export function entryId(base: string, source: string) {
  * The source of that module. It accepts its own hot updates: a change to the story's file or to the
  * preview file ends here, and the page runs the story again instead of loading again.
  */
-export async function loadEntry(api: ServerApi, id: string) {
+export async function loadEntry(
+  api: ServerApi,
+  id: string,
+  codeOf: (importPath: string) => string = (importPath) => importPath,
+) {
   if (!id.startsWith(ENTRY_ID)) return;
   const storyId = id.slice(ENTRY_ID.length);
   const story = (await api.index()).entries.get(storyId);
   if (story?.type !== 'story') throw new Error(`There is no story "${storyId}".`);
-  return `${entryModule(story, story.importPath)}import { hot } from ${JSON.stringify(PAGE_SCRIPT)};
+  return `${entryModule(story, codeOf(story.importPath))}import { hot } from ${JSON.stringify(PAGE_SCRIPT)};
 if (import.meta.hot) import.meta.hot.accept((next) => next && hot(${JSON.stringify(storyId)}, next));
 `;
 }

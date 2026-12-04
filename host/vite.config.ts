@@ -27,8 +27,9 @@ export default defineConfig({
       // Each addon is an imported function, and each is listed once more in .turbobook/preview.tsx.
       // Controls, Actions, Interactions and Docs are core: nothing is listed for them.
       addons: [outline(), a11y(), file()],
-      // The build is what checks the stories: one that does not pass its run fails it. The ones that fail on purpose are tagged `!test`.
-      strict: true,
+      // `vitest` compares every story with the picture of it that is kept next to its file, made on
+      // CI's Linux. A story tagged `!screenshot` has none.
+      screenshots: true,
     }),
   ],
 });

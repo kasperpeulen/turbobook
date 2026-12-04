@@ -1,4 +1,4 @@
-// What the strict static build asks of a story's run.
+// What the static build asks of a story's run.
 import assert from 'node:assert/strict';
 
 import { test } from 'vitest';
@@ -11,7 +11,6 @@ const fact = (kind: string, value: Json): ServerReport => ({
   storyId: 'thing--one',
   value,
   at: 0,
-  by: 'collector',
   rev: 'build',
 });
 const story = (

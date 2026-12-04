@@ -22,4 +22,6 @@ export function paint({ background, grid }: Globals) {
   };
   set('background-color', background);
   for (const [name, value] of Object.entries(GRID)) set(name, grid ? value : undefined);
+  // Nothing painted leaves no trace: a page that showed another story first is the same page as a fresh one.
+  if (!style.length) document.body.removeAttribute('style');
 }

@@ -59,7 +59,7 @@ const tool =
 /**
  * A frame of the page: a story, or a piece of the author's own JSX, which is a story too. Every
  * frame of a docs page is this one, so two things are decided in one place. Its height: what the
- * server's browser measured, when it has, and the frame's own default until the story says it. And
+ * run through Vitest measured, when it has, and the frame's own default until the story says it. And
  * that the story is shown and not played: this is a page to read.
  */
 function Frame({ story, scale, reruns }: { story: DocsStory; scale?: number; reruns?: number }) {
@@ -545,7 +545,7 @@ export default function DocsPage() {
         className="bg-background @container relative min-h-0 flex-1 overflow-auto"
         data-testid="docs"
       >
-        {/* The article is as wide as the server's browser measured its frames at (`REPORT_WIDTH`): the contents stand beside it only where both fit. */}
+        {/* The article is as wide as the run through Vitest measured its frames at (`REPORT_WIDTH`): the contents stand beside it only where both fit. */}
         <div className="mx-auto flex max-w-[1192px] justify-center gap-8">
           <article className="turbobook-prose min-w-0 max-w-[1000px] flex-1 px-5 py-16">
             <Parts parts={parts} at={docsId} pool />
