@@ -41,11 +41,16 @@ function ownLayout() {
 /**
  * A menu fades in and a tooltip slides. What looks at the story once its test is over (the
  * accessibility check, which runs after this hook) sees where those end, not a colour halfway.
- * An animation that never ends is not waited for.
+ * It is over when nothing has moved for a moment: a popup that closes starts to fade a render
+ * later. An animation that never ends is not waited for.
  */
 async function settled() {
-  const ending = document.getAnimations().filter((animation) => Number.isFinite(animation.effect?.getComputedTiming().endTime));
-  await Promise.allSettled(ending.map((animation) => animation.finished));
+  const ending = () => document.getAnimations().filter((animation) => Number.isFinite(animation.effect?.getComputedTiming().endTime));
+  for (let quiet = false; !quiet; ) {
+    await Promise.allSettled(ending().map((animation) => animation.finished));
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    quiet = ending().length === 0;
+  }
 }
 
 export default definePreview({

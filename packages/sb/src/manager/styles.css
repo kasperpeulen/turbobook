@@ -195,14 +195,15 @@
   .sb-fact:empty[data-status]::before {
     @apply size-2 rounded-full bg-current content-[''];
   }
+  /* Light enough for the text on it: 11 px type needs a contrast of 4.5. */
   .sb-fact[data-status='success'] {
-    @apply bg-positive/15 text-positive-foreground;
+    @apply bg-positive/10 text-positive-foreground;
   }
   .sb-fact[data-status='warning'] {
     @apply bg-warning/20 text-warning-foreground;
   }
   .sb-fact[data-status='error'] {
-    @apply bg-destructive/15 text-destructive;
+    @apply bg-destructive/10 text-destructive;
   }
 
   .sb-prose h1 { @apply mt-0 mb-4 text-[32px] leading-10 font-bold; }

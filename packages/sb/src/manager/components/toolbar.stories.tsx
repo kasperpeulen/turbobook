@@ -29,19 +29,21 @@ export const Default = meta.story({
 /** A menu sets its global to the item that is chosen. One with no item for the project's own value has "Reset". */
 export const AMenu = meta.story({
   play: async ({ canvas, screen, userEvent, expect, waitFor }) => {
+    // While a menu is open, and until it has closed, the page under it takes no pointer.
+    const closed = () => waitFor(() => expect(screen.queryByRole('menu')).toBeNull());
     await userEvent.click(canvas.getByRole('button', { name: 'Viewport' }));
     expect(await screen.findByRole('menuitem', { name: 'Reset viewport' })).toHaveAttribute('aria-disabled', 'true');
     await userEvent.click(screen.getByRole('menuitemradio', { name: 'Tablet' }));
+    await closed();
     // `dynamicTitle`: the toolbar shows what was chosen.
-    await waitFor(() => expect(canvas.getByRole('button', { name: 'Viewport: Tablet' })).toBeVisible());
     await userEvent.click(canvas.getByRole('button', { name: 'Viewport: Tablet' }));
-    const reset = await screen.findByRole('menuitem', { name: 'Reset viewport' });
-    expect(reset).not.toHaveAttribute('aria-disabled', 'true');
-    // A menu that is opened again right after it closed takes no pointer for a moment.
-    await waitFor(() => userEvent.click(reset));
-    await waitFor(() => expect(canvas.getByRole('button', { name: 'Viewport' })).toBeVisible());
-    // The menu gave the focus back to its button, which shows its tooltip for that. The story ends without one.
+    await userEvent.click(await screen.findByRole('menuitem', { name: 'Reset viewport' }));
+    await closed();
+    expect(canvas.getByRole('button', { name: 'Viewport' })).toBeVisible();
+    // The pointer and the focus are on the button, which shows its tooltip for that. The story ends without one.
+    await userEvent.unhover(canvas.getByRole('button', { name: 'Viewport' }));
     canvas.getByRole('button', { name: 'Viewport' }).blur();
+    await waitFor(() => expect(screen.queryByText('Viewport')).toBeNull());
   },
 });
 

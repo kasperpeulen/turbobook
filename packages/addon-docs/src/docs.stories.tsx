@@ -76,6 +76,7 @@ export const WithWhatIsMissing = meta.story({
 export const AStoryOfUnknownHeight = meta.story({
   parameters: page([
     { type: 'heading', level: 1, content: ['Button'] },
+    { type: 'heading', level: 2, content: ['Stories'] },
     { type: 'story', id: SHOWN, story: { id: SHOWN, name: 'Variants' } },
   ]),
 });

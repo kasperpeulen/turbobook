@@ -98,7 +98,7 @@ export const Object = meta.story({
     await userEvent.clear(name);
     await userEvent.type(name, 'Grace');
     expect(args.onChange).toHaveBeenLastCalledWith({ name: 'Grace', tags: ['math', 'engines'], active: true, visits: 3 });
-    await userEvent.click(canvas.getByRole('button', { name: 'Set value as JSON' }));
+    await userEvent.click(canvas.getByRole('button', { name: 'Set value as raw JSON' }));
     expect(canvas.getByRole('textbox', { name: 'Set value' })).toHaveValue(JSON.stringify({ name: 'Grace', tags: ['math', 'engines'], active: true, visits: 3 }, null, 2));
   },
 });
