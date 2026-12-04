@@ -63,6 +63,13 @@ pnpm compare                     # screens of the real Storybook next to Turbobo
 
 `tools/dev.sh` and `tools/static.sh` start the same two servers detached from the shell, and restart what already runs.
 
+## The documents
+
+* `README.md` is the one explanation of the architecture, for someone who knows Storybook and not this project: what Turbobook is, how fast it is, how it is put together, how it differs from Storybook, and what is decided, built and open. A pull request that changes any of that changes the README in the same pull request. Its numbers come from `tools/results/readme/`, and its diagrams are drawn by `pnpm node docs/diagrams/draw.ts` from the data in `docs/diagrams/diagrams.ts`: change the data, draw again, commit both.
+* `docs/development.md` is the manual: run it, what is where, check it, compare it with the real Storybook, measure it.
+* `docs/reference.md` is how each part works in detail. Whoever builds a part keeps its section.
+* `docs/history/` holds the design document and the first report. They are kept for their reasons and numbers, and are not kept up to date.
+
 ## What a builder owns
 
 Its piece, end to end: the solution, the build, a draft pull request against `main`, a review, the merge, and the check afterwards that `main` still works.
