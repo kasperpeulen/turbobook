@@ -168,7 +168,7 @@ await expect('the tab says how the test went with another panel open', tabSays, 
 // ───────────── A failure: why, and where ─────────────
 
 const FAILS = 'fixture-subscribe--fails-an-assertion';
-const PLACE = 'src/stories/Subscribe.stories.tsx:46:39';
+const PLACE = 'src/stories/Subscribe.stories.tsx:47:39';
 const failedStep = () => page.locator('[data-testid=step][data-status=failed]');
 await go(FAILS);
 await expect('a failed run: the panel and the tab say so', async () => [await badge(), await tabSays()], ['FAIL', ['11', 'error']]);
