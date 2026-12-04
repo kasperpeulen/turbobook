@@ -16,6 +16,7 @@ import { createDevMiddleware } from './dev.ts';
 import { link, type Link } from './link.ts';
 import { docsModules, managerFileOf, mdxStories } from './mdx.ts';
 import { missingHalves } from './preview-halves.ts';
+import { findRenderer, type ProjectRenderer } from './renderer.ts';
 import type { Host, Server } from '../src/manager/server.tsx';
 import { createRevisions, projectSeed, type Change } from './revisions.ts';
 import { createServerApi } from './server-api.ts';
@@ -25,6 +26,7 @@ import type { ServerApi } from '../src/shared/server-api.ts';
 import { entryId, loadEntry, storyPageBundle } from './story-page.ts';
 
 export type { Addon, Tool, TurbobookOptions } from '../src/shared/contracts.ts';
+export type { Renderer } from './renderer.ts';
 
 /** The environment that builds the story pages. It is the user's client environment under another name. */
 export const PREVIEW = 'turbobook_preview';
@@ -33,9 +35,10 @@ const pkgDir = path.join(import.meta.dirname, '..');
 
 const previewFile = (root: string) => ['ts', 'tsx', 'js', 'jsx'].map((extension) => path.join(root, `.turbobook/preview.${extension}`)).find(existsSync);
 
-export function turbobook({ stories = ['src/**/*.stories.tsx', 'src/**/*.mdx'], addons = [], base = '/__turbobook', outDir = 'turbobook-static', collector = true, strict = false }: TurbobookOptions = {}): Plugin[] {
+export function turbobook({ stories = ['src/**/*.stories.{ts,tsx,js,jsx}', 'src/**/*.mdx'], addons = [], base = '/__turbobook', outDir = 'turbobook-static', collector = true, strict = false }: TurbobookOptions = {}): Plugin[] {
   let config: ResolvedConfig;
   let found: Addons | undefined;
+  let renderer: Promise<ProjectRenderer | undefined> | undefined;
   let building = false;
   let manager: Promise<Link<Server>> | undefined;
   /** What the dev server does with a change to a file, and what it has to end when it closes. */
@@ -48,6 +51,19 @@ export function turbobook({ stories = ['src/**/*.stories.tsx', 'src/**/*.mdx'], 
   // What is core comes first, in the shape of an addon. A name twice, or a file an addon names
   // that is not there, stops here: when the dev server starts or the Turbobook build begins.
   const getAddons = () => (found ??= collectAddons([...BUILT_IN, ...addons]));
+  /** The renderer the project's preview file imports `definePreview` from. Without one, there is nothing to read a component's props with. */
+  const getRenderer = () =>
+    (renderer ??= findRenderer(previewFile(config.root)).then(
+      (found) => {
+        if (!found) config.logger.warn('Turbobook: .turbobook/preview does not import definePreview from a renderer (@turbobook/react), so the props of a component are known only once its story has run.');
+        return found;
+      },
+      // What cannot be followed (an alias, a file of the project that re-exports it) is said once, and the project goes on without.
+      (error) => {
+        config.logger.warn(`Turbobook: the renderer could not be found from .turbobook/preview, so the props of a component are known only once its story has run, and a docs page's JSX is React's. Import definePreview from the renderer's package.\n${error?.message ?? error}`);
+        return undefined;
+      },
+    ));
 
   /**
    * Links the manager of this project: the core, the manager entry of every addon and the user's
@@ -114,7 +130,6 @@ export function turbobook({ stories = ['src/**/*.stories.tsx', 'src/**/*.mdx'], 
           // by itself (`computeEntries`), less the static build, which is a folder full of pages.
           ...(leftToVite && { entries: ['**/*.html', '!**/__tests__/**', '!**/coverage/**', `!**/${outDir}/**`, ...stories.filter((pattern) => !pattern.endsWith('.mdx'))] }),
           include: [
-            ...['react', 'react/jsx-runtime', 'react/jsx-dev-runtime', 'react-dom', 'react-dom/client'],
             ...['@testing-library/dom', '@testing-library/user-event', '@testing-library/jest-dom/matchers', '@vitest/expect', '@vitest/spy', '@vitest/utils/error', '@jridgewell/trace-mapping'].map((name) => `turbobook > ${name}`),
           ],
         },
@@ -131,6 +146,7 @@ export function turbobook({ stories = ['src/**/*.stories.tsx', 'src/**/*.mdx'], 
                 link: (outDir, request) => linkManager({ outDir, request, live: false }),
                 addons: getAddons(),
                 previewFile: previewFile(root),
+                renderer: getRenderer,
                 stories,
                 basename: basename(),
                 outDir,
@@ -147,14 +163,8 @@ export function turbobook({ stories = ['src/**/*.stories.tsx', 'src/**/*.mdx'], 
       config = resolved;
     },
 
-    async resolveId(source, importer, options) {
-      const entry = entryId(basename(), source);
-      if (entry) return entry;
-      // The story page's runtime lives in this package, but it renders the user's components:
-      // its React is the host app's React, not the one this package depends on for the manager.
-      if (importer?.startsWith(path.join(pkgDir, 'src/preview')) && /^react(-dom)?(\/|$)/.test(source)) {
-        return this.resolve(source, path.join(config.root, 'index.html'), { ...options, skipSelf: true });
-      }
+    resolveId(source) {
+      return entryId(basename(), source);
     },
 
     async load(id) {
@@ -178,6 +188,8 @@ export function turbobook({ stories = ['src/**/*.stories.tsx', 'src/**/*.mdx'], 
       const signal = createSignal();
 
       // A story's revision is that of its file and all that file loads; the project's is that of the preview file.
+      // The renderer's half for Node loads TypeScript: started now, it is not the first page's to wait for.
+      void getRenderer();
       const seed = projectSeed(config);
       const revisions = createRevisions(client, seed);
       const preview = previewFile(config.root);
@@ -204,6 +216,7 @@ export function turbobook({ stories = ['src/**/*.stories.tsx', 'src/**/*.mdx'], 
         base: basename(),
         stories,
         previewFile: preview,
+        renderer: getRenderer,
         onProblems: (problems) => problems.forEach(({ file, line, message }) => server.config.logger.warn(`Turbobook: ${file}:${line}: ${message}, so the toolbar leaves it out. The server reads the toolbar from the preview file without running it: what is there is a literal.`)),
         resolve: async (source, importer) => (await client.pluginContainer.resolveId(source, importer))?.id,
         rev,
@@ -305,5 +318,5 @@ export function turbobook({ stories = ['src/**/*.stories.tsx', 'src/**/*.mdx'], 
   };
   // A docs page is a story file too: what it holds of the author's own JSX is stories.
   const isDocsPage = (file: string) => stories.some((pattern) => path.matchesGlob(path.relative(config.root, file), pattern));
-  return [core, mdxStories(async () => ({ modules: docsModules(config.root), preview: previewFile(config.root), isDocsPage }))];
+  return [core, mdxStories(async () => ({ modules: docsModules(config.root), preview: previewFile(config.root), jsxImportSource: (await getRenderer())?.name, isDocsPage }))];
 }

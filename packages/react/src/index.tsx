@@ -1,13 +1,23 @@
-// CSF4 for React: `definePreview`, `preview.meta`, `meta.story`. A story object carries everything
-// it needs to render itself, through the imports of its own file. Nothing is injected.
+// CSF4 for React: `definePreview`, `preview.meta`, `meta.story`. A project's preview file imports
+// `definePreview` from here, and that import is how Turbobook knows the project is on React. What a
+// story is, and its run, are the core's (`turbobook/preview`); this adds how React shows one, and the types.
 import { Component, type ComponentProps, type ComponentType, type ReactNode } from 'react';
 import { flushSync } from 'react-dom';
 import { createRoot, type Root } from 'react-dom/client';
+import {
+  definePreview as define,
+  type AddonTypes,
+  type Annotations as BaseAnnotations,
+  type Args,
+  type PreviewAddon as BasePreviewAddon,
+  type PreviewRenderer,
+  type ProjectAnnotations,
+  type Story as BaseStory,
+  type StoryContext,
+  type TypesOf,
+} from 'turbobook/preview';
 
-import { compose, type AddonTypes, type Annotations as BaseAnnotations, type Args, type PreviewAddon as BasePreviewAddon, type ProjectAnnotations, type Story as BaseStory, type StoryContext, type TypesOf } from './csf.ts';
-import { runStory } from './run.ts';
-
-export type { Args, Globals, Parameters, PlayContext, StoryContext } from './csf.ts';
+export type { Args, Globals, Parameters, PlayContext, StoryContext } from 'turbobook/preview';
 /**
  * `Story` is what the decorator wraps: the story itself, or the decorators inside this one. It is
  * rendered by the app's own React, whose element type this package cannot name, hence `any`.
@@ -26,7 +36,7 @@ export type MetaInput<TComponent extends ComponentType<any>, TTypes extends Addo
 };
 export type StoryInput<TArgs = Args, TTypes extends AddonTypes = {}> = Annotations<TArgs, TTypes> & { name?: string };
 
-export type Story<TArgs = Args, TTypes extends AddonTypes = {}> = BaseStory & {
+export type Story<TArgs = Args, TTypes extends AddonTypes = {}> = Omit<BaseStory, 'input' | 'extend'> & {
   input: StoryInput<TArgs, TTypes>;
   extend(input: StoryInput<TArgs, TTypes>): Story<TArgs, TTypes>;
 };
@@ -58,11 +68,7 @@ export type Preview<TTypes extends AddonTypes = {}> = {
 };
 
 export function definePreview<const TAddons extends readonly PreviewAddon<any>[] = []>(input: PreviewInput<TAddons> = {}): Preview<TypesOf<TAddons>> {
-  const project: PreviewAddon[] = [...(input.addons ?? []), input];
-  return {
-    input,
-    meta: (metaInput) => ({ input: metaInput, story: (storyInput = {}) => defineStory(project, [metaInput, storyInput], metaInput.component) }),
-  };
+  return define(react, input) as unknown as Preview<TypesOf<TAddons>>;
 }
 
 class ErrorBoundary extends Component<{ children: ReactNode; onError: (error: Error) => void }, { failed: boolean }> {
@@ -82,45 +88,31 @@ const roots = new WeakMap<HTMLElement, Root>();
 /** The components of a mounted story, by its context. */
 const mounted = new WeakMap<StoryContext, ComponentType>();
 
-/** `project`: the levels of the project, outermost first: its addons, then its preview file. `own`: the meta, then the story, and what extends it. */
-function defineStory(project: PreviewAddon[], own: Annotations<any, any>[], component: ComponentType<any>): Story<any, any> {
-  const levels: PreviewAddon[] = [...project, ...own];
-  const render = levels.findLast((level) => level.render)?.render ?? ((args: Args) => createComponent(component, args));
-  // The story's own decorators sit closest to the component.
-  const decorators = levels.toReversed().flatMap((level) => level.decorators ?? []);
-
-  const story: Story<any> = {
-    ...compose(levels, project.length),
-    input: own.at(-1)!,
-    extend: (input) => defineStory(project, [...own, input], component),
-    // The run is the same for every renderer (`run.ts`): what a renderer adds is `render`.
-    run: (options) => runStory(story, options),
-    render(target, context, onError) {
-      let root = roots.get(target);
-      if (!root) roots.set(target, (root = createRoot(target)));
-      let Mounted = mounted.get(context);
-      const first = !Mounted;
-      if (!Mounted) {
-        // Made once per context, so showing it again renders the same components and their state stays.
-        // Another context has other components: React takes the old story away and puts this one in.
-        const Decorated = decorators.reduce<() => ReactNode>((Inner, decorator) => () => decorator(Inner, context), () => render(context.args, context));
-        Mounted = () => (
-          <ErrorBoundary onError={onError}>
-            <Decorated />
-          </ErrorBoundary>
-        );
-        mounted.set(context, Mounted);
-      }
-      const Shown = Mounted;
-      // A story that arrives is committed before this returns: the caller reports what is on the page.
-      // Shown again, it is React's to schedule: that may be asked from inside an effect of the story.
-      if (first) flushSync(() => root!.render(<Shown />));
-      else root.render(<Shown />);
-    },
-  };
-  return story;
-}
-
-function createComponent(Target: ComponentType<any>, args: Args) {
-  return <Target {...args} />;
-}
+const react: PreviewRenderer<ReactNode> = {
+  render(args, { component }) {
+    const Target = component as ComponentType<any>;
+    return <Target {...args} />;
+  },
+  renderToCanvas(canvas, context, story, onError) {
+    let root = roots.get(canvas);
+    if (!root) roots.set(canvas, (root = createRoot(canvas)));
+    let Mounted = mounted.get(context);
+    const first = !Mounted;
+    if (!Mounted) {
+      // Made once per context, so showing it again renders the same components and their state stays.
+      // Another context has other components: React takes the old story away and puts this one in.
+      const Decorated = story(context);
+      Mounted = () => (
+        <ErrorBoundary onError={onError}>
+          <Decorated />
+        </ErrorBoundary>
+      );
+      mounted.set(context, Mounted);
+    }
+    const Shown = Mounted;
+    // A story that arrives is committed before this returns: the caller reports what is on the page.
+    // Shown again, it is React's to schedule: that may be asked from inside an effect of the story.
+    if (first) flushSync(() => root!.render(<Shown />));
+    else root.render(<Shown />);
+  },
+};

@@ -14,18 +14,18 @@ const resolve = async (source: string) => {
 const missing = async (code: string, file = '/repo/host/.turbobook/preview.tsx') => (await missingHalves(file, code, halves, resolve)).map((half) => half.addon);
 
 test('a half the preview file imports is not missing, however it is imported', async () => {
-  assert.deepEqual(await missing(`import a11y from '@turbobook/addon-a11y/preview';\nimport local from "../../local/preview";\nimport { definePreview } from 'turbobook/react';\nexport default definePreview({ addons: [a11y, local], decorators: [(Story) => <div><Story /></div>] });`), []);
+  assert.deepEqual(await missing(`import a11y from '@turbobook/addon-a11y/preview';\nimport local from "../../local/preview";\nimport { definePreview } from '@turbobook/react';\nexport default definePreview({ addons: [a11y, local], decorators: [(Story) => <div><Story /></div>] });`), []);
   assert.deepEqual(await missing(`import '@turbobook/addon-a11y/preview';\nexport { default as local } from '../../local/preview';`), []);
   assert.deepEqual(await missing(`export * from '@turbobook/addon-a11y/preview';\nimport * as local from '../../local/preview';\nconst typed: string = 'x';`, '/repo/host/.turbobook/preview.ts'), []);
 });
 
 test('a half that is not imported is missing, also when another import does not resolve', async () => {
-  assert.deepEqual(await missing(`import { definePreview } from 'turbobook/react';\nimport 'broken';`), ['a11y', 'local']);
+  assert.deepEqual(await missing(`import { definePreview } from '@turbobook/react';\nimport 'broken';`), ['a11y', 'local']);
   assert.deepEqual(await missing(`import a11y from '@turbobook/addon-a11y/preview';`), ['local']);
 });
 
 test('an import that is commented out, or only text, is no import', async () => {
-  assert.deepEqual(await missing(`// import a11y from '@turbobook/addon-a11y/preview';\n/* import local from '../../local/preview'; */\nimport { definePreview } from 'turbobook/react';`), ['a11y', 'local']);
+  assert.deepEqual(await missing(`// import a11y from '@turbobook/addon-a11y/preview';\n/* import local from '../../local/preview'; */\nimport { definePreview } from '@turbobook/react';`), ['a11y', 'local']);
   assert.deepEqual(await missing(`const hint = "import a11y from '@turbobook/addon-a11y/preview'";\nimport local from '../../local/preview';`), ['a11y']);
 });
 

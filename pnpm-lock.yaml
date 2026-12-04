@@ -215,6 +215,9 @@ importers:
       '@turbobook/addon-outline':
         specifier: workspace:*
         version: link:../packages/addon-outline
+      '@turbobook/react':
+        specifier: workspace:*
+        version: link:../packages/react
       '@types/react':
         specifier: ^19.3.3
         version: 19.3.3
@@ -263,7 +266,7 @@ importers:
         specifier: workspace:*
         version: link:../turbobook
 
-  packages/component-meta:
+  packages/react:
     dependencies:
       '@storybook/react':
         specifier: 11.1.0-alpha.0
@@ -274,6 +277,22 @@ importers:
       typescript:
         specifier: ^6.0.3
         version: 6.0.3
+    devDependencies:
+      '@types/react':
+        specifier: ^19.3.3
+        version: 19.3.3
+      '@types/react-dom':
+        specifier: ^19.3.0
+        version: 19.3.0(@types/react@19.3.3)
+      react:
+        specifier: 19.3.1
+        version: 19.3.1
+      react-dom:
+        specifier: 19.3.1
+        version: 19.3.1(react@19.3.1)
+      turbobook:
+        specifier: workspace:*
+        version: link:../turbobook
 
   packages/turbobook:
     dependencies:
@@ -328,9 +347,6 @@ importers:
       cn:
         specifier: ^0.5.2
         version: 0.5.2
-      component-meta:
-        specifier: workspace:*
-        version: link:../component-meta
       fuse.js:
         specifier: ^7.5.0
         version: 7.5.0

@@ -1,5 +1,5 @@
 import { useLayoutEffect } from 'react';
-import { definePreview } from 'turbobook/react';
+import { definePreview } from '../../react/src/index.tsx';
 
 import a11y from '../../addon-a11y/src/preview.ts';
 import outline from '../../addon-outline/src/preview.ts';

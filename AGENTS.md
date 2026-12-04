@@ -37,7 +37,8 @@ His taste: simple systems, software that feels obvious, YAGNI.
 
 | What | Name |
 | -- | -- |
-| The core package | `turbobook`, in `packages/turbobook`. It is imported as `turbobook/vite`, `turbobook/manager`, `turbobook/server`, `turbobook/preview`, `turbobook/react`, `turbobook/test`, `turbobook/contracts` and `turbobook/blocks` (the blocks of a docs page) |
+| The core package | `turbobook`, in `packages/turbobook`. It is imported as `turbobook/vite`, `turbobook/manager`, `turbobook/server`, `turbobook/preview`, `turbobook/test`, `turbobook/contracts` and `turbobook/blocks` (the blocks of a docs page). It holds no renderer |
+| A renderer package | `@turbobook/<name>`, in `packages/<name>`: `@turbobook/react` in `packages/react`. A project's preview file imports `definePreview` from it; Node loads its `@turbobook/<name>/node` |
 | An addon package | `@turbobook/addon-<name>`, in `packages/addon-<name>`. Its default export is a function, `a11y()`; its other entries are `<package>/preview` and `<package>/manager` |
 | The plugin, in a project's `vite.config.ts` | `turbobook()` from `turbobook/vite`, with `TurbobookOptions` |
 | A project's own folder | `.turbobook/`, with `preview.tsx` and `manager.tsx` |

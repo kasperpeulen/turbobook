@@ -7,7 +7,7 @@ const read = (code: string) => readProjectTools('/project/.turbobook/preview.tsx
 describe('the project’s tools, read from its preview file without running it', () => {
   test('a global type with a toolbar is a tool a story reads, and every initial global is where its global starts', () => {
     const { tools, initialGlobals, problems } = read(`
-      import { definePreview } from 'turbobook/react';
+      import { definePreview } from '@turbobook/react';
       export default definePreview({
         decorators: [(Story) => <Story />],
         globalTypes: {
@@ -24,7 +24,7 @@ describe('the project’s tools, read from its preview file without running it',
   });
 
   test('what is not a literal is said with its line, and the other tools keep their place', () => {
-    const { tools, problems } = read(`import { definePreview } from 'turbobook/react';
+    const { tools, problems } = read(`import { definePreview } from '@turbobook/react';
 const THEMES = ['light', 'dark'];
 export default definePreview({
   globalTypes: {
@@ -37,7 +37,7 @@ export default definePreview({
   });
 
   test('an initial global that is not a literal is left out, and the others are read', () => {
-    const { initialGlobals, problems } = read(`import { definePreview } from 'turbobook/react';
+    const { initialGlobals, problems } = read(`import { definePreview } from '@turbobook/react';
 const DARK = 'dark';
 export default definePreview({
   initialGlobals: { theme: DARK, outline: true },

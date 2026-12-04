@@ -10,7 +10,7 @@
 
 <picture><source media="(prefers-color-scheme: dark)" srcset="docs/diagrams/how-fast.dark.svg"><img src="docs/diagrams/how-fast.light.svg" width="400" alt="Opening the URL of one story with nothing cached. Storybook 11.1 requests the story's iframe at 78 ms, paints the manager at 112 ms and has painted the story at 254 ms. Turbobook: 10 ms, 40 ms and 81 ms."></picture>
 
-It is a design exploration by a core Storybook maintainer, not a product and not planned work. Nobody uses it, and it does far less than Storybook: read [what the numbers do not say](#what-the-numbers-do-not-say). React, Vite and CSF4 (Storybook's newest story format) only. Its purpose is to learn something for Storybook: [what Storybook could take from this](#what-storybook-could-take-from-this).
+It is a design exploration by a core Storybook maintainer, not a product and not planned work. Nobody uses it, and it does far less than Storybook: read [what the numbers do not say](#what-the-numbers-do-not-say). React, Vite and CSF4 (Storybook's newest story format) only, for now: the renderer is a package of its own, `@turbobook/react`, and Vue is to be the second. Its purpose is to learn something for Storybook: [what Storybook could take from this](#what-storybook-could-take-from-this).
 
 **On this page**
 
@@ -238,7 +238,7 @@ export default defineConfig({
 });
 ```
 
-The order of the `stories` patterns is the order of the sidebar's sections. A project can have more than one preview file: a story file imports its own, and a story page holds the stories of one preview file, so a story of another one gets a fresh page. This repository uses that for its two kinds of story: the example app's, and the manager's own parts with the manager's stylesheet.
+The renderer is not named here: the project's preview file imports `definePreview` from it (`@turbobook/react`), and the plugin follows that import to the renderer's half for Node, which reads a component's props. The order of the `stories` patterns is the order of the sidebar's sections. A project can have more than one preview file: a story file imports its own, and a story page holds the stories of one preview file, so a story of another one gets a fresh page. This repository uses that for its two kinds of story: the example app's, and the manager's own parts with the manager's stylesheet.
 
 **It costs.**
 
@@ -507,7 +507,7 @@ It is [decided](#where-it-stands), and not built, that the open panel moves from
 
 - **CSF4 only**, Storybook's newest story format: `definePreview`, `preview.meta`, `meta.story`.
 - **Vite only.**
-- **React only**, in the prototype. No second renderer was tried.
+- **React only**, so far. The renderer is a package of its own (`@turbobook/react`) that the preview file imports `definePreview` from, and a second one (Vue) is being built.
 - **No compatibility** with Storybook's URLs (`?path=`), its `index.json`, its `iframe.html` or its addon API.
 
 ## Where it stands

@@ -162,6 +162,7 @@ export function runStory(story: Story, { canvas, state, name, since = performanc
       tags: story.composed.tags,
       loaded: {},
       canvasElement: canvas,
+      component: story.component,
       abortSignal: signal,
     };
     await story.load(context);
@@ -170,7 +171,7 @@ export function runStory(story: Story, { canvas, state, name, since = performanc
     if (signal.aborted) return;
 
     const mount = () => {
-      // The story before this one stayed on the page until now. React swaps the two in one commit.
+      // The story before this one stayed on the page until now. The renderer swaps the two.
       show();
       if (failed) throw signal.reason;
       mounted = true;
