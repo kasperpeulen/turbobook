@@ -1,17 +1,17 @@
-# Storybook from scratch
+# Turbobook
 
 A prototype of what Storybook could look like if it were designed today. It is a design exploration, not planned work: its value is what it proves and what it costs. The findings are in [REPORT.md](REPORT.md).
 
-The design in one paragraph: Storybook is a Vite plugin in the user's own `vite.config.ts`. The manager is served by their dev server under `/__storybook/`, with its own React and its own router. It is linked on the user's machine as one graph: the core, the addons and the user's manager file go through one Vite build with a config of the plugin's own, so an addon is plain imports. The server answers every URL with the complete page for that URL. A story is a page of its own, shown in a frame. The manager's data is a JSON API: its endpoints are routes of a Hono app, its pages are routes of TanStack Router whose loaders ask that API, and TanStack Query keeps the answers. An addon brings a server file with endpoints, and one file per panel or page.
+The design in one paragraph: Turbobook is a Vite plugin in the user's own `vite.config.ts`. The manager is served by their dev server under `/__turbobook/`, with its own React and its own router. It is linked on the user's machine as one graph: the core, the addons and the user's manager file go through one Vite build with a config of the plugin's own, so an addon is plain imports. The server answers every URL with the complete page for that URL. A story is a page of its own, shown in a frame. The manager's data is a JSON API: its endpoints are routes of a Hono app, its pages are routes of TanStack Router whose loaders ask that API, and TanStack Query keeps the answers. An addon brings a server file with endpoints, and one file per panel or page.
 
 ## Where it is going
 
 The prototype is being moved to version 2 of its architecture. Read these two before you build anything:
 
 - [ARCHITECTURE.md](ARCHITECTURE.md): the runtimes, what crosses between them and why, and who owns which files.
-- [packages/sb/src/shared/contracts.ts](packages/sb/src/shared/contracts.ts): the same as code. Everything that crosses a runtime boundary is typed there: page state and both URL formats, the story page protocol, reports, the index and a prepared story, the change signal, what an endpoint is handed, and what an addon declares. How the manager reads the server is not a shape of our own, so it is not in that file: see [The manager's data](#the-managers-data). The file was corrected after two reviews; section 9 of the architecture lists every decision.
+- [packages/turbobook/src/shared/contracts.ts](packages/turbobook/src/shared/contracts.ts): the same as code. Everything that crosses a runtime boundary is typed there: page state and both URL formats, the story page protocol, reports, the index and a prepared story, the change signal, what an endpoint is handed, and what an addon declares. How the manager reads the server is not a shape of our own, so it is not in that file: see [The manager's data](#the-managers-data). The file was corrected after two reviews; section 9 of the architecture lists every decision.
 
-Import the contracts as `sb/contracts`, in the plugin, the manager, the story page and an addon alike. The file has no imports, so it pulls no runtime's code into another. `pnpm test` runs its checks. The code on `main` does not use these shapes everywhere yet: each piece adopts them as it is rebuilt.
+Import the contracts as `turbobook/contracts`, in the plugin, the manager, the story page and an addon alike. The file has no imports, so it pulls no runtime's code into another. `pnpm test` runs its checks. The code on `main` does not use these shapes everywhere yet: each piece adopts them as it is rebuilt.
 
 ## Run it
 
@@ -19,8 +19,8 @@ Node 24 and pnpm. System Chrome is used by the checks, and by the dev server and
 
 ```sh
 pnpm install
-pnpm dev                      # http://localhost:6700/__storybook/  (the host app is at /)
-pnpm build                    # the static build, into host/storybook-static
+pnpm dev                      # http://localhost:6700/__turbobook/  (the host app is at /)
+pnpm build                    # the static build, into host/turbobook-static
 pnpm serve                    # serves it on http://localhost:6701/ with a plain file server
 ```
 
@@ -30,10 +30,10 @@ To keep servers running after the shell is gone, use `tools/dev.sh` and `tools/s
 
 Things that will bite you otherwise:
 
-- **A change in `packages/sb/src/manager` or in an addon's source needs nothing.** The dev server links the manager again (about 0.2 s) and reloads the page. There is no build step to run and no `dist` folder. A link that fails is printed in the terminal and the page stays as it was.
-- **After a change to what is linked, restart the dev server**: the list of addons, an `addon.ts`, adding or removing `.storybook/manager.*`.
+- **A change in `packages/turbobook/src/manager` or in an addon's source needs nothing.** The dev server links the manager again (about 0.2 s) and reloads the page. There is no build step to run and no `dist` folder. A link that fails is printed in the terminal and the page stays as it was.
+- **After a change to what is linked, restart the dev server**: the list of addons, an `addon.ts`, adding or removing `.turbobook/manager.*`.
 - The dev server's memory grows with every link (about 2 GB after 200 saves). Restart it now and then when you work on the manager all day.
-- **After a change in `packages/sb/plugin`, restart the dev server.** Vite does not watch the plugin.
+- **After a change in `packages/turbobook/plugin`, restart the dev server.** Vite does not watch the plugin.
 - **After a static build, restart the file server** (`tools/static.sh`). It reads the list of files once.
 - Only one dev server per checkout: Vite refuses a second one for the same project. The two scripts keep their pid files in the checkout, so they never stop another worktree's server.
 - **Icons are `@storybook/icons`, drawn on a 14 px grid.** `shadcn add` writes Lucide imports (it has no setting for this set): swap them for Storybook's names, as in `components/ui/dropdown-menu.tsx`.
@@ -42,15 +42,15 @@ Things that will bite you otherwise:
 
 | Path | What |
 | -- | -- |
-| `host/` | The user's app: Vite 8, React 18.3.1, `@vitejs/plugin-react`. `storybook()` is one line in its `vite.config.ts`. Stories are CSF4. |
-| `packages/sb/plugin/` | The Vite plugin: the link of the manager (`link.ts`), dev middleware, story index, static build, and the reports (`collector.ts`, `revisions.ts`, `reports.ts`, `signal.ts`). Runs on the user's machine. |
-| `packages/sb/src/manager/` | The manager core: React 19, TanStack Router and TanStack Query as libraries, shadcn/ui on Base UI. Plain source with normal dependencies; linked by `plugin/link.ts`. `router.tsx` is the route table, `read.ts` the typed client, `server.tsx` and `client.tsx` the two sides. |
-| `packages/sb/src/server/api.ts` | The JSON API: the core's endpoints, and what an addon's server file imports as `sb/server`. A Hono app. See [The manager's data](#the-managers-data). |
-| `packages/sb/src/manager/components/sidebar/` | The sidebar's parts: the tree, the search, the tag filter, the settings menu. `shared/tree.ts` holds what the server and the browser both do with the rows. |
-| `packages/sb/src/manager/shortcuts.ts` | The keyboard shortcuts: one table, one key listener. A component supplies what its shortcuts do. |
-| `packages/sb/src/manager/layout.ts` | The layout a browser remembers. See "The shell" below. |
-| `packages/sb/src/preview/` | The story page: its script and what it says to its host, CSF4 and its lifecycle, how React shows a story, and what a play function tests with. See [The story page](#the-story-page) and [A play function is a test](#a-play-function-is-a-test). |
-| `packages/addon-controls`, `addon-actions`, `addon-interactions`, `addon-docs` | Addons. Each is an `addon.ts` (a manifest, read in Node), a server file with its endpoints where it has any, and one file per panel or page with its loader and its component. They import `react`, `sb/manager` and `sb/server`, and are linked with the core. The docs addon also has the blocks of a docs page: see [Docs pages](#docs-pages). |
+| `host/` | The user's app: Vite 8, React 18.3.1, `@vitejs/plugin-react`. `turbobook()` is one line in its `vite.config.ts`. Stories are CSF4. |
+| `packages/turbobook/plugin/` | The Vite plugin: the link of the manager (`link.ts`), dev middleware, story index, static build, and the reports (`collector.ts`, `revisions.ts`, `reports.ts`, `signal.ts`). Runs on the user's machine. |
+| `packages/turbobook/src/manager/` | The manager core: React 19, TanStack Router and TanStack Query as libraries, shadcn/ui on Base UI. Plain source with normal dependencies; linked by `plugin/link.ts`. `router.tsx` is the route table, `read.ts` the typed client, `server.tsx` and `client.tsx` the two sides. |
+| `packages/turbobook/src/server/api.ts` | The JSON API: the core's endpoints, and what an addon's server file imports as `turbobook/server`. A Hono app. See [The manager's data](#the-managers-data). |
+| `packages/turbobook/src/manager/components/sidebar/` | The sidebar's parts: the tree, the search, the tag filter, the settings menu. `shared/tree.ts` holds what the server and the browser both do with the rows. |
+| `packages/turbobook/src/manager/shortcuts.ts` | The keyboard shortcuts: one table, one key listener. A component supplies what its shortcuts do. |
+| `packages/turbobook/src/manager/layout.ts` | The layout a browser remembers. See "The shell" below. |
+| `packages/turbobook/src/preview/` | The story page: its script and what it says to its host, CSF4 and its lifecycle, how React shows a story, and what a play function tests with. See [The story page](#the-story-page) and [A play function is a test](#a-play-function-is-a-test). |
+| `packages/addon-controls`, `addon-actions`, `addon-interactions`, `addon-docs` | Addons. Each is an `addon.ts` (a manifest, read in Node), a server file with its endpoints where it has any, and one file per panel or page with its loader and its component. They import `react`, `turbobook/manager` and `turbobook/server`, and are linked with the core. The docs addon also has the blocks of a docs page: see [Docs pages](#docs-pages). |
 | `packages/addon-outline` | An addon that is a tool: one declaration for the toolbar, and a decorator for the story page. |
 | `packages/addon-a11y` | Accessibility: the story page's half checks every story with axe once it has run, and reports what it found. See [An addon on the story page](#an-addon-on-the-story-page) and [Accessibility](#accessibility). Its panel is not built. |
 | `outside-addon/` | An addon that is not a workspace package: no `package.json`, no dependencies, no build, its own CSS file. It proves the addon contract. |
@@ -125,19 +125,19 @@ export default {
 
 ```ts
 // src/api.ts: Node. The path is the address: <base>/api/controls/<story id>.json
-import { createApi, everyStory, missing } from 'sb/server';
+import { createApi, everyStory, missing } from 'turbobook/server';
 
 export default createApi().get('/controls/:storyId', everyStory, async (c) => {
-  const story = await c.var.sb.story(c.req.param('storyId'));
+  const story = await c.var.turbobook.story(c.req.param('storyId'));
   if (!story) return c.json(missing(`There is no story "${c.req.param('storyId')}".`), 404);
-  const component = story.component && (await c.var.sb.component(story.component));
+  const component = story.component && (await c.var.turbobook.component(story.component));
   return c.json({ ...controlsOf(component?.props ?? [], story.prepared), props: component?.props ?? [] });
 });
 ```
 
 ```tsx
 // src/panel.tsx: the manager, on the server and in the browser
-import { api, read, useParams, useSuspenseQuery, type LoaderArgs } from 'sb/manager';
+import { api, read, useParams, useSuspenseQuery, type LoaderArgs } from 'turbobook/manager';
 import type server from './api.ts';
 
 const controls = (storyId: string) => read(api<typeof server>().controls[':storyId'], { param: { storyId } });
@@ -151,7 +151,7 @@ export default function ControlsPanel() {
 }
 ```
 
-- **`c.var.sb`** is Storybook's own data: the index, a story with what its last run reported, a component's meta.
+- **`c.var.turbobook`** is Turbobook's own data: the index, a story with what its last run reported, a component's meta.
 - **Chain the routes** (`createApi().get(…).get(…)`): the type of the chain is what the client reads.
 - **A route with a parameter says which ids there are**, so a static build can write its answers: `everyStory` for `:storyId`, `everyDocsPage` for `:docsId`, Hono's `ssgParams` for anything else. A build stops when a page asked for an answer that no file was written for.
 - **An addon starts its paths with its own name.** Its routes are served next to the core's and those of every other addon, and the server does not start when two answer at the same address.
@@ -166,13 +166,13 @@ export default function ControlsPanel() {
 
 ### What is still ours
 
-The story page and its protocol, the session, the reports and the server's browser, and the link that builds the manager are Storybook's own, as before. Of the manager's data, this is what is not a library: `read()` and the client's base (`src/manager/read.ts`), the route table from the addons (`src/manager/router.tsx`, `plugin/routes.ts`), the two entries (`client.tsx`, `server.tsx`), and the change signal (`plugin/signal.ts`).
+The story page and its protocol, the session, the reports and the server's browser, and the link that builds the manager are Turbobook's own, as before. Of the manager's data, this is what is not a library: `read()` and the client's base (`src/manager/read.ts`), the route table from the addons (`src/manager/router.tsx`, `plugin/routes.ts`), the two entries (`client.tsx`, `server.tsx`), and the change signal (`plugin/signal.ts`).
 
 ## The shell
 
 Sidebar, toolbar, canvas and addon panel. The toolbar is above every page: a story, a docs page, a settings page, an addon's page, an error. The sidebar and the panel can be dragged to another size, the panel sits at the bottom or at the right, and each part can be hidden (`alt S`, `alt A`, `alt T`; `alt D` moves the panel, `alt F` is full screen: sidebar and panel both hidden).
 
-- **What a browser remembers is on `<html>`**, as `data-` attributes and CSS variables, and the stylesheet does the rest. A script in the head puts it there from local storage (`sb:layout`) before the first paint. React never renders it: the server's HTML is the same for everyone, and a button that depends on the layout exists once per state, with the stylesheet showing the one that fits (the `nav-hidden:`, `panel-right:` and `full:` variants, and `panel-away:` and `on-canvas:` for a button that depends on what the page has).
+- **What a browser remembers is on `<html>`**, as `data-` attributes and CSS variables, and the stylesheet does the rest. A script in the head puts it there from local storage (`turbobook:layout`) before the first paint. React never renders it: the server's HTML is the same for everyone, and a button that depends on the layout exists once per state, with the stylesheet showing the one that fits (the `nav-hidden:`, `panel-right:` and `full:` variants, and `panel-away:` and `on-canvas:` for a button that depends on what the page has).
 - **Below 600 px the sidebar and the panel are drawers.** They are the same two elements, laid out by the stylesheet as sheets that slide up over a dimmed page; from 600 px up (`wide:`) as part of the page. Which drawer is open is one more attribute on `<html>` (`data-drawer`), not remembered. They are deliberately not native popovers: the UI library's menus and tooltips are portaled to `<body>`, and would open underneath an element in the top layer.
 - **Every route shows its own problem** (`components/error-page.tsx`). A story that does not exist, a panel that throws, a loader that fails: the problem takes the place of the part that has it. What the server says is not there (a 404 of the API) is a headline in its own words; a failure is the error under one. A part that throws while the server renders it is left to the browser, which shows the error in its place once the page has come to life. A static build stops on any of them, and names the page, instead of writing the error into it.
 - **A story file that is broken** shows its error on the story's own page, in the canvas. The index stays as it last was until every story file can be read again, so the sidebar keeps working while a file is being edited.
@@ -196,7 +196,7 @@ The list is, in this order:
 
 | Whose | Declared in | Today |
 | -- | -- | -- |
-| Built in | `packages/sb/plugin/declared.ts` | zoom, grid, background, viewport |
+| Built in | `packages/turbobook/plugin/declared.ts` | zoom, grid, background, viewport |
 | An addon's | `tools` in its `addon.ts` | outline (`packages/addon-outline`) |
 | The project's | `tools` in the plugin's options | the theme menu of `host/` |
 
@@ -206,7 +206,7 @@ A project's menu, and the decorator that reads it:
 
 ```ts
 // vite.config.ts
-storybook({
+turbobook({
   tools: [
     {
       global: 'theme',
@@ -224,7 +224,7 @@ storybook({
 ```
 
 ```tsx
-// .storybook/preview.tsx
+// .turbobook/preview.tsx
 export default definePreview({
   decorators: [
     (Story, { globals }) => (
@@ -251,7 +251,7 @@ How it fits together:
 - **Tools are declared in Node**, because the server renders the toolbar and cannot run the preview file. After a change to an `addon.ts`, restart the dev server; Vite restarts by itself for `vite.config.ts`.
 - **The value of an item is what its reader needs.** A background's value is the colour, a viewport's is `{ width, height }`. So nobody keeps a list of names on the other side, and a shared link says the size itself.
 - **Who reads a built-in global.** The story page paints `grid` and `background` itself (`src/preview/globals.ts`), so a frame in the canvas, a frame on a docs page and the story opened alone show the same. `viewport` and `zoom` are about the frame and not about what is in it: the canvas reads those two and hands them to the stylesheet. On a docs page they change nothing yet.
-- **`initialGlobals` is what a global is while the session does not hold it.** The toolbar has them from the server. The story page imports them (`virtual:sb/globals`, written by the plugin from its options), so a story opened alone starts with them too. What a tool sets is held, in the session and in both URLs, only where it differs from them, as with args: choosing the project's own value takes the global out. A menu in which no item is the project's own value (background, viewport) has "Reset" for that.
+- **`initialGlobals` is what a global is while the session does not hold it.** The toolbar has them from the server. The story page imports them (`virtual:turbobook/globals`, written by the plugin from its options), so a story opened alone starts with them too. What a tool sets is held, in the session and in both URLs, only where it differs from them, as with args: choosing the project's own value takes the global out. A menu in which no item is the project's own value (background, viewport) has "Reset" for that.
 - **An icon is a name** of `src/manager/components/icons.ts`. A name it does not know shows the tool's title.
 - **Two buttons are not tools**: "Reload story" and "Open the story page in a new tab". They are about the frame of the page that is open, so the toolbar has them where there is a canvas. They are at the right, with the layout's buttons, so a tool is in the same place on every page.
 
@@ -264,28 +264,28 @@ pnpm typecheck
 pnpm test                                            # the contracts, revisions, the report store, the change signal, argTypes, the rules of the sidebar tree, the rows and the debugger of the Interactions panel, the split of an MDX file: no browser needed
 pnpm check                                           # against the dev server: the three ways state changes, the state checks, the sidebar checks, the shell checks, the addon from outside, the story page, the Interactions panel, the accessibility addon, docs pages
 pnpm check:static                                    # the same against the static build that `pnpm serve` serves, as far as it needs no server
-node tools/reports-check.mjs http://localhost:6700/__storybook   # values in the first HTML, a save reaches exactly its stories, a dropped connection
-node tools/e2e.mjs http://localhost:6701 --static    # the same without a server
-node tools/state-checks.mjs http://localhost:6701 --static
-node tools/shell-checks.mjs http://localhost:6700/__storybook     # the shell: remembered layout before the JavaScript, shortcuts, drags, drawers (add --static for the build)
-node tools/outside-addon.mjs http://localhost:6701
-node tools/shift.mjs http://localhost:6701 static    # layout shifts on a docs page, blank frames on a story switch
-node tools/sidebar-checks.mjs http://localhost:6700/__storybook   # the first paint, what the tree says to a screen reader, its keys, shortcuts (also from inside a story), search, tag filter, typing in a control, settings pages
-node tools/sidebar-checks.mjs http://localhost:6701 --browser webkit   # the same in another engine (also `firefox`)
-node tools/controls-check.mjs http://localhost:6701   # every control of the Controls panel, used against the story it changes
-node tools/session-check.mjs http://localhost:6701 --static   # args per story, globals, and both URLs against the contract's URL functions
-node tools/story-page.mjs http://localhost:6700/__storybook   # the story page and its protocol: alone, play functions that test, in the manager, hot updates (--static for the build, --browser webkit, --no-navigation, --only alone,play,manager,hot)
-node tools/toolbar-check.mjs http://localhost:6701 --static   # the toolbar on every page before any script ran, and every tool against the story, the session and both URLs
-node tools/a11y-check.mjs http://localhost:6700/__storybook   # the accessibility addon on the story page: what it reports, `parameters.a11y`, the highlight by URL, the first paint, the same result from the server's browser (the static build's address for the build, --browser webkit)
-node tools/interactions-check.mjs http://localhost:6700/__storybook   # the Interactions panel: the steps in the first HTML, how they read, a failure, the tab, the step debugger against the story (--static, --browser webkit)
-node tools/docs-check.mjs http://localhost:6700/__storybook   # docs pages in MDX: the first HTML, the author's JSX on a story page, blocks that work, a save that shows without a reload (--static for the build)
+pnpm node tools/reports-check.mjs http://localhost:6700/__turbobook   # values in the first HTML, a save reaches exactly its stories, a dropped connection
+pnpm node tools/e2e.mjs http://localhost:6701 --static    # the same without a server
+pnpm node tools/state-checks.mjs http://localhost:6701 --static
+pnpm node tools/shell-checks.mjs http://localhost:6700/__turbobook     # the shell: remembered layout before the JavaScript, shortcuts, drags, drawers (add --static for the build)
+pnpm node tools/outside-addon.mjs http://localhost:6701
+pnpm node tools/shift.mjs http://localhost:6701 static    # layout shifts on a docs page, blank frames on a story switch
+pnpm node tools/sidebar-checks.mjs http://localhost:6700/__turbobook   # the first paint, what the tree says to a screen reader, its keys, shortcuts (also from inside a story), search, tag filter, typing in a control, settings pages
+pnpm node tools/sidebar-checks.mjs http://localhost:6701 --browser webkit   # the same in another engine (also `firefox`)
+pnpm node tools/controls-check.mjs http://localhost:6701   # every control of the Controls panel, used against the story it changes
+pnpm node tools/session-check.mjs http://localhost:6701 --static   # args per story, globals, and both URLs against the contract's URL functions
+pnpm node tools/story-page.mjs http://localhost:6700/__turbobook   # the story page and its protocol: alone, play functions that test, in the manager, hot updates (--static for the build, --browser webkit, --no-navigation, --only alone,play,manager,hot)
+pnpm node tools/toolbar-check.mjs http://localhost:6701 --static   # the toolbar on every page before any script ran, and every tool against the story, the session and both URLs
+pnpm node tools/a11y-check.mjs http://localhost:6700/__turbobook   # the accessibility addon on the story page: what it reports, `parameters.a11y`, the highlight by URL, the first paint, the same result from the server's browser (the static build's address for the build, --browser webkit)
+pnpm node tools/interactions-check.mjs http://localhost:6700/__turbobook   # the Interactions panel: the steps in the first HTML, how they read, a failure, the tab, the step debugger against the story (--static, --browser webkit)
+pnpm node tools/docs-check.mjs http://localhost:6700/__turbobook   # docs pages in MDX: the first HTML, the author's JSX on a story page, blocks that work, a save that shows without a reload (--static for the build)
 ```
 
 `pnpm test` is Node's own runner over `packages/**/*.test.ts`. Node strips the types and knows no JSX, so it can test what has no `.tsx` in its imports (`src/shared`, most of `plugin`): a test that imports a `.tsx` module fails, and a `*.test.tsx` is not found at all. Tests of components need a runner that is not here yet.
 
 The sidebar checks work out what the tree should show from the story index, so adding a story to `host/` does not break them. They run in system Chrome, or with `--browser` in Playwright's WebKit or Firefox (`pnpm exec playwright-core install webkit firefox`).
 
-`pnpm typecheck` covers the core and the addons, the one outside the workspace too: the paths in `packages/sb/tsconfig.json` are how that folder finds `sb` and `react`. `pnpm check` takes `PORT` and runs the controls, session and toolbar checks too. The scripts print JSON; `problems` and `failed` should be empty, `jumpedBack` false, and `shift.mjs` should report no layout shifts and no blank periods.
+`pnpm typecheck` covers the core and the addons, the one outside the workspace too: the paths in `packages/turbobook/tsconfig.json` are how that folder finds `turbobook` and `react`. `pnpm check` takes `PORT` and runs the controls, session and toolbar checks too. The scripts print JSON; `problems` and `failed` should be empty, `jumpedBack` false, and `shift.mjs` should report no layout shifts and no blank periods.
 
 ## Controls
 
@@ -303,7 +303,7 @@ The sidebar checks work out what the tree should show from the story index, so a
 
 ## The session
 
-`packages/sb/src/manager/session.ts` is what the tab holds: the globals, and for every story the args that replace its own (the contract's `SessionState`).
+`packages/turbobook/src/manager/session.ts` is what the tab holds: the globals, and for every story the args that replace its own (the contract's `SessionState`).
 
 - **It lives in the tab's memory**, so a control and the story follow a change at once.
 - **The URL of the page that is open says the same**, 300 ms after the last change: `?args=…&globals=…`, in the contract's encoding (JSON, plus `{"$date": …}` and `{"$undefined": true}` for what JSON cannot say). A browser lets a page write its URL only so often, and a slider changes sixty times a second.
@@ -319,12 +319,12 @@ A story is a page: `<base>/preview/<story id>/?args=…&globals=…`. Its URL is
 
 | File | What |
 | -- | -- |
-| `packages/sb/src/preview/page.ts` | The page's script: reads the URL, takes the navigations its host marks, runs a story from its first report to its last. |
+| `packages/turbobook/src/preview/page.ts` | The page's script: reads the URL, takes the navigations its host marks, runs a story from its first report to its last. |
 | `src/preview/channel.ts` | Everything the page says, as one `postMessage` to its host: reports, proposals, keys. |
-| `src/preview/api.ts` | What story code imports as `sb/preview`: `updateArgs`, `updateGlobals`, `showStory`, and `channel` for an addon's preview half. |
+| `src/preview/api.ts` | What story code imports as `turbobook/preview`: `updateArgs`, `updateGlobals`, `showStory`, and `channel` for an addon's preview half. |
 | `src/preview/csf.ts`, `react.tsx` | What a CSF4 story is made of (its preview, its meta, itself) and its lifecycle; how React shows one. `csf.test.ts` holds the rules. |
 | `src/preview/play.ts`, `expect.ts`, `where.ts`, `takes.ts` | What a story does once it can be shown: its play function with `canvas`, `userEvent`, `expect`, `step`, `mount`, `waitFor` and `spyOn`, then `afterEach`, each call reported as a step. Only a story that plays loads these. |
-| `src/preview/test.ts` | What story code imports as `sb/test`: `fn()`, a spy. |
+| `src/preview/test.ts` | What story code imports as `turbobook/test`: `fn()`, a spy. |
 | `src/preview/fail.js` | The page's first script, inline: it reports what fails before the page's own script runs. |
 | `src/shared/navigate.ts` | The way down, for any host: `showPage(window, url)` and `rerunPage(window, url)`. |
 | `plugin/story-page.ts` | Serves the page and, next to it, `entry.js`, whose default export is the story. In dev that is a module of the user's Vite; a static build writes both as files. |
@@ -366,7 +366,7 @@ A story is a page: `<base>/preview/<story id>/?args=…&globals=…`. Its URL is
 
 ## A play function is a test
 
-Everything a play function tests with arrives in its context, and belongs to that one run: `canvas`, `userEvent`, `expect`, `step`, `mount`, `waitFor`, `spyOn`. `sb/test` has one export, `fn()`, because a spy is made where the args are written.
+Everything a play function tests with arrives in its context, and belongs to that one run: `canvas`, `userEvent`, `expect`, `step`, `mount`, `waitFor`, `spyOn`. `turbobook/test` has one export, `fn()`, because a spy is made where the args are written.
 
 ```tsx
 // Subscribe.stories.tsx
@@ -405,7 +405,7 @@ export const MountsItself = meta.story({
 ```
 
 ```tsx
-// .storybook/preview.tsx: before every story of the project, and undone when it goes
+// .turbobook/preview.tsx: before every story of the project, and undone when it goes
 beforeEach() {
   const forget = () => {
     for (const key of Object.keys(localStorage)) if (key.startsWith('app:')) localStorage.removeItem(key);
@@ -480,9 +480,9 @@ export default { decorators: [withOutline] } satisfies PreviewAddon;
 ```
 
 ```tsx
-// the project's .storybook/preview.tsx
-import a11y from 'sb-addon-a11y/preview';
-import outline from 'sb-addon-outline/preview';
+// the project's .turbobook/preview.tsx
+import a11y from 'turbobook-addon-a11y/preview';
+import outline from 'turbobook-addon-outline/preview';
 
 export default definePreview({
   addons: [outline, a11y],
@@ -491,11 +491,11 @@ export default definePreview({
 ```
 
 - **Each addon is a level of annotations outside the preview file's own**, in the order they are listed. So its decorators go around the project's, its `beforeEach` runs before the project's and its `afterEach` after, its parameters are what the project's, a meta's and a story's go over, and its `initialGlobals` are the project's. Nothing else is new: a theme is a decorator, a mock is a `beforeEach` that returns its undoing, a check is an `afterEach`.
-- **Nothing is injected.** A story carries all it needs through the imports of its own file, so it is the same story in a test runner or another tool. The price is that an addon is named twice: in `vite.config.ts` for what Node reads, and in the preview file for the story page. The plugin reads the preview file's `import` statements each time it compiles it, and says so when one is missing: `The addon "sb-addon-a11y" has a half for the story page, … and .storybook/preview.tsx does not import it.` It looks at that file's own imports, so the import has to be there and not in a file it imports. It does not look whether what was imported is also listed in `addons`.
+- **Nothing is injected.** A story carries all it needs through the imports of its own file, so it is the same story in a test runner or another tool. The price is that an addon is named twice: in `vite.config.ts` for what Node reads, and in the preview file for the story page. The plugin reads the preview file's `import` statements each time it compiles it, and says so when one is missing: `The addon "turbobook-addon-a11y" has a half for the story page, … and .turbobook/preview.tsx does not import it.` It looks at that file's own imports, so the import has to be there and not in a file it imports. It does not look whether what was imported is also listed in `addons`.
 - **It costs a story page what the half imports**, and an addon that is not listed costs nothing. A half that needs something large asks for it when it uses it, with an `import()` of its own, as the accessibility check does.
-- **What it says is a report**: `channel.report(definition, value)` from `sb/preview`, with a definition (`defineReport`) that the addon's two halves share. A fact is kept by the server's browser like the core's own: an endpoint of the addon reads it as `(await c.var.sb.story(id)).reports['a11y/result']`, and its `status` counts towards the story's.
+- **What it says is a report**: `channel.report(definition, value)` from `turbobook/preview`, with a definition (`defineReport`) that the addon's two halves share. A fact is kept by the server's browser like the core's own: an endpoint of the addon reads it as `(await c.var.turbobook.story(id)).reports['a11y/result']`, and its `status` counts towards the story's.
 - **What it is told is state.** A decorator and a hook get `globals` and `parameters` in their context. Code that is neither listens to `channel.onState`. Nothing sends a half a message.
-- **Its type** is `PreviewAddon`: of `sb/preview` for a half that needs no renderer, of `sb/react` for one with decorators.
+- **Its type** is `PreviewAddon`: of `turbobook/preview` for a half that needs no renderer, of `turbobook/react` for one with decorators.
 
 Not there: `vite` in the manifest, plugins of an addon for the user's graph. Nothing needed it: Vite prepares a CommonJS package that a half imports (axe is one) when the first story page asks for it, and on a cold start that did not load the page again (tried twice on Vite 8.4.1).
 
@@ -517,7 +517,7 @@ parameters: {
 
 The names are the real Storybook's, so the story files that both run say the same to both.
 
-**The report** is the fact `a11y/result` (`sb-addon-a11y/report`): three lists of rules, `violations`, `incomplete` (what a rule could not decide, such as text on a gradient) and `passes`. A rule has axe's `id`, `help`, `description`, `helpUrl`, `impact` and `tags`, how many elements it has there (`total`) and the first 50 of them (`nodes`). An element is its selector, and where something is wrong also the element as written (cut at 300 characters) and what is wrong. `count` is the number of rules that failed; `status` is `success`, or `warning` or `error` as `test` says. A finding does not fail the run. From `Fixture/Notice`, Hard To Read:
+**The report** is the fact `a11y/result` (`turbobook-addon-a11y/report`): three lists of rules, `violations`, `incomplete` (what a rule could not decide, such as text on a gradient) and `passes`. A rule has axe's `id`, `help`, `description`, `helpUrl`, `impact` and `tags`, how many elements it has there (`total`) and the first 50 of them (`nodes`). An element is its selector, and where something is wrong also the element as written (cut at 300 characters) and what is wrong. `count` is the number of rules that failed; `status` is `success`, or `warning` or `error` as `test` says. A finding does not fail the run. From `Fixture/Notice`, Hard To Read:
 
 ```json
 { "status": "warning", "count": 1,
@@ -527,7 +527,7 @@ The names are the real Storybook's, so the story files that both run say the sam
   "passes": [{ "id": "button-name", "help": "Buttons must have discernible text", "total": 1, "nodes": [{ "target": ["button"] }] }, "… 12 more rules …"] }
 ```
 
-The server's browser hears the same as a tab and keeps it, and the story's status counts it: the sidebar marks a story with a finding. A panel's endpoint reads the fact from `c.var.sb.story(id)`.
+The server's browser hears the same as a tab and keeps it, and the story's status counts it: the sidebar marks a story with a finding. A panel's endpoint reads the fact from `c.var.turbobook.story(id)`.
 
 **Highlighting is state**, as the step debugger is: the story global `a11yHighlight: { list, rule }` draws a line around the elements that rule has in that list, in what the page's own last check found. A panel will set it for one story; a URL does the same:
 
@@ -539,7 +539,7 @@ The line is a rule in a style sheet of the page's own (`adoptedStyleSheets`), by
 
 **When it runs.** After the browser has made a frame of the story, after its test, and before the run's last word, `played` or `failed`: a host that waits for the end of a run has the result. It waits for that frame 100 ms at most: a story frame below the fold, or in a tab nobody looks at, gets no frame for seconds. A test that failed leaves a story to check; a story that never came up does not. Other args or globals are not a run, so they are not checked again: running the story again is. A story that is replaced while its check is under way does not wait for it, and what that check finds is dropped.
 
-**What it costs**, on the static build of this repository, against `main` without the addon. `node tools/run-cost.mjs <dir>` measures it: the median of 9 loads in a browser with nothing cached. Every number below is in `tools/results/run-cost-before.json` or `run-cost-after.json`.
+**What it costs**, on the static build of this repository, against `main` without the addon. `pnpm node tools/run-cost.mjs <dir>` measures it: the median of 9 loads in a browser with nothing cached. Every number below is in `tools/results/run-cost-before.json` or `run-cost-after.json`.
 
 | A story page | JavaScript, gzip | First paint | Story on the page | Run over |
 | -- | -- | -- | -- | -- |
@@ -625,7 +625,7 @@ Not there: collapsing a group, a button that scrolls to the end or to the error,
 A docs page is an MDX file, as in Storybook: prose, Storybook's blocks, and JSX of the author's own with its own imports.
 
 ```mdx
-import { Canvas, Controls, Meta } from 'sb-addon-docs/blocks';
+import { Canvas, Controls, Meta } from 'turbobook-addon-docs/blocks';
 
 import { Header } from './Header';
 import * as HeaderStories from './Header.stories';
@@ -649,7 +649,7 @@ The bar at the top of a page.
 </div>
 ```
 
-**One rule splits the file, from top to bottom** (`packages/sb/plugin/mdx.ts`):
+**One rule splits the file, from top to bottom** (`packages/turbobook/plugin/mdx.ts`):
 
 | In the file | Where it is shown |
 | -- | -- |
@@ -674,7 +674,7 @@ So the manager is sent data and never runs the author's code, and the author's J
 | `Title`, `Description` | The page's name, and the component's doc comment (or a story's, or another component's, with `of`), read as Markdown |
 | `Primary`, `Canvas`, `Story` | A story in a frame: the first of the component, one that `of` names with its code under it, or one with nothing around it |
 | `Source` | A story as it is written, or any code |
-| `Controls` | The controls of a story, which change that story wherever the page shows it. They are the Controls panel's own (`sb-addon-controls/story`). |
+| `Controls` | The controls of a story, which change that story wherever the page shows it. They are the Controls panel's own (`turbobook-addon-controls/story`). |
 | `ArgTypes` | A component's props, as a table |
 | `Stories` | Every story of the component, each under its name and its doc comment |
 
@@ -698,7 +698,7 @@ A block is drawn by Storybook itself, from data, and none of this file runs ther
 
 **JSX inside a sentence** takes its paragraph with it into a frame, since the paragraph is then the author's code. The server warns, with the line. On the story page only what Markdown made is styled as docs text, element by element (`src/shared/prose.css`, which the manager uses for a whole page): the author's components there look as the app makes them look.
 
-**What it costs**, on the static build, against `main` before this, where the same page was Markdown read as data. `node tools/docs-cost.mjs <base> <page>`: the median of 9 loads in a browser with nothing cached, bytes over the wire. All of it is in `tools/results/docs-cost.json`.
+**What it costs**, on the static build, against `main` before this, where the same page was Markdown read as data. `pnpm node tools/docs-cost.mjs <base> <page>`: the median of 9 loads in a browser with nothing cached, bytes over the wire. All of it is in `tools/results/docs-cost.json`.
 
 | The Introduction page | `main`: Markdown | Now: MDX, with one piece of JSX added |
 | -- | -- | -- |
@@ -723,7 +723,7 @@ A block is drawn by Storybook itself, from data, and none of this file runs ther
 
 - A block cannot be inside the author's JSX, nor the author's JSX inside a block. So no `<Canvas>` in a grid of your own, and none of the blocks that wrap your components (`IconGallery`, `ColorPalette`, `Unstyled`).
 - A block's props are literals and imports. No `of={stories[0]}`, no function, no `parameters.docs` that is code.
-- The blocks are imported from `sb-addon-docs/blocks`. `real/.storybook/main.ts` points that at Storybook's own, so both read `host/src/stories/*.mdx`.
+- The blocks are imported from `turbobook-addon-docs/blocks`. `real/.storybook/main.ts` points that at Storybook's own, so both read `host/src/stories/*.mdx`.
 - A component has one written page: a file with `<Meta of>` and the tag `autodocs` in the story file is an error in Storybook, and here the written page is taken.
 
 **To know.**
@@ -737,7 +737,7 @@ A block is drawn by Storybook itself, from data, and none of this file runs ther
 
 Not there: `Subtitle`, `Markdown`, `Unstyled` and the blocks for design tokens (`ColorPalette`, `IconGallery`, `Typeset`), a table of contents, anchors on headings, GitHub's Markdown (tables, task lists), coloured code, a second written page per component (`<Meta name>`), and the zoom and reload buttons of a canvas.
 
-`host/src/stories/Introduction.mdx` is a page of its own, `Header.mdx` a component's page with every block and JSX in a sentence, `Notice.mdx` a page of stories that play. `tools/docs-check.mjs` checks them, in dev and with `--static`, and `packages/sb/plugin/mdx.test.ts` holds the rules of the split.
+`host/src/stories/Introduction.mdx` is a page of its own, `Header.mdx` a component's page with every block and JSX in a sentence, `Notice.mdx` a page of stories that play. `tools/docs-check.mjs` checks them, in dev and with `--static`, and `packages/turbobook/plugin/mdx.test.ts` holds the rules of the split.
 
 ## Compare it with the real Storybook
 
@@ -781,9 +781,9 @@ Everything to edit is in `tools/screens.mjs`:
 
 To click around in the real Storybook on these stories: `pnpm --dir real dev` (port 6741, or `REAL_PORT`).
 
-**The stories and the docs pages are shared, two things are not.** A story file imports `sb/test` and `.storybook/preview`, and a docs page imports its blocks from `sb-addon-docs/blocks`; for the real Storybook, `real/.storybook/main.ts` points those at Storybook's own. So `host/src/stories/*.mdx` is read by both. What exists twice, and has to be kept in step by hand:
+**The stories and the docs pages are shared, two things are not.** A story file imports `turbobook/test` and `.turbobook/preview`, and a docs page imports its blocks from `turbobook-addon-docs/blocks`; for the real Storybook, `real/.storybook/main.ts` points those at Storybook's own. So `host/src/stories/*.mdx` is read by both. What exists twice, and has to be kept in step by hand:
 
-- the preview file: `host/.storybook/preview.tsx` and `real/.storybook/preview.tsx`, which also lists the addons and declares the theme menu (the prototype declares that in `host/vite.config.ts`). The real one also puts `expect` in the context of a play function, where the prototype has it;
+- the preview file: `host/.turbobook/preview.tsx` and `real/.storybook/preview.tsx`, which also lists the addons and declares the theme menu (the prototype declares that in `host/vite.config.ts`). The real one also puts `expect` in the context of a play function, where the prototype has it;
 - the story globs and the addons: `host/vite.config.ts` and `real/.storybook/main.ts`. Both have an accessibility addon, and a story's `parameters.a11y` means the same to both;
 
 The run starts by saying whether the prototype has a page for every story and docs page of the real one. It does not check the other way round.
@@ -799,10 +799,10 @@ The server reads the list of stories from their source text: ids, titles, names,
 - **The collector** (`plugin/collector.ts`) runs each story once, in the Chrome that is installed, as a page of its own, and hears what the page posts. The dev server starts it after it is up. The static build uses the same one over the files it just wrote. Without Chrome, both go on without reports: pages are then served without a story's values, its height and the toolbar menus.
 - **Only runs the server started write these.** A tab's own reports stay in the tab.
 - **A report is valid for one revision** (`plugin/revisions.ts`). The revision of a story is a hash over everything its story file loads, read from Vite's module graph without running any of it. Every module counts by what Vite compiled it to, which is the code a browser is served at that moment; nothing below a stylesheet is looked at. A report of another revision is never served. A read that needs one asks the collector, waits at most 400 ms, and answers without it after that. The 400 ms start when the collector's browser is up and has run its first story, so the first page after a cold start waits for that (about a second, once) and is as complete as every later one.
-- **The reports are kept** in `node_modules/.cache/storybook/reports.json`. After a restart the server computes the revisions again, and every report that still matches is used as it is.
+- **The reports are kept** in `node_modules/.cache/turbobook/reports.json`. After a restart the server computes the revisions again, and every report that still matches is used as it is.
 - **The change signal** (`plugin/signal.ts`, server-sent events on `/_events`) tells an open manager what changed: `{ epoch, key, paths }`. The keys are `index`, `project`, `statuses`, `story:<id>`, `docs:<id>`, `component:<file>` and `link`. The server learns which keys an answer is computed from while it makes the answer, so a signal names the answers to ask again, by their addresses (`paths`), and a manager keeps no record. It asks again for the ones it holds: at once when they are on screen, and otherwise when they are next shown. A page says where the signal was when it was made (`?after=`), so it hears what changed since and nothing of before; a connection that dropped gets what it missed when it connects again.
 
-What the server can say, and which keys each depends on (in `plugin/server-api.ts`, apart from how it is served). An endpoint is handed these as `c.var.sb`; the addresses the manager reads are in [The manager's data](#the-managers-data).
+What the server can say, and which keys each depends on (in `plugin/server-api.ts`, apart from how it is served). An endpoint is handed these as `c.var.turbobook`; the addresses the manager reads are in [The manager's data](#the-managers-data).
 
 | | Depends on |
 |---|---|
@@ -815,7 +815,7 @@ What the server can say, and which keys each depends on (in `plugin/server-api.t
 | `component(ref)`: a component's props and description | `component:<file>` |
 | `declared()`: the toolbar's tools and the initial globals, declared in Node | nothing: it changes when the server starts again |
 
-`storybook({ collector: false })` turns the background browser off; `collector: { concurrency: 2 }` runs fewer stories at a time (4 by default, 8 in a build).
+`turbobook({ collector: false })` turns the background browser off; `collector: { concurrency: 2 }` runs fewer stories at a time (4 by default, 8 in a build).
 
 What is not there yet:
 
@@ -830,20 +830,20 @@ What is not there yet:
 ## Measure it
 
 ```sh
-node tools/measure.mjs http://localhost:6701 static  # HTML without JavaScript, request waves, JavaScript bytes
-node tools/profile.mjs http://localhost:6701/story/example-button--primary/controls --label static --net fast4g
-node tools/docs-measure.mjs http://localhost:6701    # a docs page with 24 story frames: timing and memory
-node tools/docs-cost.mjs http://localhost:6701 /docs/example-header--docs   # what a docs page costs to load: bytes and requests of the manager's page and of its frames, when it is complete, how long the thread was busy (--tall: every frame in view)
-node tools/link-time.mjs                             # how long the manager takes to link
-node tools/save-to-seen.mjs http://localhost:6700/__storybook   # from saving an addon file to seeing it
-node tools/generate.mjs 2000 && (cd generated/large && npx vite build --mode storybook)
-node tools/story-switch.mjs http://localhost:6700/__storybook    # a story switch, click to rendered: in place, or --no-navigation for a fresh page each time; --docs for a docs page
-node tools/heavy-preview.mjs 1000 && (cd generated/heavy && npx vite --port 6712 --strictPort)   # a host with 1,000 modules behind its preview file, to measure against
-node tools/story-proposals.mjs http://localhost:6700/__storybook   # a story that changes its own args: typing in a controlled input, a proposal against a newer value, a drag (--video <dir> records it)
-node tools/navigation-budget.mjs http://localhost:6700/__storybook --browser webkit   # do a page and its frames share one budget of navigations?
-node tools/serve.mjs generated/large/storybook-static 6701 & node tools/sidebar-scale.mjs http://localhost:6701   # the sidebar with 2,000 stories
-node tools/generate.mjs 2000 && node tools/collector-measure.mjs generated/large 6790   # what the background browser costs: start, per story, memory, a save
-node tools/run-cost.mjs host/storybook-static       # what a run of a story costs on a build: JavaScript per story page, first paint, when the run is over, and the server's browser over every story
+pnpm node tools/measure.mjs http://localhost:6701 static  # HTML without JavaScript, request waves, JavaScript bytes
+pnpm node tools/profile.mjs http://localhost:6701/story/example-button--primary/controls --label static --net fast4g
+pnpm node tools/docs-measure.mjs http://localhost:6701    # a docs page with 24 story frames: timing and memory
+pnpm node tools/docs-cost.mjs http://localhost:6701 /docs/example-header--docs   # what a docs page costs to load: bytes and requests of the manager's page and of its frames, when it is complete, how long the thread was busy (--tall: every frame in view)
+pnpm node tools/link-time.mjs                             # how long the manager takes to link
+pnpm node tools/save-to-seen.mjs http://localhost:6700/__turbobook   # from saving an addon file to seeing it
+pnpm node tools/generate.mjs 2000 && (cd generated/large && npx vite build --mode turbobook)
+pnpm node tools/story-switch.mjs http://localhost:6700/__turbobook    # a story switch, click to rendered: in place, or --no-navigation for a fresh page each time; --docs for a docs page
+pnpm node tools/heavy-preview.mjs 1000 && (cd generated/heavy && npx vite --port 6712 --strictPort)   # a host with 1,000 modules behind its preview file, to measure against
+pnpm node tools/story-proposals.mjs http://localhost:6700/__turbobook   # a story that changes its own args: typing in a controlled input, a proposal against a newer value, a drag (--video <dir> records it)
+pnpm node tools/navigation-budget.mjs http://localhost:6700/__turbobook --browser webkit   # do a page and its frames share one budget of navigations?
+pnpm node tools/serve.mjs generated/large/turbobook-static 6701 & pnpm node tools/sidebar-scale.mjs http://localhost:6701   # the sidebar with 2,000 stories
+pnpm node tools/generate.mjs 2000 && pnpm node tools/collector-measure.mjs generated/large 6790   # what the background browser costs: start, per story, memory, a save
+pnpm node tools/run-cost.mjs host/turbobook-static       # what a run of a story costs on a build: JavaScript per story page, first paint, when the run is over, and the server's browser over every story
 ```
 
 Results of the runs in the report are in `tools/results/`; those of the story page in `tools/results/story-page/`.

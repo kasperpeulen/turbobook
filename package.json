@@ -1,16 +1,16 @@
 {
-  "name": "storybook-from-scratch",
+  "name": "turbobook-monorepo",
   "private": true,
   "type": "module",
   "packageManager": "pnpm@12.18.0",
   "scripts": {
     "dev": "pnpm --dir host dev",
-    "build": "pnpm --dir host build-storybook",
-    "serve": "node tools/serve.mjs host/storybook-static ${STATIC_PORT:-6701}",
-    "typecheck": "pnpm --dir packages/sb exec tsc --noEmit -p .",
+    "build": "pnpm --dir host build-turbobook",
+    "serve": "node tools/serve.mjs host/turbobook-static ${STATIC_PORT:-6701}",
+    "typecheck": "pnpm --dir packages/turbobook exec tsc --noEmit -p .",
     "test": "node --test \"packages/**/*.test.ts\"",
     "compare": "node tools/compare.mjs",
-    "check": "node tools/e2e.mjs http://localhost:${PORT:-6700}/__storybook && node tools/state-checks.mjs http://localhost:${PORT:-6700}/__storybook && node tools/sidebar-checks.mjs http://localhost:${PORT:-6700}/__storybook && node tools/shell-checks.mjs http://localhost:${PORT:-6700}/__storybook && node tools/outside-addon.mjs http://localhost:${PORT:-6700}/__storybook && node tools/controls-check.mjs http://localhost:${PORT:-6700}/__storybook && node tools/session-check.mjs http://localhost:${PORT:-6700}/__storybook && node tools/toolbar-check.mjs http://localhost:${PORT:-6700}/__storybook && node tools/story-page.mjs http://localhost:${PORT:-6700}/__storybook && node tools/interactions-check.mjs http://localhost:${PORT:-6700}/__storybook && node tools/a11y-check.mjs http://localhost:${PORT:-6700}/__storybook && node tools/docs-check.mjs http://localhost:${PORT:-6700}/__storybook",
+    "check": "node tools/e2e.mjs http://localhost:${PORT:-6700}/__turbobook && node tools/state-checks.mjs http://localhost:${PORT:-6700}/__turbobook && node tools/sidebar-checks.mjs http://localhost:${PORT:-6700}/__turbobook && node tools/shell-checks.mjs http://localhost:${PORT:-6700}/__turbobook && node tools/outside-addon.mjs http://localhost:${PORT:-6700}/__turbobook && node tools/controls-check.mjs http://localhost:${PORT:-6700}/__turbobook && node tools/session-check.mjs http://localhost:${PORT:-6700}/__turbobook && node tools/toolbar-check.mjs http://localhost:${PORT:-6700}/__turbobook && node tools/story-page.mjs http://localhost:${PORT:-6700}/__turbobook && node tools/interactions-check.mjs http://localhost:${PORT:-6700}/__turbobook && node tools/a11y-check.mjs http://localhost:${PORT:-6700}/__turbobook && node tools/docs-check.mjs http://localhost:${PORT:-6700}/__turbobook",
     "check:static": "node tools/e2e.mjs http://localhost:${STATIC_PORT:-6701} --static && node tools/state-checks.mjs http://localhost:${STATIC_PORT:-6701} --static && node tools/sidebar-checks.mjs http://localhost:${STATIC_PORT:-6701} && node tools/shell-checks.mjs http://localhost:${STATIC_PORT:-6701} --static && node tools/outside-addon.mjs http://localhost:${STATIC_PORT:-6701} && node tools/controls-check.mjs http://localhost:${STATIC_PORT:-6701} && node tools/session-check.mjs http://localhost:${STATIC_PORT:-6701} --static && node tools/toolbar-check.mjs http://localhost:${STATIC_PORT:-6701} --static && node tools/story-page.mjs http://localhost:${STATIC_PORT:-6701} --static && node tools/interactions-check.mjs http://localhost:${STATIC_PORT:-6701} --static && node tools/a11y-check.mjs http://localhost:${STATIC_PORT:-6701} && node tools/docs-check.mjs http://localhost:${STATIC_PORT:-6701} --static && node tools/shift.mjs http://localhost:${STATIC_PORT:-6701} static"
   },
   "devDependencies": {

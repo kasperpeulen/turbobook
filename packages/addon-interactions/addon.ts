@@ -1,4 +1,4 @@
-import type { Addon } from 'sb/contracts';
+import type { Addon } from 'turbobook/contracts';
 
 /**
  * The Interactions panel: the steps of a story's test, as they happen, and a debugger to walk

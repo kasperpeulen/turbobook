@@ -1,4 +1,4 @@
-import type { Addon } from 'sb/contracts';
+import type { Addon } from 'turbobook/contracts';
 
 /**
  * Docs in the manager: a page of its own, next to a story's, the endpoint that gives it its

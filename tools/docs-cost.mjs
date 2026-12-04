@@ -24,7 +24,7 @@ for (let i = 0; i < runs; i++) {
     if (window !== window.top) return;
     // What the story pages of the frames say, and when: `rendered` is a story on the page, `played` or `failed` the end of its run.
     window.__said = [];
-    window.addEventListener('message', ({ data }) => data?.sb === 2 && data.kind === 'core/render' && window.__said.push({ story: data.storyId, phase: data.value.phase, at: performance.now() }));
+    window.addEventListener('message', ({ data }) => data?.turbobook === 2 && data.kind === 'core/render' && window.__said.push({ story: data.storyId, phase: data.value.phase, at: performance.now() }));
     window.__long = [];
     window.__shifts = 0;
     new PerformanceObserver((list) => window.__long.push(...list.getEntries().map((entry) => ({ start: entry.startTime, duration: entry.duration })))).observe({ type: 'longtask', buffered: true });
@@ -54,7 +54,7 @@ for (let i = 0; i < runs; i++) {
     return {
       frames: frames.length,
       framesInView: frames.filter((frame) => inView.has(frame.dataset.storyFrame) && frame.getBoundingClientRect().top < innerHeight && frame.getBoundingClientRect().bottom > 0).length,
-      framesLoaded: frames.filter((frame) => frame.contentDocument?.getElementById('storybook-root')?.childElementCount > 0).length,
+      framesLoaded: frames.filter((frame) => frame.contentDocument?.getElementById('turbobook-root')?.childElementCount > 0).length,
       textPaintedMs: performance.getEntriesByType('paint').find((paint) => paint.name === 'first-contentful-paint')?.startTime ?? 0,
       storiesShownMs: last('rendered'),
       runsOverMs: last('played', 'failed'),

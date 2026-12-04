@@ -6,7 +6,7 @@ import { chromium, webkit } from 'playwright-core';
 
 const args = process.argv.slice(2);
 const option = (name, fallback) => (args.includes(name) ? args[args.indexOf(name) + 1] : fallback);
-const base = args.find((arg) => arg.startsWith('http')) ?? 'http://localhost:6700/__storybook';
+const base = args.find((arg) => arg.startsWith('http')) ?? 'http://localhost:6700/__turbobook';
 const browserName = option('--browser', 'chrome');
 const seconds = Number(option('--seconds', 15));
 const frameGap = Number(option('--frame-gap', 66));
@@ -34,7 +34,7 @@ async function run(frames, label, { top = true } = {}) {
           }),
         ),
       );
-      const shows = (frame) => frame.contentDocument.querySelector('#storybook-root p')?.textContent;
+      const shows = (frame) => frame.contentDocument.querySelector('#turbobook-root p')?.textContent;
       await new Promise((resolve) => {
         const poll = () => (elements.every((frame) => shows(frame) === 'Hi, value 0!') ? resolve() : setTimeout(poll, 20));
         poll();
@@ -43,7 +43,7 @@ async function run(frames, label, { top = true } = {}) {
       // How many states every frame showed.
       const shown = elements.map((frame) => {
         const seen = new Set();
-        new frame.contentWindow.MutationObserver(() => seen.add(shows(frame))).observe(frame.contentDocument.getElementById('storybook-root'), { subtree: true, characterData: true, childList: true });
+        new frame.contentWindow.MutationObserver(() => seen.add(shows(frame))).observe(frame.contentDocument.getElementById('turbobook-root'), { subtree: true, characterData: true, childList: true });
         return seen;
       });
       let i = 0;
@@ -53,7 +53,7 @@ async function run(frames, label, { top = true } = {}) {
         for (const frame of elements) {
           counts.frameNavigations++;
           try {
-            const result = frame.contentWindow.navigation.navigate(story(i), { history: 'replace', info: { sb: 2 } });
+            const result = frame.contentWindow.navigation.navigate(story(i), { history: 'replace', info: { turbobook: 2 } });
             const rejected = (error) => {
               counts.frameRejected++;
               counts.frameFirstRejection ??= `${i}: ${error?.name} ${error?.message}`;

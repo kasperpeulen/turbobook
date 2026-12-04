@@ -1,7 +1,7 @@
-import preview from '../../.storybook/preview';
+import preview from '../../.turbobook/preview';
 
-import { showStory, updateArgs } from 'sb/preview';
-import { fn } from 'sb/test';
+import { showStory, updateArgs } from 'turbobook/preview';
+import { fn } from 'turbobook/test';
 
 import { Greeting } from './Greeting';
 

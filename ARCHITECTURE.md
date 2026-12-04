@@ -1,6 +1,6 @@
-# Storybook from scratch: architecture, version 2
+# Turbobook: architecture, version 2
 
-This replaces the final advice and its addendum. The contracts are in [`packages/sb/src/shared/contracts.ts`](packages/sb/src/shared/contracts.ts).
+This replaces the final advice and its addendum. The contracts are in [`packages/turbobook/src/shared/contracts.ts`](packages/turbobook/src/shared/contracts.ts).
 
 > **In the repository since 4 December 2026.** This is where the prototype is going, not where it is: the code on `main` is moved to it piece by piece, and the [README](README.md) describes what runs today. The text is the architect's own. Only this note, the path of the contracts above and the list of files in section 8 were changed when it was put here. It refers to documents of earlier rounds that are not in the repository (the final advice and its addendum, the reviewer's table and numbers, the other architect's project, the delete list): read those references as where a decision came from, not as something to look up.
 >
@@ -47,7 +47,7 @@ A static build is the server frozen as files. The collector, a test run and a vi
 |---|---|---|
 | Server → manager | Answers of the API | HTML, and JSON at `<base>/api/<path>.json`. A change signal `{epoch, key, paths}` names the answers to ask again. |
 | Manager → server | Writes | `POST` to an endpoint, dev only. None exists yet. |
-| Manager → story page | Page state | `frame.contentWindow.navigation.navigate(url, { history: 'replace', info: { sb: 2 } })`, at most 15 a second |
+| Manager → story page | Page state | `frame.contentWindow.navigation.navigate(url, { history: 'replace', info: { turbobook: 2 } })`, at most 15 a second |
 | Story page → its host | Reports, proposals, key presses | `window.parent.postMessage` |
 
 ### Rules
@@ -64,9 +64,9 @@ A static build is the server frozen as files. The collector, a test run and a vi
 ### 2.1 One protocol for a fresh page and a switch in place
 
 **Down is a navigation that the host marks, and there is no message.**
-- The manager navigates the frame to the next story page URL with the Navigation API, and puts a mark in the navigation's `info`: `{ sb: 2 }`.
+- The manager navigates the frame to the next story page URL with the Navigation API, and puts a mark in the navigation's `info`: `{ turbobook: 2 }`.
 - The story page listens to its own `navigate` event and intercepts a navigation that carries the mark, and no other. What it then does, in this order:
-  - A reload: it runs the story again with the state it has. That is "rerun", which the manager sends as `navigation.reload({ info: { sb: 2 } })`.
+  - A reload: it runs the story again with the state it has. That is "rerun", which the manager sends as `navigation.reload({ info: { turbobook: 2 } })`.
   - Another story: it imports that story's entry module and runs it.
   - The run it has had failed: it runs again. A failed run has nothing to render again.
   - Same story with new args or globals: it renders again. That is not a new run.
@@ -146,7 +146,7 @@ The Navigation API has been Baseline since January 2026 [docs]. Chrome and WebKi
 
 **Status.** Any fact may carry `status` and `count`. A story's status is the worst among its valid facts, read from `status` and nothing else: a failed render says `status: 'error'` itself. So a failure from old code disappears when the code changes, and returns only if the new run fails.
 
-**The sidebar's statuses** are one value of their own, `Statuses`, which the server gives with `Sb.statuses()`: the status of every story that has one. They are not in the index, because the index changes with the source and a status with every run. The change key `statuses` says that one changed.
+**The sidebar's statuses** are one value of their own, `Statuses`, which the server gives with `Turbobook.statuses()`: the status of every story that has one. They are not in the index, because the index changes with the source and a status with every run. The change key `statuses` says that one changed.
 
 **Without Chrome on the machine** the server has no reports. Values and heights come from the tab after first paint, every time. The UI therefore keeps a "not here yet" state. It is not dead code.
 
@@ -217,7 +217,7 @@ So "the docs components" can include ones users write, as addon blocks. The app'
 - One `createBuilder` run with our own clean config builds two environments from one generated entry: the browser bundle and the server render bundle. Vite's docs say `createBuilder` supersedes `build` for this [docs].
 - React is bundled into the server bundle, so the server render has one React whatever the host app installed.
 - I ran it: both bundles in 197 to 287 ms. The server bundle imports in plain Node in 4 ms and holds one copy of React. I did not render a page with it.
-- The delete list then holds: the module server, `sbcore://`, the React facades, the `sb:node:` modules, the `.mjs` naming trick and the patching of the host's plugins.
+- The delete list then holds: the module server, `sbcore://`, the React facades, the `turbobook:node:` modules, the `.mjs` naming trick and the patching of the host's plugins.
 - Server parts of addons (their endpoints) are in the same server bundle.
 - A change to addon source links again and reloads the manager. The change key is `link`.
 - It stays two environments: the manager reads through loaders that run on both sides (2.7), not through server components.
@@ -273,7 +273,7 @@ What is still ours here: the call of the typed client as query options (`read`),
 | Fact or stream, story or project | `ReportMode`, `ReportScope`, on every report message |
 | The `prepared` type | `Prepared` |
 | `Index`, `Story`, `ComponentMeta` | Section 5 |
-| Who merges argTypes with component meta | The server, once, inside `Sb.story()`: `MergeArgTypes` |
+| Who merges argTypes with component meta | The server, once, inside `Turbobook.story()`: `MergeArgTypes` |
 | Key scheme of the change signal, and which answers a key hits | `ChangeKey`, `ChangeSignal`: a signal names the addresses |
 | The input a view's read receives | Gone with views. A route's loader gets the parameters of its path, and asks an endpoint with them. |
 | Both URL formats, as code | `storyPageUrl`, `parseStoryPageUrl`, `storyEntryUrl`, `managerHref`, `parseManagerHref` |
@@ -287,7 +287,7 @@ What is still ours here: the call of the typed client as query options (`read`),
 
 ## 5. The cut
 
-**Step 0.** `contracts.ts` goes on `main` as `packages/sb/src/shared/contracts.ts`.
+**Step 0.** `contracts.ts` goes on `main` as `packages/turbobook/src/shared/contracts.ts`.
 
 **In flight: what each owns**
 
@@ -311,7 +311,7 @@ What is still ours here: the call of the typed client as query options (`read`),
 | Piece | Owns | Also needs |
 |---|---|---|
 | Toolbar tools and globals | The shell builder continues | Session |
-| Actions, Interactions, `sb/test` | `packages/addon-actions`, a new interactions addon, `src/preview/test.ts` | |
+| Actions, Interactions, `turbobook/test` | `packages/addon-actions`, a new interactions addon, `src/preview/test.ts` | |
 | Statuses, tests, accessibility | New addons; status icons together with Sidebar | |
 | Docs | `packages/addon-docs`, `plugin/markdown.ts` becomes the MDX split, and the pool policy | Session |
 
@@ -361,8 +361,8 @@ What is still ours here: the call of the typed client as query options (`read`),
 
 | File | What |
 |---|---|
-| [`packages/sb/src/shared/contracts.ts`](packages/sb/src/shared/contracts.ts) | The contracts. It type-checks under the repository's own settings (`pnpm typecheck`, TypeScript 6.0.3, `strict`). |
-| [`packages/sb/src/shared/contracts.test.ts`](packages/sb/src/shared/contracts.test.ts) | The 15 round-trip checks of the URL formats and the encoding, and one test per fault the reviews found in the code: 22 tests. `pnpm test` runs them. |
+| [`packages/turbobook/src/shared/contracts.ts`](packages/turbobook/src/shared/contracts.ts) | The contracts. It type-checks under the repository's own settings (`pnpm typecheck`, TypeScript 6.0.3, `strict`). |
+| [`packages/turbobook/src/shared/contracts.test.ts`](packages/turbobook/src/shared/contracts.test.ts) | The 15 round-trip checks of the URL formats and the encoding, and one test per fault the reviews found in the code: 22 tests. `pnpm test` runs them. |
 
 The four spikes behind the **[ran]** tags are not in the repository: the navigation spike (`nav.mjs`), the browser and server bundles with `createBuilder` (`link-both.mjs`), revisions from the module graph (`graph.mjs`) and the default `Configure.mdx` under the split rule (`split.mjs`). They are one-off scripts with paths of the architect's machine in them, and they changed nothing in either repository.
 
@@ -374,9 +374,9 @@ The contracts were corrected on 4 December 2026. The first review ran the naviga
 
 | Decision | Why |
 |---|---|
-| The page intercepts only a navigation whose `info` is `{ sb: 2 }` | The story's own navigations and Vite's reload must stay the browser's |
+| The page intercepts only a navigation whose `info` is `{ turbobook: 2 }` | The story's own navigations and Vite's reload must stay the browser's |
 | `focusReset: 'manual', scroll: 'manual'` | The defaults scroll to the top and drop the focus on every args change |
-| Rerun is `navigation.reload({ info: { sb: 2 } })`. The state a page already has does nothing. | Otherwise every repeated send, such as the last one of a throttle, runs play again |
+| Rerun is `navigation.reload({ info: { turbobook: 2 } })`. The state a page already has does nothing. | Otherwise every repeated send, such as the last one of a throttle, runs play again |
 | A marked navigation to a page whose run failed starts a new run | A failed run has nothing to render again |
 | A frame gets at most one navigation every 66 ms, and always the last one. Its frame component keeps the gap. | The browser's limit: 200 in 10 s, per frame |
 | The manager's own URL gets at most one write every 125 ms, and always the last one. The session keeps the gap, for everything that can repeat. | The limit is the window's, not the writer's: 200 in 10 s in Chrome, and 100 in WebKit, which throws |
@@ -402,8 +402,8 @@ The contracts were corrected on 4 December 2026. The first review ran the naviga
 
 | Decision | Why |
 |---|---|
-| The sidebar's statuses are `Statuses`, from `Sb.statuses()`, change key `statuses` | The index stays what the source says; a status changes with every run |
-| `Sb.story(id)` answers `undefined` for an id that does not exist | `Sb.component()` does the same, and a story can be gone between the list and the call |
+| The sidebar's statuses are `Statuses`, from `Turbobook.statuses()`, change key `statuses` | The index stays what the source says; a status changes with every run |
+| `Turbobook.story(id)` answers `undefined` for an id that does not exist | `Turbobook.component()` does the same, and a story can be gone between the list and the call |
 | Every manager location has `globals`, a settings or addon page too | They are the session's, and the toolbar is on every page |
 | `CommandContext.go` takes a `Place`: a location without args and globals | A command cannot know the session's part. The session fills it in. |
 | `parseManagerHref` answers `null` for a URL outside the base; neither parser throws | `parseStoryPageUrl` did so already. A broken id is a page the router does not find. |

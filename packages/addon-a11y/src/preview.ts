@@ -1,13 +1,13 @@
 // The story page's half of the addon. After a story has run, play function and all, it checks what
 // is on the page with axe and reports what that found. The project's preview file lists it:
 //
-//   import a11y from 'sb-addon-a11y/preview';
+//   import a11y from 'turbobook-addon-a11y/preview';
 //   export default definePreview({ addons: [a11y] });
 //
 // It is an `afterEach` that takes no tool of a play function, so it is not part of the story's
 // test and loads none of what a test needs. A story or the project sets `parameters.a11y`.
 import type { AxeResults, Result } from 'axe-core';
-import { channel, type PreviewAddon, type StoryContext } from 'sb/preview';
+import { channel, type PreviewAddon, type StoryContext } from 'turbobook/preview';
 
 import { a11yResult, HIGHLIGHT, NODES, type A11yHighlight, type A11yList, type A11yParameters, type A11yResult, type A11yRule } from './report.ts';
 
@@ -37,7 +37,7 @@ async function check({ context, config, options }: A11yParameters): Promise<AxeR
   axe.configure({ ...config, rules: [{ id: 'region', enabled: false }, ...(config?.rules ?? [])] });
   // What is inside the body: a rule about a whole page (its title, its one `main`) is not asked of
   // a story. And where the page says why a story failed is not the story.
-  return axe.run(context ?? { include: document.body, exclude: '#storybook-error' }, options ?? {});
+  return axe.run(context ?? { include: document.body, exclude: '#turbobook-error' }, options ?? {});
 }
 
 const HTML = 300;

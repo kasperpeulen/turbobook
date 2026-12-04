@@ -6,12 +6,12 @@ import { readFileSync, rmSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { chromium } from 'playwright-core';
 
-import { createCollector } from '../packages/sb/plugin/collector.ts';
+import { createCollector } from '../packages/turbobook/plugin/collector.ts';
 
 const project = path.resolve(process.argv[2] ?? 'generated/large');
 const port = Number(process.argv[3] ?? 6790);
-const origin = `http://localhost:${port}/__storybook`;
-const cache = path.join(project, 'node_modules/.cache/storybook/reports.json');
+const origin = `http://localhost:${port}/__turbobook`;
+const cache = path.join(project, 'node_modules/.cache/turbobook/reports.json');
 const out = { project: path.basename(project) };
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 const median = (values) => values.toSorted((a, b) => a - b)[Math.floor(values.length / 2)];
@@ -37,7 +37,7 @@ const cpuSeconds = (pid) =>
 /** Starts the dev server. `filled` resolves when its background browser has run (or checked) every story. */
 function start(config = []) {
   const started = performance.now();
-  const child = spawn('node', ['node_modules/vite/bin/vite.js', '--port', String(port), '--strictPort', ...config], { cwd: project, env: { ...process.env, DEBUG: 'sb' } });
+  const child = spawn('node', ['node_modules/vite/bin/vite.js', '--port', String(port), '--strictPort', ...config], { cwd: project, env: { ...process.env, DEBUG: 'turbobook' } });
   let log = '';
   const seen = (pattern) =>
     new Promise((resolve) => {
@@ -152,7 +152,7 @@ out.coldStart = { viteReadyMs: Number((await server.ready).match[1]) };
   const leaf = execFileSync('find', [path.join(project, 'src'), '-name', '*.tsx', '-not', '-name', '*.stories.tsx', '-not', '-name', 'main.tsx']).toString().trim().split('\n').sort()[0];
   for (const [name, file, change] of [
     ['oneComponent', leaf, (source) => source.replace('borderRadius: 999', 'borderRadius: 998').replace('border-radius: 3em', 'border-radius: 2.9em')],
-    ['previewFile', path.join(project, '.storybook/preview.ts'), (source) => source.replace("layout: 'padded'", "layout: 'padded', measured: true")],
+    ['previewFile', path.join(project, '.turbobook/preview.ts'), (source) => source.replace("layout: 'padded'", "layout: 'padded', measured: true")],
   ]) {
     const mark = signal.events.length;
     const cpu = cpuSeconds(server.pid);
@@ -203,7 +203,7 @@ await server.stop();
 
 // 6. The same start without the background browser, to compare.
 const without = path.join(project, 'vite.without-collector.config.ts');
-writeFileSync(without, readFileSync(path.join(project, 'vite.config.ts'), 'utf8').replace('storybook({', 'storybook({\n      collector: false,'));
+writeFileSync(without, readFileSync(path.join(project, 'vite.config.ts'), 'utf8').replace('turbobook({', 'turbobook({\n      collector: false,'));
 server = start(['--config', without]);
 out.withoutCollector = { viteReadyMs: Number((await server.ready).match[1]) };
 {

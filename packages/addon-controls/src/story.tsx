@@ -2,8 +2,8 @@
 // session. The Controls panel shows them for the story that is open, and a docs page for the story
 // its block names.
 import { useMemo } from 'react';
-import { reports } from 'sb/contracts';
-import { sameArg, useArgs, useGlobals, useReport, type Prop } from 'sb/manager';
+import { reports } from 'turbobook/contracts';
+import { sameArg, useArgs, useGlobals, useReport, type Prop } from 'turbobook/manager';
 
 import { controlsOf } from './rows.ts';
 import { ControlsTable } from './table.tsx';

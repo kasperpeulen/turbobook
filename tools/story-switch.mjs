@@ -10,7 +10,7 @@
 import { chromium } from 'playwright-core';
 
 const args = process.argv.slice(2);
-const base = args.find((arg) => arg.startsWith('http')) ?? 'http://localhost:6700/__storybook';
+const base = args.find((arg) => arg.startsWith('http')) ?? 'http://localhost:6700/__turbobook';
 const noNavigation = args.includes('--no-navigation');
 const rounds = Number(args.includes('--rounds') ? args[args.indexOf('--rounds') + 1] : 5);
 const stories = ['example-button--secondary', 'example-button--large', 'example-button--small', 'example-button--primary'];
@@ -22,7 +22,7 @@ await context.addInitScript(() => {
   if (window !== window.top) return;
   window.__heard = [];
   window.addEventListener('message', (event) => {
-    if (event.data?.sb !== 2 || event.data.kind !== 'core/render') return;
+    if (event.data?.turbobook !== 2 || event.data.kind !== 'core/render') return;
     const entry = { storyId: event.data.storyId, phase: event.data.value.phase, at: performance.now() };
     window.__heard.push(entry);
     // After the next frame of the manager, which is drawn together with the frame of the story page.
@@ -37,7 +37,7 @@ await page.waitForTimeout(500);
 if (args.includes('--docs')) {
   const pages = ['example-header--docs', 'example-button--docs'];
   await page.goto(`${base}/docs/example-button--docs`);
-  await page.waitForFunction(() => [...document.querySelectorAll('iframe[data-story-frame]')].every((frame) => frame.contentDocument?.querySelector('#storybook-root button')));
+  await page.waitForFunction(() => [...document.querySelectorAll('iframe[data-story-frame]')].every((frame) => frame.contentDocument?.querySelector('#turbobook-root button')));
   await page.waitForTimeout(500);
   const times = [];
   for (let round = 0; round < rounds * 2; round++) {
@@ -45,7 +45,7 @@ if (args.includes('--docs')) {
       await page.evaluate(async (docsId) => {
         window.__heard.length = 0;
         const started = performance.now();
-        window.__sbRouter.navigate({ to: `/docs/${docsId}` });
+        window.__turbobookRouter.navigate({ to: `/docs/${docsId}` });
         // Every frame of the new page that had a page alive in it has shown its story.
         await new Promise((resolve) => {
           const poll = () => {

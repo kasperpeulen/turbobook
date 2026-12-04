@@ -1,0 +1,39 @@
+import { CloseIcon } from '@storybook/icons';
+import type { ReactNode } from 'react';
+import { Link, useLocation, useRouter } from '@tanstack/react-router';
+
+/** The frame of a settings page: its tabs, and the way back to the page it was opened from. */
+export function SettingsPage({ title, children }: { title: string; children: ReactNode }) {
+  const from = useLocation({ select: (location) => location.state.from });
+  const router = useRouter();
+  const tab = (page: string, label: string) => (
+    <Link to={`/settings/${page}`} search state={{ from }} className="turbobook-tab" replace>
+      {label}
+    </Link>
+  );
+  return (
+    <>
+      <title>{`${title} ⋅ Turbobook`}</title>
+      <nav className="border-border flex h-10 shrink-0 items-center border-b" aria-label="Settings">
+        {tab('about', 'About')}
+        {tab('shortcuts', 'Keyboard shortcuts')}
+        <Link
+          to="/"
+          className="turbobook-icon-button mr-2 ml-auto"
+          aria-label="Close settings page"
+          // Without a page to go back to (the URL was opened directly), the link leads to the first page.
+          onClick={(event) => {
+            if (!from) return;
+            event.preventDefault();
+            void router.navigate({ href: from });
+          }}
+        >
+          <CloseIcon />
+        </Link>
+      </nav>
+      <div className="min-h-0 flex-1 overflow-auto" data-testid="settings">
+        {children}
+      </div>
+    </>
+  );
+}

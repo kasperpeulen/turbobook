@@ -1,10 +1,10 @@
 // Checks that what a story reports reaches a page with its first paint, and that a report of older
 // code is never served. Runs against the dev server: it edits files of the host app and puts them back.
-// Usage: node tools/reports-check.mjs http://localhost:6700/__storybook
+// Usage: node tools/reports-check.mjs http://localhost:6700/__turbobook
 import { readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 
-const origin = process.argv[2] ?? 'http://localhost:6700/__storybook';
+const origin = process.argv[2] ?? 'http://localhost:6700/__turbobook';
 const host = path.join(import.meta.dirname, '../host');
 const problems = [];
 const out = { problems };

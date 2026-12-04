@@ -1,11 +1,11 @@
 // The toolbar: one list of tools on every page, and what a tool does to the story, the session and both URLs.
-// Usage: node tools/toolbar-check.mjs [base] [--static]      base: http://localhost:6700/__storybook (dev) or http://localhost:6701 (static)
+// Usage: node tools/toolbar-check.mjs [base] [--static]      base: http://localhost:6700/__turbobook (dev) or http://localhost:6701 (static)
 // Prints JSON. `failed` and `problems` should be empty.
 import { chromium } from 'playwright-core';
 
-import { parseManagerHref, parseStoryPageUrl, storyPageUrl } from '../packages/sb/src/shared/contracts.ts';
+import { parseManagerHref, parseStoryPageUrl, storyPageUrl } from '../packages/turbobook/src/shared/contracts.ts';
 
-const base = process.argv[2] ?? 'http://localhost:6700/__storybook';
+const base = process.argv[2] ?? 'http://localhost:6700/__turbobook';
 const live = !process.argv.includes('--static');
 const basename = new URL(base).pathname.replace(/\/$/, '');
 const browser = await chromium.launch({ channel: 'chrome' });
@@ -58,7 +58,7 @@ const shown = () =>
       theme: [...(body.querySelector('.theme')?.classList ?? [])].find((name) => name.startsWith('theme-'))?.slice(6),
       background: body.style.backgroundColor,
       grid: body.style.backgroundImage !== '',
-      outline: document.documentElement.hasAttribute('data-sb-outline'),
+      outline: document.documentElement.hasAttribute('data-turbobook-outline'),
     }));
 const plain = { theme: 'light', background: '', grid: false, outline: false };
 /** Every button and link of the toolbar that is on screen: its name, what it shows, where it is, and whether it is on or lit. */
@@ -114,7 +114,7 @@ for (const [name, path, own] of [
   await loaded.reload({ waitUntil: 'networkidle' });
   await expect(`${name}: no tool appeared or moved after the first paint`, () => drawn(loaded), first);
   await expect(`${name}: the browser saw no layout shift`, () => loaded.evaluate(() => window.__shifts), []);
-  await expect(`${name}: hydration found nothing to repair`, () => loaded.evaluate(() => window.__sbRecoverable), []);
+  await expect(`${name}: hydration found nothing to repair`, () => loaded.evaluate(() => window.__turbobookRecoverable), []);
   await loaded.context().close();
 }
 
@@ -146,7 +146,7 @@ await expect('a docs page keeps it in its URL', held, { theme: 'dark' });
 await expect('and every story frame of the page is given it', () => page.locator('iframe[data-story-frame]').evaluateAll((frames) => frames.map((element) => new URL(element.src).searchParams.get('globals'))).then((all) => [all.length > 1, [...new Set(all)]]), [true, [JSON.stringify({ theme: 'dark', shownOnly: true })]]);
 await expect('the first of them shows it', () => page.frameLocator('iframe[data-story-frame]').first().locator('.theme').evaluate(themeOf), 'dark');
 await flip('Outline').click();
-await expect('a tool on a docs page reaches the frames that are already there', () => page.frameLocator('iframe[data-story-frame]').first().locator('html').getAttribute('data-sb-outline'), '');
+await expect('a tool on a docs page reaches the frames that are already there', () => page.frameLocator('iframe[data-story-frame]').first().locator('html').getAttribute('data-turbobook-outline'), '');
 await flip('Outline').click();
 await expect('a story of a docs page is linked with the globals', () => page.locator('[data-testid=docs-story] a[target=_blank]').first().getAttribute('href').then((href) => parseStoryPageUrl(basename, href)?.globals), { theme: 'dark' });
 await page.goto(at(`/settings/about${new URL(page.url()).search}`));

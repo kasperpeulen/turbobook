@@ -1,5 +1,5 @@
 import { Fragment, useState } from 'react';
-import { api, Button, read, useParams, useSuspenseQuery, type LoaderArgs } from 'sb/manager';
+import { api, Button, read, useParams, useSuspenseQuery, type LoaderArgs } from 'turbobook/manager';
 
 import type server from './api.ts';
 import './panel.css';

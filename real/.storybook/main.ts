@@ -18,10 +18,10 @@ export default defineMain({
     mergeConfig(config, {
       resolve: {
         alias: [
-          { find: /^(\.\.\/)+\.storybook\/preview$/, replacement: here('./preview.tsx') },
-          { find: 'sb/test', replacement: here('./test.ts') },
-          { find: 'sb/preview', replacement: here('./page.ts') },
-          { find: 'sb-addon-docs/blocks', replacement: fileURLToPath(import.meta.resolve('@storybook/addon-docs/blocks')) },
+          { find: /^(\.\.\/)+\.turbobook\/preview$/, replacement: here('./preview.tsx') },
+          { find: 'turbobook/test', replacement: here('./test.ts') },
+          { find: 'turbobook/preview', replacement: here('./page.ts') },
+          { find: 'turbobook-addon-docs/blocks', replacement: fileURLToPath(import.meta.resolve('@storybook/addon-docs/blocks')) },
         ],
       },
     }),

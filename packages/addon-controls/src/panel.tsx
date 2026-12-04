@@ -1,4 +1,4 @@
-import { api, read, useParams, useSuspenseQuery, type LoaderArgs } from 'sb/manager';
+import { api, read, useParams, useSuspenseQuery, type LoaderArgs } from 'turbobook/manager';
 
 import type server from './api.ts';
 import { StoryControls } from './story.tsx';

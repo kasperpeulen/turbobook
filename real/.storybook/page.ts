@@ -1,4 +1,4 @@
-// What `sb/preview` is on this side: a story that changes its own args or globals, or shows another
+// What `turbobook/preview` is on this side: a story that changes its own args or globals, or shows another
 // story, says so on Storybook's channel.
 import { addons } from 'storybook/preview-api';
 

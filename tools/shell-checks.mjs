@@ -17,7 +17,7 @@ const expect = (name, actual, expected) => {
 
 async function open({ width = 1440, height = 900, remembered, scripts = true } = {}) {
   const context = await browser.newContext({ viewport: { width, height } });
-  if (remembered) await context.addInitScript((value) => localStorage.setItem('sb:layout', value), JSON.stringify(remembered));
+  if (remembered) await context.addInitScript((value) => localStorage.setItem('turbobook:layout', value), JSON.stringify(remembered));
   const page = await context.newPage();
   page.on('pageerror', (error) => out.problems.push(error.message));
   // Without its modules the manager is the server's HTML, the stylesheet and the script in the head: the first paint.
@@ -59,7 +59,7 @@ for (const [name, remembered, expected] of [
   await page.waitForTimeout(300);
   expect(`${name}, after it`, await boxes(page), expected);
   expect(`${name}, layout shifts`, await page.evaluate(() => window.__shifts), []);
-  expect(`${name}, hydration errors`, await page.evaluate(() => window.__sbRecoverable), []);
+  expect(`${name}, hydration errors`, await page.evaluate(() => window.__turbobookRecoverable), []);
   await page.context().close();
 }
 
@@ -67,7 +67,7 @@ for (const [name, remembered, expected] of [
   const page = await open();
   await page.goto(story);
   await page.getByTestId('panel').waitFor();
-  const remembered = () => page.evaluate(() => JSON.parse(localStorage.getItem('sb:layout') ?? '{}'));
+  const remembered = () => page.evaluate(() => JSON.parse(localStorage.getItem('turbobook:layout') ?? '{}'));
 
   // 2. Shortcuts.
   await page.keyboard.press('Alt+KeyS');
@@ -135,7 +135,7 @@ for (const [name, remembered, expected] of [
   await page.getByRole('button', { name: 'Open addon panel' }).click();
   await page.getByRole('button', { name: 'Close addon panel' }).click();
   await page.getByTestId('panel').waitFor({ state: 'hidden' });
-  expect('narrow, closing a drawer is not remembered as hiding', await page.evaluate(() => JSON.parse(localStorage.getItem('sb:layout')).panel), undefined);
+  expect('narrow, closing a drawer is not remembered as hiding', await page.evaluate(() => JSON.parse(localStorage.getItem('turbobook:layout')).panel), undefined);
   // A drawer belongs to the page it was opened on.
   await page.getByRole('button', { name: 'Open addon panel' }).click();
   await page.goBack();
@@ -156,9 +156,9 @@ if (!isStatic) {
   await page.getByTestId('sidebar').getByRole('treeitem', { name: 'Button' }).click();
   await page.getByTestId('sidebar').getByRole('treeitem', { name: 'Primary' }).click();
   await page.getByTestId('canvas').waitFor();
-  expect('unknown story, hydration errors', await page.evaluate(() => window.__sbRecoverable), []);
+  expect('unknown story, hydration errors', await page.evaluate(() => window.__turbobookRecoverable), []);
   // The same when the browser gets there by itself, as after a click on a row whose story is gone.
-  await page.evaluate(() => window.__sbRouter.navigate({ to: '/story/nope--nope/controls' }));
+  await page.evaluate(() => window.__turbobookRouter.navigate({ to: '/story/nope--nope/controls' }));
   expect('unknown story after a navigation, the message', await page.getByRole('alert').innerText(), 'There is no story "nope--nope".');
   await page.context().close();
 }

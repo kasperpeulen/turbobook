@@ -1,6 +1,6 @@
 // Checks on docs pages written in MDX, and on the page a component gets without one.
 // Usage: node tools/docs-check.mjs [base] [--static]
-//   base   http://localhost:6700/__storybook for the dev server, http://localhost:6701 for a static build
+//   base   http://localhost:6700/__turbobook for the dev server, http://localhost:6701 for a static build
 //
 // What it looks at: the page as the server sends it, before any script (prose, blocks and the
 // height of every frame are there); that the author's own JSX is on a story page and not in the
@@ -12,7 +12,7 @@ import path from 'node:path';
 import { chromium } from 'playwright-core';
 
 const args = process.argv.slice(2);
-const base = (args.find((arg) => arg.startsWith('http')) ?? 'http://localhost:6700/__storybook').replace(/\/$/, '');
+const base = (args.find((arg) => arg.startsWith('http')) ?? 'http://localhost:6700/__turbobook').replace(/\/$/, '');
 const isStatic = args.includes('--static');
 const host = path.join(import.meta.dirname, '../host');
 
@@ -58,7 +58,7 @@ await inline.locator('.storybook-header').first().waitFor();
 out.inline = await inline.locator('body').evaluate((body) => ({
   headers: body.querySelectorAll('.storybook-header').length,
   // What Markdown made of the sentence around the author's JSX, styled as the docs text is.
-  paragraph: getComputedStyle(body.querySelector('p.sb-md')).fontSize,
+  paragraph: getComputedStyle(body.querySelector('p.turbobook-md')).fontSize,
   // The app's own stylesheet is in the frame: a story page's, not the manager's.
   button: getComputedStyle(body.querySelector('.storybook-button')).borderRadius,
   layout: body.className,
@@ -78,7 +78,7 @@ check('and opens it', (await canvas.getByTestId('docs-source').textContent()).in
 
 // A frame goes on to the next page (the pool). Whether a canvas has its code open does not.
 const open = () => docs.getByTestId('docs-source').count();
-const go = (id) => page.evaluate((id) => void window.__sbRouter.navigate({ to: `/docs/${id}` }), id);
+const go = (id) => page.evaluate((id) => void window.__turbobookRouter.navigate({ to: `/docs/${id}` }), id);
 await go('example-button--docs');
 await docs.getByRole('heading', { name: 'Button', level: 1 }).waitFor();
 check('a page that opens no code has none open, after a page that had', (await open()) === 0, await open());

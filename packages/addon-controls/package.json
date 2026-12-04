@@ -1,5 +1,5 @@
 {
-  "name": "sb-addon-controls",
+  "name": "turbobook-addon-controls",
   "version": "0.0.0",
   "private": true,
   "type": "module",
@@ -10,10 +10,10 @@
     "./package.json": "./package.json"
   },
   "peerDependencies": {
-    "sb": "workspace:*"
+    "turbobook": "workspace:*"
   },
   "devDependencies": {
-    "sb": "workspace:*",
+    "turbobook": "workspace:*",
     "@types/react": "^19.3.3"
   }
 }

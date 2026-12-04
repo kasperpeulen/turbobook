@@ -8,7 +8,7 @@ createRoot(document.getElementById('root')!).render(
     <Page />
     <p style={{ font: '14px system-ui', padding: 20 }}>
       This is the user's app, on React <span data-testid="host-react">{version}</span>. Storybook lives at{' '}
-      <a href="/__storybook/">/__storybook/</a>.
+      <a href="/__turbobook/">/__turbobook/</a>.
     </p>
   </StrictMode>,
 );

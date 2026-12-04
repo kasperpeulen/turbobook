@@ -1,7 +1,7 @@
 // One component per control type of Storybook. Each takes a value and reports the next one; none
 // knows where args are kept. All of them render the same on the server and in the browser.
 import { useEffect, useId, useRef, useState, type ComponentType, type ReactNode } from 'react';
-import { Button, Checkbox, ChevronSmallDownIcon, ChevronSmallRightIcon, cn, Input, NativeSelect, NativeSelectOption, RadioGroup, RadioGroupItem, sameArg, Slider, Textarea, ToggleGroup, ToggleGroupItem } from 'sb/manager';
+import { Button, Checkbox, ChevronSmallDownIcon, ChevronSmallRightIcon, cn, Input, NativeSelect, NativeSelectOption, RadioGroup, RadioGroupItem, sameArg, Slider, Textarea, ToggleGroup, ToggleGroupItem } from 'turbobook/manager';
 
 import type { Control, Option } from './rows.ts';
 

@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { createApi, type DocsEntry, type DocsPart, type ServerApi, type StoryEntry } from 'sb/server';
+import { createApi, type DocsEntry, type DocsPart, type ServerApi, type StoryEntry } from 'turbobook/server';
 
 import docs, { type ArticlePart } from './api.ts';
 
@@ -29,7 +29,7 @@ const block = (name: string, props: Record<string, unknown> = {}, line = 1) => (
 async function article(parts?: DocsPart[], page: Partial<DocsEntry> = {}): Promise<ArticlePart[]> {
   const entry: DocsEntry = { type: 'docs', id: 'example-button--docs', title: 'Example/Button', name: 'Docs', importPath: '/src/Button.mdx', tags: [], of: 'example-button', parts, ...page };
   const asked: string[] = [];
-  const sb = {
+  const turbobook = {
     index: async () => ({ entries: new Map([entry, ...stories, inline].map((item) => [item.id, item])), rows: [] }),
     docs: async (id: string) => (id === entry.id ? entry : undefined),
     story: async (id: string) => {
@@ -41,7 +41,7 @@ async function article(parts?: DocsPart[], page: Partial<DocsEntry> = {}): Promi
     markdown: async (text: string) => `<p>${text}</p>`,
   } as unknown as ServerApi;
   const app = createApi()
-    .use(async (c, next) => (c.set('sb', sb), next()))
+    .use(async (c, next) => (c.set('turbobook', turbobook), next()))
     .route('/', docs);
   const response = await app.request('/docs/example-button--docs');
   assert.equal(response.status, 200);

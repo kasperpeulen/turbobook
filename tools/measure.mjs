@@ -1,4 +1,4 @@
-// Usage: node tools/measure.mjs <base> <label>    e.g. http://localhost:6700/__storybook dev
+// Usage: node tools/measure.mjs <base> <label>    e.g. http://localhost:6700/__turbobook dev
 // Loads a deep URL in system Chrome and reports, the same way the earlier router spikes did:
 // what the HTML contains with JavaScript off, whether hydration was clean, the request waves,
 // and the JavaScript bytes by kind.
@@ -22,8 +22,8 @@ for (const scheme of ['light', 'dark']) {
     const html = await response.text();
     out.noJs = {
       htmlBytes: { raw: Buffer.byteLength(html), gzip: gzipSync(html).length },
-      sidebarRows: await page.locator('#storybook-explorer-tree .sb-row').allInnerTexts(),
-      selected: await page.locator('.sb-row[aria-selected=true]').innerText(),
+      sidebarRows: await page.locator('#turbobook-explorer-tree .turbobook-row').allInnerTexts(),
+      selected: await page.locator('.turbobook-row[aria-selected=true]').innerText(),
       toolbarButtons: await page.getByTestId('toolbar').locator('a,button').count(),
       canvasFrame: await page.locator('iframe').first().getAttribute('src'),
       panelTabs: route.includes('/docs/') ? undefined : await page.getByTestId('panel').locator('nav a').allInnerTexts(),
@@ -64,8 +64,8 @@ page.on('console', (message) => ['error', 'warning'].includes(message.type()) &&
 page.on('pageerror', (error) => problems.push(`pageerror: ${error.message}`));
 
 await page.goto(deep);
-await page.waitForFunction(() => window.__sbHydrated);
-await page.frameLocator('iframe[data-story-frame]').first().locator('#storybook-root > *').first().waitFor();
+await page.waitForFunction(() => window.__turbobookHydrated);
+await page.frameLocator('iframe[data-story-frame]').first().locator('#turbobook-root > *').first().waitFor();
 await page.waitForLoadState('networkidle');
 
 /** Wave 1 is a document. A request is one wave later than the response that revealed it. */
@@ -78,7 +78,7 @@ const wave = (request) => {
   waveOf.set(request.id, depth);
   return depth;
 };
-const short = (url) => url.replace(origin, '').replace(/\/Users\/[^?]*\/storybook-from-scratch/, '~').replace(/\/node_modules\/\.pnpm\/[^/]+/, '/…');
+const short = (url) => url.replace(origin, '').replace(/\/Users\/[^?]*\/turbobook/, '~').replace(/\/node_modules\/\.pnpm\/[^/]+/, '/…');
 const isPreview = (request) => request.document.includes('/preview/') || request.url.includes('/preview/');
 const waves = (list) => {
   const byWave = {};
@@ -93,7 +93,7 @@ out.load = {
   previewRequests: preview.length,
   previewWaves: Object.fromEntries(Object.entries(waves(preview)).map(([depth, urls]) => [depth, urls.length])),
   detail: { manager: waves(manager), preview: waves(preview) },
-  recoverableHydrationErrors: await page.evaluate(() => window.__sbRecoverable),
+  recoverableHydrationErrors: await page.evaluate(() => window.__turbobookRecoverable),
   problems,
 };
 

@@ -1,0 +1,282 @@
+// Storybook as a Vite plugin. The user adds `turbobook()` to their own `vite.config.ts`; the
+// manager is then served by their dev server under `/__turbobook/`, and built by their `vite build`.
+import { existsSync } from 'node:fs';
+import { glob } from 'node:fs/promises';
+import path from 'node:path';
+import type { Plugin, ResolvedConfig } from 'vite';
+
+import { storyPageUrl, type TurbobookOptions as Contract } from '../src/shared/contracts.ts';
+import { buildTurbobook } from './build.ts';
+import { createCollector } from './collector.ts';
+import { declare, GLOBALS, globalsModule, type Declared } from './declared.ts';
+import { createDevMiddleware } from './dev.ts';
+import { link, type Link } from './link.ts';
+import { mdxStories } from './mdx.ts';
+import { missingHalves } from './preview-halves.ts';
+import type { Host, Server } from '../src/manager/server.tsx';
+import { createRevisions, projectSeed, type Change } from './revisions.ts';
+import { addonFile, clientEntryModule, collectAddons, serverEntryModule, type Addons } from './routes.ts';
+import { createServerApi } from './server-api.ts';
+import { createSignal } from './signal.ts';
+import type { StoryEntry } from './story-index.ts';
+import type { ServerApi } from '../src/shared/server-api.ts';
+import { entryId, loadEntry, storyPageBundle } from './story-page.ts';
+
+export type TurbobookOptions = {
+  /** Globs of story files and docs pages (MDX), from the project root. */
+  stories?: string[];
+  /** Packages (or local files) that export an addon definition. */
+  addons?: string[];
+  /** Where the dev server serves Storybook. The static build is served from Vite's own `base`. */
+  base?: string;
+  outDir?: string;
+  /**
+   * The background browser that runs every story once, so the server knows what a story reports
+   * before a page asks. On by default; it uses the Chrome that is installed and does without when
+   * there is none. `concurrency` is how many stories run at the same time.
+   */
+  collector?: boolean | { concurrency?: number };
+  // The toolbar's tools of the project, and the globals a story starts with: as the contract has them.
+} & Pick<Contract, 'tools' | 'initialGlobals'>;
+
+/** The environment that builds the story pages. It is the user's client environment under another name. */
+export const PREVIEW = 'turbobook_preview';
+
+const pkgDir = path.join(import.meta.dirname, '..');
+
+const previewFile = (root: string) => ['ts', 'tsx', 'js', 'jsx'].map((extension) => path.join(root, `.turbobook/preview.${extension}`)).find(existsSync);
+
+export function turbobook({ stories = ['src/**/*.stories.tsx', 'src/**/*.mdx'], addons = [], base = '/__turbobook', outDir = 'turbobook-static', collector = true, ...declarations }: TurbobookOptions = {}): Plugin[] {
+  let config: ResolvedConfig;
+  let found: Promise<Addons> | undefined;
+  let declared: Promise<Declared> | undefined;
+  let building = false;
+  let manager: Promise<Link<Server>> | undefined;
+  /** What the dev server does with a change to a file, and what it has to end when it closes. */
+  let onChange: ((change: Change) => void) | undefined;
+  let closeReports: (() => Promise<void>) | undefined;
+  /** The dev server's reads, for the modules of the story pages. */
+  let api: ServerApi | undefined;
+  const concurrency = typeof collector === 'object' ? collector.concurrency : undefined;
+  const basename = () => (building ? config.base : base).replace(/\/$/, '');
+  const getAddons = () => (found ??= collectAddons(config.root, addons));
+  const getDeclared = () => (declared ??= getAddons().then(({ tools }) => declare(tools, declarations)));
+
+  /**
+   * Links the manager of this project: the core, both halves of every addon and the user's manager
+   * file. Nothing of it passes through the user's Vite config, so the manager is not a guest there.
+   * The manager's server is made from each link, with what this plugin gives it: `turbobook` and `live`.
+   */
+  const linkManager = async ({ turbobook, live, ...options }: Pick<Host, 'turbobook' | 'live'> & { outDir: string; onRelink?: () => void }) => {
+    const found = await getAddons();
+    const managerFile = ['ts', 'tsx', 'js', 'jsx'].map((extension) => path.join(config.root, `.turbobook/manager.${extension}`)).find(existsSync);
+    const linked: Link<Server> = await link({
+      pkgDir,
+      // Dev and the static build each have their own, so one can run while the other does.
+      workDir: path.join(config.root, 'node_modules/.cache/turbobook', building ? 'build' : 'dev'),
+      client: clientEntryModule(found, managerFile),
+      server: serverEntryModule(found, basename()),
+      sources: addons.map((addon) => path.dirname(addonFile(config.root, addon))),
+      base: basename(),
+      start: (serve: (host: Host) => Server) => serve({ turbobook, live, assets: () => linked.assets() }),
+      ...options,
+    });
+    return linked;
+  };
+
+  const core: Plugin = {
+    name: 'turbobook',
+    enforce: 'pre',
+
+    async config(userConfig, { command, mode }) {
+      building = command === 'build' && mode === 'turbobook';
+      const root = path.resolve(userConfig.root ?? process.cwd());
+      const storyFiles = building ? (await Array.fromAsync(glob(stories, { cwd: root }))).sort() : [];
+      return {
+        // The story pages are the user's code and get the user's plugins: this is their client build under another name.
+        ...(building && {
+          environments: {
+            [PREVIEW]: {
+              consumer: 'client',
+              build: {
+                outDir,
+                emptyOutDir: false,
+                modulePreload: false,
+                rolldownOptions: storyPageBundle(root, storyFiles),
+              },
+            },
+          },
+        }),
+        // The story page imports these before Vite's scanner could have seen it. Without the second
+        // line the first story that plays would bring them in, and Vite would load its page again.
+        optimizeDeps: {
+          include: [
+            ...['react', 'react/jsx-runtime', 'react/jsx-dev-runtime', 'react-dom', 'react-dom/client'],
+            ...['@testing-library/dom', '@testing-library/user-event', '@testing-library/jest-dom/matchers', '@vitest/expect', '@vitest/spy', '@vitest/utils/error', '@jridgewell/trace-mapping'].map((name) => `turbobook > ${name}`),
+          ],
+        },
+        ...(building && {
+          builder: {
+            buildApp: (builder) =>
+              buildTurbobook(builder, {
+                config,
+                link: (outDir, turbobook) => linkManager({ outDir, turbobook, live: false }),
+                addons: getAddons,
+                declared: getDeclared,
+                stories,
+                basename: basename(),
+                outDir,
+                preview: PREVIEW,
+                collector: collector ? { concurrency } : false,
+              }),
+          },
+        }),
+      };
+    },
+
+    configResolved(resolved) {
+      config = resolved;
+    },
+
+    async resolveId(source, importer, options) {
+      if (source === GLOBALS) return `\0${source}`;
+      const entry = entryId(basename(), source);
+      if (entry) return entry;
+      // The story page's runtime lives in this package, but it renders the user's components:
+      // its React is the host app's React, not the one this package depends on for the manager.
+      if (importer?.startsWith(path.join(pkgDir, 'src/preview')) && /^react(-dom)?(\/|$)/.test(source)) {
+        return this.resolve(source, path.join(config.root, 'index.html'), { ...options, skipSelf: true });
+      }
+    },
+
+    async load(id) {
+      // The one crossing from the plugin's options to a story page: the globals a story starts with.
+      if (id === `\0${GLOBALS}`) return globalsModule(await getDeclared());
+      if (api) return loadEntry(api, id);
+    },
+
+    // An addon's half for the story page is the preview file's to import. One that it leaves out is said, every time the file is compiled.
+    transform: {
+      filter: { id: /\/\.turbobook\/preview\.[jt]sx?$/ },
+      async handler(code, id) {
+        if (path.dirname(path.dirname(id)) !== config.root) return;
+        const missing = await missingHalves(id, code, (await getAddons()).previews, async (source) => (await this.resolve(source, id))?.id);
+        for (const { addon, file } of missing) {
+          this.warn(`The addon "${addon}" has a half for the story page, ${path.relative(config.root, file)}, and ${path.relative(config.root, id)} does not import it. Until that file imports it and lists it in \`addons\`, the addon does nothing in a story.`);
+        }
+      },
+    },
+
+    async configureServer(server) {
+      const client = server.environments.client;
+      const signal = createSignal();
+
+      // A story's revision is that of its file and all that file loads; the project's is that of the preview file.
+      const seed = projectSeed(config);
+      const revisions = createRevisions(client, seed);
+      const preview = previewFile(config.root);
+      const rootOf = (story: StoryEntry | null) => (story ? story.importPath : preview && `/${path.relative(config.root, preview)}`);
+      const rev = (story: StoryEntry | null) => {
+        const url = rootOf(story);
+        return url ? revisions.of(url) : Promise.resolve(seed);
+      };
+
+      // The browser asks this server for the story pages, at the address it listens on. A server
+      // that is only a middleware of another one has no address of its own, so no browser either.
+      const origin = () => new URL(server.resolvedUrls?.local[0] ?? server.resolvedUrls?.network[0] ?? 'http://localhost').origin;
+      const browser =
+        collector && server.httpServer
+          ? createCollector({
+              url: (storyId) => origin() + storyPageUrl(basename(), { storyId, args: {}, globals: {} }),
+              concurrency,
+              onUnavailable: (reason) => server.config.logger.warn(`Turbobook: no browser to run the stories in (${reason}). Pages are served without what a story reports: its values, its height, the toolbar menus.`),
+            })
+          : undefined;
+
+      const state = createServerApi({
+        root: config.root,
+        base: basename(),
+        stories,
+        blocks: async () => (await getAddons()).blocks,
+        declared: getDeclared,
+        resolve: async (source, importer) => (await client.pluginContainer.resolveId(source, importer))?.id,
+        rev,
+        signal,
+        collector: browser,
+        reportsFile: path.join(config.root, 'node_modules/.cache/turbobook/reports.json'),
+        live: true,
+      });
+      api = state.api;
+      // Linked once now, and again whenever a file of the manager's graph changes. The manager has no
+      // hot module replacement, so a browser loads the new files by loading the page again.
+      const managerDir = path.join(config.root, 'node_modules/.cache/turbobook/dev/client');
+      manager = linkManager({ outDir: managerDir, turbobook: state.answering, live: { epoch: signal.epoch, at: signal.at }, onRelink: () => signal.bump('link') });
+      const middleware = createDevMiddleware(server, { base: basename(), api: state.api, signal, manager, managerDir });
+
+      // A change to a file. Which revisions are other ones now, and who has to hear, is worked out
+      // for a batch at a time, a moment later.
+      let files: string[] = [];
+      let pending: NodeJS.Timeout | undefined;
+      let working: Promise<unknown> = Promise.resolve();
+      onChange = (change) => {
+        if (change.file.includes('/node_modules/') || change.file.startsWith(path.join(config.root, outDir))) return;
+        revisions.reached(change);
+        files.push(change.file);
+        clearTimeout(pending);
+        pending = setTimeout(() => {
+          const batch = files;
+          files = [];
+          working = working.then(async () => {
+            const changed = new Set(await revisions.settle());
+            await state.changed(batch, (story) => changed.has(rootOf(story)!));
+          }).catch((error) => server.config.logger.error(`Turbobook: ${error?.stack ?? error}`));
+        }, 30);
+      };
+      // With hot updates switched off Vite does not call `hotUpdate`, so the watcher has to say it.
+      const TYPES: Record<string, Change['type']> = { add: 'create', change: 'update', unlink: 'delete' };
+      if (server.config.server.hmr === false) server.watcher.on('all', (event, file) => TYPES[event] && onChange?.({ type: TYPES[event], file }));
+      closeReports = async () => {
+        clearTimeout(pending);
+        signal.close();
+        state.close();
+        await browser?.close();
+      };
+      // Every story runs once in the background, starting when the server is up, not before.
+      const whenUp = (start: () => void) => (server.httpServer?.listening ? start() : server.httpServer?.once('listening', start));
+      whenUp(async () => {
+        const started = performance.now();
+        const { ran, failed } = await state.fill().catch(() => ({ ran: 0, failed: [] }));
+        // `DEBUG=turbobook` says it also when every story was up to date, which is the time a warm start takes.
+        if (ran > 0 || process.env.DEBUG?.includes('turbobook')) server.config.logger.info(`  Turbobook: ran ${ran} ${ran === 1 ? 'story' : 'stories'} in the background (${((performance.now() - started) / 1000).toFixed(1)} s)${failed.length > 0 ? `, ${failed.length} failed` : ''}`);
+      });
+
+      // Registered directly, so it runs before Vite's own middlewares and before whatever the host adds.
+      server.middlewares.use(middleware);
+      if (!server.config.isProduction) server.config.logger.info(`  Turbobook: ${basename()}/`);
+      // The link is set up before the server goes on (see the note on NODE_ENV in `link.ts`). It
+      // bundles in the background; the first page waits for it.
+      await manager.catch((error) => server.config.logger.error(`Turbobook: the manager could not be linked.\n${error?.stack ?? error}`));
+    },
+
+    // Vite calls this after it has told its module graph about the file. A listener on the watcher
+    // runs before that, and what it then works out can be the state before the change.
+    hotUpdate({ type, file }) {
+      if (this.environment.name !== 'client') return;
+      onChange?.({ type, file });
+      // A story file that is gone: a page that has it loaded keeps what it has. Vite would have the
+      // page import the file again, which can only fail.
+      if (type === 'delete' && stories.some((pattern) => path.matchesGlob(path.relative(config.root, file), pattern))) return [];
+    },
+
+    // The dev server is closing (or restarting): stop watching the manager's files, write the reports, close the browser.
+    async closeBundle() {
+      const closing = manager;
+      manager = undefined;
+      await Promise.all([closeReports?.(), closing?.then((linked) => linked.close(), () => undefined)]);
+      onChange = closeReports = undefined;
+    },
+  };
+  // A docs page is a story file too: what it holds of the author's own JSX is stories.
+  const isDocsPage = (file: string) => stories.some((pattern) => path.matchesGlob(path.relative(config.root, file), pattern));
+  return [core, mdxStories(async () => ({ blocks: (await getAddons()).blocks, preview: previewFile(config.root), isDocsPage }))];
+}

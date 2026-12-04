@@ -2,9 +2,9 @@
 // split made them from an MDX file, and a generated page is the list below. Here every block
 // becomes what it shows. Nothing the author wrote is executed for it, and no story runs: a story's
 // height is what the server's browser measured, when it has.
-import { controlsOf } from 'sb-addon-controls/rows';
-import { createApi, everyDocsPage, isInline, missing, type BlockProp, type DocsEntry, type DocsPart, type ImportRef, type Prop, type ServerApi, type StoryEntry } from 'sb/server';
-import { inlineStoryId } from 'sb/contracts';
+import { controlsOf } from 'turbobook-addon-controls/rows';
+import { createApi, everyDocsPage, isInline, missing, type BlockProp, type DocsEntry, type DocsPart, type ImportRef, type Prop, type ServerApi, type StoryEntry } from 'turbobook/server';
+import { inlineStoryId } from 'turbobook/contracts';
 
 /** A story in a frame. `height` is how tall it is, if the server's browser has run it. */
 export type DocsStory = { id: string; name: string; height?: number };
@@ -29,7 +29,7 @@ const GENERATED: DocsPart[] = [
 const escape = (text: string) => text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 
 type Context = {
-  sb: ServerApi;
+  turbobook: ServerApi;
   page: DocsEntry;
   /** The stories a page can show: those of the sidebar. */
   stories: StoryEntry[];
@@ -42,8 +42,8 @@ const problem = (message: string): ArticlePart[] => [{ type: 'problem', message 
  * JSX. The story is asked for, and not read off the list: the page is then asked again when the
  * story changes, for its height and for how it is written.
  */
-const frame = async ({ sb }: Context, entry: StoryEntry) => {
-  const story = await sb.story(entry.id);
+const frame = async ({ turbobook }: Context, entry: StoryEntry) => {
+  const story = await turbobook.story(entry.id);
   const height = story?.reports['core/height']?.value as { height: number } | undefined;
   return { story: { id: entry.id, name: entry.name, height: height?.height } satisfies DocsStory, code: (story ?? entry).code };
 };
@@ -70,8 +70,8 @@ const BLOCKS = {
   async Description(context, props) {
     const story = (props.of as { $story?: string } | undefined)?.$story !== undefined ? storyOf(context, props) : undefined;
     const component = story ? undefined : componentOf(context, props);
-    const text = story?.description ?? (component && (await context.sb.component(component))?.description);
-    return text ? [{ type: 'prose', html: await context.sb.markdown(text) }] : [];
+    const text = story?.description ?? (component && (await context.turbobook.component(component))?.description);
+    return text ? [{ type: 'prose', html: await context.turbobook.markdown(text) }] : [];
   },
   async Primary(context) {
     const [story] = storiesOf(context);
@@ -93,22 +93,22 @@ const BLOCKS = {
   },
   async Controls(context, props) {
     const entry = storyOf(context, props);
-    const story = entry && (await context.sb.story(entry.id));
+    const story = entry && (await context.turbobook.story(entry.id));
     if (!story) return noStory('Controls', props);
-    const component = story.component && (await context.sb.component(story.component));
+    const component = story.component && (await context.turbobook.component(story.component));
     const found = component?.props ?? [];
     return [{ type: 'controls', storyId: story.id, controls: { ...controlsOf(found, story.prepared), props: found } }];
   },
   async ArgTypes(context, props) {
     const component = componentOf(context, props);
-    return [{ type: 'props', props: (component && (await context.sb.component(component))?.props) ?? [] }];
+    return [{ type: 'props', props: (component && (await context.turbobook.component(component))?.props) ?? [] }];
   },
   async Stories(context, { title = 'Stories', includePrimary = true }) {
     const stories = storiesOf(context).slice(includePrimary ? 0 : 1);
     if (stories.length === 0) return [];
     const each = await Promise.all(
       stories.map(async (story): Promise<ArticlePart[]> => [
-        { type: 'prose', html: `<h3 id="${escape(story.id)}">${escape(story.name)}</h3>${story.description ? await context.sb.markdown(story.description) : ''}` },
+        { type: 'prose', html: `<h3 id="${escape(story.id)}">${escape(story.name)}</h3>${story.description ? await context.turbobook.markdown(story.description) : ''}` },
         await canvas(context, story),
       ]),
     );
@@ -117,12 +117,12 @@ const BLOCKS = {
 } satisfies Record<keyof typeof import('./blocks.ts'), (context: Context, props: Props) => ArticlePart[] | Promise<ArticlePart[]>>;
 
 export default createApi().get('/docs/:docsId', everyDocsPage, async (c) => {
-  const sb = c.var.sb;
-  const page = await sb.docs(c.req.param('docsId'));
+  const turbobook = c.var.turbobook;
+  const page = await turbobook.docs(c.req.param('docsId'));
   if (!page) return c.json(missing(`There is no docs page "${c.req.param('docsId')}".`), 404);
-  const { entries } = await sb.index();
+  const { entries } = await turbobook.index();
   const all = [...entries.values()].filter((entry) => entry.type === 'story');
-  const context: Context = { sb, page, stories: all.filter((story) => !isInline(story)) };
+  const context: Context = { turbobook, page, stories: all.filter((story) => !isInline(story)) };
 
   const parts = await Promise.all(
     (page.parts ?? GENERATED).map(async (part): Promise<ArticlePart[]> => {

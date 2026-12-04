@@ -3,8 +3,8 @@
 // each a story page in a frame, and the rest is the manager's own components. Nothing of the
 // author's file runs here.
 import { useState } from 'react';
-import { StoryControls } from 'sb-addon-controls/story';
-import { api, cn, CopyIcon, MarkupIcon, read, ShareAltIcon, StoryFrame, storyPageUrl, useManager, usePageState, useParams, useSuspenseQuery, type LoaderArgs, type Prop } from 'sb/manager';
+import { StoryControls } from 'turbobook-addon-controls/story';
+import { api, cn, CopyIcon, MarkupIcon, read, ShareAltIcon, StoryFrame, storyPageUrl, useManager, usePageState, useParams, useSuspenseQuery, type LoaderArgs, type Prop } from 'turbobook/manager';
 
 import type server from './api.ts';
 import type { ArticlePart, DocsStory } from './api.ts';
@@ -163,9 +163,9 @@ export default function DocsPage() {
   const key = (part: ArticlePart, i: number) => (part.type === 'canvas' || part.type === 'frame' ? `frame-${frames++}` : `${docsId}:${i}`);
   return (
     <>
-      <title>{`${title.split('/').at(-1)} - Docs ⋅ Storybook`}</title>
+      <title>{`${title.split('/').at(-1)} - Docs ⋅ Turbobook`}</title>
       <div className="bg-background min-h-0 flex-1 overflow-auto" data-testid="docs">
-        <article className="sb-prose mx-auto max-w-[1000px] px-5 py-16">
+        <article className="turbobook-prose mx-auto max-w-[1000px] px-5 py-16">
           {parts.map((part, i) => (
             <Part key={key(part, i)} part={part} at={`${docsId}:${i}`} />
           ))}

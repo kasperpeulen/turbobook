@@ -51,7 +51,7 @@ export const landmarks = {
 
   canvas: [(page) => page.getByRole('main', { name: 'Main preview area' }), (page) => page.getByTestId('canvas')],
   'canvas: story frame': (canvas) => canvas.locator('iframe'),
-  'canvas: first button in the story': (canvas) => canvas.frameLocator('iframe').locator('#storybook-root').getByRole('button'),
+  'canvas: first button in the story': (canvas) => canvas.frameLocator('iframe').locator('#turbobook-root').getByRole('button'),
 
   panel: [(page) => page.getByRole('region', { name: 'Addon panel' }), (page) => page.getByRole('region', { name: 'Addons' })],
   'panel: tabs': [(panel) => panel.getByRole('tablist'), (panel) => panel.getByRole('navigation', { name: 'Addon panels' })],
