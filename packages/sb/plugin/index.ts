@@ -209,7 +209,7 @@ export const { ${names.join(', ')} } = m;`;
         resolve: async (source, importer) => (await resolver.resolveId(source, importer))?.id,
       });
       const serverEnvironment = server.environments[SERVER] as RunnableDevEnvironment;
-      const { middleware, broadcast } = createDevMiddleware(server, { base: basename(), clientDist: path.join(pkgDir, 'dist/client'), api: state.api, manager, serverEnvironment });
+      const { middleware, broadcast } = createDevMiddleware(server, { base: basename(), clientDist: path.join(pkgDir, 'dist/client'), api: state.api, heights: state.heights, manager, serverEnvironment });
 
       // A change from the server: a file was added, removed or edited. Loaders read it again when
       // asked, and every open manager is told to ask.

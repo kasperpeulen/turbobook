@@ -7,6 +7,7 @@ import { createServer, type ResolvedConfig, type Rolldown, type RunnableDevEnvir
 
 import type { Handler } from '../src/manager/server.tsx';
 import { CORE_ASSETS } from './dev.ts';
+import { measureHeights } from './measure.ts';
 import { VIRTUAL, type Route } from './routes.ts';
 import { createServerApi } from './server-api.ts';
 import { storyPage } from './story-page.ts';
@@ -97,10 +98,10 @@ hydrate({ routes, preloaded: { ${matched.map((id, i) => `${JSON.stringify(id)}: 
     cacheDir: 'node_modules/.vite-storybook-build',
     server: { middlewareMode: true, ws: false, watch: null },
   });
-  const written = { pages: 0, storyPages: 0, redirects: 0, dataFiles: 0, pageBytes: 0 };
+  const written = { pages: 0, storyPages: 0, measured: 0, redirects: 0, dataFiles: 0, pageBytes: 0 };
   try {
     const resolver = server.environments.client.pluginContainer;
-    const { api } = createServerApi({ root: config.root, stories, routes: getRoutes, resolve: async (source, importer) => (await resolver.resolveId(source, importer))?.id });
+    const { api, heights } = createServerApi({ root: config.root, stories, routes: getRoutes, resolve: async (source, importer) => (await resolver.resolveId(source, importer))?.id });
     const handler = (await (server.environments[environments.server] as RunnableDevEnvironment).runner.import(`${VIRTUAL}server`)).default as Handler;
     const request = (pathname: string) => new Request(`http://storybook${basename}${pathname}`);
     const write = async (file: string, content: string) => {
@@ -115,6 +116,29 @@ hydrate({ routes, preloaded: { ${matched.map((id, i) => `${JSON.stringify(id)}: 
       if (page.type === 'docs') pathnames.push(`/docs/${page.id}`);
       else pathnames.push(`/story/${page.id}`, ...panels.map((panel) => `/story/${page.id}/${panel.path}`));
     }
+
+    await time('story pages', async () => {
+      for (const story of entries.values()) {
+        if (story.type !== 'story') continue;
+        const chunk = storyChunk.get(story.importPath);
+        if (!chunk) throw new Error(`No chunk was built for ${story.importPath}.`);
+        const files = preview.closure([chunk]);
+        const head = [
+          ...files.flatMap((file) => [...(file.viteMetadata?.importedCss ?? [])]).map((css) => `<link rel="stylesheet" href="${config.base}${css}">`),
+          ...files.filter((file) => file !== chunk).map((file) => `<link rel="modulepreload" href="${config.base}${file.fileName}">`),
+        ];
+        await write(`preview/${story.id}/index.html`, (await storyPage(api, story.id, () => `${config.base}${chunk.fileName}`, head.join('\n')))!);
+        written.storyPages++;
+      }
+    });
+    // A docs page shows each story in a frame, and the page has to say how tall that frame is.
+    await time('measure story heights', async () => {
+      const ids = [...entries.values()].filter((entry) => entry.type === 'story').map((entry) => entry.id);
+      const measured = await measureHeights(out, basename, ids);
+      if (measured) heights.setAll(measured);
+      else config.logger.warn('Storybook: no Chrome to measure the stories with. Docs pages use the heights of an earlier run, or a default.');
+      written.measured = Object.keys(measured ?? {}).length;
+    });
 
     await time('render', async () => {
       const dataFiles = new Set<string>();
@@ -144,20 +168,6 @@ hydrate({ routes, preloaded: { ${matched.map((id, i) => `${JSON.stringify(id)}: 
       }
     });
 
-    await time('story pages', async () => {
-      for (const story of entries.values()) {
-        if (story.type !== 'story') continue;
-        const chunk = storyChunk.get(story.importPath);
-        if (!chunk) throw new Error(`No chunk was built for ${story.importPath}.`);
-        const files = preview.closure([chunk]);
-        const head = [
-          ...files.flatMap((file) => [...(file.viteMetadata?.importedCss ?? [])]).map((css) => `<link rel="stylesheet" href="${config.base}${css}">`),
-          ...files.filter((file) => file !== chunk).map((file) => `<link rel="modulepreload" href="${config.base}${file.fileName}">`),
-        ];
-        await write(`preview/${story.id}/index.html`, (await storyPage(api, story.id, () => `${config.base}${chunk.fileName}`, head.join('\n')))!);
-        written.storyPages++;
-      }
-    });
   } finally {
     renderFor(undefined);
     await server.close();

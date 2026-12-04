@@ -3,6 +3,7 @@ import path from 'node:path';
 import { getDescription, getProps, type Prop } from 'component-meta';
 
 import type { ServerApi } from '../src/shared/server-api.ts';
+import { createHeights } from './heights.ts';
 import type { Route } from './routes.ts';
 import { buildIndex, type Entry, type StoryIndex } from './story-index.ts';
 
@@ -14,6 +15,7 @@ type Options = {
 };
 
 export function createServerApi({ root, stories, routes, resolve }: Options) {
+  const heights = createHeights(root);
   const parsed = new Map<string, Promise<Entry[]>>();
   const props = new Map<string, Promise<Prop[]>>();
   let index: Promise<StoryIndex> | undefined;
@@ -26,6 +28,7 @@ export function createServerApi({ root, stories, routes, resolve }: Options) {
       return props.get(key)!;
     },
     description: (component) => getDescription(component.file, component.exportName),
+    height: heights.get,
     async href(id) {
       const entry = (await api.index()).entries.get(id);
       if (entry?.type === 'docs') return `/docs/${id}`;
@@ -36,6 +39,7 @@ export function createServerApi({ root, stories, routes, resolve }: Options) {
 
   return {
     api,
+    heights,
     isStoryFile: (file: string) => stories.some((pattern) => path.matchesGlob(path.relative(root, file), pattern)),
     /** A file changed. Whatever was read from it is read again on the next request. */
     invalidate(file: string) {

@@ -14,6 +14,8 @@ export type ServerApi = {
   props(component: NonNullable<StoryEntry['component']>): Promise<Prop[]>;
   /** The doc comment on the component's declaration. */
   description(component: NonNullable<StoryEntry['component']>): string;
+  /** How tall a story is at the width of a docs page, if a browser has measured it before. */
+  height(storyId: string): number | undefined;
   /** The manager path of a page: a story opens with the first panel, a docs page on its own. */
   href(id: string): Promise<string>;
 };

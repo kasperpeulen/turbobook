@@ -10,16 +10,17 @@
 /* The theme follows the system. No script decides it, so there is nothing to flash. */
 @custom-variant dark (@media (prefers-color-scheme: dark));
 
+/* `optional`: a font is used when it is there for the first paint (both are preloaded) and never swapped in after it. */
 @font-face {
   font-family: 'Nunito Sans';
   font-weight: 400;
-  font-display: swap;
+  font-display: optional;
   src: url('./fonts/nunito-sans-regular.woff2') format('woff2');
 }
 @font-face {
   font-family: 'Nunito Sans';
   font-weight: 700;
-  font-display: swap;
+  font-display: optional;
   src: url('./fonts/nunito-sans-bold.woff2') format('woff2');
 }
 
@@ -166,6 +167,10 @@
   }
   .sb-canvas iframe {
     @apply block h-full w-full border-0;
+  }
+  /* The next story loads behind the one on screen and takes its place once it has painted. */
+  .sb-canvas iframe[data-loading] {
+    @apply invisible absolute inset-0;
   }
   .sb-canvas[data-zoom='50'] iframe { zoom: 0.5; }
   .sb-canvas[data-zoom='75'] iframe { zoom: 0.75; }

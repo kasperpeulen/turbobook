@@ -1,0 +1,99 @@
+// Records what moves after first paint. Usage: node tools/shift.mjs <base> <label> [--docs /docs/example-button--docs]
+//   docs page: layout-shift entries and the height of every story frame over time, on load, reload and scroll
+//   story view: what the canvas shows, frame by frame, while switching stories (old story, blank, new story)
+import { mkdirSync, writeFileSync } from 'node:fs';
+import { chromium } from 'playwright-core';
+
+const [base, label, ...rest] = process.argv.slice(2);
+const docs = rest.includes('--docs') ? rest[rest.indexOf('--docs') + 1] : '/docs/example-button--docs';
+mkdirSync(`shots/film-${label}`, { recursive: true });
+const browser = await chromium.launch({ channel: 'chrome' });
+const out = { label };
+
+const watchLayout = () => {
+  if (window !== window.top) return;
+  window.__shifts = [];
+  window.__heights = [];
+  new PerformanceObserver((list) => {
+    for (const entry of list.getEntries()) window.__shifts.push({ at: Math.round(entry.startTime), value: Number(entry.value.toFixed(4)), input: entry.hadRecentInput });
+  }).observe({ type: 'layout-shift', buffered: true });
+  const tick = () => {
+    const heights = [...document.querySelectorAll('iframe')].map((frame) => Math.round(frame.getBoundingClientRect().height));
+    if (JSON.stringify(window.__heights.at(-1)?.heights) !== JSON.stringify(heights)) window.__heights.push({ at: Math.round(performance.now()), heights });
+    requestAnimationFrame(tick);
+  };
+  document.addEventListener('DOMContentLoaded', tick);
+};
+const read = (page) => page.evaluate(() => ({ shifts: window.__shifts.filter((shift) => !shift.input), heights: window.__heights }));
+const summarize = ({ shifts, heights }) => ({ layoutShifts: shifts.length, shiftSum: Number(shifts.reduce((sum, shift) => sum + shift.value, 0).toFixed(4)), shifts, frameHeightChanges: heights.length - 1, heights: heights.slice(0, 6) });
+
+// Docs: first load, reload, then scrolling to the end.
+{
+  const context = await browser.newContext({ viewport: { width: 1280, height: 800 } });
+  await context.addInitScript(watchLayout);
+  const page = await context.newPage();
+  await page.goto(`${base}${docs}`, { waitUntil: 'load' });
+  await page.waitForTimeout(1500);
+  out.docsFirstLoad = summarize(await read(page));
+  await page.screenshot({ path: `shots/film-${label}/docs-loaded.png` });
+  await page.reload({ waitUntil: 'load' });
+  await page.waitForTimeout(1500);
+  out.docsReload = summarize(await read(page));
+  await page.evaluate(() => (window.__shifts.length = 0));
+  const scroller = page.getByTestId('docs');
+  for (let i = 0; i < 12; i++) {
+    await scroller.evaluate((element) => element.scrollBy(0, 400));
+    await page.waitForTimeout(150);
+  }
+  await page.waitForTimeout(800);
+  const scrolled = await read(page);
+  out.docsScroll = { layoutShifts: scrolled.shifts.length, shiftSum: Number(scrolled.shifts.reduce((sum, shift) => sum + shift.value, 0).toFixed(4)), finalHeights: scrolled.heights.at(-1)?.heights };
+  await context.close();
+}
+
+// Story view: switch stories and sample the canvas every frame.
+{
+  const context = await browser.newContext({ viewport: { width: 1280, height: 800 } });
+  await context.addInitScript(watchLayout);
+  const page = await context.newPage();
+  const cdp = await context.newCDPSession(page);
+  await page.goto(`${base}/story/example-button--primary/controls`, { waitUntil: 'load' });
+  await page.waitForTimeout(1000);
+  await page.evaluate(() => {
+    window.__canvas = [];
+    window.__shifts.length = 0;
+    const sample = () => {
+      // The frame the user sees: the last one that is not hidden.
+      const frames = [...document.querySelectorAll('.sb-canvas iframe')].filter((frame) => getComputedStyle(frame).visibility !== 'hidden' && getComputedStyle(frame).opacity !== '0');
+      const frame = frames.at(-1);
+      let state = 'no frame';
+      try {
+        const root = frame?.contentDocument?.getElementById('storybook-root');
+        state = root && root.childElementCount > 0 ? frame.dataset.storyFrame : 'blank';
+      } catch {
+        state = 'blank';
+      }
+      if (window.__canvas.at(-1)?.state !== state) window.__canvas.push({ at: Math.round(performance.now()), state });
+      requestAnimationFrame(sample);
+    };
+    sample();
+  });
+  const frames = [];
+  cdp.on('Page.screencastFrame', (frame) => {
+    frames.push(frame.data);
+    cdp.send('Page.screencastFrameAck', { sessionId: frame.sessionId }).catch(() => {});
+  });
+  await cdp.send('Page.startScreencast', { format: 'jpeg', quality: 60, everyNthFrame: 1 });
+  for (const name of ['Secondary', 'Large', 'Small', 'Primary']) {
+    await page.getByTestId('sidebar').getByRole('link', { name, exact: true }).click();
+    await page.waitForTimeout(600);
+  }
+  await cdp.send('Page.stopScreencast');
+  frames.forEach((data, i) => writeFileSync(`shots/film-${label}/switch-${String(i).padStart(3, '0')}.jpg`, Buffer.from(data, 'base64')));
+  const timeline = await page.evaluate(() => window.__canvas);
+  const blanks = timeline.map((entry, i) => (entry.state === 'blank' || entry.state === 'no frame' ? (timeline[i + 1]?.at ?? entry.at) - entry.at : 0)).filter(Boolean);
+  out.storySwitch = { switches: 4, blankPeriods: blanks.length, blankMs: blanks, timeline: timeline.slice(0, 14), layoutShifts: (await read(page)).shifts.length, filmFrames: frames.length };
+  await context.close();
+}
+console.log(JSON.stringify(out, null, 1));
+await browser.close();

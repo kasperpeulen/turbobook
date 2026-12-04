@@ -13,7 +13,7 @@ const problems = [];
 page.on('pageerror', (e) => problems.push(`pageerror: ${e.message}`));
 page.on('console', (m) => m.type() === 'error' && problems.push(`console: ${m.text()}`));
 const out = {};
-const frame = () => page.frameLocator('iframe[data-story-frame]');
+const frame = () => page.frameLocator('iframe[data-story-frame]:not([data-loading])');
 const median = (values) => values.toSorted((a, b) => a - b)[Math.floor(values.length / 2)];
 
 // 1. A change from the UI: typing in a control changes the story, without reloading its page.
@@ -56,13 +56,12 @@ out.uiChange.afterReset = { url: page.url().replace(origin, ''), label: await la
 
 // 3. A change from the preview: the story is clicked, and the call shows up in the Actions panel.
 await page.getByRole('link', { name: 'Actions' }).click();
-await page.getByTestId('actions').getByText('No calls yet').waitFor();
-out.previewChange = { before: await page.getByTestId('actions').innerText() };
+await page.getByTestId('rendered').waitFor();
+out.previewChange = { before: (await page.getByTestId('actions').innerText()).replace(/\s+/g, ' ') };
 await frame().getByRole('button', { name: 'Button' }).click();
 await frame().getByRole('button', { name: 'Button' }).click();
-await page.getByTestId('actions').locator('li').nth(1).waitFor();
-out.previewChange.afterTwoClicks = await page.getByTestId('actions').locator('li').allInnerTexts();
-out.previewChange.status = await page.getByTestId('story-status').innerText();
+await page.getByTestId('action').nth(1).waitFor();
+out.previewChange.afterTwoClicks = (await page.getByTestId('action').allInnerTexts()).map((text) => text.replace(/\s+/g, ' '));
 // A story that acts on its own: its play function clicks "Log in", which the page then shows.
 await page.goto(`${origin}/story/example-page--logged-in/actions`);
 await frame().getByRole('button', { name: 'Log out' }).waitFor();

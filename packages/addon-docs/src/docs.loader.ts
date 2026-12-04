@@ -3,7 +3,8 @@
 // story runs here, and nothing the author wrote is executed.
 import { data, type Block, type LoaderArgs, type Prop, type StoryEntry } from 'sb/manager';
 
-export type DocsStory = { id: string; name: string; description?: string };
+/** `height` is how tall the story is, if a browser measured it before. The page then shows its frame at that height. */
+export type DocsStory = { id: string; name: string; description?: string; height?: number };
 export type DocsBlock = Exclude<Block, { type: 'story' | 'props' }> | { type: 'story'; story?: DocsStory; id: string } | { type: 'props'; props: Prop[] };
 
 export async function loader({ params, context }: LoaderArgs) {
@@ -12,7 +13,7 @@ export async function loader({ params, context }: LoaderArgs) {
   if (page?.type !== 'docs') throw data(`There is no docs page "${params.docsId}".`, { status: 404 });
 
   const storiesOf = (componentId: string) => [...entries.values()].filter((entry): entry is StoryEntry => entry.type === 'story' && entry.componentId === componentId);
-  const toStory = ({ id, name, description }: StoryEntry): DocsStory => ({ id, name, description });
+  const toStory = ({ id, name, description }: StoryEntry): DocsStory => ({ id, name, description, height: context.height(id) });
   const propsOf = async (componentId: string) => {
     const [story] = storiesOf(componentId);
     return story?.component ? context.props(story.component) : [];

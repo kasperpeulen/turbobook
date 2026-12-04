@@ -32,7 +32,7 @@ function Story({ story, id }: { story?: DocsStory; id: string }) {
             <ExternalLink className="size-4" />
           </a>
         </div>
-        <StoryFrame storyId={story.id} title={story.name || 'Story'} autoHeight className="block w-full border-0" />
+        <StoryFrame storyId={story.id} title={story.name || 'Story'} height={story.height ?? 'unknown'} className="block w-full border-0" />
       </div>
     </section>
   );

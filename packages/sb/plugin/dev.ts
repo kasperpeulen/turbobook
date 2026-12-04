@@ -6,6 +6,7 @@ import type { DevEnvironment, RunnableDevEnvironment, ViteDevServer } from 'vite
 
 import type { Handler } from '../src/manager/server.tsx';
 import type { ServerApi } from '../src/shared/server-api.ts';
+import type { Heights } from './heights.ts';
 import { createModuleServer } from './modules.ts';
 import { storyPage } from './story-page.ts';
 import { VIRTUAL } from './routes.ts';
@@ -15,6 +16,7 @@ type Options = {
   base: string;
   clientDist: string;
   api: ServerApi;
+  heights: Heights;
   manager: DevEnvironment;
   serverEnvironment: RunnableDevEnvironment;
 };
@@ -22,7 +24,7 @@ type Options = {
 const TYPES: Record<string, string> = { '.css': 'text/css', '.woff2': 'font/woff2', '.mjs': 'text/javascript' };
 export const CORE_ASSETS = { css: 'assets/style.css', fonts: ['assets/nunito-sans-regular.woff2', 'assets/nunito-sans-bold.woff2'] };
 
-export function createDevMiddleware(server: ViteDevServer, { base, clientDist, api, manager, serverEnvironment }: Options) {
+export function createDevMiddleware(server: ViteDevServer, { base, clientDist, api, heights, manager, serverEnvironment }: Options) {
   const modules = createModuleServer(manager, { prefix: `${base}/@m`, corePrefix: `${base}/@core`, clientDist });
   const listeners = new Set<ServerResponse>();
 
@@ -73,6 +75,14 @@ export function createDevMiddleware(server: ViteDevServer, { base, clientDist, a
         listeners.add(res);
         req.on('close', () => listeners.delete(res));
         return;
+      }
+      if (pathname === '/_heights' && req.method === 'POST') {
+        // A story frame of a docs page measured its story. The next page the server renders knows.
+        let body = '';
+        for await (const chunk of req) body += chunk;
+        const { id, height } = JSON.parse(body);
+        if (typeof id === 'string' && Number.isFinite(height)) heights.set(id, height);
+        return void res.writeHead(204).end();
       }
       const preview = /^\/preview\/([^/]+)\/?$/.exec(pathname);
       if (preview) {

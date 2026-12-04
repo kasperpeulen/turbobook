@@ -19,11 +19,16 @@ export function show(stories: Record<string, unknown>) {
   const onError = (error: Error) => emit({ type: 'error', message: String(error.stack ?? error) });
   const mounted = story.mount(root, readArgs(), onError);
 
-  // The frame cannot size itself, so it tells its parent how tall the story is.
+  // A frame cannot size itself to its content. The page says how tall the story is: to its parent,
+  // and on its root element, where a build can read it.
   new ResizeObserver(() => {
+    // Nothing to report until the story is there.
+    const content = root.getBoundingClientRect().height;
+    if (content === 0) return;
     const style = getComputedStyle(document.body);
-    const padding = parseFloat(style.paddingTop) + parseFloat(style.paddingBottom);
-    emit({ type: 'height', height: Math.ceil(root.getBoundingClientRect().height + padding) });
+    const height = Math.ceil(content + parseFloat(style.paddingTop) + parseFloat(style.paddingBottom));
+    document.documentElement.dataset.height = String(height);
+    emit({ type: 'height', height });
   }).observe(root);
 
   // New args arrive as the page's next URL. The page moves to it without loading again.

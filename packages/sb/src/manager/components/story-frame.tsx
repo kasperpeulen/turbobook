@@ -8,10 +8,22 @@ type Props = {
   title: string;
   /** Args that replace the story's own. They are part of the story page's URL. */
   args?: Record<string, unknown>;
-  /** Size the frame to the story (docs). Without it the frame fills its container (canvas). */
-  autoHeight?: boolean;
+  /**
+   * The frame is as tall as its story (docs). The value is the height the server knows, if any.
+   * Without this prop the frame fills its container (canvas).
+   */
+  height?: number | 'unknown';
+  /** Called once the story has painted, or has failed to. */
+  onReady?: () => void;
+  /** The frame loads out of sight, behind the story that is on screen. */
+  loading?: boolean;
   className?: string;
 };
+
+/** What a frame gets when no browser has measured its story yet. */
+const DEFAULT_HEIGHT = 120;
+/** Heights measured in this session. They are newer than what the server said when it rendered the page. */
+const measured = new Map<string, number>();
 
 export const storyUrl = (basename: string, storyId: string, args?: Record<string, unknown>) =>
   `${basename}/preview/${storyId}${args && Object.keys(args).length > 0 ? `?args=${encodeURIComponent(JSON.stringify(args))}` : ''}`;
@@ -20,7 +32,7 @@ export const storyUrl = (basename: string, storyId: string, args?: Record<string
  * A story is a page, and this is the frame around that page. The frame is loaded once per story;
  * after that, new args are sent to the page as its next URL, so typing does not reload it.
  */
-export function StoryFrame({ storyId, title, args, autoHeight, className }: Props) {
+export function StoryFrame({ storyId, title, args, height: known, onReady, loading, className }: Props) {
   const { basename } = useManager();
   const frame = useRef<HTMLIFrameElement>(null);
   const url = storyUrl(basename, storyId, args);
@@ -28,7 +40,9 @@ export function StoryFrame({ storyId, title, args, autoHeight, className }: Prop
   const created = useRef({ storyId, url });
   if (created.current.storyId !== storyId) created.current = { storyId, url };
   const sent = useRef(created.current.url);
-  const [height, setHeight] = useState<number>();
+  const [height, setHeight] = useState(() => (known === undefined ? undefined : (measured.get(storyId) ?? (known === 'unknown' ? DEFAULT_HEIGHT : known))));
+  const ready = useRef(onReady);
+  ready.current = onReady;
 
   const send = (next: string) => {
     if (sent.current === next) return;
@@ -39,9 +53,22 @@ export function StoryFrame({ storyId, title, args, autoHeight, className }: Prop
   useEffect(() => {
     sent.current = created.current.url;
     const onMessage = (event: MessageEvent<PreviewMessage & { sb?: number }>) => {
-      if (event.source !== frame.current?.contentWindow || event.data?.sb !== 1) return;
-      if (event.data.type === 'height') setHeight(event.data.height);
-      else record(storyId, event.data);
+      const element = frame.current;
+      if (!element || event.source !== element.contentWindow || event.data?.sb !== 1) return;
+      const message = event.data;
+      if (message.type !== 'height') {
+        record(storyId, message);
+        if (message.type === 'rendered' || message.type === 'error') ready.current?.();
+        return;
+      }
+      if (known === undefined) return;
+      measured.set(storyId, message.height);
+      // The server puts this height in the next page it renders, so that page is right from the start.
+      if (window.__sb.live && message.height !== known) {
+        fetch(`${basename}/_heights`, { method: 'POST', body: JSON.stringify({ id: storyId, height: message.height }) }).catch(() => {});
+      }
+      // What is on screen does not move. A frame that was never seen (it is below the viewport) can still become right.
+      if (element.getBoundingClientRect().top >= window.innerHeight) setHeight(message.height);
     };
     window.addEventListener('message', onMessage);
     return () => {
@@ -58,11 +85,12 @@ export function StoryFrame({ storyId, title, args, autoHeight, className }: Prop
       key={storyId}
       title={title}
       src={created.current.url}
-      // The story may still be loading when the first edit arrives. Its page reports in, and gets the latest URL then.
+      // The story may still be loading when the first edit arrives. Once it has loaded, it gets the latest URL.
       onLoad={() => send(url)}
       className={className}
       data-story-frame={storyId}
-      {...(autoHeight && { loading: 'lazy' as const, height: height ?? 120 })}
+      data-loading={loading || undefined}
+      {...(height !== undefined && { loading: 'lazy' as const, height })}
     />
   );
 }
