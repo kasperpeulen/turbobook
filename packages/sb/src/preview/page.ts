@@ -1,9 +1,11 @@
-// The script of a story page. It names nothing but the story: args come from the page's own URL,
-// and everything else comes from the story object.
+// The script of a story page. It names nothing but the story: args and globals come from the
+// page's own URL, and everything else comes from the story object.
+import { parseStoryPageUrl } from '../shared/contracts.ts';
 import { emit } from './channel.ts';
 import type { Story } from './react.tsx';
 
-const readArgs = () => JSON.parse(new URLSearchParams(location.search).get('args') ?? '{}');
+/** What this page's URL says: `<base>/preview/<story id>/?args=…&globals=…`. */
+const read = () => parseStoryPageUrl(location.pathname.slice(0, location.pathname.lastIndexOf('/preview/')), location.href)!;
 
 export function show(stories: Record<string, unknown>) {
   const exportName = document.documentElement.dataset.story!;
@@ -17,7 +19,7 @@ export function show(stories: Record<string, unknown>) {
 
   document.body.classList.add(`sb-${story.composed.parameters.layout ?? 'padded'}`);
   const onError = (error: Error) => emit({ type: 'error', message: String(error.stack ?? error) });
-  const mounted = story.mount(root, readArgs(), onError);
+  const mounted = story.mount(root, read(), onError);
 
   // A frame cannot size itself to its content. The page says how tall the story is: to its parent,
   // and on its root element, where a build can read it.
@@ -31,11 +33,11 @@ export function show(stories: Record<string, unknown>) {
     emit({ type: 'height', height });
   }).observe(root);
 
-  // New args arrive as the page's next URL. The page moves to it without loading again.
+  // New args and globals arrive as the page's next URL. The page moves to it without loading again.
   window.addEventListener('message', (event) => {
     if (event.origin !== location.origin || event.data?.sb !== 1 || event.data.type !== 'url') return;
     history.replaceState(null, '', event.data.url);
-    mounted.update(readArgs());
+    mounted.update(read());
   });
 
   // A key the story did not use goes to the manager, so its shortcuts work while focus is in the story.
@@ -51,7 +53,8 @@ export function show(stories: Record<string, unknown>) {
     setTimeout(async () => {
       emit({ type: 'rendered', ms: Math.round(performance.now()) });
       try {
-        await story.play({ args: { ...story.composed.args, ...readArgs() }, parameters: story.composed.parameters, canvasElement: root });
+        const input = read();
+        await story.play({ args: story.args(input), globals: input.globals, parameters: story.composed.parameters, canvasElement: root });
       } catch (error) {
         onError(error as Error);
       }

@@ -3,9 +3,15 @@
 import { Component, type ComponentProps, type ComponentType, type ReactNode } from 'react';
 import { createRoot } from 'react-dom/client';
 
+import { meets } from '../shared/conditions.ts';
+import type { Condition } from '../shared/contracts.ts';
+
 export type Args = Record<string, any>;
+export type Globals = Record<string, any>;
 export type Parameters = Record<string, any>;
-export type StoryContext<TArgs = Args> = { args: TArgs; parameters: Parameters; canvasElement: HTMLElement };
+export type StoryContext<TArgs = Args> = { args: TArgs; globals: Globals; parameters: Parameters; canvasElement: HTMLElement };
+/** What a story page is given by its URL: args that replace the story's own, and the globals. */
+export type Input = { args?: Args; globals?: Globals };
 export type Decorator<TArgs = Args> = (Story: ComponentType, context: Omit<StoryContext<TArgs>, 'canvasElement'>) => ReactNode;
 
 export type Annotations<TArgs = Args> = {
@@ -24,15 +30,17 @@ export type MetaInput<TComponent extends ComponentType<any>> = Annotations<Compo
 };
 export type StoryInput<TArgs = Args> = Annotations<TArgs> & { name?: string };
 
-export type Mounted = { update(args: Args): void; unmount(): void };
+export type Mounted = { update(input: Input): void; unmount(): void };
 
 export type Story<TArgs = Args> = {
   input: StoryInput<TArgs>;
   /** The story's own annotations merged with those of its meta and its preview. */
   composed: { args: Args; argTypes: Record<string, Record<string, unknown>>; parameters: Parameters; tags: string[] };
   extend(input: StoryInput<TArgs>): Story<TArgs>;
-  /** Renders the story into an element. `overrides` are args that replace the story's own. */
-  mount(element: HTMLElement, overrides?: Args, onError?: (error: Error) => void): Mounted;
+  /** The args the story renders with: its own, then those of `input`, without those whose `if` does not hold. */
+  args(input?: Input): Args;
+  /** Renders the story into an element. */
+  mount(element: HTMLElement, input?: Input, onError?: (error: Error) => void): Mounted;
   play(context: StoryContext<TArgs>): Promise<void>;
 };
 
@@ -82,8 +90,14 @@ function defineStory(levels: Annotations<any>[], component: ComponentType<any>):
   const decorators = levels.toReversed().flatMap((level) => level.decorators ?? []);
   const play = levels.findLast((level) => level.play)?.play;
 
-  const element = (args: Args) => {
-    const context = { args, parameters: composed.parameters };
+  const resolve = ({ args: overrides, globals }: Input = {}) => {
+    const args = { ...composed.args, ...overrides };
+    return Object.fromEntries(Object.entries(args).filter(([name]) => meets(composed.argTypes[name]?.if as Condition | undefined, args, globals)));
+  };
+
+  const element = (input: Input = {}) => {
+    const args = resolve(input);
+    const context = { args, globals: input.globals ?? {}, parameters: composed.parameters };
     return decorators.reduce<ComponentType>((Inner, decorator) => () => decorator(Inner, context), () => render(args, context));
   };
 
@@ -91,17 +105,18 @@ function defineStory(levels: Annotations<any>[], component: ComponentType<any>):
     input: levels.at(-1)!,
     composed,
     extend: (input) => defineStory([...levels, input], component),
-    mount(target, overrides, onError) {
+    args: resolve,
+    mount(target, input, onError) {
       const root = createRoot(target);
-      const update = (next: Args = {}) => {
-        const Decorated = element({ ...composed.args, ...next });
+      const update = (next?: Input) => {
+        const Decorated = element(next);
         root.render(
           <ErrorBoundary onError={onError}>
             <Decorated />
           </ErrorBoundary>,
         );
       };
-      update(overrides);
+      update(input);
       return { update, unmount: () => root.unmount() };
     },
     play: async (context) => {

@@ -10,7 +10,7 @@
     "typecheck": "pnpm --dir packages/sb exec tsc --noEmit -p .",
     "test": "node --test \"packages/**/*.test.ts\"",
     "compare": "node tools/compare.mjs",
-    "check": "node tools/e2e.mjs http://localhost:${PORT:-6700}/__storybook && node tools/state-checks.mjs http://localhost:${PORT:-6700}/__storybook && node tools/sidebar-checks.mjs http://localhost:${PORT:-6700}/__storybook && node tools/shell-checks.mjs http://localhost:${PORT:-6700}/__storybook && node tools/outside-addon.mjs http://localhost:${PORT:-6700}/__storybook"
+    "check": "node tools/e2e.mjs http://localhost:${PORT:-6700}/__storybook && node tools/state-checks.mjs http://localhost:${PORT:-6700}/__storybook && node tools/sidebar-checks.mjs http://localhost:${PORT:-6700}/__storybook && node tools/shell-checks.mjs http://localhost:${PORT:-6700}/__storybook && node tools/outside-addon.mjs http://localhost:${PORT:-6700}/__storybook && node tools/controls-check.mjs http://localhost:${PORT:-6700}/__storybook && node tools/session-check.mjs http://localhost:${PORT:-6700}/__storybook"
   },
   "devDependencies": {
     "@polka/compression": "^1.0.0-next.28",
