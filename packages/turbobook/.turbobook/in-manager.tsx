@@ -22,6 +22,8 @@ export type Manager = {
   url?: string;
   /** The route that is open, as an addon's manifest writes a path: `story/$storyId/controls`. It is what gives `useParams()` its names. */
   path?: string;
+  /** What the route that is open shows inside the story, for a story with an `<Outlet />` in it: the shell, around a page. */
+  page?: () => ReactNode;
   /** The loader of the route that is open, when the story is of a route: it asks for what the route reads, and a problem it meets is the route's to show. */
   loader?: RouteModule['loader'];
   /** What the server answers, by address: `'story/example-button--primary': { … }`. An address that is not here answers 404. */
@@ -69,7 +71,7 @@ const basename = () => location.pathname.slice(0, Math.max(0, location.pathname.
 
 /** Before the story is shown: its manager is made and has arrived at its URL, so the first render is the whole story. */
 export async function loader({ parameters }: StoryContext): Promise<{ manager: Loaded }> {
-  const { url = '/', path = '/', loader, answers = {}, panels = [], live = false }: Manager = parameters.manager ?? {};
+  const { url = '/', path = '/', page: inside, loader, answers = {}, panels = [], live = false }: Manager = parameters.manager ?? {};
   const queryClient = new QueryClient({ defaultOptions: { queries: { staleTime: Infinity, retry: false } } });
   // The key of a read is its address.
   for (const [address, answer] of Object.entries({ declared: DECLARED, ...answers })) queryClient.setQueryData(address.split('/'), answer);
@@ -85,7 +87,10 @@ export async function loader({ parameters }: StoryContext): Promise<{ manager: L
     ),
   });
   // The story is shown wherever its router goes: a link in it that is followed changes the URL, and the story is still there to say so.
-  const routes = [...new Set([path, '/', '$'])].map((path) => createRoute({ getParentRoute: () => root, path, component: Slot, loader: async (args) => void (await loader?.(args)) }));
+  const routes = [...new Set([path, '/', '$'])].map((at) => {
+    const route = createRoute({ getParentRoute: () => root, path: at, component: Slot, loader: async (args) => void (await loader?.(args)) });
+    return inside && at === path ? route.addChildren([createRoute({ getParentRoute: () => route, path: '/', component: inside })]) : route;
+  });
   // As in the manager, a problem takes the place of the part that has it.
   const router = createRouter({ routeTree: root.addChildren(routes), history: createMemoryHistory({ initialEntries: [url] }), context, defaultErrorComponent: Failed, defaultNotFoundComponent: Missing });
   await router.load();

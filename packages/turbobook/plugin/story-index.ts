@@ -153,12 +153,17 @@ const autoTitle = (importPath: string) =>
 
 /** The index of a project: every story, a docs page per documented component, and the sidebar rows. */
 export async function buildIndex(root: string, patterns: string[], resolve: Resolve, cache = new Map<string, Promise<Entry[]>>()): Promise<StoryIndex> {
-  // Pattern by pattern: the order a project lists them in is the order of its sidebar. A file belongs to the first pattern that names it.
+  // Pattern by pattern, so the files of the first one come first. A file belongs to the first pattern that names it.
   const files: string[] = [];
-  for (const pattern of patterns) {
+  const patternOf = new Map<string, number>();
+  for (const [index, pattern] of patterns.entries()) {
     const found: string[] = [];
     for await (const file of glob(pattern, { cwd: root, exclude: (name) => name === 'node_modules' })) found.push(path.join(root, file));
-    for (const file of found.sort()) if (!files.includes(file)) files.push(file);
+    for (const file of found.sort()) {
+      if (patternOf.has(file)) continue;
+      patternOf.set(file, index);
+      files.push(file);
+    }
   }
 
   const perFile = await Promise.all(
@@ -171,7 +176,11 @@ export async function buildIndex(root: string, patterns: string[], resolve: Reso
 
   const entries = new Map<string, Entry>();
   const byTitle = new Map<string, Entry[]>();
-  for (const entry of perFile.flat()) {
+  // A section is where the first pattern that has a story of it puts it.
+  const rootOf = (title: string) => title.split('/')[0];
+  const placeOf = new Map<string, number>();
+  for (const [index, entry] of perFile.flatMap((found, index) => found.map((entry) => [index, entry] as const))) {
+    if (!placeOf.has(rootOf(entry.title))) placeOf.set(rootOf(entry.title), patternOf.get(files[index])!);
     const list = byTitle.get(entry.title) ?? [];
     // A component tagged `autodocs` gets a generated docs page, listed before its stories.
     if (entry.type === 'story' && list.length === 0 && entry.tags.includes('autodocs')) {
@@ -181,12 +190,13 @@ export async function buildIndex(root: string, patterns: string[], resolve: Reso
     byTitle.set(entry.title, list);
   }
 
-  // Rows in reading order: the roots as the files bring them, the titles of a root sorted, each path segment a branch, pages as leaves.
+  // Rows in reading order. The sections follow the patterns, in the order the project lists them:
+  // that is how a project says what comes first. The sections of one pattern, and the
+  // titles of a section, are sorted. Each path segment is a branch, and the pages are leaves.
   const rows: Row[] = [];
   let open: string[] = [];
-  const rootOf = (title: string) => title.split('/')[0];
-  const roots = [...new Set([...byTitle.keys()].map(rootOf))];
-  for (const title of [...byTitle.keys()].sort((a, b) => roots.indexOf(rootOf(a)) - roots.indexOf(rootOf(b)) || a.localeCompare(b))) {
+  const inOrder = (a: string, b: string) => placeOf.get(rootOf(a))! - placeOf.get(rootOf(b))! || rootOf(a).localeCompare(rootOf(b)) || a.localeCompare(b);
+  for (const title of [...byTitle.keys()].sort(inOrder)) {
     const pages = byTitle.get(title)!;
     const parts = title.split('/');
     // A hand-written page is a leaf at its own title; a component is a branch with its pages below.
