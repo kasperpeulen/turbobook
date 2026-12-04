@@ -18,6 +18,8 @@ export type Addons = {
   /** The server files: each exports a Hono app. */
   servers: string[];
   tools: Tool[];
+  /** The halves for the story page, each with its addon as the plugin's options name it. The project's preview file imports them. */
+  previews: { addon: string; file: string }[];
 };
 
 const core = (file: string) => path.join(import.meta.dirname, '../src/manager', file);
@@ -31,7 +33,7 @@ export const addonFile = (root: string, addon: string) =>
   realpathSync(addon.startsWith('.') ? path.resolve(root, addon) : createRequire(path.join(root, 'package.json')).resolve(`${addon}/addon`));
 
 export async function collectAddons(root: string, addons: string[]): Promise<Addons> {
-  const found: Addons = { pages: [...CORE_PAGES], panels: [], servers: [], tools: [] };
+  const found: Addons = { pages: [...CORE_PAGES], panels: [], servers: [], tools: [], previews: [] };
   for (const addon of addons) {
     const file = addonFile(root, addon);
     const { default: manifest } = (await import(pathToFileURL(file).href)) as { default: Addon };
@@ -41,6 +43,7 @@ export async function collectAddons(root: string, addons: string[]): Promise<Add
     found.panels.push(...(manifest.panels ?? []).map(({ path, title, route }) => ({ path, title, file: absolute(route) })));
     if (manifest.server) found.servers.push(absolute(manifest.server));
     found.tools.push(...(manifest.tools ?? []));
+    if (manifest.preview) found.previews.push({ addon, file: absolute(manifest.preview) });
   }
   return found;
 }

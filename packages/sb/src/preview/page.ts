@@ -4,7 +4,7 @@
 import { encodeValue, parseStoryPageUrl, reports, storyEntryUrl, storyPageUrl, type ErrorInfo, type PageState, type Prepared, type ProjectFacts, type StoryId } from '../shared/contracts.ts';
 import { isPageState } from '../shared/navigate.ts';
 import { answered, base, encodeEach, onProposal, report, sendKey, setState, startRun, storyShown } from './channel.ts';
-import type { Story, StoryContext } from './csf.ts';
+import { runAfterEach, type Story, type StoryContext } from './csf.ts';
 import { paint, withInitialGlobals } from './globals.ts';
 
 /** `<story page>/entry.js`: the story, the title and name the index gives it, and in a static build its stylesheets. */
@@ -76,7 +76,7 @@ const prepare = (story: Story, name: string): Prepared => ({
   parameters: encodeEach(story.composed.parameters),
   tags: story.composed.tags,
   globals: encodeEach(story.composed.globals),
-  hasPlay: Boolean(story.play),
+  tested: story.tested,
 });
 
 function fresh() {
@@ -105,7 +105,8 @@ function fail(run: Run, reason: unknown, cover: boolean, test?: ErrorInfo) {
   if (run !== current || run.failed) return;
   run.failed = run.done = true;
   run.error = reason;
-  run.abort.abort();
+  // The reason says that the run failed, and was not replaced: its test then says what it had got to.
+  run.abort.abort(reason);
   const error = test ?? describe(reason);
   report(reports.render, { phase: 'failed', status: 'error', error, ...(test && { during: 'play' as const }) });
   if (cover) run.mounted = false;
@@ -163,8 +164,8 @@ async function execute(run: Run, previous: Run | undefined) {
   // A story that shares its document with nothing gets a fresh one, unless this one still is.
   if (story.composed.parameters.isolate && previous) return fresh();
 
-  // What a story does once it is shown, a story that does something then loads. It is on its way while the loaders run.
-  const playing = story.play || story.afterEach.length > 0 ? import('./play.ts') : undefined;
+  // What a story is tested with, a story that has a test loads. It is on its way while the loaders run.
+  const playing = story.tested ? import('./play.ts') : undefined;
   playing?.catch(() => {});
 
   document.title = `${entry.title} / ${story.input.name ?? entry.name}`;
@@ -210,13 +211,18 @@ async function execute(run: Run, previous: Run | undefined) {
   };
   // A play function that takes `mount` goes first, and shows the story when it is ready to.
   if (!story.mountsItself) mount();
+  let failure: { error: unknown; says?: ErrorInfo } | undefined;
   if (playing) {
     const { play } = await playing;
     if (signal.aborted) return;
-    const failure = await play(story, context, { describe, mount: story.mountsItself ? mount : undefined });
+    failure = await play(story, context, { describe, mount: story.mountsItself ? mount : undefined });
     if (signal.aborted) return;
-    if (failure) return fail(run, failure.error, !run.mounted, failure.says);
   }
+  // The `afterEach` hooks that take no tool are not the story's test: an addon's check of the
+  // story is one. They see the story as its test left it, also when that failed.
+  if (run.mounted) await runAfterEach(story.afterEach.rest, context).catch((error) => void (failure ??= { error }));
+  if (signal.aborted) return;
+  if (failure) return fail(run, failure.error, !run.mounted, failure.says);
   // Every run that did not fail ends here, with or without a play function: a host waits for one phase.
   // What play did to the height is said before the run is said to be over.
   measure();

@@ -130,6 +130,37 @@ test('args or globals that are one tagged value, not a record, read as empty', (
   assert.deepEqual(page(JSON.stringify(c.encodeValue({ $fn: 1 })))?.args, { $fn: 1 });
 });
 
+test('a property that throws when it is read does not throw the encoding', () => {
+  // `Storage.prototype` is like this in a browser: a plain object to look at, with a getter that needs a real storage.
+  const prototype = Object.create(Object.prototype, { length: { get: () => { throw new TypeError('Illegal invocation'); }, enumerable: true }, constructor: { value: function Storage() {} } });
+  assert.deepEqual(c.encodeValue([prototype, 'setItem']), [{ $instance: 'Storage' }, 'setItem']);
+  assert.deepEqual(c.encodeValue({ ok: 1, broken: { get value(): never { throw new Error('no'); } } }), { ok: 1, broken: { $instance: 'Object' } });
+  // A proxy that was revoked throws at every look, and so does one whose traps throw.
+  const { proxy, revoke } = Proxy.revocable({}, {});
+  revoke();
+  const hostile = new Proxy({}, { has: () => { throw new Error('no'); }, get: () => { throw new Error('no'); }, getPrototypeOf: () => { throw new Error('no'); } });
+  assert.deepEqual(c.encodeValue([proxy, hostile, 1]), [{ $instance: 'object' }, { $instance: 'object' }, 1]);
+});
+
+test('the steps of a run are its entries folded: one step per id, in the order they started', () => {
+  const steps = c.foldSteps([
+    { id: 1, name: 'step', args: ['Fill in'], status: 'running' },
+    { id: 2, parent: 1, name: 'userEvent.type', args: [{ $element: 'input' }, 'ada'], waits: true, status: 'running' },
+    { id: 2, status: 'passed', ms: 12 },
+    { id: 3, parent: 1, name: 'expect.toBe', args: [1], subject: 2, status: 'running' },
+    { id: 3, status: 'failed', ms: 0, error: { message: 'expected 2 to be 1' } },
+    { id: 1, status: 'failed', ms: 14, error: { message: 'expected 2 to be 1' } },
+    { id: 4, name: 'canvas.findByRole', args: ['status'], status: 'running' },
+  ]);
+  assert.deepEqual(steps, [
+    { id: 1, name: 'step', args: ['Fill in'], status: 'failed', ms: 14, error: { message: 'expected 2 to be 1' } },
+    { id: 2, parent: 1, name: 'userEvent.type', args: [{ $element: 'input' }, 'ada'], waits: true, status: 'passed', ms: 12 },
+    { id: 3, parent: 1, name: 'expect.toBe', args: [1], subject: 2, status: 'failed', ms: 0, error: { message: 'expected 2 to be 1' } },
+    // It never ended: the run was over first.
+    { id: 4, name: 'canvas.findByRole', args: ['status'], status: 'running' },
+  ]);
+});
+
 test('an object that is used twice is not a cycle', () => {
   const shared = { x: 1 };
   assert.deepEqual(c.encodeValue({ a: shared, b: shared, list: [shared, shared] }), { a: { x: 1 }, b: { x: 1 }, list: [{ x: 1 }, { x: 1 }] });

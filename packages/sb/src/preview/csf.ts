@@ -3,7 +3,7 @@
 // (`composeStory` and `prepareStory`); what was left out is listed in the README.
 import { meets } from '../shared/conditions.ts';
 import { isOpaque, type DeclaredArgType, type ProjectFacts } from '../shared/contracts.ts';
-import { takesMount } from './takes-mount.ts';
+import { taken } from './takes.ts';
 
 export type Args = Record<string, any>;
 export type Globals = Record<string, any>;
@@ -23,7 +23,7 @@ export type StoryContext<TArgs = Args> = {
   /** What the loaders returned, merged. */
   loaded: Record<string, any>;
   canvasElement: HTMLElement;
-  /** Aborted when another run takes the place of this one. */
+  /** Aborted when another run takes the place of this one, and when the run has failed: its `reason` is then what it failed with. */
   abortSignal: AbortSignal;
 };
 
@@ -46,6 +46,21 @@ export type PlayContext<TArgs = Args> = StoryContext<TArgs> & {
    * before the story is shown: it does what has to come first, and then calls `mount`.
    */
   mount: () => Promise<Canvas>;
+  /**
+   * Testing Library's `waitFor`: tries its callback until that does not throw. It is one step:
+   * what the callback does while it is tried again and again is not a step of its own.
+   */
+  waitFor: typeof import('@testing-library/dom').waitFor;
+  /** Vitest's `spyOn`, for this run: when the story goes, the method is the object's own again. */
+  spyOn: typeof import('@vitest/spy').spyOn;
+};
+
+/** The tools: what the play context has on top of the story's. Each loads a library, and each reports steps. */
+const TOOLS: Record<Exclude<keyof PlayContext, keyof StoryContext>, true> = { canvas: true, userEvent: true, expect: true, step: true, mount: true, waitFor: true, spyOn: true };
+/** Whether a hook takes a tool in its parameter: `({ canvas, expect }) => …`. One that takes its context whole may use them all. */
+const takesTools = (hook: (...args: never[]) => unknown) => {
+  const names = taken(hook);
+  return !names || Object.keys(TOOLS).some((tool) => names.has(tool));
 };
 
 type Cleanup = () => unknown;
@@ -67,11 +82,20 @@ export type Annotations<TArgs = Args> = {
    * Runs after the play function, with the story still on the page, also when the play function
    * failed. Not when the story was never shown or the run was stopped: what has to be undone in
    * any case is what a `beforeEach` returns.
+   * A hook gets the tools it takes in its parameter, `({ canvas, expect }) => …`, and is then part
+   * of the story's test. One that takes none (`({ parameters }) => …`) loads none and runs after
+   * the test: an addon's check of the story is such a hook.
    */
-  afterEach?: OneOrMore<(context: PlayContext<TArgs>) => unknown>;
+  afterEach?: OneOrMore<AfterEach<TArgs>>;
 };
+type AfterEach<TArgs = Args> = (context: PlayContext<TArgs>) => unknown;
 
 export type ProjectAnnotations = Annotations & Partial<Pick<ProjectFacts, 'globalTypes'>> & { initialGlobals?: Globals };
+/**
+ * The story page's half of an addon: annotations like those of a preview file, which the preview
+ * file lists in `addons`. They are the outermost level: the project's own go over them.
+ */
+export type PreviewAddon = ProjectAnnotations;
 
 const isPlain = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && Object.getPrototypeOf(value) === Object.prototype;
 
@@ -84,9 +108,26 @@ const deepMerge = (target: Record<string, any>, source: Record<string, any> = {}
   return out;
 };
 
-/** `levels` runs from the outermost annotations (the preview) to the innermost (the story). */
-export function compose(levels: [ProjectAnnotations, ...Annotations<any>[]]) {
-  const [project] = levels;
+/** Every hook runs, also after one that threw. The first error is the one that counts. */
+export async function runAfterEach(hooks: AfterEach[], context: StoryContext) {
+  let first: { error: unknown } | undefined;
+  for (const hook of hooks) {
+    if (context.abortSignal.aborted) return;
+    // A hook that takes no tool is given none: it reads what a story's context has.
+    await Promise.resolve(context as PlayContext)
+      .then(hook)
+      .catch((error) => void (first ??= { error }));
+  }
+  if (first) throw first.error;
+}
+
+/**
+ * `levels` runs from the outermost annotations to the innermost (the story). The first
+ * `projectLevels` of them are the project's: its addons, then its preview file.
+ */
+export function compose(levels: ProjectAnnotations[], projectLevels = 1) {
+  const project = levels.slice(0, projectLevels);
+  const initialGlobals: Globals = Object.assign({}, ...project.map((level) => level.initialGlobals));
   const all = <T>(pick: (level: Annotations) => OneOrMore<T> | undefined) => levels.flatMap((level) => [pick(level) ?? []].flat() as T[]);
   // A tag is taken away with `!tag`, and given back by a level after that: the last word counts.
   const tags = new Set<string>();
@@ -96,7 +137,7 @@ export function compose(levels: [ProjectAnnotations, ...Annotations<any>[]]) {
     argTypes: levels.reduce((merged, level) => deepMerge(merged, level.argTypes), {}) as Record<string, ArgType>,
     parameters: levels.reduce((merged, level) => deepMerge(merged, level.parameters), {}) as Parameters,
     tags: [...tags],
-    globals: Object.assign({}, ...levels.slice(1).map((level) => level.globals)) as Globals,
+    globals: Object.assign({}, ...levels.slice(projectLevels).map((level) => level.globals)) as Globals,
   };
   // A spy (`fn()` of `sb/test`) is named after the arg it is passed as.
   const spies = Object.entries(composed.args).filter(([, value]) => value?._isMockFunction);
@@ -104,16 +145,27 @@ export function compose(levels: [ProjectAnnotations, ...Annotations<any>[]]) {
   const play = levels.findLast((level) => level.play)?.play;
   const loaders = levels.map((level) => [level.loaders ?? []].flat());
   const beforeEach = all((level) => level.beforeEach);
+  // The story's own first: what was set up last is looked at first.
+  const afterEach = all((level) => level.afterEach).reverse();
 
   return {
     composed,
-    /** What only the preview file knows. It is the same for every story. */
-    project: { globalTypes: project.globalTypes ?? {}, initialGlobals: project.initialGlobals ?? {}, parameters: project.parameters ?? {} },
+    /** What only the project knows: its addons and its preview file. It is the same for every story. */
+    project: {
+      globalTypes: Object.assign({}, ...project.map((level) => level.globalTypes)) as ProjectFacts['globalTypes'],
+      initialGlobals,
+      parameters: project.reduce((merged, level) => deepMerge(merged, level.parameters), {}) as Parameters,
+    },
     play,
     /** The play function shows the story itself, so it is called before the story is on the page. */
-    mountsItself: Boolean(play && takesMount(play)),
-    /** The hooks that run after the play function, the story's own first: what was set up last is looked at first. */
-    afterEach: all((level) => level.afterEach).reverse(),
+    mountsItself: Boolean(play && taken(play)?.has('mount')),
+    /**
+     * The hooks that run after the play function. `test`: those that take a tool, which are part
+     * of the story's test, as only they can have steps. `rest`: the others, which run after it.
+     */
+    afterEach: { test: afterEach.filter(takesTools), rest: afterEach.filter((hook) => !takesTools(hook)) },
+    /** The story has a test: a play function, or an `afterEach` that takes a tool. Only then are the tools loaded. */
+    tested: Boolean(play) || afterEach.some(takesTools),
 
     /**
      * The args a story is shown with. A marker for a value that could not leave the page is not an
@@ -130,7 +182,7 @@ export function compose(levels: [ProjectAnnotations, ...Annotations<any>[]]) {
       }
       return args;
     },
-    globals: (fromUrl: Globals): Globals => ({ ...project.initialGlobals, ...fromUrl, ...composed.globals }),
+    globals: (fromUrl: Globals): Globals => ({ ...initialGlobals, ...fromUrl, ...composed.globals }),
 
     /** The preview's loaders, then the meta's, then the story's. Those of one level run together. */
     async load(context: StoryContext) {

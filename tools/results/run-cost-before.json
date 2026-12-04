@@ -1,0 +1,125 @@
+{
+  "of": "main at 41fbb55, without the accessibility addon",
+  "dir": "host/storybook-static",
+  "times": 9,
+  "pages": {
+    "example-button--primary": {
+      "scripts": 10,
+      "gzipKb": 55,
+      "firstPaintMs": 40,
+      "renderedMs": 27,
+      "overMs": 28
+    },
+    "fixture-deep-deeper-deepest-counter--default": {
+      "scripts": 7,
+      "gzipKb": 52.1,
+      "firstPaintMs": 36,
+      "renderedMs": 23,
+      "overMs": 23
+    },
+    "fixture-subscribe--subscribes": {
+      "scripts": 10,
+      "gzipKb": 162.4,
+      "firstPaintMs": 44,
+      "renderedMs": 26,
+      "overMs": 283
+    },
+    "example-page--logged-out": {
+      "scripts": 9,
+      "gzipKb": 53.5,
+      "firstPaintMs": 44,
+      "renderedMs": 27,
+      "overMs": 27
+    }
+  },
+  "collector": [
+    {
+      "stories": 59,
+      "concurrency": 8,
+      "ms": 3452,
+      "rounds": [
+        3452,
+        3447,
+        3467,
+        3479,
+        3445
+      ],
+      "perStoryMs": 58.5,
+      "facts": {
+        "core/render": {
+          "stories": 59,
+          "medianKb": 0,
+          "averageKb": 0.2,
+          "maxKb": 3.6
+        },
+        "core/prepared": {
+          "stories": 59,
+          "medianKb": 0.2,
+          "averageKb": 0.2,
+          "maxKb": 2
+        },
+        "core/project": {
+          "stories": 59,
+          "medianKb": 0.3,
+          "averageKb": 0.3,
+          "maxKb": 0.3
+        },
+        "core/height": {
+          "stories": 57,
+          "medianKb": 0,
+          "averageKb": 0,
+          "maxKb": 0
+        }
+      }
+    },
+    {
+      "stories": 59,
+      "concurrency": 1,
+      "ms": 6378,
+      "rounds": [
+        6351,
+        6401,
+        6378,
+        6316,
+        6617
+      ],
+      "perStoryMs": 108.1,
+      "facts": {
+        "core/render": {
+          "stories": 59,
+          "medianKb": 0,
+          "averageKb": 0.2,
+          "maxKb": 3.6
+        },
+        "core/prepared": {
+          "stories": 59,
+          "medianKb": 0.2,
+          "averageKb": 0.2,
+          "maxKb": 2
+        },
+        "core/project": {
+          "stories": 59,
+          "medianKb": 0.3,
+          "averageKb": 0.3,
+          "maxKb": 0.3
+        },
+        "core/height": {
+          "stories": 57,
+          "medianKb": 0,
+          "averageKb": 0,
+          "maxKb": 0
+        }
+      }
+    }
+  ],
+  "buildReport": {
+    "link manager": 196,
+    "bundle story pages": 65,
+    "index": 7,
+    "story pages": 15,
+    "run stories": 4053,
+    "answers": 482,
+    "render": 441,
+    "total": 5281
+  }
+}

@@ -52,6 +52,7 @@ Things that will bite you otherwise:
 | `packages/sb/src/preview/` | The story page: its script and what it says to its host, CSF4 and its lifecycle, how React shows a story, and what a play function tests with. See [The story page](#the-story-page) and [A play function is a test](#a-play-function-is-a-test). |
 | `packages/addon-controls`, `addon-actions`, `addon-docs` | Addons. Each is an `addon.ts` (a manifest, read in Node), a server file with its endpoints where it has any, and one file per panel or page with its loader and its component. They import `react`, `sb/manager` and `sb/server`, and are linked with the core. |
 | `packages/addon-outline` | An addon that is a tool: one declaration for the toolbar, and a decorator for the story page. |
+| `packages/addon-a11y` | Accessibility: the story page's half checks every story with axe once it has run, and reports what it found. See [An addon on the story page](#an-addon-on-the-story-page) and [Accessibility](#accessibility). Its panel is not built. |
 | `outside-addon/` | An addon that is not a workspace package: no `package.json`, no dependencies, no build, its own CSS file. It proves the addon contract. |
 | `packages/component-meta/` | The seam around Storybook's own React component meta extractor. |
 | `real/` | The real Storybook over the host's story files: the other side of `pnpm compare`. |
@@ -157,7 +158,8 @@ export default function ControlsPanel() {
 - **A panel can read the core's answers** with `api()`: the Actions panel reads `story/<id>.json`, which the story's page has asked for already, so it costs no request and has no server file.
 - **A loader's return value is not kept.** A component reads the same answers from the cache. An answer a component reads and no loader asked for is fetched after the page has come to life: the dev server warns about such a page, and a static build stops on it.
 - **The parameters of a path are text**: `params.storyId` in a loader, `useParams().storyId` in a component. The router learns an addon's routes when it runs, so it cannot check their names.
-- An addon needs none of this: `packages/addon-outline` is a tool in its manifest and nothing else.
+- An addon needs none of this: `packages/addon-outline` is a tool in its manifest and a decorator for the story page.
+- **Code for the story page** is `preview: './src/preview.ts'` in the manifest: see [An addon on the story page](#an-addon-on-the-story-page).
 
 ### What is still ours
 
@@ -231,12 +233,13 @@ export default definePreview({
 });
 ```
 
-An addon's tool is the same shape, in its manifest. Its other half is a decorator that the project's preview file imports:
+An addon's tool is the same shape, in its manifest. Its other half is a decorator, in the addon's half for the story page ([An addon on the story page](#an-addon-on-the-story-page)):
 
 ```ts
 // addon.ts
 export default {
   tools: [{ global: 'outline', title: 'Outline', icon: 'outline' }],
+  preview: './src/preview.ts',
 } satisfies Addon;
 ```
 
@@ -256,7 +259,7 @@ Not there: a tool's shortcut (`keys`), a tool that is locked because the story s
 ```sh
 pnpm typecheck
 pnpm test                                            # the contracts, revisions, the report store, the change signal, argTypes, the rules of the sidebar tree: no browser needed
-pnpm check                                           # against the dev server: the three ways state changes, the state checks, the sidebar checks, the shell checks, the addon from outside, the story page
+pnpm check                                           # against the dev server: the three ways state changes, the state checks, the sidebar checks, the shell checks, the addon from outside, the story page, the accessibility addon
 pnpm check:static                                    # the same against the static build that `pnpm serve` serves, as far as it needs no server
 node tools/reports-check.mjs http://localhost:6700/__storybook   # values in the first HTML, a save reaches exactly its stories, a dropped connection
 node tools/e2e.mjs http://localhost:6701 --static    # the same without a server
@@ -270,6 +273,7 @@ node tools/controls-check.mjs http://localhost:6701   # every control of the Con
 node tools/session-check.mjs http://localhost:6701 --static   # args per story, globals, and both URLs against the contract's URL functions
 node tools/story-page.mjs http://localhost:6700/__storybook   # the story page and its protocol: alone, play functions that test, in the manager, hot updates (--static for the build, --browser webkit, --no-navigation, --only alone,play,manager,hot)
 node tools/toolbar-check.mjs http://localhost:6701 --static   # the toolbar on every page before any script ran, and every tool against the story, the session and both URLs
+node tools/a11y-check.mjs http://localhost:6700/__storybook   # the accessibility addon on the story page: what it reports, `parameters.a11y`, the highlight by URL, the first paint, the same result from the server's browser (the static build's address for the build, --browser webkit)
 ```
 
 `pnpm test` is Node's own runner over `packages/**/*.test.ts`. Node strips the types and knows no JSX, so it can test what has no `.tsx` in its imports (`src/shared`, most of `plugin`): a test that imports a `.tsx` module fails, and a `*.test.tsx` is not found at all. Tests of components need a runner that is not here yet.
@@ -314,7 +318,7 @@ A story is a page: `<base>/preview/<story id>/?args=…&globals=…`. Its URL is
 | `src/preview/channel.ts` | Everything the page says, as one `postMessage` to its host: reports, proposals, keys. |
 | `src/preview/api.ts` | What story code imports as `sb/preview`: `updateArgs`, `updateGlobals`, `showStory`, and `channel` for an addon's preview half. |
 | `src/preview/csf.ts`, `react.tsx` | What a CSF4 story is made of (its preview, its meta, itself) and its lifecycle; how React shows one. `csf.test.ts` holds the rules. |
-| `src/preview/play.ts`, `expect.ts`, `where.ts`, `takes-mount.ts` | What a story does once it can be shown: its play function with `canvas`, `userEvent`, `expect`, `step` and `mount`, then `afterEach`, each call reported as a step. Only a story that plays loads these. |
+| `src/preview/play.ts`, `expect.ts`, `where.ts`, `takes.ts` | What a story does once it can be shown: its play function with `canvas`, `userEvent`, `expect`, `step`, `mount`, `waitFor` and `spyOn`, then `afterEach`, each call reported as a step. Only a story that plays loads these. |
 | `src/preview/test.ts` | What story code imports as `sb/test`: `fn()`, a spy. |
 | `src/preview/fail.js` | The page's first script, inline: it reports what fails before the page's own script runs. |
 | `src/shared/navigate.ts` | The way down, for any host: `showPage(window, url)` and `rerunPage(window, url)`. |
@@ -337,12 +341,13 @@ A story is a page: `<base>/preview/<story id>/?args=…&globals=…`. Its URL is
 | Taken | Left out |
 | -- | -- |
 | Args replace each other from preview to meta to story; parameters and argTypes merge all the way down | `mount(<Other />)`: a play function shows the story, not something else |
-| Tags, with `!tag` to take one away; the last word counts | `waitFor`: a `findBy` query waits for an element, nothing waits for another condition yet |
+| Tags, with `!tag` to take one away; the last word counts | `waitForElementToBeRemoved`, and the other helpers of Testing Library outside `canvas` and `waitFor` |
 | Globals: the project's `initialGlobals`, then the page's, then the story's own on top | A decorator that calls `Story({ args })` with other args |
 | `argTypes.mapping` (of a list, every item) and `if`, applied in the story page | Story hooks outside React (`useArgs`, `useEffect` of the preview API): `updateArgs` is a plain function |
 | Loaders: level after level, the loaders of one level together, into `loaded` | `story.test()`, `preview.type()`, `runStep` as an annotation |
 | `beforeEach`: in order, and what each returns runs, last first, before the next story starts | `argsEnhancers`, `argTypesEnhancers` (the server merges argTypes with component meta) |
-| Decorators: the story's own closest to the component | `spyOn`, and mocking a module |
+| Decorators: the story's own closest to the component | Mocking a module |
+| `addons` in `definePreview`: each is a level of annotations outside the preview file's own | |
 | `play` with `canvas` (Testing Library, bound to the story), `userEvent`, `expect`, `step`, `mount`, and an `abortSignal` | |
 | `mount`: a play function that takes it in its parameter runs before the story is shown, and shows it itself | |
 | `afterEach`: after the play function, the story's own first, every hook also after one that threw. Unlike Storybook's, also after a play function that failed | |
@@ -354,7 +359,7 @@ A story is a page: `<base>/preview/<story id>/?args=…&globals=…`. Its URL is
 
 ## A play function is a test
 
-Everything a play function tests with arrives in its context, and belongs to that one run: `canvas`, `userEvent`, `expect`, `step`, `mount`. `sb/test` has one export, `fn()`, because a spy is made where the args are written.
+Everything a play function tests with arrives in its context, and belongs to that one run: `canvas`, `userEvent`, `expect`, `step`, `mount`, `waitFor`, `spyOn`. `sb/test` has one export, `fn()`, because a spy is made where the args are written.
 
 ```tsx
 // Subscribe.stories.tsx
@@ -403,7 +408,7 @@ beforeEach() {
 },
 ```
 
-**The libraries.** `expect` is Vitest's (`@vitest/expect`: Jest's matchers on Chai) with Testing Library's matchers for the DOM (`@testing-library/jest-dom`). `fn()` is Vitest's spy (`@vitest/spy`), which also reports each call to the Actions panel. `canvas` and `userEvent` are Testing Library's. Ours is the glue `@vitest/expect` asks for, and the stand-ins below.
+**The libraries.** `expect` is Vitest's (`@vitest/expect`: Jest's matchers on Chai) with Testing Library's matchers for the DOM (`@testing-library/jest-dom`). `fn()` is Vitest's spy (`@vitest/spy`), which also reports each call to the Actions panel. `canvas`, `userEvent` and `waitFor` are Testing Library's, `spyOn` is Vitest's. Ours is the glue `@vitest/expect` asks for, and the stand-ins below.
 
 **Steps.** Nothing is patched to learn what a play function did. The page hands out the tools, and what it hands out stands in front of the library: a call goes through it, and is reported as a step of the run. That is the stream `core/steps` (`StepEntry` in the contracts). A step has two entries with the same `id`, one when it starts and one when it ends. From `FailsAnAssertion`:
 
@@ -414,7 +419,11 @@ beforeEach() {
 { "id": 7, "ms": 0, "status": "failed", "error": { "message": "expect(element).toHaveTextContent()\n\nExpected element to have text content:\n  Thanks!\nReceived:\n  Enter an email address.", "stack": "…", "at": { "file": "/src/stories/Subscribe.stories.tsx", "line": 46, "column": 39 } } }
 ```
 
-So a list is `steps[id] = { ...steps[id], ...entry }`. `name` is what was called (`canvas.findByRole`, `expect.not.toBeInTheDocument`, `mount`). Two names are groups: `step`, which the author named with its first argument, and `afterEach`, the hooks after the play function. `parent` is the group a step happened in. Arguments are in the contracts' encoding, where an element is `{ $element: 'button#save.primary' }` and a function `{ $fn }`. A stream is kept in the tab; the server keeps none.
+So a list is `steps[id] = { ...steps[id], ...entry }`, which is `foldSteps` of the contracts. `name` is what was called (`canvas.findByRole`, `expect.not.toBeInTheDocument`, `mount`, `waitFor`, `spyOn`). Two names are groups: `step`, which the author named with its first argument, and `afterEach`, the hooks after the play function. `parent` is the group a step happened in. Arguments are in the contracts' encoding, where an element is `{ $element: 'button#save.primary' }` and a function `{ $fn }`. A step that the debugger can hold before says `waits: true`. A stream is kept in the tab; the server keeps none.
+
+**The summary.** When the test is over, the run says it once more as a fact, `core/test`: `{ status: 'success' | 'error', count, steps }`, with the steps as the list above. A fact is what the server's browser keeps, so a panel has the steps of a run it was not there for in its first HTML, and a story whose test passed has a status: `success`. The test is the play function and the `afterEach` hooks that take a tool. A story without a test reports no steps and no summary, and `Prepared.tested` says which of the two a story is. A play function that uses no tool (plain DOM and `throw`) is a test with no steps: when it throws, the summary says `error`, and what it threw is in `core/render`. A run that fails with its test under way (the story throws on a click) says the summary then, with the steps so far.
+
+**`waitFor` and `spyOn`.** `waitFor(() => expect(spy).toHaveBeenCalled())` is one step. What its callback does is tried again and again, and none of that is a step. (A callback that is itself still waiting when the `waitFor` gives up goes on by itself, and what it does from then on is a step again.) When its time is up it fails with what the callback last threw, at the place of the `waitFor`; Testing Library's own message would add the whole page. `spyOn(object, 'method')` is a step too, and the spy is its run's: when the next story comes, or the run has failed, the method is the object's own again.
 
 **A failure** is a failed run: `core/render` `failed`, `status: 'error'`, `during: 'play'`, with the same error as the step that failed. The message is the library's, without the colour codes Chrome is given, and with the two values as a diff where an assertion compared two (Vitest's own `processError`). `at` is the place in the author's file: the call that threw, found from the stack and taken back to the source through the script's source map (Vite's own in dev, and a `.map` next to each script of a static build, which holds no source text and which no page loads until a play function fails). The page shows the story with the error under it, the manager's canvas says "Story failed" as for any failed run, and the server's collector keeps the fact, so the story's status is `error`.
 
@@ -422,15 +431,15 @@ So a list is `steps[id] = { ...steps[id], ...entry }`. `name` is what was called
 
 **A spy among the args** is named after its arg, and a run starts with it never called. What a play function taught it to answer (`mockReturnValue`), it keeps.
 
-**The step debugger is a global**, `pauseAfter`, set for one story. A number n holds the play function after step n: the next step that can wait (a user event, a `findBy` query, a `step`, `mount`) does not start. Another number moves the hold, taking the global away lets the play function finish, and going back is a rerun with a lower number. No message goes down for it. A step that cannot wait (`getBy`, a plain `expect`) runs on to the next one that can, and the page does not say that it is holding: a host knows from the global, the last step and the run that is not over. Nothing in the manager sets the global yet.
+**The step debugger is a global**, `pauseAfter`, set for one story. A number n holds the play function after step n: the next step that can wait (a user event, a `findBy` query, a `step`, `mount`, a `waitFor`) does not start. Another number moves the hold, taking the global away lets the play function finish, and going back is a rerun with a lower number. No message goes down for it. A step that cannot wait (`getBy`, a plain `expect`) runs on to the next one that can, and the page does not say that it is holding: a host knows from the global, the last step and the run that is not over. Nothing in the manager sets the global yet.
 
 **To know.**
 
-- `afterEach` is part of the test, not a cleanup. It does not run when the story was never shown (it threw while rendering, or a play function never called `mount`) or when the run was stopped. What has to be undone in any case is what a `beforeEach` returns.
+- **A hook gets the tools it takes.** An `afterEach` that takes one in its parameter, `({ canvas, expect }) => …`, is part of the test, and so is one that takes its context whole, `(context) => …`. One that takes none, `({ parameters }) => …` or `() => …`, loads none and is not: it runs after the test, wherever it is declared, and what it throws fails the run, not the test. That is how an addon's check of a story costs a story nothing it does not use. The rule is `takes.ts`, the one that finds `mount`.
+- `afterEach` is not a cleanup. It does not run when the story was never shown (it threw while rendering, or a play function never called `mount`) or when the run was stopped. What has to be undone in any case is what a `beforeEach` returns.
 - Steps that run at the same time (`Promise.all` of two `step`s) are not told apart: a step is put in the group that started last. The real Storybook has the same.
 - `mount` is found in the play function's source, as Vitest and Playwright find a test's fixtures: it has to be taken in the parameter, `({ mount }) => …`. Called without that, it fails and says so.
 - The place of a failure is the first frame of the stack. An error that a dependency threw, with no step around it, has none.
-- `Prepared.hasPlay` says whether there is a play function. A story with only an `afterEach` has steps too.
 
 **What it costs** a story page of the static build, in JavaScript, against `main` before this (`tools/story-page.mjs` prints these as `play.loads`):
 
@@ -440,11 +449,119 @@ So a list is `steps[id] = { ...steps[id], ...entry }`. `name` is what was called
 | with `fn()` and no play function | 53.3 KB, 9 scripts | 56.3 KB, 10 scripts | Vitest's spy in place of our own ten lines |
 | that plays | 104.0 KB, 9 scripts | 166.3 KB, 10 scripts | The assertions: Chai, `@vitest/expect`, the DOM matchers, and the reader of source maps |
 
-A story that plays is not shown later for it: the 62 KB arrive after the story is on the page. A project that declares an `afterEach` in its preview file makes every story a story that plays. The source maps add 0.9 MB of files to this build's 12 MB; a page asks for one when a play function fails. In dev the plugin has Vite prepare the test libraries when it starts, so the first story that plays does not make Vite load the page again.
+A story that plays is not shown later for it: the 62 KB arrive after the story is on the page. A project that declares an `afterEach` that takes a tool in its preview file makes every story a story with a test. (These are the numbers of the piece that built this. With the accessibility addon in the project a story page also loads axe: see [Accessibility](#accessibility).) The source maps add 0.9 MB of files to this build's 12 MB; a page asks for one when a play function fails. In dev the plugin has Vite prepare the test libraries when it starts, so the first story that plays does not make Vite load the page again.
 
-What is not there: `waitFor`, `spyOn`, `expect.soft` and `expect.poll`, mounting something other than the story, an Interactions panel and the debugger's buttons, and a status that says "passed" for a story whose play function passed (a failed run has `status: 'error'`, a passed one has none).
+What is not there: `expect.soft` and `expect.poll`, mounting something other than the story, `spyOn` outside a play function (in a `beforeEach`), the steps of the try that ended a `waitFor`, and an Interactions panel with the debugger's buttons.
 
-`host/src/stories/Subscribe.stories.tsx` has a story for each of these, three of them failing on purpose. `tools/story-page.mjs --only play` checks them, in dev and with `--static`.
+`host/src/stories/Subscribe.stories.tsx` has a story for each of these, four of them failing on purpose. `tools/story-page.mjs --only play` checks them, in dev and with `--static`.
+
+## An addon on the story page
+
+An addon's half for the story page is annotations, like those of a preview file: decorators, `beforeEach`, `afterEach`, loaders, parameters, `initialGlobals`. Its manifest names the module, and the project's preview file imports it and lists it:
+
+```ts
+// the addon's addon.ts
+export default {
+  tools: [{ global: 'outline', title: 'Outline', icon: 'outline' }],
+  preview: './src/preview.ts',
+} satisfies Addon;
+```
+
+```ts
+// the addon's src/preview.ts
+export default { decorators: [withOutline] } satisfies PreviewAddon;
+```
+
+```tsx
+// the project's .storybook/preview.tsx
+import a11y from 'sb-addon-a11y/preview';
+import outline from 'sb-addon-outline/preview';
+
+export default definePreview({
+  addons: [outline, a11y],
+  parameters: { layout: 'padded' },
+});
+```
+
+- **Each addon is a level of annotations outside the preview file's own**, in the order they are listed. So its decorators go around the project's, its `beforeEach` runs before the project's and its `afterEach` after, its parameters are what the project's, a meta's and a story's go over, and its `initialGlobals` are the project's. Nothing else is new: a theme is a decorator, a mock is a `beforeEach` that returns its undoing, a check is an `afterEach`.
+- **Nothing is injected.** A story carries all it needs through the imports of its own file, so it is the same story in a test runner or another tool. The price is that an addon is named twice: in `vite.config.ts` for what Node reads, and in the preview file for the story page. The plugin reads the preview file's `import` statements each time it compiles it, and says so when one is missing: `The addon "sb-addon-a11y" has a half for the story page, … and .storybook/preview.tsx does not import it.` It looks at that file's own imports, so the import has to be there and not in a file it imports. It does not look whether what was imported is also listed in `addons`.
+- **It costs a story page what the half imports**, and an addon that is not listed costs nothing. A half that needs something large asks for it when it uses it, with an `import()` of its own, as the accessibility check does.
+- **What it says is a report**: `channel.report(definition, value)` from `sb/preview`, with a definition (`defineReport`) that the addon's two halves share. A fact is kept by the server's browser like the core's own: an endpoint of the addon reads it as `(await c.var.sb.story(id)).reports['a11y/result']`, and its `status` counts towards the story's.
+- **What it is told is state.** A decorator and a hook get `globals` and `parameters` in their context. Code that is neither listens to `channel.onState`. Nothing sends a half a message.
+- **Its type** is `PreviewAddon`: of `sb/preview` for a half that needs no renderer, of `sb/react` for one with decorators.
+
+Not there: `vite` in the manifest, plugins of an addon for the user's graph. Nothing needed it: Vite prepares a CommonJS package that a half imports (axe is one) when the first story page asks for it, and on a cold start that did not load the page again (tried twice on Vite 8.4.1).
+
+## Accessibility
+
+`packages/addon-a11y`. After a story has run, play function and all, its page checks what is in its body with [axe](https://github.com/dequelabs/axe-core) and reports what that found. It is an `afterEach` that takes no tool, so it is not part of the story's test and makes no story load what a test needs.
+
+```ts
+// A story, a meta or the preview file. The innermost says it.
+parameters: {
+  a11y: {
+    test: 'error',            // 'todo' (the default): a finding is a warning. 'error': it is an error. 'off': not checked.
+    config: { rules: [{ id: 'color-contrast', enabled: false }] },   // what axe is configured with
+    options: { runOnly: ['wcag2a', 'wcag2aa'] },                      // the options of the run
+    context: '#main',         // what is checked. Left out: the body
+  },
+}
+```
+
+The names are the real Storybook's, so the story files that both run say the same to both.
+
+**The report** is the fact `a11y/result` (`sb-addon-a11y/report`): three lists of rules, `violations`, `incomplete` (what a rule could not decide, such as text on a gradient) and `passes`. A rule has axe's `id`, `help`, `description`, `helpUrl`, `impact` and `tags`, how many elements it has there (`total`) and the first 50 of them (`nodes`). An element is its selector, and where something is wrong also the element as written (cut at 300 characters) and what is wrong. `count` is the number of rules that failed; `status` is `success`, or `warning` or `error` as `test` says. A finding does not fail the run. From `Fixture/Notice`, Hard To Read:
+
+```json
+{ "status": "warning", "count": 1,
+  "violations": [{ "id": "color-contrast", "impact": "serious", "help": "Elements must meet minimum color contrast ratio thresholds", "helpUrl": "https://dequeuniversity.com/rules/axe/4.14/color-contrast?application=axeAPI",
+    "total": 1, "nodes": [{ "target": ["p"], "html": "<p style=\"…\">After that, your projects can be read and not changed, …</p>", "summary": "Fix any of the following:\n  Element has insufficient color contrast of 1.91 (foreground color: #b8bcc0, background color: #ffffff, …). Expected contrast ratio of 4.5:1" }] }],
+  "incomplete": [],
+  "passes": [{ "id": "button-name", "help": "Buttons must have discernible text", "total": 1, "nodes": [{ "target": ["button"] }] }, "… 12 more rules …"] }
+```
+
+The server's browser hears the same as a tab and keeps it, and the story's status counts it: the sidebar marks a story with a finding. A panel's endpoint reads the fact from `c.var.sb.story(id)`.
+
+**Highlighting is state**, as the step debugger is: the story global `a11yHighlight: { list, rule }` draws a line around the elements that rule has in that list, in what the page's own last check found. A panel will set it for one story; a URL does the same:
+
+```
+<base>/preview/fixture-notice--hard-to-read/?globals={"a11yHighlight":{"list":"violations","rule":"color-contrast"}}
+```
+
+The line is a rule in a style sheet of the page's own (`adoptedStyleSheets`), by the element's selector. So nothing of the story is touched, and an element that is rendered again keeps its line. The line is of the last check: after other args, which are not checked again, it can be around something that is no finding any more.
+
+**When it runs.** After the browser has made a frame of the story, after its test, and before the run's last word, `played` or `failed`: a host that waits for the end of a run has the result. It waits for that frame 100 ms at most: a story frame below the fold, or in a tab nobody looks at, gets no frame for seconds. A test that failed leaves a story to check; a story that never came up does not. Other args or globals are not a run, so they are not checked again: running the story again is. A story that is replaced while its check is under way does not wait for it, and what that check finds is dropped.
+
+**What it costs**, on the static build of this repository, against `main` without the addon. `node tools/run-cost.mjs <dir>` measures it: the median of 9 loads in a browser with nothing cached. Every number below is in `tools/results/run-cost-before.json` or `run-cost-after.json`.
+
+| A story page | JavaScript, gzip | First paint | Story on the page | Run over |
+| -- | -- | -- | -- | -- |
+| Button, before | 55.0 KB | 40 ms | 27 ms | 28 ms |
+| Button, now | 238.8 KB | 44 ms | 27 ms | 99 ms |
+| Page, before | 53.5 KB | 44 ms | 27 ms | 27 ms |
+| Page, now | 236.8 KB | 40 ms | 29 ms | 109 ms |
+| Subscribe (plays), before | 162.4 KB | 44 ms | 26 ms | 283 ms |
+| Subscribe (plays), now | 346.7 KB | 36 ms | 25 ms | 368 ms |
+| a story that plays, with `test: 'off'`, now | 163.3 KB | 32 ms | 23 ms | 53 ms |
+
+- **axe is 184 KB of JavaScript over the wire (660 KB to parse), for every story page of a project that lists the addon.** It is one chunk with one address, so a browser fetches it once. The page asks for it once the story is on the page, so a story is there and painted when it was before. A paint lands on a frame, so it is 32 to 44 ms, before and now.
+- **A run is over 70 to 85 ms later** in a fresh page: a frame, then fetching and compiling axe. That is what a host waits longer for.
+- **The check itself is short on small stories and long on large pages**, and it runs on the page's own thread, which a story frame shares with the manager. In a page that has axe already: 2 to 13 ms over the stories here, 4 ms in the middle. Next to a table of 500 rows (3,000 elements): 0.2 s. Of 2,000 rows (12,000 elements): 0.8 s. For that long the story and the manager do nothing, once per run of that story.
+- **The server's browser**, over the 59 stories that `main` has too: 3.5 s before and 3.8 s now, eight at a time as a build runs them. One at a time 6.4 s and 8.2 s, about 32 ms a story, because every story is a fresh page there and compiles axe again.
+- **The fact is small**: 1.8 KB of JSON in the middle, 3.1 KB on average, 10.5 KB at most here, and 5.5 KB next to the table of 2,000 rows, because a rule lists 50 of its elements and counts the rest. The server keeps it; no page reads it until a panel's endpoint serves it. The summary of a test, `core/test`, is 0.7 KB in the middle and 16 KB for a play function of 150 steps.
+- **A project without the addon pays nothing**: no file of it is in a story page.
+
+To know:
+
+- The body is checked, not the document: a rule about a whole page (its title, its one `main`, its first heading) is not asked of a story, and `region` is switched off for the same reason. What a story puts outside its root, a dialog in a portal, is checked.
+- An element in a shadow tree or in a frame is in the report, with a selector per tree, and cannot be highlighted: a style sheet of the page does not reach into the next tree.
+- A rule lists the first 50 of its elements. The highlight draws those.
+- The line is drawn with `outline`, so an element that is see-through has a see-through line, and an ancestor that clips its content clips the line.
+- The same engine gives the same result in a tab and in the server's browser. Another engine finds the same rules and can write an element differently.
+
+Not there: the panel, a tool that switches the check off for a session, simulating how colours are seen, and checking again without running the story again.
+
+`host/src/stories/Notice.stories.tsx` has a story for each of these. `tools/a11y-check.mjs` checks them, in dev and on a build, in Chrome and WebKit.
 
 ## Compare it with the real Storybook
 
@@ -491,7 +608,7 @@ To click around in the real Storybook on these stories: `pnpm --dir real dev` (p
 **The stories are shared, three things are not.** A story file imports `sb/test` and `.storybook/preview`; for the real Storybook, `real/.storybook/main.ts` points those two at Storybook's own. What exists twice, and has to be kept in step by hand:
 
 - the preview file: `host/.storybook/preview.tsx` and `real/.storybook/preview.tsx`, which also lists the addons and declares the theme menu (the prototype declares that in `host/vite.config.ts`). The real one also puts `expect` in the context of a play function, where the prototype has it;
-- the story globs and the addons: `host/vite.config.ts` and `real/.storybook/main.ts`. The real one has the Accessibility addon, which the prototype has not;
+- the story globs and the addons: `host/vite.config.ts` and `real/.storybook/main.ts`. Both have an accessibility addon, and a story's `parameters.a11y` means the same to both;
 - hand-written docs pages: `host/src/stories/Introduction.docs.md` is markdown with two tags, `real/Introduction.mdx` is MDX.
 
 The run starts by saying whether the prototype has a page for every story and docs page of the real one. It does not check the other way round.
@@ -503,7 +620,7 @@ Known limits: date and file inputs show in the language of your Chrome, on both 
 
 The server reads the list of stories from their source text: ids, titles, names, tags. It cannot read a story's values that way. Args that are spread, imported or computed, the layout a story composes, the toolbar menus of the preview file and a story's height exist once the story has run in a browser. So the server has a browser of its own.
 
-- **A report** is a fact a run of a story states: `core/prepared` (its args, argTypes and parameters as its code composed them), `core/height`, `core/render` (how the run ended, and whether it was the play function that failed), `core/project` (what the preview file declares). The shapes are in the contracts. What a play function did step by step is a stream, `core/steps`, and stays in the tab.
+- **A report** is a fact a run of a story states: `core/prepared` (its args, argTypes and parameters as its code composed them), `core/height`, `core/render` (how the run ended, and whether it was the play function that failed), `core/project` (what the preview file declares), `core/test` (how the story's test went, with its steps), and what an addon's half on the story page reports, such as `a11y/result`. The shapes are in the contracts. What a play function did step by step is a stream, `core/steps`, and stays in the tab; `core/test` is the same steps once more, when they are complete.
 - **The collector** (`plugin/collector.ts`) runs each story once, in the Chrome that is installed, as a page of its own, and hears what the page posts. The dev server starts it after it is up. The static build uses the same one over the files it just wrote. Without Chrome, both go on without reports: pages are then served without a story's values, its height and the toolbar menus.
 - **Only runs the server started write these.** A tab's own reports stay in the tab.
 - **A report is valid for one revision** (`plugin/revisions.ts`). The revision of a story is a hash over everything its story file loads, read from Vite's module graph without running any of it. Every module counts by what Vite compiled it to, which is the code a browser is served at that moment; nothing below a stylesheet is looked at. A report of another revision is never served. A read that needs one asks the collector, waits at most 400 ms, and answers without it after that. The 400 ms start when the collector's browser is up and has run its first story, so the first page after a cold start waits for that (about a second, once) and is as complete as every later one.
@@ -548,6 +665,7 @@ node tools/story-proposals.mjs http://localhost:6700/__storybook   # a story tha
 node tools/navigation-budget.mjs http://localhost:6700/__storybook --browser webkit   # do a page and its frames share one budget of navigations?
 node tools/serve.mjs generated/large/storybook-static 6701 & node tools/sidebar-scale.mjs http://localhost:6701   # the sidebar with 2,000 stories
 node tools/generate.mjs 2000 && node tools/collector-measure.mjs generated/large 6790   # what the background browser costs: start, per story, memory, a save
+node tools/run-cost.mjs host/storybook-static       # what a run of a story costs on a build: JavaScript per story page, first paint, when the run is over, and the server's browser over every story
 ```
 
 Results of the runs in the report are in `tools/results/`; those of the story page in `tools/results/story-page/`.
