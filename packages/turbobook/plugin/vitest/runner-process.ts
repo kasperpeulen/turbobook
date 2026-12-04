@@ -25,8 +25,14 @@ export type Start = {
   concurrency: number;
 };
 /** A run of these stories, by their file, after these files changed; or the end of the run under way. */
-export type Ask = { run: number; stories: Record<string, { name: string; id: string }[]>; changed: string[] } | { stop: number };
-export type Answer = { type: 'ready' } | { type: 'unavailable'; reason: string } | { type: 'heard'; said: Said } | { type: 'done'; run: number; error?: string };
+export type Ask =
+  | { run: number; stories: Record<string, { name: string; id: string }[]>; changed: string[] }
+  | { stop: number };
+export type Answer =
+  | { type: 'ready' }
+  | { type: 'unavailable'; reason: string }
+  | { type: 'heard'; said: Said }
+  | { type: 'done'; run: number; error?: string };
 
 const start = JSON.parse(process.argv[2]) as Start;
 const send = (answer: Answer) => process.send!(answer);
@@ -39,24 +45,38 @@ let asked: Extract<Ask, { stories: unknown }>['stories'] = {};
  * so a run says the same wherever it ran.
  */
 const fromRoot = (value: Json): Json => {
-  if (typeof value === 'string') return value.startsWith(`${start.root}/`) ? value.slice(start.root.length) : value;
+  if (typeof value === 'string')
+    return value.startsWith(`${start.root}/`) ? value.slice(start.root.length) : value;
   if (Array.isArray(value)) return value.map(fromRoot);
-  if (value && typeof value === 'object') return Object.fromEntries(Object.entries(value).map(([key, inner]) => [key, fromRoot(inner)]));
+  if (value && typeof value === 'object')
+    return Object.fromEntries(Object.entries(value).map(([key, inner]) => [key, fromRoot(inner)]));
   return value;
 };
 
 const reporter: Reporter = {
   onTestCaseResult(test: TestCase) {
     const said = (test.meta() as { turbobook?: Said }).turbobook;
-    if (said) send({ type: 'heard', said: { ...said, facts: said.facts.map((fact) => ({ ...fact, value: fromRoot(fact.value) })) } });
+    if (said)
+      send({
+        type: 'heard',
+        said: {
+          ...said,
+          facts: said.facts.map((fact) => ({ ...fact, value: fromRoot(fact.value) })),
+        },
+      });
   },
   // A story file that does not load is a failure of each of its stories, as on the story page.
   onTestModuleEnd(module: TestModule) {
     const [error] = module.errors();
     if (!error) return;
-    const value = { phase: 'failed', status: 'error', error: { message: error.message, ...(error.stack && { stack: error.stack }) } };
+    const value = {
+      phase: 'failed',
+      status: 'error',
+      error: { message: error.message, ...(error.stack && { stack: error.stack }) },
+    };
     const facts: Fact[] = [{ kind: reports.render.kind, scope: 'story', value }];
-    for (const story of asked[module.moduleId] ?? []) send({ type: 'heard', said: { storyId: story.id, facts } });
+    for (const story of asked[module.moduleId] ?? [])
+      send({ type: 'heard', said: { storyId: story.id, facts } });
   },
 };
 
@@ -79,23 +99,35 @@ try {
     { server: { watch: null }, logLevel: 'error' },
   );
   await vitest.standalone();
-  const project = vitest.projects.find((project) => project.name.replace(/ \(.*\)$/, '') === NAME || project.name.replace(/ \(.*\)$/, '').endsWith(`:${NAME}`));
-  if (!project) throw new Error('The project has no Vitest project of stories: is `turbobook()` in its Vite config?');
+  const project = vitest.projects.find(
+    (project) =>
+      project.name.replace(/ \(.*\)$/, '') === NAME ||
+      project.name.replace(/ \(.*\)$/, '').endsWith(`:${NAME}`),
+  );
+  if (!project)
+    throw new Error(
+      'The project has no Vitest project of stories: is `turbobook()` in its Vite config?',
+    );
 
   let line: Promise<unknown> = Promise.resolve();
   let running: number | undefined;
   process.on('message', (ask: Ask | 'close') => {
     if (ask === 'close') return void vitest.close().finally(() => process.exit(0));
-    if ('stop' in ask) return void (running === ask.stop && vitest.cancelCurrentRun('keyboard-input'));
+    if ('stop' in ask)
+      return void (running === ask.stop && vitest.cancelCurrentRun('keyboard-input'));
     let error: string | undefined;
     line = line
       .then(async () => {
         running = ask.run;
         asked = ask.stories;
         for (const file of ask.changed) vitest.invalidateFile(file);
-        const specifications = Object.entries(asked).map(([file, stories]) => project.createSpecification(file, { testNames: stories.map((story) => story.name) }));
+        const specifications = Object.entries(asked).map(([file, stories]) =>
+          project.createSpecification(file, { testNames: stories.map((story) => story.name) }),
+        );
         // What stopped the run itself, not a story: a browser that did not start, for one.
-        const [stopped] = (await vitest.runTestSpecifications(specifications)).unhandledErrors as { message?: string }[];
+        const [stopped] = (await vitest.runTestSpecifications(specifications)).unhandledErrors as {
+          message?: string;
+        }[];
         if (stopped) error = firstLine(stopped);
       })
       .catch((thrown) => void (error = firstLine(thrown)))

@@ -4,6 +4,7 @@ import { channel, definePreviewAddon, type StoryContext } from 'turbobook/previe
 
 import { fileElements } from './report.ts';
 
-const afterEach = ({ canvasElement }: StoryContext) => channel.report(fileElements, { count: canvasElement.querySelectorAll('*').length });
+const afterEach = ({ canvasElement }: StoryContext) =>
+  channel.report(fileElements, { count: canvasElement.querySelectorAll('*').length });
 
 export default () => definePreviewAddon({ afterEach });

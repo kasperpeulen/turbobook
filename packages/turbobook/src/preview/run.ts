@@ -6,7 +6,13 @@
 // What a run changes in its document is what makes a story look as it does: the layout class and
 // the painted globals on `body`, and the story itself in its canvas. Everything else of a document
 // (which story it holds, how it gets another one, where an error is written) is its caller's.
-import { reports, SHOWN_ONLY, type ErrorInfo, type PageState, type Prepared } from '../shared/contracts.ts';
+import {
+  reports,
+  SHOWN_ONLY,
+  type ErrorInfo,
+  type PageState,
+  type Prepared,
+} from '../shared/contracts.ts';
 import { encodeEach, report, storyShown } from './channel.ts';
 import { runAfterEach, type Story, type StoryContext } from './csf.ts';
 import { paint } from './globals.ts';
@@ -68,21 +74,43 @@ const uncaught = (reason: unknown) => {
 /** What an error says, as a report carries it. Chrome is given messages with the colour codes of a terminal: those go. */
 const plain = (text: string) => text.replace(/\u001b\[[\d;]*m/g, '');
 export function describe(reason: unknown): ErrorInfo {
-  const { message, stack } = reason instanceof Error || (typeof reason === 'object' && reason && 'message' in reason) ? (reason as ErrorInfo) : { message: String(reason) };
+  const { message, stack } =
+    reason instanceof Error || (typeof reason === 'object' && reason && 'message' in reason)
+      ? (reason as ErrorInfo)
+      : { message: String(reason) };
   return { message: plain(String(message)), ...(stack && { stack: plain(stack) }) };
 }
 
 const prepare = (story: Story, name: string): Prepared => ({
   name: story.input.name ?? name,
   args: encodeEach(story.composed.args),
-  argTypes: encodeEach(Object.fromEntries(Object.entries(story.composed.argTypes).map(([key, { mapping: _, ...declared }]) => [key, declared]))) as Prepared['argTypes'],
+  argTypes: encodeEach(
+    Object.fromEntries(
+      Object.entries(story.composed.argTypes).map(([key, { mapping: _, ...declared }]) => [
+        key,
+        declared,
+      ]),
+    ),
+  ) as Prepared['argTypes'],
   parameters: encodeEach(story.composed.parameters),
   tags: story.composed.tags,
   globals: encodeEach(story.composed.globals),
   tested: story.tested,
 });
 
-export function runStory(story: Story, { canvas, state, name, signal: told, since = performance.now(), styled, onShow, onFail }: RunOptions): Running {
+export function runStory(
+  story: Story,
+  {
+    canvas,
+    state,
+    name,
+    signal: told,
+    since = performance.now(),
+    styled,
+    onShow,
+    onFail,
+  }: RunOptions,
+): Running {
   const abort = new AbortController();
   const { signal } = abort;
   const ms = () => Math.round(performance.now() - since);
@@ -106,7 +134,11 @@ export function runStory(story: Story, { canvas, state, name, signal: told, sinc
     // Nothing to say before the story is there, or after another run took its place.
     if (!mounted || stopped) return;
     const style = getComputedStyle(body);
-    const height = Math.ceil(canvas.getBoundingClientRect().height + parseFloat(style.paddingTop) + parseFloat(style.paddingBottom));
+    const height = Math.ceil(
+      canvas.getBoundingClientRect().height +
+        parseFloat(style.paddingTop) +
+        parseFloat(style.paddingBottom),
+    );
     const width = canvas.ownerDocument.documentElement.clientWidth;
     if (measured.height === height && measured.width === width) return;
     measured = { height, width };
@@ -126,7 +158,12 @@ export function runStory(story: Story, { canvas, state, name, signal: told, sinc
     // The reason says that the run failed, and was not replaced: its test then says what it had got to.
     abort.abort(reason);
     const error = test ?? describe(reason);
-    report(reports.render, { phase: 'failed', status: 'error', error, ...(test && { during: 'play' as const }) });
+    report(reports.render, {
+      phase: 'failed',
+      status: 'error',
+      error,
+      ...(test && { during: 'play' as const }),
+    });
     if (cover) mounted = false;
     onFail?.(error, cover);
   };
@@ -191,12 +228,18 @@ export function runStory(story: Story, { canvas, state, name, signal: told, sinc
     if (playing) {
       const { play } = await playing;
       if (signal.aborted) return;
-      failure = await play(story, context, { describe, mount: story.mountsItself ? mount : undefined });
+      failure = await play(story, context, {
+        describe,
+        mount: story.mountsItself ? mount : undefined,
+      });
       if (signal.aborted) return;
     }
     // The `afterEach` hooks that take no tool are not the story's test: an addon's check of the
     // story is one. They see the story as its test left it, also when that failed.
-    if (mounted && !shownOnly) await runAfterEach(story.afterEach.rest, context).catch((error) => void (failure ??= { error }));
+    if (mounted && !shownOnly)
+      await runAfterEach(story.afterEach.rest, context).catch(
+        (error) => void (failure ??= { error }),
+      );
     if (signal.aborted) return;
     if (failure) return fail(failure.error, !mounted, failure.says);
     // Every run that did not fail ends here, with or without a play function: a host waits for one phase.

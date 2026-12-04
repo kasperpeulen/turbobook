@@ -6,5 +6,9 @@ import type { Addon } from 'turbobook/vite';
  * arrives with the list.
  */
 export default function interactions(): Addon {
-  return { name: 'interactions', manager: new URL('./manager.tsx', import.meta.url), api: new URL('./api.ts', import.meta.url) };
+  return {
+    name: 'interactions',
+    manager: new URL('./manager.tsx', import.meta.url),
+    api: new URL('./api.ts', import.meta.url),
+  };
 }

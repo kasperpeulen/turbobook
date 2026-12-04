@@ -8,20 +8,54 @@ const root = path.join(import.meta.dirname, '..');
 const out = path.join(root, 'generated/large');
 rmSync(out, { recursive: true, force: true });
 mkdirSync(path.join(out, 'src'), { recursive: true });
-for (const file of ['vite.config.ts', 'tsconfig.json', 'package.json', 'index.html', '.turbobook']) cpSync(path.join(root, 'host', file), path.join(out, file), { recursive: true });
+for (const file of ['vite.config.ts', 'tsconfig.json', 'package.json', 'index.html', '.turbobook'])
+  cpSync(path.join(root, 'host', file), path.join(out, file), { recursive: true });
 // The copy is one folder deeper than the host, and so is the way to the addon outside the workspace.
-writeFileSync(path.join(out, 'vite.config.ts'), readFileSync(path.join(out, 'vite.config.ts'), 'utf8').replace("'../outside-addon/", "'../../outside-addon/"));
+writeFileSync(
+  path.join(out, 'vite.config.ts'),
+  readFileSync(path.join(out, 'vite.config.ts'), 'utf8').replace(
+    "'../outside-addon/",
+    "'../../outside-addon/",
+  ),
+);
 // The preview file imports the theme's stylesheet.
 cpSync(path.join(root, 'host/src/theme.css'), path.join(out, 'src/theme.css'));
-writeFileSync(path.join(out, 'src/main.tsx'), `document.getElementById('root')!.textContent = 'A generated host app.';\n`);
+writeFileSync(
+  path.join(out, 'src/main.tsx'),
+  `document.getElementById('root')!.textContent = 'A generated host app.';\n`,
+);
 symlinkSync(path.join(root, 'host/node_modules'), path.join(out, 'node_modules'));
 
-const variants = ['Default', 'Primary', 'Secondary', 'Large', 'Small', 'Disabled', 'WithIcon', 'Loading', 'Selected', 'LongLabel'];
-const sections = ['Actions', 'Data display', 'Feedback', 'Forms', 'Layout', 'Navigation', 'Overlays', 'Surfaces', 'Typography', 'Utilities'];
+const variants = [
+  'Default',
+  'Primary',
+  'Secondary',
+  'Large',
+  'Small',
+  'Disabled',
+  'WithIcon',
+  'Loading',
+  'Selected',
+  'LongLabel',
+];
+const sections = [
+  'Actions',
+  'Data display',
+  'Feedback',
+  'Forms',
+  'Layout',
+  'Navigation',
+  'Overlays',
+  'Surfaces',
+  'Typography',
+  'Utilities',
+];
 const components = Math.ceil(total / variants.length);
 let stories = 0;
 for (let c = 0; c < components; c++) {
-  const section = sections[Math.floor(c / 20) % sections.length] + (c >= 200 ? ` ${Math.floor(c / 200) + 1}` : '');
+  const section =
+    sections[Math.floor(c / 20) % sections.length] +
+    (c >= 200 ? ` ${Math.floor(c / 200) + 1}` : '');
   const name = `Widget${String(c + 1).padStart(3, '0')}`;
   const dir = path.join(out, 'src', section.replace(/\W/g, ''));
   mkdirSync(dir, { recursive: true });
@@ -79,9 +113,14 @@ const meta = preview.meta({
 });
 ${variants
   .slice(0, count)
-  .map((variant, i) => `\n/** The ${variant} state of ${name}. */\nexport const ${variant} = meta.story({ args: { label: '${name} ${variant}', variant: '${['primary', 'secondary', 'ghost'][i % 3]}', size: '${['medium', 'large', 'small'][i % 3]}'${variant === 'Disabled' ? ', disabled: true' : ''} } });\n`)
+  .map(
+    (variant, i) =>
+      `\n/** The ${variant} state of ${name}. */\nexport const ${variant} = meta.story({ args: { label: '${name} ${variant}', variant: '${['primary', 'secondary', 'ghost'][i % 3]}', size: '${['medium', 'large', 'small'][i % 3]}'${variant === 'Disabled' ? ', disabled: true' : ''} } });\n`,
+  )
   .join('')}`,
   );
   stories += count;
 }
-console.log(`generated ${stories} stories in ${components} components in ${path.relative(root, out)}`);
+console.log(
+  `generated ${stories} stories in ${components} components in ${path.relative(root, out)}`,
+);

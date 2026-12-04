@@ -32,7 +32,11 @@ export function createRunner({ stories, concurrency = 4, ...start }: Options) {
 
   const launch = () =>
     (child ??= new Promise<ChildProcess>((resolve, reject) => {
-      const forked = fork(path.join(import.meta.dirname, 'runner-process.ts'), [JSON.stringify({ ...start, concurrency } satisfies Start)], { stdio: ['ignore', 'inherit', 'inherit', 'ipc'] });
+      const forked = fork(
+        path.join(import.meta.dirname, 'runner-process.ts'),
+        [JSON.stringify({ ...start, concurrency } satisfies Start)],
+        { stdio: ['ignore', 'inherit', 'inherit', 'ipc'] },
+      );
       forked.on('message', (answer: Answer) => {
         if (answer.type === 'ready') resolve(forked);
         else if (answer.type === 'unavailable') reject(new Error(answer.reason));
@@ -65,16 +69,23 @@ export function createRunner({ stories, concurrency = 4, ...start }: Options) {
       clearTimeout(idle);
       const asked = new Set(storyIds);
       const files = Object.fromEntries(
-        Map.groupBy((await stories()).filter((story) => asked.has(story.id)), (story) => path.join(start.root, story.importPath))
+        Map.groupBy(
+          (await stories()).filter((story) => asked.has(story.id)),
+          (story) => path.join(start.root, story.importPath),
+        )
           .entries()
-          .map(([file, list]) => [file, list.map((story) => ({ name: story.exportName, id: story.id }))]),
+          .map(([file, list]) => [
+            file,
+            list.map((story) => ({ name: story.exportName, id: story.id })),
+          ]),
       );
       try {
         const running = await launch();
         const run = ++runs;
         const error = await new Promise<string | undefined>((resolve) => {
           hearing = (answer) => {
-            if (answer.type === 'heard' && asked.delete(answer.said.storyId)) reported(answer.said.storyId, answer.said.facts);
+            if (answer.type === 'heard' && asked.delete(answer.said.storyId))
+              reported(answer.said.storyId, answer.said.facts);
             else if (answer.type === 'done' && answer.run === run) resolve(answer.error);
           };
           const halt = () => running.connected && running.send({ stop: run } satisfies Ask);
@@ -108,4 +119,3 @@ export function createRunner({ stories, concurrency = 4, ...start }: Options) {
     },
   };
 }
-

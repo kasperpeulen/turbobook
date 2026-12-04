@@ -2,7 +2,16 @@
 // `postMessage` to its host. Framed, the host is the parent window. Opened alone, `window.parent` is
 // the page's own window, so a host that listens on the page itself hears the same messages. A
 // document that is its own host, a test in Vitest's page, hears them by `hearAs`.
-import { encodeValue, parseStoryPageUrl, storyPageUrl, type PageState, type PreviewChannel, type ReportDef, type Run, type Up } from '../shared/contracts.ts';
+import {
+  encodeValue,
+  parseStoryPageUrl,
+  storyPageUrl,
+  type PageState,
+  type PreviewChannel,
+  type ReportDef,
+  type Run,
+  type Up,
+} from '../shared/contracts.ts';
 import { showPage } from '../shared/navigate.ts';
 
 declare global {
@@ -23,13 +32,18 @@ let state: PageState = parseStoryPageUrl(base, here()) ?? { storyId: '', args: {
 let proposed: PageState | undefined;
 const listeners = new Set<(state: PageState) => void>();
 
-type Body = Up extends infer Message ? (Message extends Up ? Omit<Message, keyof Run | 'turbobook'> : never) : never;
+type Body = Up extends infer Message
+  ? Message extends Up
+    ? Omit<Message, keyof Run | 'turbobook'>
+    : never
+  : never;
 /** Who hears what the page says: its host, the window that holds it. A test in whose page a story runs hears it itself. */
 let hear = (message: Up) => window.parent.postMessage(message, '*');
 /** A document that is its own host (a test's page) hears the page here, once for the document. */
 export const hearAs = (listener: (message: Up) => void) => void (hear = listener);
 // The URL is the page's own at this moment, so a host notices a story that rewrote it.
-const post = (body: Body) => hear({ turbobook: 2, doc, run, storyId: state.storyId, url: here(), ...body } as Up);
+const post = (body: Body) =>
+  hear({ turbobook: 2, doc, run, storyId: state.storyId, url: here(), ...body } as Up);
 
 /** A new run starts: every message from here on belongs to it. Returns its number, which every message carries. */
 export function startRun(next: PageState) {
@@ -55,22 +69,43 @@ export function report<T>(def: ReportDef<T>, value: T) {
   post({ type: 'report', kind: def.kind, scope: def.scope, mode: def.mode, value: value as never });
 }
 
-export const encodeEach = (values: Record<string, unknown>) => Object.fromEntries(Object.entries(values).map(([key, value]) => [key, encodeValue(value)]));
+export const encodeEach = (values: Record<string, unknown>) =>
+  Object.fromEntries(Object.entries(values).map(([key, value]) => [key, encodeValue(value)]));
 
 /**
  * Asks for another page state. `args` are all the overrides of the story, whole: leaving one out
  * removes it. `globals` are a change by key, and `undefined` takes a key out. A host answers by
  * navigating the page. A page without a host navigates itself.
  */
-export function propose(change: Partial<PageState>, { history = 'replace' }: { history?: 'replace' | 'push' } = {}) {
+export function propose(
+  change: Partial<PageState>,
+  { history = 'replace' }: { history?: 'replace' | 'push' } = {},
+) {
   // Only the story that is on the page speaks. One that is leaving, or still on its way, does not.
   if (!speaking) return;
   const from = proposed ?? state;
-  const globals = Object.fromEntries(Object.entries({ ...from.globals, ...change.globals }).filter(([, value]) => value !== undefined));
-  post({ type: 'propose', state: { ...(change.storyId && { storyId: change.storyId }), ...(change.args && { args: encodeEach(change.args) }), ...(change.globals && { globals: encodeEach(change.globals) }) }, history });
+  const globals = Object.fromEntries(
+    Object.entries({ ...from.globals, ...change.globals }).filter(
+      ([, value]) => value !== undefined,
+    ),
+  );
+  post({
+    type: 'propose',
+    state: {
+      ...(change.storyId && { storyId: change.storyId }),
+      ...(change.args && { args: encodeEach(change.args) }),
+      ...(change.globals && { globals: encodeEach(change.globals) }),
+    },
+    history,
+  });
   // Another story starts with its own args. Until the host goes there, the page's state is what it was.
   if (change.storyId && change.storyId !== from.storyId) {
-    if (window.parent === window) showPage(window, storyPageUrl(base, { storyId: change.storyId, args: change.args ?? {}, globals }), history);
+    if (window.parent === window)
+      showPage(
+        window,
+        storyPageUrl(base, { storyId: change.storyId, args: change.args ?? {}, globals }),
+        history,
+      );
     return;
   }
   proposed = { storyId: from.storyId, args: change.args ?? from.args, globals };
@@ -120,7 +155,8 @@ export const channel: PreviewChannel = {
 };
 
 /** For a story that changes its own args: `onChange={(checked) => updateArgs({ checked })}`. */
-export const updateArgs = (patch: PageState['args']) => propose({ args: { ...(proposed ?? state).args, ...patch } });
+export const updateArgs = (patch: PageState['args']) =>
+  propose({ args: { ...(proposed ?? state).args, ...patch } });
 /** A change by key. `undefined` takes a global out. */
 export const updateGlobals = (patch: PageState['globals']) => propose({ globals: patch });
 /** A link to another story. The host adds an entry to its history, so Back returns here. */

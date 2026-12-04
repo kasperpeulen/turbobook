@@ -1,6 +1,5 @@
-import preview from '../../../.turbobook/preview.tsx';
-
 import { isWide } from '../../../.turbobook/in-manager.tsx';
+import preview from '../../../.turbobook/preview.tsx';
 import { Resizer } from './resizer.tsx';
 
 const meta = preview.meta({
@@ -9,8 +8,17 @@ const meta = preview.meta({
   // The handle sits on an edge of the part it resizes, and writes that part's size on the root element.
   args: { size: '--nav-width', edge: 'right', min: 240, label: 'Resize the sidebar' },
   render: (args) => (
-    <div className="bg-sidebar border-border relative border" style={args.edge === 'top' ? { height: `var(${args.size})`, width: 320 } : { width: `var(${args.size})`, height: 160 }}>
-      <p className="text-muted-foreground p-3 text-[12px]">Drag the edge, or focus it and use the arrow keys.</p>
+    <div
+      className="bg-sidebar border-border relative border"
+      style={
+        args.edge === 'top'
+          ? { height: `var(${args.size})`, width: 320 }
+          : { width: `var(${args.size})`, height: 160 }
+      }
+    >
+      <p className="text-muted-foreground p-3 text-[12px]">
+        Drag the edge, or focus it and use the arrow keys.
+      </p>
       <Resizer {...args} />
     </div>
   ),
@@ -29,7 +37,9 @@ export const OnTheRight = meta.story({
     expect(width()).toBe('320px');
     expect(handle).toHaveAttribute('aria-valuenow', '320');
     // What a drag changes is remembered.
-    expect(JSON.parse(localStorage.getItem('turbobook:layout')!)).toEqual({ '--nav-width': '320px' });
+    expect(JSON.parse(localStorage.getItem('turbobook:layout')!)).toEqual({
+      '--nav-width': '320px',
+    });
     for (let press = 0; press < 12; press++) await userEvent.keyboard('{ArrowLeft}');
     expect(width()).toBe('240px');
   },

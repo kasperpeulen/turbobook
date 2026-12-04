@@ -2,12 +2,12 @@
 // reports is served for the revision its run saw, and for no other. A read never starts a run.
 import assert from 'node:assert/strict';
 import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
+import type { IncomingMessage, ServerResponse } from 'node:http';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { test } from 'vitest';
 import { setTimeout as delay } from 'node:timers/promises';
 
-import type { IncomingMessage, ServerResponse } from 'node:http';
+import { test } from 'vitest';
 
 import type { ChangeKey, ChangeSignal, Json } from '../src/shared/contracts.ts';
 import { createServerApi } from './server-api.ts';
@@ -24,11 +24,35 @@ function start() {
     `const meta = preview.meta({ title: 'Thing' });\nexport const One = meta.story({});\nexport const Two = meta.story({});\n`,
   );
   // What the project is at: its revision, and what a run of each story reports.
-  const now = { rev: 'first', label: 'Hello', fails: [] as string[], silent: [] as string[], extra: (_id: string): Fact[] => [] };
+  const now = {
+    rev: 'first',
+    label: 'Hello',
+    fails: [] as string[],
+    silent: [] as string[],
+    extra: (_id: string): Fact[] => [],
+  };
   const ran: string[] = [];
   const facts = (id: string): Fact[] => [
-    { kind: 'core/prepared', scope: 'story', value: { name: id, args: { label: now.label }, argTypes: {}, parameters: {}, tags: [], globals: {}, hasPlay: false } },
-    { kind: 'core/render', scope: 'story', value: now.fails.includes(id) ? { phase: 'failed', status: 'error', error: { message: 'It broke.' } } : { phase: 'played' } },
+    {
+      kind: 'core/prepared',
+      scope: 'story',
+      value: {
+        name: id,
+        args: { label: now.label },
+        argTypes: {},
+        parameters: {},
+        tags: [],
+        globals: {},
+        hasPlay: false,
+      },
+    },
+    {
+      kind: 'core/render',
+      scope: 'story',
+      value: now.fails.includes(id)
+        ? { phase: 'failed', status: 'error', error: { message: 'It broke.' } }
+        : { phase: 'played' },
+    },
     ...now.extra(id),
   ];
   /** One story's run: a story that is silent did not come up, and reports nothing. */
@@ -42,8 +66,19 @@ function start() {
   const bumped: string[] = [];
   const bump = signal.bump;
   signal.bump = (key) => (bumped.push(key), bump(key));
-  const state = createServerApi({ root, base: '/turbobook', stories: ['src/**/*.stories.tsx'], previewFile: path.join(root, '.turbobook/preview.tsx'), resolve: async () => undefined, rev: async () => now.rev, signal, run, live: true });
-  const label = async (id: string) => ((await state.api.story(id))?.prepared?.args as Record<string, Json> | undefined)?.label;
+  const state = createServerApi({
+    root,
+    base: '/turbobook',
+    stories: ['src/**/*.stories.tsx'],
+    previewFile: path.join(root, '.turbobook/preview.tsx'),
+    resolve: async () => undefined,
+    rev: async () => now.rev,
+    signal,
+    run,
+    live: true,
+  });
+  const label = async (id: string) =>
+    ((await state.api.story(id))?.prepared?.args as Record<string, Json> | undefined)?.label;
   return { root, state, runner, now, ran, bumped, label, signal };
 }
 
@@ -57,16 +92,42 @@ const runAll = async (state: Pick<ReturnType<typeof createServerApi>, 'api' | 'i
 function named(signal: ReturnType<typeof createSignal>, key: ChangeKey) {
   signal.bump(key);
   let sent = '';
-  signal.connect({ headers: {}, url: `/_events?after=${signal.epoch}:${signal.at() - 1}`, on() {} } as unknown as IncomingMessage, { writeHead() {}, write: (chunk: string) => void (sent += chunk) } as unknown as ServerResponse);
+  signal.connect(
+    {
+      headers: {},
+      url: `/_events?after=${signal.epoch}:${signal.at() - 1}`,
+      on() {},
+    } as unknown as IncomingMessage,
+    { writeHead() {}, write: (chunk: string) => void (sent += chunk) } as unknown as ServerResponse,
+  );
   return (JSON.parse(/data: (.*)/.exec(sent)![1]) as ChangeSignal).paths;
 }
 
 test('the project’s tools are read from its preview file, without a run, and asked for again when that file changes', async () => {
   const { root, state, ran, signal, bumped } = start();
   mkdirSync(path.join(root, '.turbobook'));
-  writeFileSync(path.join(root, '.turbobook/preview.tsx'), `export default definePreview({ globalTypes: { theme: { toolbar: { title: 'Theme', items: ['light', 'dark'] } } }, initialGlobals: { theme: 'light' } });\n`);
+  writeFileSync(
+    path.join(root, '.turbobook/preview.tsx'),
+    `export default definePreview({ globalTypes: { theme: { toolbar: { title: 'Theme', items: ['light', 'dark'] } } }, initialGlobals: { theme: 'light' } });\n`,
+  );
   const { tools, initialGlobals } = await state.answering('tools').tools();
-  assert.deepEqual([tools, initialGlobals], [[{ name: 'theme', reader: 'story', title: 'Theme', items: [{ value: 'light', title: 'light' }, { value: 'dark', title: 'dark' }] }], { theme: 'light' }]);
+  assert.deepEqual(
+    [tools, initialGlobals],
+    [
+      [
+        {
+          name: 'theme',
+          reader: 'story',
+          title: 'Theme',
+          items: [
+            { value: 'light', title: 'light' },
+            { value: 'dark', title: 'dark' },
+          ],
+        },
+      ],
+      { theme: 'light' },
+    ],
+  );
   assert.deepEqual([ran, bumped], [[], []]);
   assert.deepEqual(named(signal, 'project'), ['tools']);
   for (const key of ['index', 'statuses'] as const) assert.deepEqual(named(signal, key), []);
@@ -98,7 +159,16 @@ test('a report of another revision is not served, and a read does not run the st
 
 test('without anything to run a story with, a story is served without what it would report', async () => {
   const { root } = start();
-  const bare = createServerApi({ root, base: '', stories: ['src/**/*.stories.tsx'], previewFile: path.join(root, '.turbobook/preview.tsx'), resolve: async () => undefined, rev: async () => 'first', signal: createSignal(), live: true });
+  const bare = createServerApi({
+    root,
+    base: '',
+    stories: ['src/**/*.stories.tsx'],
+    previewFile: path.join(root, '.turbobook/preview.tsx'),
+    resolve: async () => undefined,
+    rev: async () => 'first',
+    signal: createSignal(),
+    live: true,
+  });
   const story = (await bare.api.story('thing--one'))!;
   assert.equal(story.prepared, undefined);
   assert.deepEqual(story.reports, {});
@@ -108,12 +178,18 @@ test('without anything to run a story with, a story is served without what it wo
 test('nothing runs until someone asks, and a run someone asked for runs every story again, whatever is kept', async () => {
   const { state, now, ran } = start();
   now.fails.push('thing--two');
-  assert.deepEqual([ran, await state.api.tests()], [[], { total: 0, done: 0, running: false, watching: false }]);
+  assert.deepEqual(
+    [ran, await state.api.tests()],
+    [[], { total: 0, done: 0, running: false, watching: false }],
+  );
   await runAll(state);
   await runAll(state);
   assert.deepEqual(ran.sort(), ['thing--one', 'thing--one', 'thing--two', 'thing--two']);
   const run = await state.api.tests();
-  assert.deepEqual([run.total, run.done, run.running, typeof run.ms, run.error], [2, 2, false, 'number', undefined]);
+  assert.deepEqual(
+    [run.total, run.done, run.running, typeof run.ms, run.error],
+    [2, 2, false, 'number', undefined],
+  );
   assert.deepEqual(await state.api.statuses(), { 'thing--two': 'error' });
   assert.equal((await state.api.story('thing--two'))!.status, 'error');
 });
@@ -132,7 +208,14 @@ test('what the runs found is told per kind of fact: the worst status, how many s
   now.fails.push('thing--two');
   now.extra = (id): Fact[] => [
     { kind: 'core/test', scope: 'story', value: { status: 'success', count: 3, steps: [] } },
-    { kind: 'a11y/result', scope: 'story', value: { status: id === 'thing--one' ? 'warning' : 'success', count: id === 'thing--one' ? 2 : 0 } },
+    {
+      kind: 'a11y/result',
+      scope: 'story',
+      value: {
+        status: id === 'thing--one' ? 'warning' : 'success',
+        count: id === 'thing--one' ? 2 : 0,
+      },
+    },
   ];
   await runAll(state);
   assert.deepEqual(await state.api.found(), {
@@ -144,14 +227,23 @@ test('what the runs found is told per kind of fact: the worst status, how many s
 
 test('a run replaces everything kept of a story: a fact the run before reported and this one did not is gone', async () => {
   const { state, now, bumped } = start();
-  now.extra = () => [{ kind: 'a11y/result', scope: 'story', value: { status: 'warning', count: 1 } }];
+  now.extra = () => [
+    { kind: 'a11y/result', scope: 'story', value: { status: 'warning', count: 1 } },
+  ];
   await runAll(state);
-  assert.deepEqual(Object.keys((await state.api.story('thing--one'))!.reports).sort(), ['a11y/result', 'core/prepared', 'core/render']);
+  assert.deepEqual(Object.keys((await state.api.story('thing--one'))!.reports).sort(), [
+    'a11y/result',
+    'core/prepared',
+    'core/render',
+  ]);
   // The check does not report any more, say because the story's parameters switched it off.
   now.extra = () => [];
   bumped.length = 0;
   await runAll(state);
-  assert.deepEqual(Object.keys((await state.api.story('thing--one'))!.reports).sort(), ['core/prepared', 'core/render']);
+  assert.deepEqual(Object.keys((await state.api.story('thing--one'))!.reports).sort(), [
+    'core/prepared',
+    'core/render',
+  ]);
   assert.deepEqual([await state.api.statuses(), await state.api.found()], [{}, {}]);
 });
 
@@ -162,17 +254,24 @@ test('a run is told of with its own key, and when it is over the statuses are to
   await state.answering('found').found();
   await runAll(state);
   // The last word of the run comes after the statuses it changed.
-  assert.deepEqual(bumped.filter((key) => key === 'tests' || key === 'statuses').slice(-2), ['statuses', 'tests']);
+  assert.deepEqual(bumped.filter((key) => key === 'tests' || key === 'statuses').slice(-2), [
+    'statuses',
+    'tests',
+  ]);
   assert.deepEqual([named(signal, 'tests'), named(signal, 'statuses')], [['tests'], ['found']]);
 });
 
 test('the status of a fact that changes is told, also when the worst status of its story stays what it was', async () => {
   const { state, now, bumped } = start();
   now.fails.push('thing--one');
-  now.extra = () => [{ kind: 'a11y/result', scope: 'story', value: { status: 'success', count: 0 } }];
+  now.extra = () => [
+    { kind: 'a11y/result', scope: 'story', value: { status: 'success', count: 0 } },
+  ];
   await runAll(state);
   bumped.length = 0;
-  now.extra = () => [{ kind: 'a11y/result', scope: 'story', value: { status: 'warning', count: 1 } }];
+  now.extra = () => [
+    { kind: 'a11y/result', scope: 'story', value: { status: 'warning', count: 1 } },
+  ];
   await runAll(state);
   assert.ok(bumped.includes('statuses'));
   assert.equal((await state.api.found())['a11y/result'].status, 'warning');
@@ -180,15 +279,28 @@ test('the status of a fact that changes is told, also when the worst status of i
 
 test('without anything to run a story with, a run says why it ran nothing', async () => {
   const { root } = start();
-  const bare = createServerApi({ root, base: '', stories: ['src/**/*.stories.tsx'], previewFile: path.join(root, '.turbobook/preview.tsx'), resolve: async () => undefined, rev: async () => 'first', signal: createSignal(), live: true });
+  const bare = createServerApi({
+    root,
+    base: '',
+    stories: ['src/**/*.stories.tsx'],
+    previewFile: path.join(root, '.turbobook/preview.tsx'),
+    resolve: async () => undefined,
+    rev: async () => 'first',
+    signal: createSignal(),
+    live: true,
+  });
   await runAll(bare);
   const run = await bare.api.tests();
-  assert.deepEqual([run.total, run.done, run.running, run.error], [0, 0, false, 'There is nothing to run the stories with.']);
+  assert.deepEqual(
+    [run.total, run.done, run.running, run.error],
+    [0, 0, false, 'There is nothing to run the stories with.'],
+  );
 });
 
 test('watch mode: a change asks for a run of the stories it reached, and without it a change runs nothing', async () => {
   const { root, state, ran } = start();
-  const change = () => state.changed([path.join(root, 'src/other.css')], (story) => story?.id === 'thing--two');
+  const change = () =>
+    state.changed([path.join(root, 'src/other.css')], (story) => story?.id === 'thing--two');
   await change();
   await delay(1100);
   assert.deepEqual(ran, []);

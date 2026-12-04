@@ -1,8 +1,7 @@
-import preview from '../../.turbobook/preview';
-
 import { showStory, updateArgs } from 'turbobook/preview';
 import { fn } from 'turbobook/test';
 
+import preview from '../../.turbobook/preview';
 import { Greeting } from './Greeting';
 
 // One story per thing a story page does besides rendering: the lifecycle of a run, globals, what a
@@ -13,7 +12,15 @@ const meta = preview.meta({
   args: { name: 'world', onRename: fn() },
   decorators: [
     (Story, { globals }) => (
-      <div data-theme={globals.theme} style={{ padding: 16, borderRadius: 8, background: globals.theme === 'dark' ? '#1b1c1d' : '#f6f9fc', color: globals.theme === 'dark' ? '#fff' : '#2e3438' }}>
+      <div
+        data-theme={globals.theme}
+        style={{
+          padding: 16,
+          borderRadius: 8,
+          background: globals.theme === 'dark' ? '#1b1c1d' : '#f6f9fc',
+          color: globals.theme === 'dark' ? '#fff' : '#2e3438',
+        }}
+      >
         <Story />
       </div>
     ),
@@ -56,7 +63,12 @@ export const UpdatesItsArgs = meta.story({
 export const ControlledByItsArgs = meta.story({
   render: (args) => (
     <label style={{ font: '14px system-ui' }}>
-      {args.greeting ?? 'Hi'}, <input aria-label="Name" value={args.name} onChange={(event) => updateArgs({ name: event.target.value })} />
+      {args.greeting ?? 'Hi'},{' '}
+      <input
+        aria-label="Name"
+        value={args.name}
+        onChange={(event) => updateArgs({ name: event.target.value })}
+      />
     </label>
   ),
 });
@@ -67,7 +79,14 @@ export const Sized = meta.story({
   argTypes: { name: { control: { type: 'range', min: 10, max: 100, step: 1 } } },
   render: (args) => (
     <div style={{ font: '14px system-ui' }}>
-      <div style={{ width: `${Number(args.name) * 6}px`, height: 48, borderRadius: 8, background: '#029cfd' }} />
+      <div
+        style={{
+          width: `${Number(args.name) * 6}px`,
+          height: 48,
+          borderRadius: 8,
+          background: '#029cfd',
+        }}
+      />
       <p style={{ margin: '8px 0 0' }}>{args.name}</p>
     </div>
   ),

@@ -1,6 +1,6 @@
-import preview from '../../../../.turbobook/preview.tsx';
 import { fn } from 'turbobook/test';
 
+import preview from '../../../../.turbobook/preview.tsx';
 import { NativeSelect, NativeSelectOptGroup, NativeSelectOption } from './native-select.tsx';
 
 const meta = preview.meta({

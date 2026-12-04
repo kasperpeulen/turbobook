@@ -1,6 +1,5 @@
-import preview from '../../../.turbobook/preview.tsx';
-
 import { inManager } from '../../../.turbobook/in-manager.tsx';
+import preview from '../../../.turbobook/preview.tsx';
 import About from '../routes/about.tsx';
 import Shortcuts from '../routes/shortcuts.tsx';
 import { shortcuts } from '../shortcuts.ts';

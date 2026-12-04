@@ -31,7 +31,8 @@ One function ties them together, `read(endpoint, args)` in `src/manager/read.ts`
 ```ts
 const story = (storyId: string) => read(api().story[':storyId'], { param: { storyId } });
 
-export const loader = ({ params, context }: LoaderArgs) => context.queryClient.fetchQuery(story(params.storyId));
+export const loader = ({ params, context }: LoaderArgs) =>
+  context.queryClient.fetchQuery(story(params.storyId));
 
 export default function StoryRoute() {
   const { storyId } = useParams();
@@ -52,19 +53,19 @@ useSuspenseQuery(controls(storyId)).data.rowz
 
 **The addresses.** Each is a `GET` under `<base>/api/`, served by the dev server and written as a file by a static build:
 
-| Address | Answer | Changes with |
-| -- | -- | -- |
-| `sidebar.json` | Every row of the sidebar, in reading order: `[id, name, type, depth, tags?]` | `index` |
-| `statuses.json` | The status of every story that has one: the worst among what its last run reported | `statuses`, `index` |
-| `found.json` | What the kept runs found, by kind of fact: the worst status among the stories, how many stories have an error or a warning there, and the first of them | `statuses`, `index` |
-| `tests.json` | The run of stories someone asked for: `{ total, done, running, ms?, watching, error? }` | `tests` |
-| `tools.json` | What the toolbar takes from the preview file, read from its text: the project's own tools (its `globalTypes` with a toolbar), its `initialGlobals`, and what could not be read there | `project` |
-| `story/<story id>.json` | A story: its entry in the index, its revision, and what its last run reported about it (`prepared`, `status`, and the status and count of every fact that has one, `facts`) | `story:<id>`, `index` |
-| `interactions/<story id>.json` | Interactions: the steps of the story's test as its last run left them, and what that run failed with | `story:<id>`, `index` |
-| `a11y/<story id>.json` | The Accessibility addon: what the check found in the story's last run | `story:<id>`, `index` |
-| `controls/<story id>.json` | Controls: the rows of the table, the story's own args, the component's props | `story:<id>`, `component:<file>`, `index` |
-| `docs/<docs id>.json` | Docs: a docs page as data, with what every block on it shows | `docs:<id>`, `index`, every story on the page, `component:<file>` |
-| `file/<story id>.json` | The addon outside the workspace: where a story comes from | `index` |
+| Address                        | Answer                                                                                                                                                                               | Changes with                                                      |
+| ------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------- |
+| `sidebar.json`                 | Every row of the sidebar, in reading order: `[id, name, type, depth, tags?]`                                                                                                         | `index`                                                           |
+| `statuses.json`                | The status of every story that has one: the worst among what its last run reported                                                                                                   | `statuses`, `index`                                               |
+| `found.json`                   | What the kept runs found, by kind of fact: the worst status among the stories, how many stories have an error or a warning there, and the first of them                              | `statuses`, `index`                                               |
+| `tests.json`                   | The run of stories someone asked for: `{ total, done, running, ms?, watching, error? }`                                                                                              | `tests`                                                           |
+| `tools.json`                   | What the toolbar takes from the preview file, read from its text: the project's own tools (its `globalTypes` with a toolbar), its `initialGlobals`, and what could not be read there | `project`                                                         |
+| `story/<story id>.json`        | A story: its entry in the index, its revision, and what its last run reported about it (`prepared`, `status`, and the status and count of every fact that has one, `facts`)          | `story:<id>`, `index`                                             |
+| `interactions/<story id>.json` | Interactions: the steps of the story's test as its last run left them, and what that run failed with                                                                                 | `story:<id>`, `index`                                             |
+| `a11y/<story id>.json`         | The Accessibility addon: what the check found in the story's last run                                                                                                                | `story:<id>`, `index`                                             |
+| `controls/<story id>.json`     | Controls: the rows of the table, the story's own args, the component's props                                                                                                         | `story:<id>`, `component:<file>`, `index`                         |
+| `docs/<docs id>.json`          | Docs: a docs page as data, with what every block on it shows                                                                                                                         | `docs:<id>`, `index`, every story on the page, `component:<file>` |
+| `file/<story id>.json`         | The addon outside the workspace: where a story comes from                                                                                                                            | `index`                                                           |
 
 What is not there answers `404` with `{ "message": "There is no story …" }`, and the route that asked shows the message where its page would be. A file server has no such words: there the route says which address has no answer.
 
@@ -74,11 +75,11 @@ What is not there answers `404` with `{ "message": "There is no story …" }`, a
 
 **Three writes**, each a `POST` with JSON that answers with what `tests.json` is after it. They need a server that stays, so a static build has none and its UI offers none. See [The test widget](#the-test-widget).
 
-| Address | Body | What it asks for |
-| -- | -- | -- |
-| `tests/run.json` | `{ "storyIds"?: string[] }` | A run of these stories, or of every story |
-| `tests/stop.json` | `{}` | The run stops. It answers when the run is over |
-| `tests/watch.json` | `{ "watching": boolean }` | Watch mode, on or off |
+| Address            | Body                        | What it asks for                               |
+| ------------------ | --------------------------- | ---------------------------------------------- |
+| `tests/run.json`   | `{ "storyIds"?: string[] }` | A run of these stories, or of every story      |
+| `tests/stop.json`  | `{}`                        | The run stops. It answers when the run is over |
+| `tests/watch.json` | `{ "watching": boolean }`   | Watch mode, on or off                          |
 
 A write is for a page of this server, and for a command line: `hono/csrf` refuses a form of another site, which is what a `POST` without a JSON content type is.
 
@@ -102,6 +103,7 @@ export default function controls(): Addon {
 ```tsx
 // manager.tsx: the manager's graph. Plain imports of its panels.
 import { defineManagerAddon } from 'turbobook/manager';
+
 import ControlsPanel, { loader } from './panel.tsx';
 
 export default defineManagerAddon({
@@ -117,7 +119,10 @@ export default createApi().get('/controls/:storyId', everyStory, async (c) => {
   const story = await c.var.turbobook.story(c.req.param('storyId'));
   if (!story) return c.json(missing(`There is no story "${c.req.param('storyId')}".`), 404);
   const component = story.component && (await c.var.turbobook.component(story.component));
-  return c.json({ ...controlsOf(component?.props ?? [], story.prepared), props: component?.props ?? [] });
+  return c.json({
+    ...controlsOf(component?.props ?? [], story.prepared),
+    props: component?.props ?? [],
+  });
 });
 ```
 
@@ -208,7 +213,10 @@ At the foot of the sidebar, as in Storybook (`components/sidebar/test-widget.tsx
 **One seam.** The widget knows an answer and three writes (`src/manager/tests.ts`): `tests.json`, and `POST tests/run.json`, `tests/stop.json` and `tests/watch.json`. It hears that a run got further the way it hears everything else: the change signal names `tests`, a few times a second while a run is under way. On the server `plugin/tests.ts` holds the run and knows nothing of what runs a story. That is a `Runner`, a function that is handed stories and hands back what each reported:
 
 ```ts
-type Runner = (storyIds: StoryId[], options: { signal: AbortSignal; reported: (storyId: StoryId, facts: Fact[]) => void }) => Promise<void>;
+type Runner = (
+  storyIds: StoryId[],
+  options: { signal: AbortSignal; reported: (storyId: StoryId, facts: Fact[]) => void },
+) => Promise<void>;
 ```
 
 The one there is, is Vitest ([Runs outside the tab](#runs-outside-the-tab-vitest)). The run above it checks that a story's source is what it was when its run was asked for, keeps the facts in the report store, and tells the change signal.
@@ -224,14 +232,14 @@ curl http://localhost:6700/__turbobook/api/tests.json     # {"total":68,"done":3
 
 What Storybook's widget has and this one has not:
 
-| Storybook | Here |
-| -- | -- |
-| Checkboxes for what is tested (Interactions, Accessibility) | No. A run of a story is one thing; the accessibility check is 2 to 13 ms of it |
-| Coverage, with a link to the report | No. It needs a test runner that instruments the code (SB-2683) |
-| "Clear all statuses" | No. A status is of the current source or it is not there, so there is nothing stale to clear |
-| "Ran 68 tests 3 minutes ago" | "Ran 68 tests in 4.8 s" |
-| A story that waits for its run shows a spinner in the tree | No. The widget says how far the run is |
-| The run of a component shows its progress inside the row's menu | The menu asks, the widget shows |
+| Storybook                                                          | Here                                                                                             |
+| ------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------ |
+| Checkboxes for what is tested (Interactions, Accessibility)        | No. A run of a story is one thing; the accessibility check is 2 to 13 ms of it                   |
+| Coverage, with a link to the report                                | No. It needs a test runner that instruments the code (SB-2683)                                   |
+| "Clear all statuses"                                               | No. A status is of the current source or it is not there, so there is nothing stale to clear     |
+| "Ran 68 tests 3 minutes ago"                                       | "Ran 68 tests in 4.8 s"                                                                          |
+| A story that waits for its run shows a spinner in the tree         | No. The widget says how far the run is                                                           |
+| The run of a component shows its progress inside the row's menu    | The menu asks, the widget shows                                                                  |
 | The favicon follows the run; a crash opens a dialog with the error | No. A run that could not run says why in the widget: "There is nothing to run the stories with." |
 
 `tools/tests-check.ts` checks it against the dev server (where it saves a file of the host app for watch mode, and puts it back) and with `--static`. The run itself is in `plugin/tests.test.ts`, and what the server keeps and tells in `plugin/server-api.test.ts`.
@@ -244,11 +252,11 @@ One strip, drawn once by the root route, from one list. So it is in the HTML of 
 
 The list is, in this order:
 
-| Whose | Declared in | Today |
-| -- | -- | -- |
-| The core's | its manager entry, `packages/turbobook/src/manager/core.tsx` | zoom and viewport (the manager's), grid and background (globals) |
-| An addon's | `tools` in its manager entry | outline (`packages/addon-outline/src/manager.tsx`) |
-| The project's | CSF's `globalTypes` with a `toolbar`, and `initialGlobals`, in its preview file | the theme menu of `host/` |
+| Whose         | Declared in                                                                     | Today                                                            |
+| ------------- | ------------------------------------------------------------------------------- | ---------------------------------------------------------------- |
+| The core's    | its manager entry, `packages/turbobook/src/manager/core.tsx`                    | zoom and viewport (the manager's), grid and background (globals) |
+| An addon's    | `tools` in its manager entry                                                    | outline (`packages/addon-outline/src/manager.tsx`)               |
+| The project's | CSF's `globalTypes` with a `toolbar`, and `initialGlobals`, in its preview file | the theme menu of `host/`                                        |
 
 A tool of the project takes the place of the one it names: a project gives `background` its own colours by declaring it again.
 
@@ -306,13 +314,13 @@ Not there: a tool's shortcut, a tool that is locked because the story sets its g
 
 `packages/turbobook/src/addons/controls` in four parts, so that what it shows is separate from how it is wired:
 
-| File | What |
-| -- | -- |
-| `rows.ts` | Props, argTypes and args in, rows out. Runs on the server; plain data. |
-| `controls.tsx` | One component per control type: a value in, the next value out. |
-| `table.tsx` | The table: sections, conditional rows, the three widths. Knows nothing of the router. |
-| `api.ts` | The endpoint: `controls/<story id>.json` answers with the rows. |
-| `panel.tsx` | The wiring: the rows the endpoint answered with, and the args and globals of the session. |
+| File           | What                                                                                      |
+| -------------- | ----------------------------------------------------------------------------------------- |
+| `rows.ts`      | Props, argTypes and args in, rows out. Runs on the server; plain data.                    |
+| `controls.tsx` | One component per control type: a value in, the next value out.                           |
+| `table.tsx`    | The table: sections, conditional rows, the three widths. Knows nothing of the router.     |
+| `api.ts`       | The endpoint: `controls/<story id>.json` answers with the rows.                           |
+| `panel.tsx`    | The wiring: the rows the endpoint answered with, and the args and globals of the session. |
 
 `host/src/stories/EventCard.stories.tsx` has a prop for every control type and every way to arrange a row.
 
@@ -332,20 +340,20 @@ For an addon: `useArgs(storyId)` is `[args, setArgs(patch), resetArgs(names?)]`,
 
 A story is a page: `<base>/preview/<story id>/?args=…&globals=…`. Its URL is its whole input, and section 3 of the contracts is its protocol. What is where:
 
-| File | What |
-| -- | -- |
-| `packages/turbobook/src/preview/page.ts` | The page's script: reads the URL, takes the navigations its host marks, loads a story and calls its run. What is its own is its document: the run that is replaced, where an error is written, hot updates. |
-| `src/preview/run.ts` | A run of a story from its first report to its last: loaders, `beforeEach`, the story shown, play, `afterEach`. Every story has it as `story.run(…)` (CSF4's `run`), the same for every renderer: the story page calls it, and so does a test. |
-| `src/preview/channel.ts` | Everything the page says, as one `postMessage` to its host: reports, proposals, keys. |
-| `src/preview/api.ts` | What story code imports as `turbobook/preview`: `updateArgs`, `updateGlobals`, `showStory`, `channel` for an addon's preview half, and what a renderer is made with (`definePreview`, `PreviewRenderer`) and its types. |
-| `src/preview/csf.ts`, `define.ts` | What a CSF4 story is made of (its preview, its meta, itself) and its lifecycle, apart from any renderer: `definePreview(renderer, input)`, which a renderer calls with itself. `csf.test.ts` holds the rules. How a story is shown is the renderer's: see [The renderer](#the-renderer). |
-| `src/preview/play.ts`, `expect.ts`, `where.ts`, `takes.ts` | What a story does once it can be shown: its play function with `canvas`, `screen`, `userEvent`, `expect`, `step`, `mount`, `waitFor` and `spyOn`, then `afterEach`, each call reported as a step. Only a story that plays loads these. |
-| `src/preview/test.ts` | What story code imports as `turbobook/test`: `fn()`, a spy. |
-| `src/preview/fail.ts` | The page's first script, inline: it reports what fails before the page's own script runs. |
-| `src/shared/navigate.ts` | The way down, for any host: `showPage(window, url)` and `rerunPage(window, url)`. |
-| `plugin/story-page.ts` | Serves the page and, next to it, `entry.js`, whose default export is the story. In dev that is a module of the user's Vite; a static build writes both as files. |
-| `src/manager/components/story-frame.tsx` | The one frame, for the canvas and for docs. |
-| `src/manager/reports.ts` | What the story pages of this tab reported: `useReport(def, storyId)` for a fact, `useStream(def, storyId)` for a log. |
+| File                                                       | What                                                                                                                                                                                                                                                                                     |
+| ---------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `packages/turbobook/src/preview/page.ts`                   | The page's script: reads the URL, takes the navigations its host marks, loads a story and calls its run. What is its own is its document: the run that is replaced, where an error is written, hot updates.                                                                              |
+| `src/preview/run.ts`                                       | A run of a story from its first report to its last: loaders, `beforeEach`, the story shown, play, `afterEach`. Every story has it as `story.run(…)` (CSF4's `run`), the same for every renderer: the story page calls it, and so does a test.                                            |
+| `src/preview/channel.ts`                                   | Everything the page says, as one `postMessage` to its host: reports, proposals, keys.                                                                                                                                                                                                    |
+| `src/preview/api.ts`                                       | What story code imports as `turbobook/preview`: `updateArgs`, `updateGlobals`, `showStory`, `channel` for an addon's preview half, and what a renderer is made with (`definePreview`, `PreviewRenderer`) and its types.                                                                  |
+| `src/preview/csf.ts`, `define.ts`                          | What a CSF4 story is made of (its preview, its meta, itself) and its lifecycle, apart from any renderer: `definePreview(renderer, input)`, which a renderer calls with itself. `csf.test.ts` holds the rules. How a story is shown is the renderer's: see [The renderer](#the-renderer). |
+| `src/preview/play.ts`, `expect.ts`, `where.ts`, `takes.ts` | What a story does once it can be shown: its play function with `canvas`, `screen`, `userEvent`, `expect`, `step`, `mount`, `waitFor` and `spyOn`, then `afterEach`, each call reported as a step. Only a story that plays loads these.                                                   |
+| `src/preview/test.ts`                                      | What story code imports as `turbobook/test`: `fn()`, a spy.                                                                                                                                                                                                                              |
+| `src/preview/fail.ts`                                      | The page's first script, inline: it reports what fails before the page's own script runs.                                                                                                                                                                                                |
+| `src/shared/navigate.ts`                                   | The way down, for any host: `showPage(window, url)` and `rerunPage(window, url)`.                                                                                                                                                                                                        |
+| `plugin/story-page.ts`                                     | Serves the page and, next to it, `entry.js`, whose default export is the story. In dev that is a module of the user's Vite; a static build writes both as files.                                                                                                                         |
+| `src/manager/components/story-frame.tsx`                   | The one frame, for the canvas and for docs.                                                                                                                                                                                                                                              |
+| `src/manager/reports.ts`                                   | What the story pages of this tab reported: `useReport(def, storyId)` for a fact, `useStream(def, storyId)` for a log.                                                                                                                                                                    |
 
 **A host can ask for the story and not for its test**: the global `shownOnly` (`SHOWN_ONLY`). The story is then shown and its run is over, with `played` as its last word: no play function, no `afterEach`, nothing they need loaded. A play function that takes `mount` is not asked, and the story is shown as any other. A docs page does this for its frames: see [Docs pages](#docs-pages).
 
@@ -363,20 +371,20 @@ A story is a page: `<base>/preview/<story id>/?args=…&globals=…`. Its URL is
 
 **The lifecycle is Storybook's own**, from `composeStory` and `prepareStory`:
 
-| Taken | Left out |
-| -- | -- |
-| Args replace each other from preview to meta to story; parameters and argTypes merge all the way down | `mount(<Other />)`: a play function shows the story, not something else |
-| Tags, with `!tag` to take one away; the last word counts | `waitForElementToBeRemoved`, and the other helpers of Testing Library outside `canvas` and `waitFor` |
-| Globals: the project's `initialGlobals`, then the page's, then the story's own on top | A decorator that calls `Story({ args })` with other args |
-| `argTypes.mapping` (of a list, every item) and `if`, applied in the story page | Story hooks outside React (`useArgs`, `useEffect` of the preview API): `updateArgs` is a plain function |
-| Loaders: level after level, the loaders of one level together, into `loaded` | `story.test()`, `preview.type()`, `runStep` as an annotation |
-| `beforeEach`: in order, and what each returns runs, last first, before the next story starts | `argsEnhancers`, `argTypesEnhancers` (the server merges argTypes with component meta) |
-| Decorators: the story's own closest to the component | Mocking a module |
-| `addons` in `definePreview`: each is a level of annotations outside the preview file's own | |
-| `play` with `canvas` (Testing Library, bound to the story), `screen` (the same, bound to the page: a menu, a tooltip and a dialog are drawn outside the story), `userEvent`, `expect`, `step`, `mount`, and an `abortSignal` | |
-| `mount`: a play function that takes it in its parameter runs before the story is shown, and shows it itself | |
-| `afterEach`: after the play function, the story's own first, every hook also after one that threw. Unlike Storybook's, also after a play function that failed | |
-| A story that changes ends the run before it: every tool of the play context throws from then on | |
+| Taken                                                                                                                                                                                                                        | Left out                                                                                                |
+| ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------- |
+| Args replace each other from preview to meta to story; parameters and argTypes merge all the way down                                                                                                                        | `mount(<Other />)`: a play function shows the story, not something else                                 |
+| Tags, with `!tag` to take one away; the last word counts                                                                                                                                                                     | `waitForElementToBeRemoved`, and the other helpers of Testing Library outside `canvas` and `waitFor`    |
+| Globals: the project's `initialGlobals`, then the page's, then the story's own on top                                                                                                                                        | A decorator that calls `Story({ args })` with other args                                                |
+| `argTypes.mapping` (of a list, every item) and `if`, applied in the story page                                                                                                                                               | Story hooks outside React (`useArgs`, `useEffect` of the preview API): `updateArgs` is a plain function |
+| Loaders: level after level, the loaders of one level together, into `loaded`                                                                                                                                                 | `story.test()`, `preview.type()`, `runStep` as an annotation                                            |
+| `beforeEach`: in order, and what each returns runs, last first, before the next story starts                                                                                                                                 | `argsEnhancers`, `argTypesEnhancers` (the server merges argTypes with component meta)                   |
+| Decorators: the story's own closest to the component                                                                                                                                                                         | Mocking a module                                                                                        |
+| `addons` in `definePreview`: each is a level of annotations outside the preview file's own                                                                                                                                   |                                                                                                         |
+| `play` with `canvas` (Testing Library, bound to the story), `screen` (the same, bound to the page: a menu, a tooltip and a dialog are drawn outside the story), `userEvent`, `expect`, `step`, `mount`, and an `abortSignal` |                                                                                                         |
+| `mount`: a play function that takes it in its parameter runs before the story is shown, and shows it itself                                                                                                                  |                                                                                                         |
+| `afterEach`: after the play function, the story's own first, every hook also after one that threw. Unlike Storybook's, also after a play function that failed                                                                |                                                                                                         |
+| A story that changes ends the run before it: every tool of the play context throws from then on                                                                                                                              |                                                                                                         |
 
 **In dev** `entry.js` accepts its own hot updates. An edit to the story's file or to the preview file runs the story again in place. An edit to a component under it is Fast Refresh: shown again, not a run. An edit to the file of a story that is not on screen is there when that story is shown. A file that does not load fails the run with Vite's reason, and runs again once it is fixed.
 
@@ -390,9 +398,9 @@ A renderer is a package, `@turbobook/<name>`, with a half for the story page and
 
 **On the story page** the renderer adds how a story is shown, and nothing else. Everything else of a story is the core's and exists once (`src/preview/define.ts`, `csf.ts`, `run.ts`): the levels (addons, preview, meta, story), the decorators in their order, args, globals, loaders, hooks, play, the run. A renderer's `definePreview(input)` calls the core's `definePreview(renderer, input)` with itself, and adds the types of its framework. The renderer is two functions, named as in Storybook:
 
-| | |
-| -- | -- |
-| `render(args, context)` | What a story shows that has no `render` of its own: its component (`context.component`, the meta's) with its args. |
+|                                                   |                                                                                                                                                                                                                                                                                                                                                    |
+| ------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `render(args, context)`                           | What a story shows that has no `render` of its own: its component (`context.component`, the meta's) with its args.                                                                                                                                                                                                                                 |
 | `renderToCanvas(canvas, context, story, onError)` | Puts the story on the page. `story(context)` is the story's render inside its decorators, as a function that React takes as a component. Called again with the same context when that holds other args or globals; another context takes the place of the one before. What fails while the story is shown goes to `onError`, and covers the story. |
 
 A decorator is `(Story, context) => element`, where `Story` is a component of the renderer (`<Story />` in React) and calling it gives what it shows. So the core composes the decorators once, for every renderer.
@@ -414,7 +422,9 @@ const meta = preview.meta({
   args: { onSubscribe: fn() },
   // After every story of this form, whatever its play function did.
   afterEach: ({ canvas, expect }) => {
-    expect(canvas.queryAllByRole('alert').length + canvas.queryAllByRole('status').length).toBeLessThanOrEqual(1);
+    expect(
+      canvas.queryAllByRole('alert').length + canvas.queryAllByRole('status').length,
+    ).toBeLessThanOrEqual(1);
   },
 });
 
@@ -489,11 +499,11 @@ So a list is `steps[id] = { ...steps[id], ...entry }`, which is `foldSteps` of t
 
 **What it costs** a story page of the static build, in JavaScript, against `main` before this (`tools/story-page.ts` prints these as `play.loads`):
 
-| A story | Before | Now | |
-| -- | -- | -- | -- |
-| without a spy or a play function | 52.7 KB gzip, 7 scripts | 53.3 KB, 7 scripts | None of the test API. The 0.6 KB is the run itself: `mount` and how it is found, `afterEach`, the element marker. |
-| with `fn()` and no play function | 53.3 KB, 9 scripts | 56.3 KB, 10 scripts | Vitest's spy in place of our own ten lines |
-| that plays | 104.0 KB, 9 scripts | 166.3 KB, 10 scripts | The assertions: Chai, `@vitest/expect`, the DOM matchers, and the reader of source maps |
+| A story                          | Before                  | Now                  |                                                                                                                   |
+| -------------------------------- | ----------------------- | -------------------- | ----------------------------------------------------------------------------------------------------------------- |
+| without a spy or a play function | 52.7 KB gzip, 7 scripts | 53.3 KB, 7 scripts   | None of the test API. The 0.6 KB is the run itself: `mount` and how it is found, `afterEach`, the element marker. |
+| with `fn()` and no play function | 53.3 KB, 9 scripts      | 56.3 KB, 10 scripts  | Vitest's spy in place of our own ten lines                                                                        |
+| that plays                       | 104.0 KB, 9 scripts     | 166.3 KB, 10 scripts | The assertions: Chai, `@vitest/expect`, the DOM matchers, and the reader of source maps                           |
 
 A story that plays is not shown later for it: the 62 KB arrive after the story is on the page. A project that declares an `afterEach` that takes a tool in its preview file makes every story a story with a test. (These are the numbers of the piece that built this. With the accessibility addon in the project a story page also loads axe: see [Accessibility](#accessibility).) The source maps add 0.9 MB of files to this build's 12 MB; a page asks for one when a play function fails. In dev the plugin has Vite prepare the test libraries when it starts, so the first story that plays does not make Vite load the page again.
 
@@ -553,11 +563,36 @@ The names are the real Storybook's, so the story files that both run say the sam
 **The report** is the fact `a11y/result` (`@turbobook/addon-a11y/report`): three lists of rules, `violations`, `incomplete` (what a rule could not decide, such as text on a gradient) and `passes`. A rule has axe's `id`, `help`, `description`, `helpUrl`, `impact` and `tags`, how many elements it has there (`total`) and the first 50 of them (`nodes`). An element is its selector, and where something is wrong also the element as written (cut at 300 characters) and what is wrong. `count` is the number of rules that failed; `status` is `success`, or `warning` or `error` as `test` says. A finding does not fail the run. From `Fixture/Notice`, Hard To Read:
 
 ```json
-{ "status": "warning", "count": 1,
-  "violations": [{ "id": "color-contrast", "impact": "serious", "help": "Elements must meet minimum color contrast ratio thresholds", "helpUrl": "https://dequeuniversity.com/rules/axe/4.14/color-contrast?application=axeAPI",
-    "total": 1, "nodes": [{ "target": ["p"], "html": "<p style=\"…\">After that, your projects can be read and not changed, …</p>", "summary": "Fix any of the following:\n  Element has insufficient color contrast of 1.91 (foreground color: #b8bcc0, background color: #ffffff, …). Expected contrast ratio of 4.5:1" }] }],
+{
+  "status": "warning",
+  "count": 1,
+  "violations": [
+    {
+      "id": "color-contrast",
+      "impact": "serious",
+      "help": "Elements must meet minimum color contrast ratio thresholds",
+      "helpUrl": "https://dequeuniversity.com/rules/axe/4.14/color-contrast?application=axeAPI",
+      "total": 1,
+      "nodes": [
+        {
+          "target": ["p"],
+          "html": "<p style=\"…\">After that, your projects can be read and not changed, …</p>",
+          "summary": "Fix any of the following:\n  Element has insufficient color contrast of 1.91 (foreground color: #b8bcc0, background color: #ffffff, …). Expected contrast ratio of 4.5:1"
+        }
+      ]
+    }
+  ],
   "incomplete": [],
-  "passes": [{ "id": "button-name", "help": "Buttons must have discernible text", "total": 1, "nodes": [{ "target": ["button"] }] }, "… 12 more rules …"] }
+  "passes": [
+    {
+      "id": "button-name",
+      "help": "Buttons must have discernible text",
+      "total": 1,
+      "nodes": [{ "target": ["button"] }]
+    },
+    "… 12 more rules …"
+  ]
+}
 ```
 
 A run through Vitest hears the same as a tab and the server keeps it, and the story's status counts it: the sidebar marks a story with a finding. A panel's endpoint reads the fact from `c.var.turbobook.story(id)`.
@@ -574,15 +609,15 @@ The line is a rule in a style sheet of the page's own (`adoptedStyleSheets`), by
 
 **What it costs**, on the static build of this repository, against `main` without the addon. `pnpm node tools/run-cost.ts <dir>` measures it: the median of 9 loads in a browser with nothing cached. Every number below is in `tools/results/run-cost-before.json` or `run-cost-after.json`.
 
-| A story page | JavaScript, gzip | First paint | Story on the page | Run over |
-| -- | -- | -- | -- | -- |
-| Button, before | 55.0 KB | 40 ms | 27 ms | 28 ms |
-| Button, now | 238.8 KB | 44 ms | 27 ms | 99 ms |
-| Page, before | 53.5 KB | 44 ms | 27 ms | 27 ms |
-| Page, now | 236.8 KB | 40 ms | 29 ms | 109 ms |
-| Subscribe (plays), before | 162.4 KB | 44 ms | 26 ms | 283 ms |
-| Subscribe (plays), now | 346.7 KB | 36 ms | 25 ms | 368 ms |
-| a story that plays, with `test: 'off'`, now | 163.3 KB | 32 ms | 23 ms | 53 ms |
+| A story page                                | JavaScript, gzip | First paint | Story on the page | Run over |
+| ------------------------------------------- | ---------------- | ----------- | ----------------- | -------- |
+| Button, before                              | 55.0 KB          | 40 ms       | 27 ms             | 28 ms    |
+| Button, now                                 | 238.8 KB         | 44 ms       | 27 ms             | 99 ms    |
+| Page, before                                | 53.5 KB          | 44 ms       | 27 ms             | 27 ms    |
+| Page, now                                   | 236.8 KB         | 40 ms       | 29 ms             | 109 ms   |
+| Subscribe (plays), before                   | 162.4 KB         | 44 ms       | 26 ms             | 283 ms   |
+| Subscribe (plays), now                      | 346.7 KB         | 36 ms       | 25 ms             | 368 ms   |
+| a story that plays, with `test: 'off'`, now | 163.3 KB         | 32 ms       | 23 ms             | 53 ms    |
 
 - **axe is 184 KB of JavaScript over the wire (660 KB to parse), for every story page of a project that lists the addon.** It is one chunk with one address, so a browser fetches it once. The page asks for it once the story is on the page, so a story is there and painted when it was before. A paint lands on a frame, so it is 32 to 44 ms, before and now.
 - **A run is over 70 to 85 ms later** in a fresh page: a frame, then fetching and compiling axe. That is what a host waits longer for.
@@ -607,12 +642,12 @@ Not there: a tool that switches the check off for a session, simulating how colo
 
 The manager's half of `packages/addon-a11y`: what the check found in a story, and a way to see it in the story.
 
-| File | What |
-| -- | -- |
-| `addon.ts` | The Node half: the name, and the addresses of the manager entry, the endpoints and the preview entry. |
-| `src/manager.tsx` | The manager entry: the panel, and the fact its tab shows (`a11y/result`). |
-| `src/api.ts` | The endpoint: `a11y/<story id>.json` answers with what the check found in the last run the server kept. It passes the fact on as it is. |
-| `src/panel.tsx` | The panel. |
+| File              | What                                                                                                                                    |
+| ----------------- | --------------------------------------------------------------------------------------------------------------------------------------- |
+| `addon.ts`        | The Node half: the name, and the addresses of the manager entry, the endpoints and the preview entry.                                   |
+| `src/manager.tsx` | The manager entry: the panel, and the fact its tab shows (`a11y/result`).                                                               |
+| `src/api.ts`      | The endpoint: `a11y/<story id>.json` answers with what the check found in the last run the server kept. It passes the fact on as it is. |
+| `src/panel.tsx`   | The panel.                                                                                                                              |
 
 **Three lists**, as in Storybook: the rules that failed (Violations), those that passed, and those axe could not decide (Inconclusive), each with how many rules it has. They are the core's `Tabs` (shadcn's, on Base UI), which an addon gets from `turbobook/manager` like every other part of the manager's UI. A rule is a line: what it asks for, axe's name for it, how bad it is when it fails, and how many elements it has. Open, it says what the rule is for, links to where axe explains how to fix it, and lists the elements: where each is (its selector), how it is written, and what is wrong with it in axe's words. A rule lists its first 50 elements and says how many more there are.
 
@@ -645,13 +680,13 @@ Not there: choosing one element of a rule and highlighting only that, a button t
 
 `packages/turbobook/src/addons/interactions`: the steps of a story's test, as they happen, and a debugger to walk through them. It is the first panel written on the addon shape from nothing, and the first that reads a stream.
 
-| File | What |
-| -- | -- |
+| File                      | What                                                                                                                                       |
+| ------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
 | `addon.ts`, `manager.tsx` | The Node half (the name, the manager entry and the endpoints), and the manager entry: the panel, and the fact its tab shows (`core/test`). |
-| `api.ts` | The endpoint: `interactions/<story id>.json` answers with the steps of the last run the server kept, and what that run failed with. |
-| `steps.ts` | The rules, as plain data: which rows the list has, and what each button of the debugger asks for. `steps.test.ts` holds them. |
-| `value.tsx` | How a step reads: `userEvent.click(<button#save.primary>)`, `expect(<p>).not.toHaveTextContent("Thanks!")`. |
-| `panel.tsx` | The wiring and the panel itself. |
+| `api.ts`                  | The endpoint: `interactions/<story id>.json` answers with the steps of the last run the server kept, and what that run failed with.        |
+| `steps.ts`                | The rules, as plain data: which rows the list has, and what each button of the debugger asks for. `steps.test.ts` holds them.              |
+| `value.tsx`               | How a step reads: `userEvent.click(<button#save.primary>)`, `expect(<p>).not.toHaveTextContent("Thanks!")`.                                |
+| `panel.tsx`               | The wiring and the panel itself.                                                                                                           |
 
 **Three things say what it shows.** The server: the steps of the last run its browser made (`core/test`, a fact, so it is kept and a static build has it). The story page of the tab: its own run as it happens (the stream `core/steps`), and its `core/test` when the test is over. The session: where the debugger was told to hold, the story's own global `pauseAfter`.
 
@@ -678,12 +713,12 @@ Not there: choosing one element of a rule and highlighting only that, a button t
 
 **What it costs.** The panel is linked with the rest of the manager, like every panel, so every story URL carries its code, whether its story has a test or not. Of the static build, against `main` before this:
 
-| On a story URL | Before | Now |
-| -- | -- | -- |
-| The manager's JavaScript | 230.6 KB gzip, 4 scripts | 234.2 KB, 4 scripts |
-| The manager's stylesheet | 13.4 KB | 14.2 KB |
-| The page of a story without a test, on Controls | 12.56 KB | 12.61 KB: the tab's fact rides in the story's answer |
-| The page of `Subscribes`, on Interactions | | 12.3 KB, with its 16 steps |
+| On a story URL                                  | Before                   | Now                                                  |
+| ----------------------------------------------- | ------------------------ | ---------------------------------------------------- |
+| The manager's JavaScript                        | 230.6 KB gzip, 4 scripts | 234.2 KB, 4 scripts                                  |
+| The manager's stylesheet                        | 13.4 KB                  | 14.2 KB                                              |
+| The page of a story without a test, on Controls | 12.56 KB                 | 12.61 KB: the tab's fact rides in the story's answer |
+| The page of `Subscribes`, on Interactions       |                          | 12.3 KB, with its 16 steps                           |
 
 So the panel is 3.7 KB of JavaScript, the same on every URL. A story that does not play pays that and nothing else: no request, and no step in its HTML. The steps of a story are in a page only when the Interactions panel is the one that is open.
 
@@ -722,13 +757,13 @@ The bar at the top of a page.
 
 **One rule splits the file, from top to bottom** (`packages/turbobook/plugin/mdx.ts`):
 
-| In the file | Where it is shown |
-| -- | -- |
-| Markdown, and HTML that is written out (`<br />`, `<kbd>`, `<details>`) | The manager, as the HTML it stands for |
-| An element imported from `turbobook/blocks` | The manager, as its name and its props, which are data |
+| In the file                                                                    | Where it is shown                                                                                           |
+| ------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------- |
+| Markdown, and HTML that is written out (`<br />`, `<kbd>`, `<details>`)        | The manager, as the HTML it stands for                                                                      |
+| An element imported from `turbobook/blocks`                                    | The manager, as its name and its props, which are data                                                      |
 | An element imported from the project's manager file (`.turbobook/manager.tsx`) | The manager: a docs component of its own graph, drawn with its props (data) and what it holds (parts again) |
-| Any other JSX or expression | A story page, in a frame: it is the author's app code |
-| `import` and `export` lines | Module code, for the author's JSX. The imports of the blocks and of the manager file are taken out. |
+| Any other JSX or expression                                                    | A story page, in a frame: it is the author's app code                                                       |
+| `import` and `export` lines                                                    | Module code, for the author's JSX. The imports of the blocks and of the manager file are taken out.         |
 
 So where an element is drawn is read off its import, in the MDX file itself. Nothing of the MDX file runs in the manager: what runs there is what the manager links, the core and the docs components the project's manager file exports. The author's JSX runs where a story runs: with the app's React, the app's styles and the preview file's decorators. Both halves assume React: the MDX compiler writes the author's pieces for React's JSX runtime, and a docs component is a React component, because the manager is React.
 
@@ -742,16 +777,16 @@ So where an element is drawn is read off its import, in the MDX file itself. Not
 
 **The blocks** are Docs' own (`packages/turbobook/src/addons/docs`). `blocks.ts` lists them with their props, for the author's editor; that module is never run. A block has two halves: `api.ts` makes of its name and props what it shows, on the server, inside the one answer of the page (`docs/<docs id>.json`), and `docs.tsx` draws that.
 
-| Block | Shows |
-| -- | -- |
-| `Meta` | Nothing: it says what the page is |
+| Block                              | Shows                                                                                                                                                                                                          |
+| ---------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `Meta`                             | Nothing: it says what the page is                                                                                                                                                                              |
 | `Title`, `Subtitle`, `Description` | The page's name (or the text it holds); the text a `Subtitle` holds, or the meta's `parameters.docs.subtitle`; the component's doc comment (or a story's, or another component's, with `of`), read as Markdown |
-| `Markdown` | Markdown it holds as a string, or a file the page imports as text (`import readme from './README.md?raw'`, then `<Markdown>{readme}</Markdown>`) |
-| `Primary`, `Canvas`, `Story` | A story in a frame: the first of the component with its toolbar, one that `of` names with its code (and its toolbar with `withToolbar`), or one with nothing around it |
-| `Source` | A story's code, or any code (`language`, `tsx` when it says none) |
-| `Controls` | The controls of a story, which change that story wherever the page shows it. They are the Controls panel's own (`addons/controls/story.tsx`). |
-| `ArgTypes` | A component's props, as a table |
-| `Stories` | Every story of the component, each under its name and its doc comment |
+| `Markdown`                         | Markdown it holds as a string, or a file the page imports as text (`import readme from './README.md?raw'`, then `<Markdown>{readme}</Markdown>`)                                                               |
+| `Primary`, `Canvas`, `Story`       | A story in a frame: the first of the component with its toolbar, one that `of` names with its code (and its toolbar with `withToolbar`), or one with nothing around it                                         |
+| `Source`                           | A story's code, or any code (`language`, `tsx` when it says none)                                                                                                                                              |
+| `Controls`                         | The controls of a story, which change that story wherever the page shows it. They are the Controls panel's own (`addons/controls/story.tsx`).                                                                  |
+| `ArgTypes`                         | A component's props, as a table                                                                                                                                                                                |
+| `Stories`                          | Every story of the component, each under its name and its doc comment                                                                                                                                          |
 
 All twelve of Storybook's core blocks are there. Not there: `Unstyled`, `useOf` and the blocks for design tokens (`ColorPalette`, `IconGallery`, `Typeset`), which wrap the author's own components; those are what a docs component of the project's own is for.
 
@@ -806,17 +841,17 @@ A block is drawn by the manager, from data, and none of this file runs there.
 
 **What it costs**, on the static build, against `main` before this, where the same page was Markdown read as data. `pnpm node tools/docs-cost.ts <base> <page>`: the median of 9 loads in a browser with nothing cached, bytes over the wire. All of it is in `tools/results/docs-cost.json`.
 
-| The Introduction page | `main`: Markdown | Now: MDX, with one piece of JSX added |
-| -- | -- | -- |
-| The page's HTML | 11.0 KB | 11.4 KB |
-| The manager's requests, and their bytes | 9, 355.3 KB | 9, 356.6 KB |
-| Of that, JavaScript | 236.0 KB | 236.4 KB |
-| Frames | 1 | 2 |
-| Files the frames fetch, and their bytes | 13, 245.5 KB | 16, 67.4 KB |
-| The text is painted | 40 ms | 40 ms |
-| The stories in view are shown | 88 ms | 91 ms |
-| Their runs are over | 159 ms | 91 ms |
-| Layout shifts | 0 | 0 |
+| The Introduction page                   | `main`: Markdown | Now: MDX, with one piece of JSX added |
+| --------------------------------------- | ---------------- | ------------------------------------- |
+| The page's HTML                         | 11.0 KB          | 11.4 KB                               |
+| The manager's requests, and their bytes | 9, 355.3 KB      | 9, 356.6 KB                           |
+| Of that, JavaScript                     | 236.0 KB         | 236.4 KB                              |
+| Frames                                  | 1                | 2                                     |
+| Files the frames fetch, and their bytes | 13, 245.5 KB     | 16, 67.4 KB                           |
+| The text is painted                     | 40 ms            | 40 ms                                 |
+| The stories in view are shown           | 88 ms            | 91 ms                                 |
+| Their runs are over                     | 159 ms           | 91 ms                                 |
+| Layout shifts                           | 0                | 0                                     |
 
 - **MDX costs the manager 0.4 KB of JavaScript** and no request: the compiler runs on the server, and the page's content travels in its HTML.
 - **A piece of the author's JSX costs a frame**: 4 files and 4.6 KB of its own (among them its page, its entry and the file's module), next to what any story page loads, and no time that this measures: 88 and 91 ms are one frame of the screen apart.
@@ -857,9 +892,15 @@ Not there: `Unstyled`, `useOf` and the blocks for design tokens, GitHub's Markdo
 **A story file is a test file** under Vitest. The plugin hands Vitest a project named `turbobook` (`injectTestProjects`, extending the config the plugin is in), whose tests are the story files, and adds one test per story at the end of each, in Vitest's server only. Lines of the author's file stay where they were:
 
 ```ts
-import { test as __turbobookTest } from 'vitest';
 import { runStory as __turbobookRun } from '/@fs/…/plugin/vitest/host.ts';
-__turbobookTest("Primary", (context) => __turbobookRun(Primary, {"id":"example-button--primary","name":"Primary","test":true,"screenshot":true}, context));
+import { test as __turbobookTest } from 'vitest';
+__turbobookTest('Primary', (context) =>
+  __turbobookRun(
+    Primary,
+    { id: 'example-button--primary', name: 'Primary', test: true, screenshot: true },
+    context,
+  ),
+);
 ```
 
 What another module imports from a story file is the file's code without its tests (`?story`), and so is what a story page loads under Vitest. A story that shows another story in a frame (the manager's own stories) gets a story page from Vitest's server too, at its root. A config that lists its projects itself lists this one: `await storiesProject()` from `turbobook/vitest`. `vitest list` finds no tests without `--staticParse=false`: they are added by a transform, as in Storybook's addon.
@@ -889,18 +930,18 @@ The server reads the list of stories from their source text: ids, titles, names,
 
 What the server can say, and which keys each depends on (in `plugin/server-api.ts`, apart from how it is served). An endpoint is handed these as `c.var.turbobook`; the addresses the manager reads are in [The manager's data](#the-managers-data).
 
-| | Depends on |
-|---|---|
-| `index()`: the list of stories and docs pages | `index` |
-| `story(id)`: the entry, its revision and the valid reports of its last run | `story:<id>`, `index` |
-| `docs(id)`: a docs page with its parts, as the split made them of its MDX file | `docs:<id>`, `index` |
-| `markdown(text)`: Markdown as the HTML it stands for. The server has the compiler; an endpoint is linked without one | nothing |
-| `statuses()`: the status of every story that has one | `statuses`, `index` |
-| `found()`: what the kept runs found, by kind of fact | `statuses`, `index` |
-| `tests()`: the run someone asked for | `tests` |
-| `run(storyIds?)`, `stop()`, `watch(on)`: the three writes | nothing: they are asked, not read |
-| `tools()`: the project's own tools, read from the text of its preview file | `project` |
-| `component(ref)`: a component's props and description | `component:<file>` |
+|                                                                                                                      | Depends on                        |
+| -------------------------------------------------------------------------------------------------------------------- | --------------------------------- |
+| `index()`: the list of stories and docs pages                                                                        | `index`                           |
+| `story(id)`: the entry, its revision and the valid reports of its last run                                           | `story:<id>`, `index`             |
+| `docs(id)`: a docs page with its parts, as the split made them of its MDX file                                       | `docs:<id>`, `index`              |
+| `markdown(text)`: Markdown as the HTML it stands for. The server has the compiler; an endpoint is linked without one | nothing                           |
+| `statuses()`: the status of every story that has one                                                                 | `statuses`, `index`               |
+| `found()`: what the kept runs found, by kind of fact                                                                 | `statuses`, `index`               |
+| `tests()`: the run someone asked for                                                                                 | `tests`                           |
+| `run(storyIds?)`, `stop()`, `watch(on)`: the three writes                                                            | nothing: they are asked, not read |
+| `tools()`: the project's own tools, read from the text of its preview file                                           | `project`                         |
+| `component(ref)`: a component's props and description                                                                | `component:<file>`                |
 
 `turbobook({ run: false })` runs nothing outside a tab: the test widget then says there is nothing to run the stories with, and a static build is written without what stories report. `run: { concurrency: 2 }` runs fewer story files at a time (4 by default, 8 in a build). A static build fails when a story does not pass its run (it fails, it does not run to its end, or it reports an error), or when nothing can run them; it is written whole all the same. A story tagged `!test` may do any of those, as in Storybook: it is not a test.
 

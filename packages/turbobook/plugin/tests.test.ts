@@ -1,8 +1,9 @@
 // The run someone asked for, over a stand-in for what runs a story: how far it says it is, what
 // joins it, what a stop leaves of it, what it keeps, and when watch mode asks.
 import assert from 'node:assert/strict';
-import { test } from 'vitest';
 import { setTimeout as delay } from 'node:timers/promises';
+
+import { test } from 'vitest';
 
 import { createTests, type Fact, type Runner } from './tests.ts';
 
@@ -24,7 +25,13 @@ function start(quiet = 20) {
       reported(storyId, now.facts);
     }
   };
-  const tests = createTests({ run, rev: async (storyId) => (now.gone.includes(storyId) ? undefined : now.rev), keep: (storyId, rev) => void kept.push([storyId, rev]), changed: () => void told++, quiet });
+  const tests = createTests({
+    run,
+    rev: async (storyId) => (now.gone.includes(storyId) ? undefined : now.rev),
+    keep: (storyId, rev) => void kept.push([storyId, rev]),
+    changed: () => void told++,
+    quiet,
+  });
   /** The story that is running reports. */
   const end = async (storyId: string) => {
     open.get(storyId)!();
@@ -40,12 +47,26 @@ test('a run says how far it is, keeps what each story reported, and says how lon
   assert.deepEqual(tests.state(), { total: 0, done: 0, running: false, watching: false });
   tests.ask(['a', 'b', 'a']);
   await delay(0);
-  assert.deepEqual([counts(), tests.state().running, tests.state().ms, told()], [[2, 0], true, undefined, 1]);
+  assert.deepEqual(
+    [counts(), tests.state().running, tests.state().ms, told()],
+    [[2, 0], true, undefined, 1],
+  );
   await end('a');
   assert.deepEqual([counts(), kept], [[2, 1], [['a', 'first']]]);
   await end('b');
   await tests.idle();
-  assert.deepEqual([counts(), tests.state().running, typeof tests.state().ms, kept], [[2, 2], false, 'number', [['a', 'first'], ['b', 'first']]]);
+  assert.deepEqual(
+    [counts(), tests.state().running, typeof tests.state().ms, kept],
+    [
+      [2, 2],
+      false,
+      'number',
+      [
+        ['a', 'first'],
+        ['b', 'first'],
+      ],
+    ],
+  );
 });
 
 test('stories asked for while a run is under way join it, and each runs once', async () => {
@@ -58,7 +79,13 @@ test('stories asked for while a run is under way join it, and each runs once', a
   await end('b');
   await end('c');
   await tests.idle();
-  assert.deepEqual([batches, counts()], [[['a', 'b'], ['c']], [3, 3]]);
+  assert.deepEqual(
+    [batches, counts()],
+    [
+      [['a', 'b'], ['c']],
+      [3, 3],
+    ],
+  );
   // The next run starts from nothing, also for a story the last one ran.
   tests.ask(['a']);
   await delay(0);
@@ -106,10 +133,18 @@ test('a story that is gone has had its run, and one that did not come up is told
 });
 
 test('a runner that has nothing to run a story in ends the run with why', async () => {
-  const tests = createTests({ run: async () => Promise.reject(new Error('No browser.')), rev: async () => 'first', keep: () => {}, changed: () => {} });
+  const tests = createTests({
+    run: async () => Promise.reject(new Error('No browser.')),
+    rev: async () => 'first',
+    keep: () => {},
+    changed: () => {},
+  });
   tests.ask(['a', 'b']);
   await tests.idle();
-  assert.deepEqual([tests.state().total, tests.state().done, tests.state().running, tests.state().error], [0, 0, false, 'No browser.']);
+  assert.deepEqual(
+    [tests.state().total, tests.state().done, tests.state().running, tests.state().error],
+    [0, 0, false, 'No browser.'],
+  );
   // The next run starts clean.
   tests.ask(['a']);
   assert.equal(tests.state().error, undefined);
@@ -160,7 +195,8 @@ test('a story asked for again while its revision is worked out does not join twi
   const gate = Promise.withResolvers<void>();
   const batches: string[][] = [];
   const tests = createTests({
-    run: async (storyIds, { reported }) => void (batches.push(storyIds), storyIds.forEach((storyId) => reported(storyId, FACTS))),
+    run: async (storyIds, { reported }) =>
+      void (batches.push(storyIds), storyIds.forEach((storyId) => reported(storyId, FACTS))),
     rev: async () => (await gate.promise, 'first'),
     keep: () => {},
     changed: () => {},

@@ -24,7 +24,10 @@ export function apply(name: string, value: string | undefined) {
 export function set(name: string, value: string | undefined) {
   apply(name, value);
   try {
-    localStorage.setItem(KEY, JSON.stringify({ ...JSON.parse(localStorage.getItem(KEY) ?? '{}'), [name]: value }));
+    localStorage.setItem(
+      KEY,
+      JSON.stringify({ ...JSON.parse(localStorage.getItem(KEY) ?? '{}'), [name]: value }),
+    );
   } catch {
     // Storage can be full or switched off. The page has changed all the same.
   }
@@ -49,4 +52,8 @@ export const openDrawer = (drawer: 'nav' | 'panel') => apply('drawer', drawer);
 export const closeDrawer = () => apply('drawer', undefined);
 
 /** The panel sits under the canvas, or to the right of it. */
-export const movePanel = () => set('panel-position', document.documentElement.dataset.panelPosition === 'right' ? undefined : 'right');
+export const movePanel = () =>
+  set(
+    'panel-position',
+    document.documentElement.dataset.panelPosition === 'right' ? undefined : 'right',
+  );

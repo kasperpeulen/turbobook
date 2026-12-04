@@ -15,7 +15,8 @@ export const NAME = 'turbobook';
  * global, which is Vitest's own and not documented: an upgrade can change it. It is here only for
  * a story that shows another story in a frame (the manager's own stories).
  */
-export const NOT_A_TEST_PAGE = 'globalThis.__vitest_browser_runner__ ??= { wrapDynamicImport: (f, specifier) => f(specifier) };';
+export const NOT_A_TEST_PAGE =
+  'globalThis.__vitest_browser_runner__ ??= { wrapDynamicImport: (f, specifier) => f(specifier) };';
 /** How long a story may take, as the static build has always given it. */
 export const STORY_MS = 10_000;
 
@@ -44,5 +45,8 @@ export async function browserOptions(browser: Browser = 'chromium') {
  * plugin's to say; `browser` says which browser runs them.
  */
 export async function storiesProject({ browser }: { browser?: Browser } = {}) {
-  return { extends: true as const, test: { name: NAME, testTimeout: STORY_MS, browser: await browserOptions(browser) } };
+  return {
+    extends: true as const,
+    test: { name: NAME, testTimeout: STORY_MS, browser: await browserOptions(browser) },
+  };
 }

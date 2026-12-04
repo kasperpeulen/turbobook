@@ -2,14 +2,6 @@
   "name": "turbobook-monorepo",
   "private": true,
   "type": "module",
-  "packageManager": "pnpm@12.18.0",
-  "devEngines": {
-    "runtime": {
-      "name": "node",
-      "version": "26.x",
-      "onFail": "download"
-    }
-  },
   "scripts": {
     "dev": "pnpm --dir host dev",
     "fix": "oxfmt",
@@ -33,5 +25,13 @@
     "sirv": "^3.0.2",
     "typescript": "^6.0.3",
     "vitest": "5.1.2"
-  }
+  },
+  "devEngines": {
+    "runtime": {
+      "name": "node",
+      "version": "26.x",
+      "onFail": "download"
+    }
+  },
+  "packageManager": "pnpm@12.18.0"
 }

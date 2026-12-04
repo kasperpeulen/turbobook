@@ -5,6 +5,7 @@
 // Node to load: Turbobook and Hono are then the very copies the plugin has. The addon's own files
 // are compiled as TypeScript, and in dev a change to one of them loads the endpoints again.
 import path from 'node:path';
+
 import type { Hono } from 'hono';
 import { runnerImport, type Plugin } from 'vite';
 
@@ -17,7 +18,8 @@ const packagesOf = (root: string): Plugin => ({
   name: 'turbobook:packages',
   enforce: 'pre',
   async resolveId(source, importer) {
-    if (!importer || source.startsWith('.') || source.startsWith('\0') || path.isAbsolute(source)) return;
+    if (!importer || source.startsWith('.') || source.startsWith('\0') || path.isAbsolute(source))
+      return;
     const found = await this.resolve(source, path.join(root, 'index.html'), { skipSelf: true });
     return found && { id: found.id, external: true };
   },
@@ -25,10 +27,18 @@ const packagesOf = (root: string): Plugin => ({
 
 /** One addon's endpoints: its app, and the files it was made from, which are what a change to means loading it again. */
 export async function loadApi({ addon, file }: Half, root: string): Promise<Api> {
-  const { module, dependencies } = await runnerImport<{ default?: Hono<any, any, any> }>(file, { root, logLevel: 'error', plugins: [packagesOf(root)] });
+  const { module, dependencies } = await runnerImport<{ default?: Hono<any, any, any> }>(file, {
+    root,
+    logLevel: 'error',
+    plugins: [packagesOf(root)],
+  });
   const app = module.default;
-  if (!app || typeof app.request !== 'function' || !Array.isArray(app.routes)) throw new Error(`The endpoints of the addon "${addon}", ${file}, have no app as their default export. Make one with \`createApi()\` of "turbobook/server".`);
+  if (!app || typeof app.request !== 'function' || !Array.isArray(app.routes))
+    throw new Error(
+      `The endpoints of the addon "${addon}", ${file}, have no app as their default export. Make one with \`createApi()\` of "turbobook/server".`,
+    );
   return { name: addon, app, files: [file, ...dependencies] };
 }
 
-export const loadApis = (apis: Half[], root: string) => Promise.all(apis.map((api) => loadApi(api, root)));
+export const loadApis = (apis: Half[], root: string) =>
+  Promise.all(apis.map((api) => loadApi(api, root)));

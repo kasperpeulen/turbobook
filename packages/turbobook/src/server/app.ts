@@ -3,6 +3,7 @@
 // what the manager is linked from: the manager's server render asks it through `request`, in the
 // same process, and the browser asks it over HTTP.
 import fs from 'node:fs/promises';
+
 import { Hono } from 'hono';
 import { csrf } from 'hono/csrf';
 import { HTTPException } from 'hono/http-exception';
@@ -22,21 +23,38 @@ export const CORE_ADDRESSES = new Set(core.routes.map((route) => first(route.pat
  * starts with its name, so no two addons answer at the same address, and none where the core does.
  * `turbobook`: Turbobook's data, for the answer at one address (`story/example-button--primary`).
  */
-export function createApp(apis: { name: string; app: Hono<any, any, any> }[], turbobook: (path: string) => ServerApi) {
+export function createApp(
+  apis: { name: string; app: Hono<any, any, any> }[],
+  turbobook: (path: string) => ServerApi,
+) {
   // An address ends in `.json`, in dev and as a file. The routes do not say so.
-  const app = new Hono<Env>({ getPath: (request) => new URL(request.url).pathname.replace(/\.json$/, '') })
+  const app = new Hono<Env>({
+    getPath: (request) => new URL(request.url).pathname.replace(/\.json$/, ''),
+  })
     // A write is for a page of this server. A form on any other site cannot ask for one.
     .use(csrf())
     .use(async (c, next) => {
       c.set('turbobook', turbobook(c.req.path.slice('/api/'.length)));
       await next();
     })
-    .onError((error, c) => (error instanceof HTTPException ? c.json({ message: error.message || 'A write is a POST with JSON, from a page of this server.' }, error.status) : c.json({ message: error.message }, 500)))
+    .onError((error, c) =>
+      error instanceof HTTPException
+        ? c.json(
+            {
+              message: error.message || 'A write is a POST with JSON, from a page of this server.',
+            },
+            error.status,
+          )
+        : c.json({ message: error.message }, 500),
+    )
     .notFound((c) => c.json({ message: `There is no answer at ${c.req.path}.` }, 404));
   app.route('/api', core);
   for (const { name, app: api } of apis) {
     const astray = api.routes.find((route) => first(route.path) !== name);
-    if (astray) throw new Error(`The addon "${name}" answers at "api${astray.path}". An addon's addresses start with its name: "api/${name}/…".`);
+    if (astray)
+      throw new Error(
+        `The addon "${name}" answers at "api${astray.path}". An addon's addresses start with its name: "api/${name}/…".`,
+      );
     app.route('/api', api);
   }
 
@@ -47,7 +65,11 @@ export function createApp(apis: { name: string; app: Hono<any, any, any> }[], tu
     fetch: (request: Request) => app.fetch(request),
     /** A static build: every `GET` of the API, for every id its route says there is, as a file under `<dir>/api`. Resolves to the files. */
     async freeze(dir: string) {
-      const result = await toSSG(app, fs, { dir, concurrency: 16, extensionMap: { ...defaultExtensionMap, 'application/json': 'json' } });
+      const result = await toSSG(app, fs, {
+        dir,
+        concurrency: 16,
+        extensionMap: { ...defaultExtensionMap, 'application/json': 'json' },
+      });
       if (!result.success) throw result.error;
       return result.files;
     },

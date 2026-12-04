@@ -9,7 +9,10 @@
 import { chromium } from 'playwright-core';
 
 const args = process.argv.slice(2);
-const base = (args.find((arg) => arg.startsWith('http')) ?? 'http://localhost:6701').replace(/\/$/, '');
+const base = (args.find((arg) => arg.startsWith('http')) ?? 'http://localhost:6701').replace(
+  /\/$/,
+  '',
+);
 const rounds = Number(args.includes('--rounds') ? args[args.indexOf('--rounds') + 1] : 5);
 /** A story, and the classes its button has that the story before it does not. */
 const stories: [storyId: string, classes: string[]][] = [
@@ -25,9 +28,17 @@ const browser = await chromium.launch({ channel: 'chrome' });
 const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
 await page.goto(`${base}/`);
 // The real Storybook has `?path=`; Turbobook has a path. Either way the front page leads to a story.
-await page.waitForFunction(() => document.querySelector('#storybook-preview-iframe, iframe[data-story-frame]'));
-const real = await page.evaluate(() => Boolean(document.querySelector('#storybook-preview-iframe')));
-await page.goto(real ? `${base}/?path=/story/example-button--primary` : `${base}/story/example-button--primary/controls`);
+await page.waitForFunction(() =>
+  document.querySelector('#storybook-preview-iframe, iframe[data-story-frame]'),
+);
+const real = await page.evaluate(() =>
+  Boolean(document.querySelector('#storybook-preview-iframe')),
+);
+await page.goto(
+  real
+    ? `${base}/?path=/story/example-button--primary`
+    : `${base}/story/example-button--primary/controls`,
+);
 const frame = real ? '#storybook-preview-iframe' : 'iframe[data-story-frame]';
 const root = real ? '#storybook-root' : '#turbobook-root';
 await page.frameLocator(frame).locator('.storybook-button--primary').waitFor();
@@ -53,19 +64,31 @@ for (let round = 0; round < rounds; round++) {
             // A switch that loads a fresh document has another document to watch.
             if (element.contentDocument && element.contentDocument !== watched) {
               watched = element.contentDocument;
-              new MutationObserver(check).observe(watched, { childList: true, subtree: true, attributes: true });
+              new MutationObserver(check).observe(watched, {
+                childList: true,
+                subtree: true,
+                attributes: true,
+              });
             }
             if (!shown()) return void setTimeout(check, 4);
             done = true;
             // One frame of the story's own window later, it is on the screen.
-            element.contentWindow!.requestAnimationFrame(() => setTimeout(() => resolve(performance.now() - started)));
+            element.contentWindow!.requestAnimationFrame(() =>
+              setTimeout(() => resolve(performance.now() - started)),
+            );
           };
-          addEventListener('pointerdown', () => ((started = performance.now()), check()), { capture: true, once: true });
+          addEventListener('pointerdown', () => ((started = performance.now()), check()), {
+            capture: true,
+            once: true,
+          });
         });
       },
       { classes, frame, root },
     );
-    await page.locator(`[data-item-id="${storyId}"], a.turbobook-row[href*="/story/${storyId}/"]`).first().click();
+    await page
+      .locator(`[data-item-id="${storyId}"], a.turbobook-row[href*="/story/${storyId}/"]`)
+      .first()
+      .click();
     times.push(await page.evaluate(() => (window as Watched).switched!));
     await page.waitForTimeout(300);
   }
@@ -73,5 +96,16 @@ for (let round = 0; round < rounds; round++) {
 await browser.close();
 
 const sorted = [...times].sort((a, b) => a - b);
-const at = (share: number) => Math.round(sorted[Math.min(sorted.length - 1, Math.floor(sorted.length * share))]!);
-console.log(JSON.stringify({ base, which: real ? 'storybook' : 'turbobook', switches: times.length, medianMs: at(0.5), p90Ms: at(0.9), minMs: at(0), maxMs: Math.round(sorted.at(-1)!) }));
+const at = (share: number) =>
+  Math.round(sorted[Math.min(sorted.length - 1, Math.floor(sorted.length * share))]!);
+console.log(
+  JSON.stringify({
+    base,
+    which: real ? 'storybook' : 'turbobook',
+    switches: times.length,
+    medianMs: at(0.5),
+    p90Ms: at(0.9),
+    minMs: at(0),
+    maxMs: Math.round(sorted.at(-1)!),
+  }),
+);

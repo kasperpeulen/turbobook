@@ -3,6 +3,7 @@
 // how a revision is found, and what runs a story when someone asks for a run.
 import { readFile } from 'node:fs/promises';
 import path from 'node:path';
+
 import { isCSSRequest } from 'vite';
 
 import {
@@ -30,8 +31,8 @@ import { readProjectTools } from './project-tools.ts';
 import type { ProjectRenderer } from './renderer.ts';
 import { createReports } from './reports.ts';
 import type { Signal } from './signal.ts';
-import { createTests, type Fact, type Runner } from './tests.ts';
 import { buildIndex, type Entry, type StoryEntry, type StoryIndex } from './story-index.ts';
+import { createTests, type Fact, type Runner } from './tests.ts';
 
 type Options = {
   root: string;
@@ -59,10 +60,25 @@ type Options = {
 /** Statuses that change within this time are told as one change: a round of runs can change many. */
 const STATUSES_MS = 1_000;
 
-const statusOf = (fact: ServerReport | undefined) => (fact?.value as FactFields | null | undefined)?.status;
-const worst = (facts: ServerReport[]): Status | undefined => STATUS_ORDER.find((status) => facts.some((fact) => statusOf(fact) === status));
+const statusOf = (fact: ServerReport | undefined) =>
+  (fact?.value as FactFields | null | undefined)?.status;
+const worst = (facts: ServerReport[]): Status | undefined =>
+  STATUS_ORDER.find((status) => facts.some((fact) => statusOf(fact) === status));
 
-export function createServerApi({ root, base, stories, previewFile, renderer = async () => undefined, onProblems, resolve, rev, signal, run, reportsFile, live }: Options) {
+export function createServerApi({
+  root,
+  base,
+  stories,
+  previewFile,
+  renderer = async () => undefined,
+  onProblems,
+  resolve,
+  rev,
+  signal,
+  run,
+  reportsFile,
+  live,
+}: Options) {
   /** The project's tools, kept for the text of the preview file they were read from. */
   let tools: { code: string; read: ProjectTools } | undefined;
   const store = createReports(reportsFile);
@@ -134,12 +150,21 @@ export function createServerApi({ root, base, stories, previewFile, renderer = a
   function keep(storyId: StoryId, storyRev: string, projectRev: string, facts: Fact[]) {
     const at = Date.now();
     /** What every fact of the story says its status is: the sidebar and the test widget show nothing else of it. */
-    const said = () => JSON.stringify(Object.entries(store.valid(storyId, storyRev)).map(([kind, fact]) => [kind, statusOf(fact)]).sort());
+    const said = () =>
+      JSON.stringify(
+        Object.entries(store.valid(storyId, storyRev))
+          .map(([kind, fact]) => [kind, statusOf(fact)])
+          .sort(),
+      );
     const before = said();
-    const own = facts.filter((fact) => fact.scope === 'story').map(({ kind, value }): ServerReport => ({ kind, storyId, value, at, rev: storyRev }));
+    const own = facts
+      .filter((fact) => fact.scope === 'story')
+      .map(({ kind, value }): ServerReport => ({ kind, storyId, value, at, rev: storyRev }));
     if (store.replace(storyId, own)) signal.bump(`story:${storyId}`);
     // Every run reports the project's facts. They are news once per revision of the preview file.
-    for (const { kind, scope, value } of facts) if (scope === 'project' && store.put({ kind, storyId: null, value, at, rev: projectRev })) signal.bump('project');
+    for (const { kind, scope, value } of facts)
+      if (scope === 'project' && store.put({ kind, storyId: null, value, at, rev: projectRev }))
+        signal.bump('project');
     if (said() !== before) statusesChanged();
   }
 
@@ -168,7 +193,10 @@ export function createServerApi({ root, base, stories, previewFile, renderer = a
    * The stories a run of every story is of: those that are tests, as in Storybook. Not one tagged
    * `!test`, and not the inline story of a docs page, which has no row in the sidebar.
    */
-  const everyTest = async () => [...(await getIndex()).entries.values()].flatMap((entry) => (entry.type === 'story' && isTest(entry) ? [entry.id] : []));
+  const everyTest = async () =>
+    [...(await getIndex()).entries.values()].flatMap((entry) =>
+      entry.type === 'story' && isTest(entry) ? [entry.id] : [],
+    );
 
   /** The api, telling `touch` every key an answer is computed from before it reads what is behind the key. */
   const make = (touch: (key: ChangeKey) => void): ServerApi => {
@@ -203,7 +231,8 @@ export function createServerApi({ root, base, stories, previewFile, renderer = a
       highlight,
       // A Markdown file a docs page imports (`<Markdown>{readme}</Markdown>`). Only one of the project's own.
       async text(file) {
-        if (path.relative(root, file).startsWith('..')) throw new Error(`${file} is not a file of the project.`);
+        if (path.relative(root, file).startsWith('..'))
+          throw new Error(`${file} is not a file of the project.`);
         return readFile(file, 'utf8');
       },
       async statuses() {
@@ -227,7 +256,13 @@ export function createServerApi({ root, base, stories, previewFile, renderer = a
         await rev(null);
         const code = previewFile ? await readFile(previewFile, 'utf8').catch(() => '') : '';
         if (tools?.code !== code) {
-          tools = { code, read: previewFile && code ? readProjectTools(previewFile, code, root) : { tools: [], initialGlobals: {}, problems: [] } };
+          tools = {
+            code,
+            read:
+              previewFile && code
+                ? readProjectTools(previewFile, code, root)
+                : { tools: [], initialGlobals: {}, problems: [] },
+          };
           if (tools.read.problems.length > 0) onProblems?.(tools.read.problems);
         }
         return tools.read;
@@ -237,7 +272,10 @@ export function createServerApi({ root, base, stories, previewFile, renderer = a
         const key = `${ref.file}#${ref.exportName}`;
         if (!meta.has(key)) {
           // The renderer reads them: what a component's props are depends on its framework.
-          const found = renderer().then(async (found) => found && { ref, ...(await found.node.component(ref.file, ref.exportName, root)) });
+          const found = renderer().then(
+            async (found) =>
+              found && { ref, ...(await found.node.component(ref.file, ref.exportName, root)) },
+          );
           meta.set(key, found);
         }
         return meta.get(key)!;
@@ -265,26 +303,39 @@ export function createServerApi({ root, base, stories, previewFile, renderer = a
     async changed(files: string[], stale: (story: StoryEntry | null) => boolean) {
       // The line a story is on moves with every edit above it, and how a story or a page is written
       // changes with every edit of it. Neither is a change to the list.
-      const list = async () => JSON.stringify([...(await getIndex()).entries.values()], (key, value) => (key === 'line' || key === 'code' || key === 'parts' ? undefined : value));
-      if (files.some((file) => stories.some((pattern) => path.matchesGlob(path.relative(root, file), pattern)))) {
+      const list = async () =>
+        JSON.stringify([...(await getIndex()).entries.values()], (key, value) =>
+          key === 'line' || key === 'code' || key === 'parts' ? undefined : value,
+        );
+      if (
+        files.some((file) =>
+          stories.some((pattern) => path.matchesGlob(path.relative(root, file), pattern)),
+        )
+      ) {
         // A list nobody asked for yet is in no answer.
         // `null`: it was asked for and could not be read. That is in the answers too, as their failure.
         const before = index && (await list().catch(() => null));
         for (const file of files) parsed.delete(file);
         index = undefined;
         known = undefined;
-        if (before !== undefined && before !== (await list().catch(() => null))) signal.bump('index');
+        if (before !== undefined && before !== (await list().catch(() => null)))
+          signal.bump('index');
       }
       const { entries } = await getIndex();
       store.prune((id) => entries.has(id));
       // A docs page whose file changed may read differently now.
-      for (const entry of entries.values()) if (entry.type === 'docs' && files.includes(path.join(root, entry.importPath))) signal.bump(`docs:${entry.id}`);
+      for (const entry of entries.values())
+        if (entry.type === 'docs' && files.includes(path.join(root, entry.importPath)))
+          signal.bump(`docs:${entry.id}`);
 
       // Component meta is read from TypeScript's types. Those follow imports that Vite's graph does
       // not have (type-only ones), and a component may be a file of another kind than a script
       // (`.vue`), so a change to any file but a stylesheet asks again for every meta that was handed out.
       if (files.some((file) => !isCSSRequest(file))) {
-        for (const file of new Set([...meta.keys()].map((key) => key.slice(0, key.lastIndexOf('#'))))) signal.bump(`component:${file}`);
+        for (const file of new Set(
+          [...meta.keys()].map((key) => key.slice(0, key.lastIndexOf('#'))),
+        ))
+          signal.bump(`component:${file}`);
         meta.clear();
       }
 

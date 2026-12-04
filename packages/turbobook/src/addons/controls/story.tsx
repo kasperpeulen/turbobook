@@ -15,11 +15,24 @@ export function StoryControls({ storyId, data }: { storyId: string; data: StoryC
   // The story page of this tab has run the story too, and what it reports is the newest: an edit
   // that nobody asked a run of yet, or everything, before any run.
   const reported = useReport(reports.prepared, storyId);
-  const { rows, args: own } = useMemo(() => (reported ? controlsOf(data.props, reported) : data), [reported, data]);
+  const { rows, args: own } = useMemo(
+    () => (reported ? controlsOf(data.props, reported) : data),
+    [reported, data],
+  );
   const [args, setArgs, resetArgs] = useArgs(storyId);
   // As the story sees them: a row with `if: { global }` is there when the story gets the arg.
   const globals = useGlobals();
   // The session holds only what differs from the story's own args: a value that is typed back is no longer held.
-  const change = (name: string, value: unknown) => (sameArg(value, own[name]) ? resetArgs([name]) : setArgs({ [name]: value }));
-  return <ControlsTable rows={rows} own={own} args={args} globals={globals} onChange={change} onReset={() => resetArgs()} />;
+  const change = (name: string, value: unknown) =>
+    sameArg(value, own[name]) ? resetArgs([name]) : setArgs({ [name]: value });
+  return (
+    <ControlsTable
+      rows={rows}
+      own={own}
+      args={args}
+      globals={globals}
+      onChange={change}
+      onReset={() => resetArgs()}
+    />
+  );
 }

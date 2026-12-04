@@ -3,7 +3,11 @@
 // Prints JSON. `failed` and `problems` should be empty.
 import { chromium, type BrowserContextOptions } from 'playwright-core';
 
-import { parseManagerHref, parseStoryPageUrl, storyPageUrl } from '../packages/turbobook/src/shared/contracts.ts';
+import {
+  parseManagerHref,
+  parseStoryPageUrl,
+  storyPageUrl,
+} from '../packages/turbobook/src/shared/contracts.ts';
 
 const base = process.argv[2] ?? 'http://localhost:6700/__turbobook';
 const live = !process.argv.includes('--static');
@@ -23,7 +27,10 @@ async function open(options: BrowserContextOptions = {}) {
   const context = await browser.newContext({ viewport: { width: 1440, height: 900 }, ...options });
   const page = await context.newPage();
   page.on('pageerror', (error) => problems.push(`pageerror: ${error.message}`));
-  page.on('console', (message) => message.type() === 'error' && problems.push(`console: ${message.text()}`));
+  page.on(
+    'console',
+    (message) => message.type() === 'error' && problems.push(`console: ${message.text()}`),
+  );
   return page;
 }
 let page = await open();
@@ -32,7 +39,9 @@ async function expect(name: string, read: () => unknown, expected: unknown) {
   const deadline = Date.now() + 5000;
   let actual: unknown;
   do {
-    actual = await Promise.resolve().then(read).catch((error: Error) => `threw: ${error.message.split('\n')[0]}`);
+    actual = await Promise.resolve()
+      .then(read)
+      .catch((error: Error) => `threw: ${error.message.split('\n')[0]}`);
     if (JSON.stringify(actual) === JSON.stringify(expected)) return void passed.push(name);
     await new Promise((resolve) => setTimeout(resolve, 50));
   } while (Date.now() < deadline);
@@ -47,21 +56,30 @@ const tool = (name: string) => toolbar().getByRole('button', { name: new RegExp(
 const flip = (name: string) => toolbar().getByRole('switch', { name, exact: true });
 const choose = async (name: string, item: string) => {
   await tool(name).click();
-  await page.getByRole(item.startsWith('Reset') ? 'menuitem' : 'menuitemradio', { name: item, exact: true }).click();
+  await page
+    .getByRole(item.startsWith('Reset') ? 'menuitem' : 'menuitemradio', { name: item, exact: true })
+    .click();
 };
 const frame = () => page.locator('iframe[data-story-frame]:not([data-loading])');
 const story = () => page.frameLocator('iframe[data-story-frame]:not([data-loading])');
 /** The globals the manager's URL holds, and those of the frame's own URL. Both are only what differs from the project's own. */
-const held = () => parseManagerHref(basename, page.url().replace(/(\/story\/[^/]+)\/[^/?]+/, '$1'))?.globals;
-const sent = () => frame().evaluate((element: HTMLIFrameElement) => element.contentWindow!.location.href).then((href) => parseStoryPageUrl(basename, href)?.globals);
+const held = () =>
+  parseManagerHref(basename, page.url().replace(/(\/story\/[^/]+)\/[^/?]+/, '$1'))?.globals;
+const sent = () =>
+  frame()
+    .evaluate((element: HTMLIFrameElement) => element.contentWindow!.location.href)
+    .then((href) => parseStoryPageUrl(basename, href)?.globals);
 /** The theme the preview file's decorator rendered: its element has the class `theme-<name>`. */
-const themeOf = (element: Element | null) => [...(element?.classList ?? [])].find((name) => name.startsWith('theme-'))?.slice(6);
+const themeOf = (element: Element | null) =>
+  [...(element?.classList ?? [])].find((name) => name.startsWith('theme-'))?.slice(6);
 /** What the story page did with them. */
 const shown = () =>
   story()
     .locator('body')
     .evaluate((body) => ({
-      theme: [...(body.querySelector('.theme')?.classList ?? [])].find((name) => name.startsWith('theme-'))?.slice(6),
+      theme: [...(body.querySelector('.theme')?.classList ?? [])]
+        .find((name) => name.startsWith('theme-'))
+        ?.slice(6),
       background: body.style.backgroundColor,
       grid: body.style.backgroundImage !== '',
       outline: document.documentElement.hasAttribute('data-turbobook-outline'),
@@ -74,10 +92,18 @@ const drawn = (target = page) =>
       .filter((part) => part.getClientRects().length > 0)
       .map((part) => {
         const { x, width } = part.getBoundingClientRect();
-        return [part.getAttribute('aria-label'), part.innerText.trim(), Math.round(x), Math.round(width), part.getAttribute('aria-checked'), part.classList.contains('bg-accent')];
+        return [
+          part.getAttribute('aria-label'),
+          part.innerText.trim(),
+          Math.round(x),
+          Math.round(width),
+          part.getAttribute('aria-checked'),
+          part.classList.contains('bg-accent'),
+        ];
       }),
   );
-const lit = async (name: string) => (await drawn()).find(([label]) => (label as string).startsWith(name))?.[5];
+const lit = async (name: string) =>
+  (await drawn()).find(([label]) => (label as string).startsWith(name))?.[5];
 const names = async (target = page) => (await drawn(target)).map(([name]) => name);
 
 // ───────────── One list, from three places, on every page, and final in the first paint ─────────────
@@ -87,8 +113,16 @@ const TOOLS = ['Zoom: 100%', 'Grid', 'Background', 'Viewport', 'Outline', 'Theme
 const FRAME = ['Reload story', 'Open the story page in a new tab'];
 await page.goto(at(`/story/${button}/controls`));
 await story().getByRole('button').waitFor();
-await expect('a story page: the built-in tools, the addon’s, then the project’s, and then the buttons about the frame', names, [...TOOLS, ...FRAME, 'Enter full screen']);
-await expect('the menus that show what is chosen say the project’s own values', async () => (await drawn()).filter(([, text]) => text).map(([, text]) => text), ['100%', 'Light']);
+await expect(
+  'a story page: the built-in tools, the addon’s, then the project’s, and then the buttons about the frame',
+  names,
+  [...TOOLS, ...FRAME, 'Enter full screen'],
+);
+await expect(
+  'the menus that show what is chosen say the project’s own values',
+  async () => (await drawn()).filter(([, text]) => text).map(([, text]) => text),
+  ['100%', 'Light'],
+);
 
 const everyKindOfPage: [string, string, string[]][] = [
   ['a story page', `/story/${button}/controls`, [...TOOLS, ...FRAME, 'Enter full screen']],
@@ -97,8 +131,25 @@ const everyKindOfPage: [string, string, string[]][] = [
   // A server reads the query and a file server cannot, and it has no page for a story that does not exist.
   ...(live
     ? ([
-        ['a story that does not exist', '/story/nope--nope/controls', [...TOOLS, 'Enter full screen']],
-        ['a link with globals', `/story/${button}/controls?globals=${encodeURIComponent(JSON.stringify({ theme: 'dark', grid: true, zoom: 1.5 }))}`, ['Zoom: 150%', 'Grid', 'Background', 'Viewport', 'Outline', 'Theme: Dark', ...FRAME, 'Enter full screen']],
+        [
+          'a story that does not exist',
+          '/story/nope--nope/controls',
+          [...TOOLS, 'Enter full screen'],
+        ],
+        [
+          'a link with globals',
+          `/story/${button}/controls?globals=${encodeURIComponent(JSON.stringify({ theme: 'dark', grid: true, zoom: 1.5 }))}`,
+          [
+            'Zoom: 150%',
+            'Grid',
+            'Background',
+            'Viewport',
+            'Outline',
+            'Theme: Dark',
+            ...FRAME,
+            'Enter full screen',
+          ],
+        ],
       ] satisfies typeof everyKindOfPage)
     : []),
 ];
@@ -109,19 +160,41 @@ for (const [name, path, own] of everyKindOfPage) {
   loaded.removeAllListeners('console');
   await loaded.addInitScript(() => {
     window.__shifts = [];
-    new PerformanceObserver((list) => window.__shifts.push(...(list.getEntries() as LayoutShift[]).filter((entry) => !entry.hadRecentInput).map((entry) => entry.value))).observe({ type: 'layout-shift', buffered: true });
+    new PerformanceObserver((list) =>
+      window.__shifts.push(
+        ...(list.getEntries() as LayoutShift[])
+          .filter((entry) => !entry.hadRecentInput)
+          .map((entry) => entry.value),
+      ),
+    ).observe({ type: 'layout-shift', buffered: true });
   });
   await loaded.goto(at(path), { waitUntil: 'networkidle' });
   const scripts = /\.m?js(\?|$)|\/@m\/|\/@id\//;
   await loaded.route(scripts, (route) => route.abort());
   await loaded.reload({ waitUntil: 'load' });
   const first = await drawn(loaded);
-  await expect(`${name}: the toolbar has its tools before any script ran`, () => first.map(([label]) => label), own);
+  await expect(
+    `${name}: the toolbar has its tools before any script ran`,
+    () => first.map(([label]) => label),
+    own,
+  );
   await loaded.unroute(scripts);
   await loaded.reload({ waitUntil: 'networkidle' });
-  await expect(`${name}: no tool appeared or moved after the first paint`, () => drawn(loaded), first);
-  await expect(`${name}: the browser saw no layout shift`, () => loaded.evaluate(() => window.__shifts), []);
-  await expect(`${name}: hydration found nothing to repair`, () => loaded.evaluate(() => window.__turbobookRecoverable), []);
+  await expect(
+    `${name}: no tool appeared or moved after the first paint`,
+    () => drawn(loaded),
+    first,
+  );
+  await expect(
+    `${name}: the browser saw no layout shift`,
+    () => loaded.evaluate(() => window.__shifts),
+    [],
+  );
+  await expect(
+    `${name}: hydration found nothing to repair`,
+    () => loaded.evaluate(() => window.__turbobookRecoverable),
+    [],
+  );
   await loaded.context().close();
 }
 
@@ -130,12 +203,45 @@ for (const [name, path, own] of everyKindOfPage) {
 await expect('the story starts with the project’s own globals', shown, plain);
 await expect('which are in neither URL', async () => [held(), await sent()], [{}, {}]);
 await choose('Theme', 'Dark');
-await expect('a menu item sets the global: the decorator gets it', shown, { ...plain, theme: 'dark' });
-await expect('the story is visibly another', () => story().locator('body').evaluate((body) => getComputedStyle(body).backgroundColor), 'rgb(27, 28, 29)');
-await expect('the toolbar says what is chosen, and its button is lit', async () => [await tool('Theme').innerText(), await tool('Theme').getAttribute('aria-label'), await lit('Theme')], ['Dark', 'Theme: Dark', true]);
-await expect('the manager’s URL holds it, and the frame’s', async () => [held(), await sent()], [{ theme: 'dark' }, { theme: 'dark' }]);
-await expect('the frame’s URL is the contract’s story page URL', () => frame().evaluate((element: HTMLIFrameElement) => element.contentWindow!.location.pathname + element.contentWindow!.location.search), storyPageUrl(basename, { storyId: button, args: {}, globals: { theme: 'dark' } }));
-await expect('the story’s own page is linked with it', () => toolbar().locator('a[aria-label="Open the story page in a new tab"]').getAttribute('href'), storyPageUrl(basename, { storyId: button, args: {}, globals: { theme: 'dark' } }));
+await expect('a menu item sets the global: the decorator gets it', shown, {
+  ...plain,
+  theme: 'dark',
+});
+await expect(
+  'the story is visibly another',
+  () =>
+    story()
+      .locator('body')
+      .evaluate((body) => getComputedStyle(body).backgroundColor),
+  'rgb(27, 28, 29)',
+);
+await expect(
+  'the toolbar says what is chosen, and its button is lit',
+  async () => [
+    await tool('Theme').innerText(),
+    await tool('Theme').getAttribute('aria-label'),
+    await lit('Theme'),
+  ],
+  ['Dark', 'Theme: Dark', true],
+);
+await expect('the manager’s URL holds it, and the frame’s', async () => [held(), await sent()], [
+  { theme: 'dark' },
+  { theme: 'dark' },
+]);
+await expect(
+  'the frame’s URL is the contract’s story page URL',
+  () =>
+    frame().evaluate(
+      (element: HTMLIFrameElement) =>
+        element.contentWindow!.location.pathname + element.contentWindow!.location.search,
+    ),
+  storyPageUrl(basename, { storyId: button, args: {}, globals: { theme: 'dark' } }),
+);
+await expect(
+  'the story’s own page is linked with it',
+  () => toolbar().locator('a[aria-label="Open the story page in a new tab"]').getAttribute('href'),
+  storyPageUrl(basename, { storyId: button, args: {}, globals: { theme: 'dark' } }),
+);
 
 await page.reload();
 await expect('after a reload the story still has it', shown, { ...plain, theme: 'dark' });
@@ -150,19 +256,59 @@ await page.locator('[data-testid=sidebar] a[href*="/docs/example-button--docs"]'
 await page.waitForURL(/\/docs\//);
 await expect('a docs page keeps it in its URL', held, { theme: 'dark' });
 // A frame of a docs page is also told that its story is there to be read (`SHOWN_ONLY`).
-await expect('and every story frame of the page is given it', () => page.locator('iframe[data-story-frame]').evaluateAll((frames: HTMLIFrameElement[]) => frames.map((element) => new URL(element.src).searchParams.get('globals'))).then((all) => [all.length > 1, [...new Set(all)]]), [true, [JSON.stringify({ theme: 'dark', shownOnly: true })]]);
-await expect('the first of them shows it', () => page.frameLocator('iframe[data-story-frame]').first().locator('.theme').evaluate(themeOf), 'dark');
+await expect(
+  'and every story frame of the page is given it',
+  () =>
+    page
+      .locator('iframe[data-story-frame]')
+      .evaluateAll((frames: HTMLIFrameElement[]) =>
+        frames.map((element) => new URL(element.src).searchParams.get('globals')),
+      )
+      .then((all) => [all.length > 1, [...new Set(all)]]),
+  [true, [JSON.stringify({ theme: 'dark', shownOnly: true })]],
+);
+await expect(
+  'the first of them shows it',
+  () => page.frameLocator('iframe[data-story-frame]').first().locator('.theme').evaluate(themeOf),
+  'dark',
+);
 await flip('Outline').click();
-await expect('a tool on a docs page reaches the frames that are already there', () => page.frameLocator('iframe[data-story-frame]').first().locator('html').getAttribute('data-turbobook-outline'), '');
+await expect(
+  'a tool on a docs page reaches the frames that are already there',
+  () =>
+    page
+      .frameLocator('iframe[data-story-frame]')
+      .first()
+      .locator('html')
+      .getAttribute('data-turbobook-outline'),
+  '',
+);
 await flip('Outline').click();
-await expect('a story of a docs page is linked with the globals', () => page.locator('[data-testid=docs-story] a[target=_blank]').first().getAttribute('href').then((href) => parseStoryPageUrl(basename, href!)?.globals), { theme: 'dark' });
+await expect(
+  'a story of a docs page is linked with the globals',
+  () =>
+    page
+      .locator('[data-testid=docs-story] a[target=_blank]')
+      .first()
+      .getAttribute('href')
+      .then((href) => parseStoryPageUrl(basename, href!)?.globals),
+  { theme: 'dark' },
+);
 await page.goto(at(`/settings/about${new URL(page.url()).search}`));
-await expect('a settings page has the toolbar, with what is chosen', () => tool('Theme').innerText(), 'Dark');
+await expect(
+  'a settings page has the toolbar, with what is chosen',
+  () => tool('Theme').innerText(),
+  'Dark',
+);
 await choose('Theme', 'Light');
 await expect('choosing the project’s own value takes the global out again', held, {});
 await expect('and the button is not lit', () => lit('Theme'), false);
 await page.keyboard.press('Alt+KeyS');
-await expect('with the sidebar hidden, a settings page has the way back', () => toolbar().getByRole('button', { name: 'Show sidebar' }).isVisible(), true);
+await expect(
+  'with the sidebar hidden, a settings page has the way back',
+  () => toolbar().getByRole('button', { name: 'Show sidebar' }).isVisible(),
+  true,
+);
 await toolbar().getByRole('button', { name: 'Show sidebar' }).click();
 await expect('and it works', () => page.getByTestId('sidebar').isVisible(), true);
 
@@ -174,9 +320,17 @@ await flip('Grid').click();
 await expect('grid: the story page paints it', shown, { ...plain, grid: true });
 await expect('grid: the switch is on', () => flip('Grid').getAttribute('aria-checked'), 'true');
 await tool('Background').click();
-await expect('a menu without an item for the project’s own value has "Reset", which has nothing to do yet', () => page.getByRole('menuitem', { name: 'Reset background' }).getAttribute('aria-disabled'), 'true');
+await expect(
+  'a menu without an item for the project’s own value has "Reset", which has nothing to do yet',
+  () => page.getByRole('menuitem', { name: 'Reset background' }).getAttribute('aria-disabled'),
+  'true',
+);
 await page.getByRole('menuitemradio', { name: 'Dark' }).click();
-await expect('background: the story page paints the colour that is the item’s value', shown, { ...plain, grid: true, background: 'rgb(51, 51, 51)' });
+await expect('background: the story page paints the colour that is the item’s value', shown, {
+  ...plain,
+  grid: true,
+  background: 'rgb(51, 51, 51)',
+});
 await expect('both are globals in the URL', held, { grid: true, background: '#333333' });
 await flip('Grid').click();
 await choose('Background', 'Reset background');
@@ -184,24 +338,64 @@ await expect('a switch that is off and a menu that is reset are out of the URL',
 await expect('and out of the story', shown, plain);
 
 await choose('Viewport', 'Small mobile');
-await expect('viewport: the frame has the size that is the item’s value', () => frame().evaluate((element: HTMLElement) => [element.offsetWidth, element.offsetHeight]), [322, 570]);
+await expect(
+  'viewport: the frame has the size that is the item’s value',
+  () => frame().evaluate((element: HTMLElement) => [element.offsetWidth, element.offsetHeight]),
+  [322, 570],
+);
 await expect('viewport: the toolbar names it', () => tool('Viewport').innerText(), 'Small mobile');
 await choose('Zoom', '200%');
-await expect('zoom: the frame is zoomed', () => frame().evaluate((element) => getComputedStyle(element).zoom), '2');
-await expect('both are in the URL as the values themselves', held, { viewport: { width: 320, height: 568 }, zoom: 2 });
+await expect(
+  'zoom: the frame is zoomed',
+  () => frame().evaluate((element) => getComputedStyle(element).zoom),
+  '2',
+);
+await expect('both are in the URL as the values themselves', held, {
+  viewport: { width: 320, height: 568 },
+  zoom: 2,
+});
 await tool('Zoom').click();
-await expect('a menu with an item for the project’s own value has no "Reset"', () => page.getByRole('menuitem').count(), 0);
+await expect(
+  'a menu with an item for the project’s own value has no "Reset"',
+  () => page.getByRole('menuitem').count(),
+  0,
+);
 await page.getByRole('menuitemradio', { name: '100%', exact: true }).click();
 await choose('Viewport', 'Desktop');
-await expect('a viewport wider than the canvas starts at its left edge, where scrolling reaches all of it', () => page.getByTestId('canvas').evaluate((canvas) => canvas.querySelector('iframe')!.getBoundingClientRect().left >= canvas.getBoundingClientRect().left), true);
+await expect(
+  'a viewport wider than the canvas starts at its left edge, where scrolling reaches all of it',
+  () =>
+    page
+      .getByTestId('canvas')
+      .evaluate(
+        (canvas) =>
+          canvas.querySelector('iframe')!.getBoundingClientRect().left >=
+          canvas.getBoundingClientRect().left,
+      ),
+  true,
+);
 await choose('Viewport', 'Reset viewport');
-await expect('and out again', async () => [held(), await frame().evaluate((element) => getComputedStyle(element).zoom)], [{}, '1']);
+await expect(
+  'and out again',
+  async () => [held(), await frame().evaluate((element) => getComputedStyle(element).zoom)],
+  [{}, '1'],
+);
 
 // ───────────── An addon's tool: outline ─────────────
 
 await flip('Outline').click();
-await expect('the addon’s switch sets its global, and its decorator reads it', shown, { ...plain, outline: true });
-await expect('the story is outlined', () => story().getByRole('button').evaluate((element) => getComputedStyle(element).outlineStyle), 'solid');
+await expect('the addon’s switch sets its global, and its decorator reads it', shown, {
+  ...plain,
+  outline: true,
+});
+await expect(
+  'the story is outlined',
+  () =>
+    story()
+      .getByRole('button')
+      .evaluate((element) => getComputedStyle(element).outlineStyle),
+  'solid',
+);
 await flip('Outline').click();
 await expect('and not when it is off', shown, plain);
 
@@ -215,9 +409,17 @@ await expect('a story that counts its clicks', () => count.innerText(), 'Count: 
 await choose('Zoom', '150%');
 await flip('Grid').click();
 await choose('Theme', 'Dark');
-await expect('a tool shows the story again and leaves what the story holds itself', async () => [await count.innerText(), (await shown()).grid], ['Count: 2', true]);
+await expect(
+  'a tool shows the story again and leaves what the story holds itself',
+  async () => [await count.innerText(), (await shown()).grid],
+  ['Count: 2', true],
+);
 await toolbar().getByRole('button', { name: 'Reload story' }).click();
-await expect('reload story runs the story again, with the globals it had', async () => [await count.innerText(), (await shown()).theme], ['Count: 0', 'dark']);
+await expect(
+  'reload story runs the story again, with the globals it had',
+  async () => [await count.innerText(), (await shown()).theme],
+  ['Count: 0', 'dark'],
+);
 await choose('Zoom', '100%');
 await flip('Grid').click();
 await choose('Theme', 'Light');
@@ -227,13 +429,32 @@ await choose('Theme', 'Light');
 const shared = { theme: 'dark', background: '#f8f8f8', outline: true };
 await page.context().close();
 page = await open();
-await page.goto(at(`/story/${button}/controls?globals=${encodeURIComponent(JSON.stringify(shared))}`));
-await expect('a shared link: the story has its globals', shown, { theme: 'dark', background: 'rgb(248, 248, 248)', grid: false, outline: true });
-await expect('and the toolbar shows them', async () => [await tool('Theme').innerText(), await flip('Outline').getAttribute('aria-checked')], ['Dark', 'true']);
+await page.goto(
+  at(`/story/${button}/controls?globals=${encodeURIComponent(JSON.stringify(shared))}`),
+);
+await expect('a shared link: the story has its globals', shown, {
+  theme: 'dark',
+  background: 'rgb(248, 248, 248)',
+  grid: false,
+  outline: true,
+});
+await expect(
+  'and the toolbar shows them',
+  async () => [await tool('Theme').innerText(), await flip('Outline').getAttribute('aria-checked')],
+  ['Dark', 'true'],
+);
 // A link may name a value that is the project's own. Nothing differs, so nothing is lit.
-await page.goto(at(`/story/${button}/controls?globals=${encodeURIComponent(JSON.stringify({ theme: 'light', zoom: 1 }))}`));
+await page.goto(
+  at(
+    `/story/${button}/controls?globals=${encodeURIComponent(JSON.stringify({ theme: 'light', zoom: 1 }))}`,
+  ),
+);
 await story().getByRole('button').waitFor();
-await expect('a link that names the project’s own values lights no button', async () => [await lit('Theme'), await lit('Zoom')], [false, false]);
+await expect(
+  'a link that names the project’s own values lights no button',
+  async () => [await lit('Theme'), await lit('Zoom')],
+  [false, false],
+);
 
 // A switch that the project starts as on. No project here does, so what the server read from the
 // preview file is changed on its way to the browser: it is in the page, among the answers the page
@@ -248,18 +469,44 @@ await started.route(new RegExp(`/story/${button}/controls$`), async (route) => {
 });
 await started.goto(at(`/story/${button}/controls`), { waitUntil: 'networkidle' });
 const grid = started.getByRole('switch', { name: 'Grid' });
-const gridOf = async () => [await grid.getAttribute('aria-checked'), parseManagerHref(basename, started.url().replace(/(\/story\/[^/]+)\/[^/?]+/, '$1'))?.globals];
+const gridOf = async () => [
+  await grid.getAttribute('aria-checked'),
+  parseManagerHref(basename, started.url().replace(/(\/story\/[^/]+)\/[^/?]+/, '$1'))?.globals,
+];
 await grid.click();
-await expect('a switch that the project starts as on can be switched off: the session holds `false`', gridOf, ['false', { grid: false }]);
+await expect(
+  'a switch that the project starts as on can be switched off: the session holds `false`',
+  gridOf,
+  ['false', { grid: false }],
+);
 await grid.click();
 await expect('and on again, which is the project’s own and held nowhere', gridOf, ['true', {}]);
 await started.context().close();
 
 // A story page opened alone has the project's globals without being told, and its URL's on top.
 await page.goto(at(`/preview/${button}/`));
-await expect('a story page alone starts with the project’s own globals', () => page.locator('.theme').evaluate(themeOf), 'light');
-await page.goto(new URL(storyPageUrl(basename, { storyId: button, args: {}, globals: { theme: 'dark', grid: true } }), base).href);
-await expect('and takes those of its URL', () => page.locator('.theme').evaluate((element) => [[...element.classList].find((name) => name.startsWith('theme-'))!.slice(6), document.body.style.backgroundImage !== '']), ['dark', true]);
+await expect(
+  'a story page alone starts with the project’s own globals',
+  () => page.locator('.theme').evaluate(themeOf),
+  'light',
+);
+await page.goto(
+  new URL(
+    storyPageUrl(basename, { storyId: button, args: {}, globals: { theme: 'dark', grid: true } }),
+    base,
+  ).href,
+);
+await expect(
+  'and takes those of its URL',
+  () =>
+    page
+      .locator('.theme')
+      .evaluate((element) => [
+        [...element.classList].find((name) => name.startsWith('theme-'))!.slice(6),
+        document.body.style.backgroundImage !== '',
+      ]),
+  ['dark', true],
+);
 
 // ───────────── A narrow screen ─────────────
 
@@ -267,8 +514,15 @@ await page.context().close();
 page = await open({ viewport: { width: 390, height: 844 } });
 await page.goto(at(`/story/${button}/controls`));
 await story().getByRole('button').waitFor();
-await expect('narrow: the tools are there, without the layout buttons', names, [...TOOLS, ...FRAME]);
-await expect('narrow: the page is not wider than the screen', () => page.evaluate(() => document.documentElement.scrollWidth), 390);
+await expect('narrow: the tools are there, without the layout buttons', names, [
+  ...TOOLS,
+  ...FRAME,
+]);
+await expect(
+  'narrow: the page is not wider than the screen',
+  () => page.evaluate(() => document.documentElement.scrollWidth),
+  390,
+);
 await choose('Theme', 'Dark');
 await expect('narrow: a menu works', shown, { ...plain, theme: 'dark' });
 

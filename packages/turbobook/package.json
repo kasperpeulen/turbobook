@@ -2,8 +2,8 @@
   "name": "turbobook",
   "version": "0.0.0",
   "private": true,
-  "type": "module",
   "description": "The core of Turbobook, a prototype of Storybook rebuilt from scratch: Vite plugin, manager, preview runtime.",
+  "type": "module",
   "exports": {
     "./contracts": "./src/shared/contracts.ts",
     "./vite": "./plugin/index.ts",

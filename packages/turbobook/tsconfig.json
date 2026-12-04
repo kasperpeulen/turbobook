@@ -24,5 +24,14 @@
       "react/*": ["./node_modules/@types/react/*"]
     }
   },
-  "include": ["src", "plugin", ".turbobook", "../addon-*/**/*", "../react/**/*", "../../outside-addon/**/*", "../../tools", "../../docs/diagrams"]
+  "include": [
+    "src",
+    "plugin",
+    ".turbobook",
+    "../addon-*/**/*",
+    "../react/**/*",
+    "../../outside-addon/**/*",
+    "../../tools",
+    "../../docs/diagrams"
+  ]
 }

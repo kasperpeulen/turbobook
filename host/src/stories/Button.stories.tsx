@@ -1,7 +1,6 @@
-import preview from '../../.turbobook/preview';
-
 import { fn } from 'turbobook/test';
 
+import preview from '../../.turbobook/preview';
 import { Button } from './Button';
 import { emphasis, labels } from './Button.fixtures';
 

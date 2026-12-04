@@ -5,11 +5,11 @@
 import { expect, inject, type TestContext } from 'vitest';
 import { page, server } from 'vitest/browser';
 
-import { isUp, type Up, type StoryId } from '../../src/shared/contracts.ts';
 import { hearAs, onProposal, startRun } from '../../src/preview/channel.ts';
 import type { Story } from '../../src/preview/csf.ts';
 import type { Running } from '../../src/preview/run.ts';
 import { STYLE } from '../../src/preview/style.ts';
+import { isUp, type Up, type StoryId } from '../../src/shared/contracts.ts';
 import type { Fact } from '../tests.ts';
 
 /** What a test hands to Node about the story it ran, in the task's `meta`. */
@@ -44,7 +44,10 @@ function document_() {
   document.head.append(Object.assign(document.createElement('style'), { textContent: STYLE }));
   root = Object.assign(document.createElement('div'), { id: 'turbobook-root' });
   // The story page's own two elements, so what looks at the page (the accessibility check) finds the same document.
-  document.body.append(root, Object.assign(document.createElement('pre'), { id: 'turbobook-error', hidden: true }));
+  document.body.append(
+    root,
+    Object.assign(document.createElement('pre'), { id: 'turbobook-error', hidden: true }),
+  );
   hearAs((message) => listening?.(message));
   // A story that changes its own args is shown with them, as its host would answer it.
   onProposal((state) => running?.update(state));
@@ -52,17 +55,22 @@ function document_() {
 }
 
 /** A frame of the page, or a second: what was just rendered has been laid out and painted. */
-const painted = () => new Promise<void>((resolve) => {
-  requestAnimationFrame(() => setTimeout(resolve));
-  setTimeout(resolve, FRAME_MS);
-});
+const painted = () =>
+  new Promise<void>((resolve) => {
+    requestAnimationFrame(() => setTimeout(resolve));
+    setTimeout(resolve, FRAME_MS);
+  });
 
 /**
  * Runs `story`, and fails the test when what it reports says it failed and it is a test. With
  * `screenshot`, its picture is compared with the one kept next to its file, on the platforms
  * pictures are made on.
  */
-export async function runStory(story: Story, { id, name, test, screenshot }: { id: StoryId; name: string; test: boolean; screenshot: boolean }, { task, signal }: TestContext) {
+export async function runStory(
+  story: Story,
+  { id, name, test, screenshot }: { id: StoryId; name: string; test: boolean; screenshot: boolean },
+  { task, signal }: TestContext,
+) {
   const canvas = document_();
   // Every font the document declares is there before the story is shown. A font that may be left
   // out (`font-display: optional`) is otherwise there or not by chance, and so is how a picture of
@@ -75,7 +83,8 @@ export async function runStory(story: Story, { id, name, test, screenshot }: { i
     // Only this run's word: a late report of the story before is that story's.
     if (!isUp(message) || message.run !== run || message.storyId !== id) return;
     // A stream lives in the run's own host. A run that is kept is its facts.
-    if (message.type === 'report' && message.mode === 'fact') facts.set(message.kind, { kind: message.kind, scope: message.scope, value: message.value });
+    if (message.type === 'report' && message.mode === 'fact')
+      facts.set(message.kind, { kind: message.kind, scope: message.scope, value: message.value });
   };
   running = story.run({ canvas, state, name, signal });
   await running.ended;
@@ -93,9 +102,12 @@ export async function runStory(story: Story, { id, name, test, screenshot }: { i
   // A story that is not a test passes whatever it reported: what it reported is what was asked for.
   if (!test) return;
   // The run passed when no fact says `error`: the rule the server has for a story's status.
-  const failed = [...facts.values()].find((fact) => (fact.value as { status?: string } | null)?.status === 'error');
+  const failed = [...facts.values()].find(
+    (fact) => (fact.value as { status?: string } | null)?.status === 'error',
+  );
   if (failed) {
-    const { message, stack } = (failed.value as { error?: { message: string; stack?: string } }).error ?? { message: `${failed.kind} says it is an error.` };
+    const { message, stack } = (failed.value as { error?: { message: string; stack?: string } })
+      .error ?? { message: `${failed.kind} says it is an error.` };
     throw Object.assign(new Error(message), stack ? { stack } : {});
   }
   if (!screenshot || !inject('turbobook')?.pictures.includes(server.platform)) return;
