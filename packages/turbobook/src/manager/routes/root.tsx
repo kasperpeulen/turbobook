@@ -29,6 +29,7 @@ import { TooltipProvider } from '../components/ui/tooltip.tsx';
 import { usePage } from '../context.tsx';
 import {
   closeDrawer,
+  focusPart,
   movePanel,
   openDrawer,
   RESTORE,
@@ -195,6 +196,9 @@ export default function Root() {
     togglePanel: () => toggle('panel'),
     panelPosition: movePanel,
     toolbar: () => toggle('toolbar'),
+    focusNav: () => focusPart('nav'),
+    focusCanvas: () => focusPart('canvas'),
+    focusPanel: () => focusPart('panel'),
   });
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
@@ -221,7 +225,7 @@ export default function Root() {
           <Sidebar rendered={rendered} rows={rows} statuses={all} current={current} />
           <Resizer size="--nav-width" edge="right" min={240} label="Resize the sidebar" />
         </div>
-        <main className="turbobook-main">
+        <main className="turbobook-main" id="turbobook-main" tabIndex={-1}>
           <Toolbar
             storyId={params.storyId}
             optionsOf={params.docsId ? firstStoryOf(known, params.docsId) : undefined}

@@ -1,4 +1,5 @@
 import preview from '../../../../.turbobook/preview.tsx';
+import { toggle } from '../../layout.ts';
 import { useShortcuts } from '../../shortcuts.ts';
 import { SettingsMenu } from './settings-menu.tsx';
 
@@ -42,5 +43,29 @@ export const ACommand = meta.story({
     await userEvent.click(canvas.getByRole('button', { name: 'Settings' }));
     await userEvent.click(await screen.findByRole('menuitem', { name: /Collapse all/ }));
     expect(document.title).toBe('collapsed');
+  },
+});
+
+/** The sidebar, the toolbar and the panel can be shown and hidden here too, as with their shortcuts. A check says which are shown. */
+export const ShowAndHide = meta.story({
+  decorators: [
+    (Story) => {
+      useShortcuts({ toolbar: () => toggle('toolbar') });
+      return Story();
+    },
+  ],
+  play: async ({ canvas, screen, userEvent, expect, waitFor }) => {
+    const open = async () => {
+      // A press on an item closes the menu. It is opened again once it is gone.
+      await waitFor(() => expect(screen.queryByRole('menu')).toBeNull());
+      await userEvent.click(canvas.getByRole('button', { name: 'Settings' }));
+      return screen.findByRole('menuitemcheckbox', { name: /Show toolbar/ });
+    };
+    expect(await open()).toHaveAttribute('aria-checked', 'true');
+    await userEvent.click(screen.getByRole('menuitemcheckbox', { name: /Show toolbar/ }));
+    expect(document.documentElement).toHaveAttribute('data-toolbar', 'hidden');
+    expect(await open()).toHaveAttribute('aria-checked', 'false');
+    await userEvent.click(screen.getByRole('menuitemcheckbox', { name: /Show toolbar/ }));
+    await waitFor(() => expect(document.documentElement).not.toHaveAttribute('data-toolbar'));
   },
 });

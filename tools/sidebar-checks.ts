@@ -540,6 +540,25 @@ await sidebar.getByRole('button', { name: 'Tag filters' }).click();
 await page.getByRole('menuitem', { name: 'Show everything' }).click();
 await page.waitForURL((url) => !url.search.includes('tags'));
 
+// A tag can be left out: `!play-fn`, as a story's own tags say it. The server renders that tree too.
+await sidebar.getByRole('button', { name: 'Tag filters' }).click();
+await page.getByRole('menuitemcheckbox', { name: /^Play/ }).hover();
+await page.getByRole('menuitem', { name: 'Exclude Play' }).click();
+await page.waitForURL(/tags=!play-fn|tags=%21play-fn/);
+await page.keyboard.press('Escape');
+const notPlaying = filterByTags(all, ['!play-fn']);
+await page.reload();
+await ready(page);
+await expectTree(
+  'the server renders the tree without them',
+  leadingTo(process.argv.includes('--static') ? all : notPlaying, currentId()),
+  { tags: ['!play-fn'] },
+);
+await shot('tag-excluded');
+await sidebar.getByRole('button', { name: 'Tag filters' }).click();
+await page.getByRole('menuitem', { name: 'Show everything' }).click();
+await page.waitForURL((url) => !url.search.includes('tags'));
+
 // Typing in a control. The story follows every key; the sidebar does not render along. Its link to
 // the open story is what would show it: it changes when the typing rests, not with every key.
 await open(`/story/${start}`);

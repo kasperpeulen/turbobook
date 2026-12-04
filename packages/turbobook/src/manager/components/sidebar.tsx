@@ -117,6 +117,18 @@ export function Sidebar({ rendered, rows: all, statuses: known, current }: Props
 
   return (
     <nav className="flex min-h-0 flex-1 flex-col" aria-label="Stories" data-testid="sidebar">
+      {/* The first stop of the Tab key, seen only while it has the focus: past the sidebar, to the page. */}
+      {/* Once the page has come to life it moves the focus without writing `#turbobook-main` into the URL and the history. */}
+      <a
+        href="#turbobook-main"
+        className="turbobook-skip"
+        onClick={(event) => {
+          event.preventDefault();
+          document.getElementById('turbobook-main')?.focus();
+        }}
+      >
+        Skip to content
+      </a>
       <Brand>
         <SettingsMenu settings={settings} from={from} />
       </Brand>
