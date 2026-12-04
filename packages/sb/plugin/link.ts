@@ -55,15 +55,16 @@ export async function link<Server>({ pkgDir, workDir, outDir, client, server, so
   const serverDir = path.join(workDir, 'server');
   await Promise.all([outDir, serverDir].map((dir) => rm(dir, { recursive: true, force: true })));
 
-  // React and the router each get a file of their own. A file's name carries a hash of its content,
-  // so a new version of Storybook that keeps its React does not make a browser download React again.
-  const react = { name: 'react', test: /[\\/]node_modules[\\/](react|react-dom|scheduler)[\\/]/, priority: 1 };
-  const router = { name: 'router', test: /[\\/]node_modules[\\/](react-router|cookie|set-cookie-parser)[\\/]/ };
-  // For the server, all code from packages is one file. Its name only changes when its content does,
-  // so Node imports it once, and each further link costs the memory of Storybook's own code only.
+  // Code from packages is kept apart from Storybook's own, because it changes less often. A file's
+  // name only changes when its content does. For the browser that is React, the router, and the rest
+  // that at least two pages share: a new version of Storybook that keeps its React does not make a
+  // browser download React again. For the server it is one file, which Node imports once, so each
+  // further link costs the memory of Storybook's own code only.
   // The generated entries are in a `node_modules` folder too, and they are not a package.
   const generated = normalizePath(await realpath(workDir));
   const packages = { name: 'packages', test: (id: string) => id.includes('/node_modules/') && !id.startsWith(generated) };
+  const react = { name: 'react', test: /\/node_modules\/(react|react-dom|scheduler)\//, priority: 2 };
+  const router = { name: 'router', test: /\/node_modules\/(react-router|cookie|set-cookie-parser)\//, priority: 1 };
 
   // Vite reads NODE_ENV when it resolves a config, to decide whether this is a production build.
   // A dev server has set it to "development" for the whole process, and the manager is a finished
@@ -109,7 +110,7 @@ export async function link<Server>({ pkgDir, workDir, outDir, client, server, so
             // The page lists what it needs itself (see `assets`), and all CSS is one file that the page links.
             modulePreload: false,
             cssCodeSplit: false,
-            rolldownOptions: { input: path.join(workDir, 'client.js'), output: { codeSplitting: { groups: [react, router] } } },
+            rolldownOptions: { input: path.join(workDir, 'client.js'), output: { codeSplitting: { groups: [react, router, { ...packages, minShareCount: 2 }] } } },
           },
         },
         ssr: {
