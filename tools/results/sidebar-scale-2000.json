@@ -5,7 +5,7 @@
     "rows": 221
   },
   "deepUrl": {
-    "firstPaintMs": 36,
+    "firstPaintMs": 48,
     "atFirstPaint": {
       "inView": true,
       "scrollTop": 5560,
@@ -19,7 +19,7 @@
     "movesInBetween": [
       {
         "scrollTop": 5560,
-        "at": 28
+        "at": 47
       }
     ]
   },
@@ -29,66 +29,66 @@
     "collapsed": 210,
     "filtered": 212
   },
-  "expandAllMs": 43,
-  "nextStoryExpandedMs": 38,
-  "collapseAllMs": 27,
-  "nextStoryMs": 49,
-  "nextComponentMs": 10,
+  "expandAllMs": 58,
+  "nextStoryExpandedMs": 40,
+  "collapseAllMs": 24,
+  "nextStoryMs": 47,
+  "nextComponentMs": 7,
   "search": {
     "perKeyMs": [
-      19,
+      22,
+      13,
+      16,
       15,
-      14,
-      16,
-      16,
-      14,
-      17,
-      16,
       17,
       15,
-      18,
-      16
+      15,
+      16,
+      17,
+      16,
+      15,
+      17
     ],
     "results": 50,
     "first": "Selected | Utilities / Widget190"
   },
-  "filterMs": 228,
+  "filterMs": 227,
   "typingInAControl": {
     "open": {
       "rows": 221,
       "perKeyMs": [
-        18,
-        16,
+        7,
         16,
         16,
         17,
-        15,
-        17,
-        15,
         16,
         17,
         16,
-        15
+        14,
+        16,
+        17,
+        16,
+        17
       ],
       "scriptMsPerKey": 1.5
     },
     "expanded": {
       "rows": 2410,
       "perKeyMs": [
-        13,
-        16,
+        11,
+        15,
+        14,
         16,
         17,
         16,
-        15,
-        16,
         17,
-        16,
-        16,
         15,
-        16
+        16,
+        16,
+        18,
+        14
       ],
-      "scriptMsPerKey": 1.4
+      "scriptMsPerKey": 1.3
     }
   }
 }
