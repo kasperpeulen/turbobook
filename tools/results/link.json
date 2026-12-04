@@ -137,8 +137,8 @@
     "prebuiltCore": 175.4,
     "linked": 158.8
   },
-  "afterReviewWithSidebarOnMain": {
-    "note": "After the review of SB-2642 and with the sidebar (search, icons) on main. Vite 8.4.1.",
+  "afterReview": {
+    "note": "After the review of SB-2642. Link time, save-to-seen and memory with the sidebar on main; the bytes with the sidebar and the shell on main. Vite 8.4.1.",
     "linkMs": {
       "firstInProcess": [
         267
@@ -155,6 +155,7 @@
       ]
     },
     "linkMsInStaticBuild": [
+      210,
       284,
       296,
       310
@@ -176,15 +177,23 @@
       ]
     },
     "deepUrlGzipKB": {
-      "linked": 205.5,
-      "files": 15,
-      "linkedReactAndRouterOnly": 209.8,
-      "filesReactAndRouterOnly": 18
+      "linked": 206.7,
+      "files": 14,
+      "beforeTheShell": {
+        "linked": 205.5,
+        "files": 15,
+        "linkedReactAndRouterOnly": 209.8,
+        "filesReactAndRouterOnly": 18
+      }
     },
     "docsUrlGzipKB": {
-      "linked": 201.8,
-      "files": 13,
-      "linkedReactAndRouterOnly": 206.1
+      "linked": 204.5,
+      "files": 12,
+      "beforeTheShell": {
+        "linked": 201.8,
+        "files": 13,
+        "linkedReactAndRouterOnly": 206.1
+      }
     },
     "serverModuleImportMB": {
       "note": "RSS per import of the server module under a new name, 60 imports in a fresh Node",

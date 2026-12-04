@@ -14,7 +14,7 @@ A second builder later replaced how the manager is built and served ("Linking th
 | The manager is a guest in the user's Vite | **Replaced.** As an environment in the user's config it leaked in four places. It is now linked next to the user's Vite, with a config of its own, and three of the four leaks are gone (below). **[V]** |
 | React Router as a library, server rendering, server loaders | Holds. Clean hydration, redirects and errors travel in the data protocol. **[V]** |
 | No shells with waterfalls | Holds for the manager: 2 request waves in dev and in the static build. The story page is a second document, so its scripts are wave 3. **[V]** |
-| As little JavaScript as possible | 206 KB gzip against 1,165 KB today. 87 KB of it is code from packages that pages share: the UI library, the icons, the search. **[V]** |
+| As little JavaScript as possible | 207 KB gzip against 1,165 KB today. 68 KB of it is code from packages that pages share: the UI library, the icons, the search. **[V]** |
 | CSF4 only | Holds, with a runtime of my own (115 lines), not Storybook's. The index is read without running story files, so the server only knows args that are literals. **[V]** |
 | A story is a page | Holds. `/preview/<id>?args=…` renders on its own, with nothing injected and no index. **[V]** |
 | Addons contribute routes | Holds. Three addons, each a 6-line manifest, a server loader and a component. A fourth is a folder outside the workspace with no dependencies and no build. **[V]** |
@@ -52,11 +52,11 @@ And Vite's dev server serves only its `client` environment, so the plugin served
 | JavaScript for a story URL with Controls, gzip | 178.5 KB in 12 files | 179.8 KB in 12 files |
 | JavaScript for a docs URL, gzip | 175.4 KB in 11 files | 158.8 KB in 10 files |
 
-That table was measured before the sidebar's search and icons were on `main`. With them, and after the review of this change: a link takes 196 to 248 ms, saving to seeing 189 ms (180 to 289), a story URL is 205.5 KB in 15 files and a docs URL 201.8 KB in 13.
+That table was measured before the sidebar and the shell were on `main`. With them, and after the review of this change: a link takes 196 to 248 ms, saving to seeing 189 ms (180 to 289), a story URL is 206.7 KB in 14 files and a docs URL 204.5 KB in 12.
 
 All **[V]** (`tools/link-time.mjs`, `tools/save-to-seen.mjs`, `tools/measure.mjs`; raw numbers in `tools/results/link.json`). The link gives the same output, within 0.6% in size, on Vite 8.0.0, 8.1.0, 8.2.0, 8.3.0 and 8.4.1, and on 8.0.0 the static build passes the checks. **[V]**
 
-The bundler drops almost nothing today: the core already uses nearly all it ships. Code from packages is kept in files of its own: React, the router, and what at least two pages share. Without that last file a story URL is 4 KB and three files more. **[V]**
+The bundler drops almost nothing today: the core already uses nearly all it ships. Code from packages is kept in files of its own: React, the router, and what at least two pages share. Without that last file a story URL was 4 KB and three files more. **[V]**
 
 **What is fragile in it.**
 
@@ -166,9 +166,9 @@ On Fast 4G the prototype is slower than the plain React page of the brief (230 m
 | -- | -- | -- | -- |
 | React | 218.4 KB | 67.5 KB | 1 |
 | Router | 97.3 KB | 31.6 KB | 1 |
-| Other packages that pages share (Base UI, Floating UI, tailwind-merge, icons, the search) | 250.2 KB | 86.7 KB | 1 |
-| Storybook and addons, with the package code only this page uses | 49.1 KB | 19.7 KB | 12 |
-| **Manager total** | **615.0 KB** | **205.5 KB** | **15** |
+| Other packages that pages share (Base UI, Floating UI, tailwind-merge, icons, the search) | 202.2 KB | 68.0 KB | 1 |
+| Storybook and addons, with the package code only this page uses | 107.4 KB | 39.6 KB | 11 |
+| **Manager total** | **625.3 KB** | **206.7 KB** | **14** |
 | Current Storybook manager, measured again | 4,596 KB | 1,165 KB | 49 |
 
 | The preview | Transfer | Decoded | Requests |
