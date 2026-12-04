@@ -3,7 +3,7 @@ import preview from '../../.turbobook/preview';
 import { Notice } from './Notice';
 
 // What the accessibility check says about a story, and how a story has its say in it
-// (`parameters.a11y`). `tools/a11y-check.mjs` checks each of them.
+// (`parameters.a11y`). `tools/a11y-check.ts` checks each of them.
 const meta = preview.meta({
   title: 'Fixture/Notice',
   component: Notice,

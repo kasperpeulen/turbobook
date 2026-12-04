@@ -6,7 +6,7 @@ import { fn } from 'turbobook/test';
 import { Greeting } from './Greeting';
 
 // One story per thing a story page does besides rendering: the lifecycle of a run, globals, what a
-// story asks of its host, and the ways a story fails. `tools/story-page.mjs` checks each of them.
+// story asks of its host, and the ways a story fails. `tools/story-page.ts` checks each of them.
 const meta = preview.meta({
   title: 'Fixture/Greeting',
   component: Greeting,
