@@ -1,6 +1,6 @@
 import preview from '../../sb/.storybook/preview.tsx';
 import { at, inManager } from '../../sb/.storybook/in-manager.tsx';
-import ControlsPanel from './panel.tsx';
+import ControlsPanel, { loader } from './panel.tsx';
 import { ROWS } from './table.stories.tsx';
 
 const ID = 'example-button--primary';
@@ -54,4 +54,9 @@ export const ARowThatDependsOnAGlobal = meta.story({
 });
 
 /** The server has no story with this id: the panel has nothing to read, and its route says so. */
-export const NoAnswer = meta.story({ parameters: inManager({ path: 'story/$storyId/controls', url: '/story/example-button--gone/controls' }) });
+export const NoAnswer = meta.story({
+  parameters: inManager({ path: 'story/$storyId/controls', url: '/story/example-button--gone/controls', loader }),
+  play: async ({ canvas, expect }) => {
+    expect(await canvas.findByRole('alert')).toHaveTextContent('There is no answer at api/controls/example-button--gone.json.');
+  },
+});

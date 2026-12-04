@@ -4,12 +4,14 @@
 // router on a history in memory, its own cache with the answers in it, and its own store of reports.
 // So a story renders the component itself, with its hooks, and nothing of it is stood in for.
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { createMemoryHistory, createRootRoute, createRoute, createRouter, Outlet, RouterProvider, type AnyRouter } from '@tanstack/react-router';
+import { createMemoryHistory, createRootRouteWithContext, createRoute, createRouter, Outlet, RouterProvider, type AnyRouter } from '@tanstack/react-router';
 import { createContext, use, type ReactNode } from 'react';
 import type { Decorator, StoryContext } from 'sb/react';
 
+import { Failed, Missing } from '../src/manager/components/error-page.tsx';
 import { TooltipProvider } from '../src/manager/components/ui/tooltip.tsx';
 import type { Context, Panel } from '../src/manager/context.tsx';
+import type { RouteModule } from '../src/manager/router.tsx';
 import { answerWith } from '../src/manager/read.ts';
 import { listen, record } from '../src/manager/reports.ts';
 import type { ReportDef } from '../src/shared/contracts.ts';
@@ -20,6 +22,8 @@ export type Manager = {
   url?: string;
   /** The route that is open, as an addon's manifest writes a path: `story/$storyId/controls`. It is what gives `useParams()` its names. */
   path?: string;
+  /** The loader of the route that is open, when the story is of a route: it asks for what the route reads, and a problem it meets is the route's to show. */
+  loader?: RouteModule['loader'];
   /** What the server answers, by address: `'story/example-button--primary': { … }`. An address that is not here answers 404. */
   answers?: Record<string, unknown>;
   /** What the story pages of this tab reported: a fact once, a stream entry by entry. */
@@ -65,7 +69,7 @@ const basename = () => location.pathname.slice(0, Math.max(0, location.pathname.
 
 /** Before the story is shown: its manager is made and has arrived at its URL, so the first render is the whole story. */
 export async function loader({ parameters }: StoryContext): Promise<{ manager: Loaded }> {
-  const { url = '/', path = '/', answers = {}, panels = [], live = false }: Manager = parameters.manager ?? {};
+  const { url = '/', path = '/', loader, answers = {}, panels = [], live = false }: Manager = parameters.manager ?? {};
   const queryClient = new QueryClient({ defaultOptions: { queries: { staleTime: Infinity, retry: false } } });
   // The key of a read is its address.
   for (const [address, answer] of Object.entries({ declared: DECLARED, ...answers })) queryClient.setQueryData(address.split('/'), answer);
@@ -73,7 +77,7 @@ export async function loader({ parameters }: StoryContext): Promise<{ manager: L
 
   const page: Context['page'] = { basename: basename(), live: live && { epoch: 'story', at: 0 }, search: '', assets: { entry: '', modules: [], styles: [], fonts: [] } };
   const context: Context = { queryClient, panels, page };
-  const root = createRootRoute({
+  const root = createRootRouteWithContext<Context>()({
     component: () => (
       <TooltipProvider delay={400}>
         <Outlet />
@@ -81,8 +85,9 @@ export async function loader({ parameters }: StoryContext): Promise<{ manager: L
     ),
   });
   // The story is shown wherever its router goes: a link in it that is followed changes the URL, and the story is still there to say so.
-  const routes = [...new Set([path, '/', '$'])].map((path) => createRoute({ getParentRoute: () => root, path, component: Slot }));
-  const router = createRouter({ routeTree: root.addChildren(routes), history: createMemoryHistory({ initialEntries: [url] }), context });
+  const routes = [...new Set([path, '/', '$'])].map((path) => createRoute({ getParentRoute: () => root, path, component: Slot, loader: async (args) => void (await loader?.(args)) }));
+  // As in the manager, a problem takes the place of the part that has it.
+  const router = createRouter({ routeTree: root.addChildren(routes), history: createMemoryHistory({ initialEntries: [url] }), context, defaultErrorComponent: Failed, defaultNotFoundComponent: Missing });
   await router.load();
   return { manager: { router, queryClient } };
 }

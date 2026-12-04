@@ -7,6 +7,9 @@ import { storybook } from 'sb/vite';
 import { defineConfig } from 'vite';
 
 export default defineConfig({
+  // The addons are packages next to this one, and have no React of their own: in the product the
+  // link gives them the manager's (`plugin/link.ts`). On a story page they get this project's.
+  resolve: { dedupe: ['react', 'react-dom'] },
   plugins: [
     react(),
     // The manager's stylesheet is Tailwind: on a story page the project compiles it, as the link does for the product.
