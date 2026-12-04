@@ -183,7 +183,8 @@ const OUTSIDE = 'fixture-deep-deeper-deepest-counter--play-fails';
 const html = async (storyId) => (await page.request.get(at(storyId))).text();
 await expect('a play function that throws outside every step: the first HTML says that it failed', async () => /data-testid="interactions" data-status="fail"/.test(await html(OUTSIDE)), true);
 await go(OUTSIDE);
-await expect('and so does the page alive, with what it threw and where, under its one step', async () => [await badge(), await statuses(), await page.getByTestId('run-error').getByTestId('step-error').innerText(), await page.getByTestId('run-error').getByTestId('place').innerText()], ['FAIL', ['passed'], 'Expected the button to say "Count: 2", but it says "Count: 1".', 'src/stories/Counter.stories.tsx:24:46']);
+// The column of a `throw` differs between dev and a build, so the place is compared up to its line.
+await expect('and so does the page alive, with what it threw and where, under its one step', async () => [await badge(), await statuses(), await page.getByTestId('run-error').getByTestId('step-error').innerText(), (await page.getByTestId('run-error').getByTestId('place').innerText()).replace(/:\d+$/, '')], ['FAIL', ['passed'], 'Expected the button to say "Count: 2", but it says "Count: 1".', 'src/stories/Counter.stories.tsx:24']);
 await go('fixture-deep-deeper-deepest-counter--throws');
 await expect('a story without a test that throws while it renders has no test to show: the canvas says what it threw', async () => (await panel().innerText()).split('\n')[0], 'This story has no test');
 await go('fixture-subscribe--fails-afterwards');
