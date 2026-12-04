@@ -128,16 +128,16 @@
     background-color: currentColor;
     mask: var(--icon) center / var(--icon-size, 14px) no-repeat;
   }
-  /* A branch opens and closes: a chevron that turns. A section always shows it, a group or a component while the pointer is on it. */
+  /* A branch opens and closes: a chevron that turns. A section always shows it, a group or a component while the pointer or the keyboard is on it. */
   .sb-row[data-type='r']::before,
-  .sb-row[aria-expanded]:hover::before {
+  .sb-row[aria-expanded]:is(:hover, :focus-visible)::before {
     --icon-size: 8px;
     --icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 8 8'%3E%3Cpath fill-rule='evenodd' d='M1.896 7.146a.5.5 0 1 0 .708.708l3.5-3.5a.5.5 0 0 0 0-.708l-3.5-3.5a.5.5 0 1 0-.708.708L5.043 4 1.896 7.146Z'/%3E%3C/svg%3E");
     color: inherit;
     transition: transform 0.1s ease-out;
   }
   .sb-row[data-type='r'][aria-expanded='true']::before,
-  .sb-row[aria-expanded='true']:hover::before {
+  .sb-row[aria-expanded='true']:is(:hover, :focus-visible)::before {
     transform: rotate(90deg);
   }
   [data-type='g']::before {

@@ -110,7 +110,20 @@ await search.fill('zzzz');
 await sidebar.getByText('No components found').waitFor();
 await shot('search-nothing');
 await page.keyboard.press('Escape');
-expect('escape leaves the search', await tree.isVisible(), true);
+expect('escape empties the field first', [await search.inputValue(), await search.evaluate((el) => el === document.activeElement)], ['', true]);
+await page.keyboard.press('Escape');
+expect('escape again leaves the search', [await tree.isVisible(), await search.evaluate((el) => el === document.activeElement)], [true, false]);
+
+// The tree stays where it was while a list stands in for it.
+await page.setViewportSize({ width: 1440, height: 400 });
+await page.keyboard.press('ControlOrMeta+Shift+ArrowDown');
+await tree.evaluate((el) => el.scrollTo(0, 300));
+await search.focus();
+await sidebar.getByText('Recently opened').waitFor();
+await page.keyboard.press('Escape');
+expect('the tree keeps its scroll position through a search', await tree.evaluate((el) => el.scrollTop), 300);
+await page.keyboard.press('ControlOrMeta+Shift+ArrowUp');
+await page.setViewportSize({ width: 1440, height: 900 });
 
 // The tag filter: in the URL, and rendered by the server.
 await sidebar.getByRole('button', { name: 'Tag filters' }).click();
@@ -126,6 +139,11 @@ await page.reload();
 await page.waitForFunction(() => window.__sbRouter?.state.initialized);
 out.tags.afterReload = expect('the server renders the filtered tree', await rowNames(), out.tags.play);
 await shot('tag-filtered');
+// The page that is open is not in the filtered tree. Next story then goes to the first page that is.
+await page.locator('body').click({ position: { x: 700, y: 450 } });
+await page.keyboard.press('Alt+ArrowRight');
+await page.waitForURL(/example-page--docs|example-page--/);
+out.tags.nextFromHiddenPage = pathname();
 await sidebar.getByRole('button', { name: 'Tag filters' }).click();
 await page.getByRole('menuitem', { name: 'Show everything' }).click();
 await page.waitForURL((url) => !url.search.includes('tags'));

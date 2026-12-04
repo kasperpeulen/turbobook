@@ -155,7 +155,8 @@ export async function parseStoryFile(file: string, root: string, resolve: Resolv
     args: object(property(metaInput, 'args'), code),
     argTypes: object(property(metaInput, 'argTypes'), code),
     parameters: object(property(metaInput, 'parameters'), code),
-    tags: (value(metaInput, 'tags', code) as string[] | undefined) ?? [],
+    // A story that plays says so with a tag, as in Storybook. A play function on the meta is every story's.
+    tags: [...((value(metaInput, 'tags', code) as string[] | undefined) ?? []), ...(property(metaInput, 'play') ? ['play-fn'] : [])],
   };
 
   const byExport = new Map<string, StoryEntry>();
@@ -170,7 +171,7 @@ export async function parseStoryFile(file: string, root: string, resolve: Resolv
       exportName: story.exportName,
       importPath,
       componentId: toId(title),
-      // A story that plays says so with a tag, as in Storybook. An extended story inherits it with the play function.
+      // An extended story inherits the tag with the play function.
       tags: [...new Set([...base.tags, ...((value(story.input, 'tags', code) as string[] | undefined) ?? []), ...(property(story.input, 'play') ? ['play-fn'] : [])])],
       args: { ...base.args, ...object(property(story.input, 'args'), code) },
       argTypes: { ...base.argTypes, ...object(property(story.input, 'argTypes'), code) },

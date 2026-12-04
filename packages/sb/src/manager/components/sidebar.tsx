@@ -1,7 +1,7 @@
 import { memo, useCallback, useMemo, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router';
 
-import { ancestors, filterByTags, neighbour, readTags, visibleRows, type Row, type Sidebar as SidebarData } from '../../shared/tree.ts';
+import { ALL, filterByTags, isOpenIn, leadingTo, neighbour, readTags, visibleRows, type Row, type Sidebar as SidebarData } from '../../shared/tree.ts';
 import { useShortcuts } from '../shortcuts.ts';
 import { Search } from './sidebar/search.tsx';
 import { SettingsMenu } from './sidebar/settings-menu.tsx';
@@ -20,13 +20,6 @@ export const Logo = ({ className = 'size-5' }: { className?: string }) => (
 
 type Props = { data: SidebarData; current?: string; panel: string };
 
-/** The branches that lead to a page, as open. */
-const leadingTo = (rows: Row[], id: string | undefined) => Object.fromEntries(ancestors(rows, id).map((branch) => [branch, true]));
-/** What "expand all" sets: every branch that was not closed by hand since. No row has this id. */
-const ALL = '*';
-/** Sections are open unless someone closed them. Everything else is closed unless something opened it. */
-const isOpenIn = (open: Record<string, boolean>) => (row: Row) => open[row[0]] ?? open[ALL] ?? row[2] === 'r';
-
 /**
  * The search field, the tag filter, the tree and the settings menu. The server renders the rows
  * that are open for the current page; the full list arrives next to the scripts and replaces them
@@ -39,8 +32,9 @@ export const Sidebar = memo(function Sidebar({ data, current, panel }: Props) {
   // What the server sent for a page is filtered already. The full list is filtered here.
   const rows = useMemo(() => (data.partial ? data.rows : filterByTags(data.rows, tags.split(',').filter(Boolean))), [data, tags]);
 
-  // What is open is derived from the page, so the server and the browser agree without storing it:
-  // the branches that lead to the page. On top of that, what was opened or closed by hand, in memory.
+  // What is open is derived from the page, by the same rule as on the server, so the two agree
+  // without storing it: the branches that lead to the page. On top of that, what was opened or
+  // closed by hand, in memory.
   const [open, setOpen] = useState(() => leadingTo(rows, current));
   const [shown, setShown] = useState(current);
   if (shown !== current) {
@@ -66,8 +60,9 @@ export const Sidebar = memo(function Sidebar({ data, current, panel }: Props) {
     nextStory: () => go(neighbour(rows, current, 1, 'page')),
     prevComponent: () => go(neighbour(rows, current, -1, 'component')),
     nextComponent: () => go(neighbour(rows, current, 1, 'component')),
-    // Nothing opened by hand is what "collapse all" means: the sections, and nothing below them.
+    // Collapse all is the tree nobody touched, without the way to the page: the sections, and nothing below them.
     collapseAll: () => setOpen({}),
+    // Expand all is one entry, so it also holds for rows that arrive later.
     expandAll: () => setOpen({ [ALL]: true }),
     aboutPage: () => navigate(settings('about'), { state: { from } }),
     shortcutsPage: () => navigate(settings('shortcuts'), { state: { from } }),

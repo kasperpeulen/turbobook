@@ -95,7 +95,12 @@ export function Search({ rows, current, href, tools, children }: Props) {
   const [focused, setFocused] = useState(false);
   const input = useRef<HTMLInputElement>(null);
   const recent = useRecent();
-  useShortcuts({ search: () => input.current?.select() });
+  useShortcuts({
+    search: () => {
+      input.current?.focus();
+      input.current?.select();
+    },
+  });
   useEffect(() => {
     if (current) addRecent(current);
   }, [current]);
@@ -131,6 +136,8 @@ export function Search({ rows, current, href, tools, children }: Props) {
     setQuery('');
     input.current?.blur();
   };
+  // Escape empties the field first, and leaves it when it is empty.
+  const escape = () => (query ? setQuery('') : input.current?.blur());
 
   return (
     <Autocomplete.Root
@@ -153,8 +160,7 @@ export function Search({ rows, current, href, tools, children }: Props) {
             aria-label="Find components"
             onFocus={() => setFocused(true)}
             onBlur={() => setFocused(false)}
-            // Escape empties the field first, and leaves it when it is empty.
-            onKeyDown={(event) => event.key === 'Escape' && leave()}
+            onKeyDown={(event) => event.key === 'Escape' && escape()}
           />
           {query ? (
             <Autocomplete.Clear aria-label="Clear search">
@@ -166,7 +172,7 @@ export function Search({ rows, current, href, tools, children }: Props) {
           {tools}
         </Autocomplete.InputGroup>
       </div>
-      {showList ? (
+      {showList && (
         <div className="sb-results">
           {!searching && (
             <div className="text-muted-foreground mb-1 flex h-7 items-center justify-between text-[11px] font-bold tracking-[0.16em] uppercase">
@@ -177,9 +183,10 @@ export function Search({ rows, current, href, tools, children }: Props) {
               </button>
             </div>
           )}
-          <Autocomplete.List>
+          <Autocomplete.List aria-label={searching ? 'Search results' : 'Recently opened'}>
             {(item: Item) => (
-              <Autocomplete.Item key={item.row[0]} value={item} className="sb-result" data-type={item.row[2]} render={<Link to={href(item.target)} discover="none" />} onClick={leave}>
+              // The arrow keys choose a result, from the field. So a result is not a stop for the Tab key.
+              <Autocomplete.Item key={item.row[0]} value={item} className="sb-result" data-type={item.row[2]} render={<Link to={href(item.target)} discover="none" tabIndex={-1} />} onClick={leave}>
                 <span className="truncate">
                   <Marked text={item.name} ranges={item.ranges?.name} />
                 </span>
@@ -197,9 +204,11 @@ export function Search({ rows, current, href, tools, children }: Props) {
           </Autocomplete.Empty>
           {found.length > MAX_RESULTS && <p className="text-muted-foreground px-2 py-2 text-[12px]">{found.length - MAX_RESULTS} more. Type more to narrow it down.</p>}
         </div>
-      ) : (
-        children
       )}
+      {/* The tree stays on the page while a list stands in for it, so it is where it was afterwards. */}
+      <div className="contents" hidden={showList}>
+        {children}
+      </div>
     </Autocomplete.Root>
   );
 }

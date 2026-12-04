@@ -1,5 +1,5 @@
 import type { LoaderArgs } from '../../shared/server-api.ts';
-import { filterByTags, openByDefault, readTags, visibleRows, type Sidebar } from '../../shared/tree.ts';
+import { filterByTags, isOpenIn, leadingTo, readTags, visibleRows, type Sidebar } from '../../shared/tree.ts';
 
 /**
  * The sidebar. For a page it returns the rows that page shows: what its tag filter leaves, and of
@@ -12,5 +12,5 @@ export async function loader({ params, request, pattern, context }: LoaderArgs):
   if (pattern === '/') return { rows, partial: false };
   const current = Object.values(params).find((value) => value && entries.has(value));
   const filtered = filterByTags(rows, readTags(new URL(request.url).searchParams));
-  return { rows: visibleRows(filtered, openByDefault(filtered, current)), partial: true };
+  return { rows: visibleRows(filtered, isOpenIn(leadingTo(filtered, current))), partial: true };
 }

@@ -43,11 +43,14 @@ export function visibleRows(rows: Row[], isOpen: (row: Row) => boolean): Row[] {
   return visible;
 }
 
-/** Sections are open by default, as in Storybook. Everything else opens when it leads to the current page. */
-export function openByDefault(rows: Row[], current: string | undefined) {
-  const path = new Set(ancestors(rows, current));
-  return (row: Row) => row[2] === 'r' || path.has(row[0]);
-}
+/** Which branches are open, by id. Under `ALL`: what a branch is that has no entry of its own. */
+export type Open = Record<string, boolean>;
+/** No row has this id. */
+export const ALL = '*';
+/** The branches that lead to a page, as open. It is what a page shows before anyone touched the tree. */
+export const leadingTo = (rows: Row[], id: string | undefined): Open => Object.fromEntries(ancestors(rows, id).map((branch) => [branch, true]));
+/** Sections are open unless someone closed them, as in Storybook. Everything else is closed unless something opened it. */
+export const isOpenIn = (open: Open) => (row: Row) => open[row[0]] ?? open[ALL] ?? row[2] === 'r';
 
 /** The tag filter's name for "every docs page". It is a kind of page, not a tag someone wrote. */
 export const DOCS_TAG = '_docs';
@@ -87,7 +90,8 @@ export function neighbour(rows: Row[], current: string | undefined, step: 1 | -1
     return parent >= 0 && rows[parent][2] === 'c' ? parent : index;
   };
   const from = rows.findIndex((row) => row[0] === current);
-  if (from < 0) return undefined;
+  // From a page that is not in the tree (a settings page, a page the tag filter hides): the first page.
+  if (from < 0) return rows.find(isLeaf);
   let to = from + step;
   while (rows[to] && (!isLeaf(rows[to]) || group(to) === group(from))) to += step;
   // Going back arrives at the first page of that component, not its last.
