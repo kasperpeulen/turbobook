@@ -3,6 +3,7 @@ import { createStaticHandler, createStaticRouter, StaticRouterProvider, type Rou
 
 import type { Live, ServerApi } from '../shared/server-api.ts';
 import { errorBoundary } from './components/error-page.tsx';
+import { PLACED } from './components/sidebar/tree.tsx';
 import { ManagerContext, type Panel } from './context.tsx';
 import { RESTORE } from './layout.ts';
 
@@ -73,6 +74,10 @@ export function createHandler({ routes, panels, basename }: Options) {
       const head = [
         // Before the stylesheet, so the first paint already has the layout this browser remembers.
         `<script>${RESTORE}</script>`,
+        // No paint before the sidebar tree is there and is scrolled to its selected row: a page that
+        // arrives in pieces would show the tree at its top first. A browser that does not know this
+        // link paints as it likes.
+        `<link rel="expect" blocking="render" href="#${PLACED}">`,
         `<link rel="icon" href="${FAVICON}">`,
         ...styles.map((href) => `<link rel="stylesheet" href="${escapeAttribute(href)}">`),
         ...fonts.map((href) => `<link rel="preload" as="font" type="font/woff2" crossorigin href="${escapeAttribute(href)}">`),

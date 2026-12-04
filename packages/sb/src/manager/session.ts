@@ -160,10 +160,23 @@ export function useGlobal<T>(key: string): [value: T | undefined, setGlobal: (va
 /**
  * The query of a link from this page to another: the globals and everything that is not the
  * session's travel along. Args belong to one story: a link to a story has the args that story has.
+ *
+ * Whoever makes links renders along with everything a link can say, except the args of the story
+ * that is open. Those change with every key in a control, and only in the link to that one story:
+ * they are read at the moment a link is made, and the URL, which follows them within one gap,
+ * renders the links again.
  */
 export function useLinkSearch(): (storyId?: StoryId) => string {
-  const { search } = useLocation();
-  const session = useSession();
-  const bare = project(search, session);
-  return (storyId) => (storyId && session.stories[storyId] ? project(search, session, storyId) : bare);
+  const { pathname, search } = useLocation();
+  const asked = useMemo(() => arrive(EMPTY, { pathname, search }, ''), [pathname, search]);
+  const session = () => (typeof window === 'undefined' ? asked : current());
+  const open = storyOf({ pathname, search }, '') ?? '';
+  // As text, so that it is the same value for as long as it says the same.
+  const others = () => {
+    const { globals, stories: { [open]: _, ...stories } } = session();
+    return JSON.stringify(encodeValue([globals, stories]));
+  };
+  useSyncExternalStore(subscribe, others, others);
+  const bare = project(search, session());
+  return (storyId) => (storyId && session().stories[storyId] ? project(search, session(), storyId) : bare);
 }

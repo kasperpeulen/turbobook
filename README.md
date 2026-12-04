@@ -65,11 +65,19 @@ Sidebar, toolbar, canvas and addon panel. The sidebar and the panel can be dragg
 - **A story file that is broken** shows its error on the story's own page, in the canvas. The index stays as it last was until every story file can be read again, so the sidebar keeps working while a file is being edited.
 - **Shortcuts** are a list of plain data in `shortcuts.ts`. The component that owns the state supplies the action with `useShortcuts`; the root route has the one key listener.
 
+## The sidebar tree
+
+`components/sidebar/tree.tsx` and its part of `sidebar.css`. The rules for which rows a page shows are in `shared/tree.ts`, and are tested on their own (`shared/tree.test.ts`).
+
+- **A row is one element**: a link (a page) or a button (a branch). Its icon, chevron and guide lines are CSS, and its indent is a number it carries (`--depth`), so any depth is indented.
+- **To a screen reader it is a tree** (`role="tree"`, rows are `treeitem`): a row has a level and a place among the rows under the same branch ("2 of 5"), a branch is open or closed, a page is selected or not. One row is a stop for the Tab key; the arrow keys, Home and End walk the rows, right and left open and close or step in and out, Enter and the space bar open a page. A check finds a row as `getByRole('treeitem', { name })`.
+- **A page arrives with its selected row in the middle of the tree**, in every browser, and nothing moves afterwards. A script at the end of the tree's HTML does it, from the first layout and before the first paint (see `PLACE` in `tree.tsx`), and a `<link rel="expect" blocking="render">` in the head keeps a page that arrives in pieces from being painted before that script is there. It does not wait for the manager's JavaScript; with JavaScript switched off the tree stays at its top. CSS has a property for this, `scroll-initial-target`, but only Chromium knows it.
+
 ## Check it
 
 ```sh
 pnpm typecheck
-pnpm test                                            # the contracts, revisions, the report store, the change signal, argTypes: no browser needed
+pnpm test                                            # the contracts, revisions, the report store, the change signal, argTypes, the rules of the sidebar tree: no browser needed
 pnpm check                                           # against the dev server: the three ways state changes, the state checks, the sidebar checks, the shell checks, the addon from outside
 node tools/reports-check.mjs http://localhost:6700/__storybook   # values in the first HTML, a save reaches exactly its stories, a dropped connection
 node tools/e2e.mjs http://localhost:6701 --static    # the same without a server
@@ -77,12 +85,15 @@ node tools/state-checks.mjs http://localhost:6701 --static
 node tools/shell-checks.mjs http://localhost:6700/__storybook     # the shell: remembered layout before the JavaScript, shortcuts, drags, drawers (add --static for the build)
 node tools/outside-addon.mjs http://localhost:6701
 node tools/shift.mjs http://localhost:6701 static    # layout shifts on a docs page, blank frames on a story switch
-node tools/sidebar-checks.mjs http://localhost:6700/__storybook   # search, tree keys, shortcuts (also from inside a story), tag filter, settings pages
+node tools/sidebar-checks.mjs http://localhost:6700/__storybook   # the first paint, what the tree says to a screen reader, its keys, shortcuts (also from inside a story), search, tag filter, typing in a control, settings pages
+node tools/sidebar-checks.mjs http://localhost:6701 --browser webkit   # the same in another engine (also `firefox`)
 node tools/controls-check.mjs http://localhost:6701   # every control of the Controls panel, used against the story it changes
 node tools/session-check.mjs http://localhost:6701 --static   # args per story, globals, and both URLs against the contract's URL functions
 ```
 
 `pnpm test` is Node's own runner over `packages/**/*.test.ts`. Node strips the types and knows no JSX, so it can test what has no `.tsx` in its imports (`src/shared`, most of `plugin`): a test that imports a `.tsx` module fails, and a `*.test.tsx` is not found at all. Tests of components need a runner that is not here yet.
+
+The sidebar checks work out what the tree should show from the story index, so adding a story to `host/` does not break them. They run in system Chrome, or with `--browser` in Playwright's WebKit or Firefox (`pnpm exec playwright-core install webkit firefox`).
 
 `pnpm typecheck` covers the core and the addons. `pnpm check` takes `PORT` and runs the controls and session checks too. The scripts print JSON; `problems` and `failed` should be empty, `jumpedBack` false, and `shift.mjs` should report no layout shifts and no blank periods.
 
@@ -106,7 +117,7 @@ node tools/session-check.mjs http://localhost:6701 --static   # args per story, 
 - **It lives in the tab's memory**, so a control and the story follow a change at once.
 - **The URL of the page that is open says the same**, 300 ms after the last change: `?args=…&globals=…`, in the contract's encoding (JSON, plus `{"$date": …}` and `{"$undefined": true}` for what JSON cannot say). A browser lets a page write its URL only so often, and a slider changes sixty times a second.
 - **The URL is read when the router arrives somewhere**: a page that was just loaded, a link, back and forward. So a link is the whole state and the server renders the page from it. A URL that says what the last one said (another panel, a toolbar setting) changes nothing.
-- **A link to a story carries the args that story has**, so going to another story and back keeps them. `useLinkSearch()` gives the query of such a link; the sidebar builds its links with it. Globals travel to every page.
+- **A link to a story carries the args that story has**, so going to another story and back keeps them. `useLinkSearch()` gives the query of such a link; the sidebar builds its links with it. Globals travel to every page. Whoever makes links renders along with everything a link can say except the args of the open story: typing in a control does not render the sidebar, and its link to the open story follows with the URL.
 - **A story frame reads `usePageState(storyId)`**: the globals and that story's args. Its URL is the contract's `storyPageUrl`, and the story page reads it back with `parseStoryPageUrl`. A decorator, `render` and `play` get `globals` in their context; a row or an arg with `if: { global }` follows them.
 
 For an addon: `useArgs(storyId)` is `[args, setArgs(patch), resetArgs(names?)]`, `useGlobal(key)` is `[value, setGlobal]`, `useSession()` is all of it. Nothing sets a global yet: that comes with the toolbar's tools. The session is gone when the page is loaded again, except for what the URL holds.

@@ -85,7 +85,7 @@ const summarize = ({ shifts, heights }) => ({ layoutShifts: shifts.length, shift
   });
   await cdp.send('Page.startScreencast', { format: 'jpeg', quality: 60, everyNthFrame: 1 });
   for (const name of ['Secondary', 'Large', 'Small', 'Primary']) {
-    await page.getByTestId('sidebar').getByRole('link', { name, exact: true }).click();
+    await page.getByTestId('sidebar').getByRole('treeitem', { name, exact: true }).click();
     await page.waitForTimeout(600);
   }
   await cdp.send('Page.stopScreencast');

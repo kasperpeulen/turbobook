@@ -84,22 +84,22 @@ if (!isStatic) {
   try {
     let started = Date.now();
     writeFileSync(file, story('Example/Extra'));
-    await page.getByTestId('sidebar').getByRole('button', { name: 'Extra' }).waitFor();
+    await page.getByTestId('sidebar').getByRole('treeitem', { name: 'Extra' }).waitFor();
     out.serverChange = { addedShowsAfterMs: Date.now() - started };
     started = Date.now();
     writeFileSync(file, story('Example/Renamed'));
-    await page.getByTestId('sidebar').getByRole('button', { name: 'Renamed' }).waitFor();
+    await page.getByTestId('sidebar').getByRole('treeitem', { name: 'Renamed' }).waitFor();
     out.serverChange.renamedShowsAfterMs = Date.now() - started;
-    out.serverChange.oldNameGone = (await page.getByTestId('sidebar').getByRole('button', { name: 'Extra' }).count()) === 0;
+    out.serverChange.oldNameGone = (await page.getByTestId('sidebar').getByRole('treeitem', { name: 'Extra' }).count()) === 0;
     // The new story is a real page: navigate to it without a reload.
-    await page.getByTestId('sidebar').getByRole('button', { name: 'Renamed' }).click();
-    await page.getByTestId('sidebar').getByRole('link', { name: 'Fresh' }).click();
+    await page.getByTestId('sidebar').getByRole('treeitem', { name: 'Renamed' }).click();
+    await page.getByTestId('sidebar').getByRole('treeitem', { name: 'Fresh' }).click();
     await frame().getByRole('button', { name: 'Fresh' }).waitFor();
     out.serverChange.newStoryRenders = true;
   } finally {
     rmSync(file, { force: true });
   }
-  await page.getByTestId('sidebar').getByRole('button', { name: 'Renamed' }).waitFor({ state: 'detached' });
+  await page.getByTestId('sidebar').getByRole('treeitem', { name: 'Renamed' }).waitFor({ state: 'detached' });
   out.serverChange.removedAgain = true;
   out.serverChange.documentReloaded = (await page.evaluate(() => window.__marker)) !== 'same document';
 }

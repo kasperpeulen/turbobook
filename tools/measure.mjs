@@ -23,7 +23,7 @@ for (const scheme of ['light', 'dark']) {
     out.noJs = {
       htmlBytes: { raw: Buffer.byteLength(html), gzip: gzipSync(html).length },
       sidebarRows: await page.locator('#storybook-explorer-tree .sb-row').allInnerTexts(),
-      selected: await page.locator('.sb-row[aria-current=page]').innerText(),
+      selected: await page.locator('.sb-row[aria-selected=true]').innerText(),
       toolbarButtons: await page.getByTestId('toolbar').locator('a,button').count(),
       canvasFrame: await page.locator('iframe').first().getAttribute('src'),
       panelTabs: route.includes('/docs/') ? undefined : await page.getByTestId('panel').locator('nav a').allInnerTexts(),
