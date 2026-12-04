@@ -1,8 +1,8 @@
 # Storybook from scratch: architecture, version 2
 
-This replaces the final advice and its addendum. The contracts are in [`packages/sb/src/shared/contracts.ts`](packages/sb/src/shared/contracts.ts).
+This replaces the final advice and its addendum. The contracts are in [`packages/sb/src/shared/contracts.ts`](../../packages/sb/src/shared/contracts.ts).
 
-> **In the repository since 4 December 2026.** This is where the prototype is going, not where it is: the code on `main` is moved to it piece by piece, and the [README](README.md) describes what runs today. The text is the architect's own. Only this note, the path of the contracts above and the list of files in section 8 were changed when it was put here. It refers to documents of earlier rounds that are not in the repository (the final advice and its addendum, the reviewer's table and numbers, the other architect's project, the delete list): read those references as where a decision came from, not as something to look up.
+> **In the repository since 4 December 2026.** This is where the prototype is going, not where it is: the code on `main` is moved to it piece by piece, and the [README](../../README.md) describes what runs today. The text is the architect's own. Only this note, the path of the contracts above and the list of files in section 8 were changed when it was put here. It refers to documents of earlier rounds that are not in the repository (the final advice and its addendum, the reviewer's table and numbers, the other architect's project, the delete list): read those references as where a decision came from, not as something to look up.
 >
 > **Corrected on 4 December 2026, after two reviews.** One review ran the navigation rule in Chrome 158 and WebKit 27.2, the other read the contracts as code. Where they found the rule wrong or the file silent, the text below now says what the contracts say. [Section 9](#9-corrected-after-two-reviews) lists every decision. **[review ran]** marks what those reviews measured, **[ran, 4 December]** what was measured while correcting.
 
@@ -345,8 +345,8 @@ What is still ours here: the call of the typed client as query options (`read`),
 
 | File | What |
 |---|---|
-| [`packages/sb/src/shared/contracts.ts`](packages/sb/src/shared/contracts.ts) | The contracts. It type-checks under the repository's own settings (`pnpm typecheck`, TypeScript 6.0.3, `strict`). |
-| [`packages/sb/src/shared/contracts.test.ts`](packages/sb/src/shared/contracts.test.ts) | The 15 round-trip checks of the URL formats and the encoding, and one test per fault the reviews found in the code: 22 tests. `pnpm test` runs them. |
+| [`packages/sb/src/shared/contracts.ts`](../../packages/sb/src/shared/contracts.ts) | The contracts. It type-checks under the repository's own settings (`pnpm typecheck`, TypeScript 6.0.3, `strict`). |
+| [`packages/sb/src/shared/contracts.test.ts`](../../packages/sb/src/shared/contracts.test.ts) | The 15 round-trip checks of the URL formats and the encoding, and one test per fault the reviews found in the code: 22 tests. `pnpm test` runs them. |
 
 The four spikes behind the **[ran]** tags are not in the repository: the navigation spike (`nav.mjs`), the browser and server bundles with `createBuilder` (`link-both.mjs`), revisions from the module graph (`graph.mjs`) and the default `Configure.mdx` under the split rule (`split.mjs`). They are one-off scripts with paths of the architect's machine in them, and they changed nothing in either repository.
 

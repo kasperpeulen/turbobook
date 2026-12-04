@@ -1,0 +1,615 @@
+{
+ "measured": "2026-12-04",
+ "main": "fe767e5",
+ "machine": "Apple M5 Pro, Chrome 158.0.8127.108, other agents running browsers at the same time",
+ "targets": {
+  "turbo": "Turbobook, static build of host/, tools/serve.mjs, /story/example-button--primary/controls",
+  "sbsame": "Storybook 11.1.0-alpha.0 with addon-docs and addon-a11y over the same story files (pnpm --dir real build), tools/serve.mjs, /?path=/story/example-button--primary",
+  "sbdefault": "a default Storybook 11.1.0 sandbox with its 8 example stories and default addons, tools/serve.mjs",
+  "turbo-dev": "Turbobook dev server (pnpm dev), warm",
+  "sbsame-dev": "Storybook dev server (pnpm --dir real dev), warm"
+ },
+ "conditions": {
+  "local": "no throttling",
+  "cpu4": "CPU 4 times slower (CDP)",
+  "fast4g": "DevTools Fast 4G: 60 ms latency, 9 Mbit down, 1.5 up",
+  "dev": "no throttling"
+ },
+ "method": "node tools/profile.mjs <url> --runs 7 [--cpu 4 | --net fast4g]; a new browser context per load (empty cache); three rounds, the targets taking turns; times in ms from the start of the navigation; medians per round",
+ "results": {
+  "sbdefault-cpu4": {
+   "rounds": 3,
+   "loadsPerRound": 7,
+   "storyPaintedMedians": [
+    1273,
+    1418,
+    1706
+   ],
+   "storyPaintedMin": 1232,
+   "storyPaintedMax": 1888,
+   "managerFCPMedians": [
+    532,
+    580,
+    748
+   ],
+   "storyPageRequestedMedians": [
+    393,
+    433,
+    553
+   ],
+   "sidebarTreeMedians": [
+    690,
+    760,
+    945
+   ],
+   "network": {
+    "manager": {
+     "requests": 54,
+     "transferKB": 1266,
+     "decodedKB": 4719
+    },
+    "managerScripts": {
+     "requests": 49,
+     "transferKB": 1165,
+     "decodedKB": 4596
+    },
+    "preview": {
+     "requests": 17,
+     "transferKB": 883,
+     "decodedKB": 2923
+    },
+    "beforeStoryRequested": {
+     "requests": 49,
+     "transferKB": 1165,
+     "decodedKB": 4596
+    }
+   }
+  },
+  "sbsame-cpu4": {
+   "rounds": 3,
+   "loadsPerRound": 7,
+   "storyPaintedMedians": [
+    1223,
+    1350,
+    1632
+   ],
+   "storyPaintedMin": 1156,
+   "storyPaintedMax": 1966,
+   "managerFCPMedians": [
+    440,
+    512,
+    608
+   ],
+   "storyPageRequestedMedians": [
+    314,
+    362,
+    420
+   ],
+   "sidebarTreeMedians": [
+    609,
+    694,
+    804
+   ],
+   "network": {
+    "manager": {
+     "requests": 55,
+     "transferKB": 1086,
+     "decodedKB": 4133
+    },
+    "managerScripts": {
+     "requests": 48,
+     "transferKB": 984,
+     "decodedKB": 3987
+    },
+    "preview": {
+     "requests": 18,
+     "transferKB": 852,
+     "decodedKB": 2850
+    },
+    "beforeStoryRequested": {
+     "requests": 48,
+     "transferKB": 984,
+     "decodedKB": 3987
+    }
+   }
+  },
+  "turbo-cpu4": {
+   "rounds": 3,
+   "loadsPerRound": 7,
+   "storyPaintedMedians": [
+    350,
+    379,
+    431
+   ],
+   "storyPaintedMin": 331,
+   "storyPaintedMax": 460,
+   "managerFCPMedians": [
+    112,
+    128,
+    140
+   ],
+   "storyPageRequestedMedians": [
+    28,
+    30,
+    43
+   ],
+   "sidebarTreeMedians": [
+    26,
+    27,
+    40
+   ],
+   "network": {
+    "manager": {
+     "requests": 9,
+     "transferKB": 346,
+     "decodedKB": 898
+    },
+    "managerScripts": {
+     "requests": 4,
+     "transferKB": 236,
+     "decodedKB": 722
+    },
+    "preview": {
+     "requests": 12,
+     "transferKB": 244,
+     "decodedKB": 811
+    },
+    "beforeStoryRequested": {
+     "requests": 8,
+     "transferKB": 344,
+     "decodedKB": 895
+    }
+   }
+  },
+  "sbdefault-fast4g": {
+   "rounds": 3,
+   "loadsPerRound": 7,
+   "storyPaintedMedians": [
+    2344,
+    2353,
+    2346
+   ],
+   "storyPaintedMin": 2336,
+   "storyPaintedMax": 2378,
+   "managerFCPMedians": [
+    1328,
+    1332,
+    1324
+   ],
+   "storyPageRequestedMedians": [
+    1292,
+    1292,
+    1288
+   ],
+   "sidebarTreeMedians": [
+    1385,
+    1386,
+    1379
+   ],
+   "network": {
+    "manager": {
+     "requests": 54,
+     "transferKB": 1266,
+     "decodedKB": 4719
+    },
+    "managerScripts": {
+     "requests": 49,
+     "transferKB": 1165,
+     "decodedKB": 4596
+    },
+    "preview": {
+     "requests": 17,
+     "transferKB": 883,
+     "decodedKB": 3015
+    },
+    "beforeStoryRequested": {
+     "requests": 49,
+     "transferKB": 1165,
+     "decodedKB": 4596
+    }
+   }
+  },
+  "sbsame-fast4g": {
+   "rounds": 3,
+   "loadsPerRound": 7,
+   "storyPaintedMedians": [
+    2169,
+    2170,
+    2160
+   ],
+   "storyPaintedMin": 2152,
+   "storyPaintedMax": 2184,
+   "managerFCPMedians": [
+    1156,
+    1160,
+    1156
+   ],
+   "storyPageRequestedMedians": [
+    1120,
+    1122,
+    1119
+   ],
+   "sidebarTreeMedians": [
+    1216,
+    1218,
+    1213
+   ],
+   "network": {
+    "manager": {
+     "requests": 55,
+     "transferKB": 1086,
+     "decodedKB": 4133
+    },
+    "managerScripts": {
+     "requests": 48,
+     "transferKB": 984,
+     "decodedKB": 3987
+    },
+    "preview": {
+     "requests": 18,
+     "transferKB": 852,
+     "decodedKB": 2942
+    },
+    "beforeStoryRequested": {
+     "requests": 48,
+     "transferKB": 984,
+     "decodedKB": 3987
+    }
+   }
+  },
+  "turbo-fast4g": {
+   "rounds": 3,
+   "loadsPerRound": 7,
+   "storyPaintedMedians": [
+    556,
+    568,
+    546
+   ],
+   "storyPaintedMin": 544,
+   "storyPaintedMax": 576,
+   "managerFCPMedians": [
+    316,
+    324,
+    312
+   ],
+   "storyPageRequestedMedians": [
+    190,
+    191,
+    188
+   ],
+   "sidebarTreeMedians": [
+    190,
+    191,
+    187
+   ],
+   "network": {
+    "manager": {
+     "requests": 9,
+     "transferKB": 346,
+     "decodedKB": 898
+    },
+    "managerScripts": {
+     "requests": 4,
+     "transferKB": 236,
+     "decodedKB": 722
+    },
+    "preview": {
+     "requests": 12,
+     "transferKB": 244,
+     "decodedKB": 811
+    },
+    "beforeStoryRequested": {
+     "requests": 8,
+     "transferKB": 344,
+     "decodedKB": 895
+    }
+   }
+  },
+  "sbdefault-local": {
+   "rounds": 3,
+   "loadsPerRound": 7,
+   "storyPaintedMedians": [
+    270,
+    311,
+    309
+   ],
+   "storyPaintedMin": 257,
+   "storyPaintedMax": 371,
+   "managerFCPMedians": [
+    128,
+    156,
+    152
+   ],
+   "storyPageRequestedMedians": [
+    95,
+    119,
+    110
+   ],
+   "sidebarTreeMedians": [
+    150,
+    180,
+    172
+   ],
+   "network": {
+    "manager": {
+     "requests": 54,
+     "transferKB": 1266,
+     "decodedKB": 4719
+    },
+    "managerScripts": {
+     "requests": 49,
+     "transferKB": 1165,
+     "decodedKB": 4596
+    },
+    "preview": {
+     "requests": 17,
+     "transferKB": 883,
+     "decodedKB": 2923
+    },
+    "beforeStoryRequested": {
+     "requests": 49,
+     "transferKB": 1165,
+     "decodedKB": 4596
+    }
+   }
+  },
+  "sbsame-local": {
+   "rounds": 3,
+   "loadsPerRound": 7,
+   "storyPaintedMedians": [
+    262,
+    295,
+    316
+   ],
+   "storyPaintedMin": 255,
+   "storyPaintedMax": 368,
+   "managerFCPMedians": [
+    116,
+    128,
+    148
+   ],
+   "storyPageRequestedMedians": [
+    82,
+    92,
+    103
+   ],
+   "sidebarTreeMedians": [
+    137,
+    156,
+    171
+   ],
+   "network": {
+    "manager": {
+     "requests": 55,
+     "transferKB": 1086,
+     "decodedKB": 4133
+    },
+    "managerScripts": {
+     "requests": 48,
+     "transferKB": 984,
+     "decodedKB": 3987
+    },
+    "preview": {
+     "requests": 18,
+     "transferKB": 852,
+     "decodedKB": 2850
+    },
+    "beforeStoryRequested": {
+     "requests": 48,
+     "transferKB": 984,
+     "decodedKB": 3987
+    }
+   }
+  },
+  "turbo-local": {
+   "rounds": 3,
+   "loadsPerRound": 7,
+   "storyPaintedMedians": [
+    85,
+    92,
+    94
+   ],
+   "storyPaintedMin": 57,
+   "storyPaintedMax": 119,
+   "managerFCPMedians": [
+    44,
+    44,
+    44
+   ],
+   "storyPageRequestedMedians": [
+    12,
+    13,
+    12
+   ],
+   "sidebarTreeMedians": [
+    11,
+    13,
+    12
+   ],
+   "network": {
+    "manager": {
+     "requests": 9,
+     "transferKB": 346,
+     "decodedKB": 898
+    },
+    "managerScripts": {
+     "requests": 4,
+     "transferKB": 236,
+     "decodedKB": 722
+    },
+    "preview": {
+     "requests": 12,
+     "transferKB": 244,
+     "decodedKB": 811
+    },
+    "beforeStoryRequested": {
+     "requests": 8,
+     "transferKB": 344,
+     "decodedKB": 895
+    }
+   }
+  },
+  "turbo-dev": {
+   "rounds": 3,
+   "loadsPerRound": 7,
+   "storyPaintedMedians": [
+    103,
+    111,
+    118
+   ],
+   "storyPaintedMin": 98,
+   "storyPaintedMax": 127,
+   "managerFCPMedians": [
+    64,
+    44,
+    52
+   ],
+   "storyPageRequestedMedians": [
+    16,
+    21,
+    19
+   ],
+   "sidebarTreeMedians": [
+    15,
+    21,
+    18
+   ],
+   "network": {
+    "manager": {
+     "requests": 9,
+     "transferKB": 904,
+     "decodedKB": 901
+    },
+    "managerScripts": {
+     "requests": 4,
+     "transferKB": 723,
+     "decodedKB": 722
+    },
+    "preview": {
+     "requests": 37,
+     "transferKB": 7955,
+     "decodedKB": 7944
+    },
+    "beforeStoryRequested": {
+     "requests": 8,
+     "transferKB": 898,
+     "decodedKB": 895
+    }
+   }
+  },
+  "sbsame-dev": {
+   "rounds": 3,
+   "loadsPerRound": 7,
+   "storyPaintedMedians": [
+    479,
+    530,
+    447
+   ],
+   "storyPaintedMin": 428,
+   "storyPaintedMax": 590,
+   "managerFCPMedians": [
+    124,
+    132,
+    120
+   ],
+   "storyPageRequestedMedians": [
+    83,
+    94,
+    83
+   ],
+   "sidebarTreeMedians": [
+    153,
+    168,
+    153
+   ],
+   "network": {
+    "manager": {
+     "requests": 53,
+     "transferKB": 1320,
+     "decodedKB": 4555
+    },
+    "managerScripts": {
+     "requests": 48,
+     "transferKB": 1218,
+     "decodedKB": 4420
+    },
+    "preview": {
+     "requests": 59,
+     "transferKB": 6374,
+     "decodedKB": 24580
+    },
+    "beforeStoryRequested": {
+     "requests": 48,
+     "transferKB": 1218,
+     "decodedKB": 4420
+    }
+   }
+  }
+ },
+ "switch": {
+  "method": "node tools/switch-compare.mjs <base> --rounds 5, three times each, taking turns",
+  "turbobookMedianMs": [
+   32,
+   32,
+   32
+  ],
+  "storybookMedianMs": [
+   32,
+   32,
+   32
+  ],
+  "turbobookP90Ms": [
+   33,
+   33,
+   33
+  ],
+  "storybookP90Ms": [
+   33,
+   47,
+   48
+  ]
+ },
+ "link": {
+  "method": "node tools/link-time.mjs 6",
+  "firstMs": 274,
+  "restMs": [
+   171,
+   172,
+   182,
+   185,
+   200
+  ]
+ },
+ "staticSites": {
+  "turbobook": {
+   "MB": 22,
+   "files": 815,
+   "pages": 279,
+   "pageHtmlMB": 16.6,
+   "buildMs": 7411,
+   "runStoriesMs": 4744
+  },
+  "storybook": {
+   "MB": 8.5,
+   "files": 120
+  }
+ },
+ "withoutJavaScript": {
+  "method": "node tools/measure.mjs http://localhost:6701 static",
+  "htmlBytes": {
+   "raw": 71264,
+   "gzip": 12915
+  },
+  "sidebarRows": 19,
+  "toolbarButtons": 12,
+  "panelTabs": [
+   "Controls",
+   "Actions",
+   "Interactions",
+   "File"
+  ],
+  "managerRequests": "1 + 8, in 2 waves",
+  "storyPageRequests": "13, in waves 2 to 4",
+  "layoutShifts": 0
+ }
+}

@@ -247,9 +247,9 @@ About 1,850 lines, without the UI components, the routes and the addons.
 
 | | Prototype | Current Storybook |
 | -- | -- | -- |
-| Story, light | ![](shots/proto-story-light.png) | ![](shots/real-story-light.png) |
-| Story, dark | ![](shots/proto-story-dark.png) | ![](shots/real-story-dark.png) |
-| Docs, light | ![](shots/proto-docs-light.png) | ![](shots/real-docs-light.png) |
-| Docs, dark | ![](shots/proto-docs-dark.png) | ![](shots/real-docs-dark.png) |
+| Story, light | ![](../../shots/proto-story-light.png) | ![](../../shots/real-story-light.png) |
+| Story, dark | ![](../../shots/proto-story-dark.png) | ![](../../shots/real-story-dark.png) |
+| Docs, light | ![](../../shots/proto-docs-light.png) | ![](../../shots/real-docs-light.png) |
+| Docs, dark | ![](../../shots/proto-docs-dark.png) | ![](../../shots/real-docs-dark.png) |
 
-JavaScript disabled, static build: [deep story URL](shots/static-nojs-light.png), [dark](shots/static-nojs-dark.png), [docs](shots/static-docs-nojs-light.png), [canvas settings from the URL](shots/proto-toolbar-state-nojs.png). The hand-written docs page: [shots/proto-docs-handwritten.png](shots/proto-docs-handwritten.png).
+JavaScript disabled, static build: [deep story URL](../../shots/static-nojs-light.png), [dark](../../shots/static-nojs-dark.png), [docs](../../shots/static-docs-nojs-light.png), [canvas settings from the URL](../../shots/proto-toolbar-state-nojs.png). The hand-written docs page: [shots/proto-docs-handwritten.png](../../shots/proto-docs-handwritten.png).

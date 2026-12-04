@@ -7,13 +7,14 @@ import path from 'node:path';
 
 const repo = path.join(import.meta.dirname, '..');
 const { link } = await import(path.join(repo, 'packages/sb/plugin/link.ts'));
-const { addonFile, clientEntryModule, collectRoutes, serverEntryModule } = await import(path.join(repo, 'packages/sb/plugin/routes.ts'));
+const { addonFile, clientEntryModule, collectAddons, serverEntryModule } = await import(path.join(repo, 'packages/sb/plugin/routes.ts'));
 const { version } = await import(path.join(repo, 'packages/sb/node_modules/vite/dist/node/index.js'));
 
 const [runs = '5', ...extra] = process.argv.slice(2);
 const root = path.join(repo, 'host');
-const addons = ['sb-addon-controls', 'sb-addon-actions', 'sb-addon-docs', '../outside-addon/addon.ts', ...extra.map((file) => path.relative(root, path.resolve(file)).replace(/^(?!\.)/, './'))];
-const routes = await collectRoutes(root, addons);
+// The addons of host/vite.config.ts.
+const addons = ['sb-addon-controls', 'sb-addon-actions', 'sb-addon-interactions', 'sb-addon-docs', 'sb-addon-outline', 'sb-addon-a11y', '../outside-addon/addon.ts', ...extra.map((file) => path.relative(root, path.resolve(file)).replace(/^(?!\.)/, './'))];
+const routes = await collectAddons(root, addons);
 const times = [];
 let out;
 for (let run = 0; run < Number(runs); run++) {
@@ -27,6 +28,8 @@ for (let run = 0; run < Number(runs); run++) {
     server: serverEntryModule(routes, ''),
     sources: addons.map((addon) => path.dirname(addonFile(root, addon))),
     base: '',
+    // The server's module is imported, which is part of a link. Nothing is asked of it.
+    start: (serve) => serve,
   });
   await linked.server();
   times.push(Math.round(performance.now() - started));
