@@ -7,7 +7,7 @@ import { Header } from './Header';
 const meta = preview.meta({
   title: 'Example/Header',
   component: Header,
-  tags: ['autodocs'],
+  // No `autodocs`: this component's docs page is written, in Header.mdx.
   parameters: {
     layout: 'fullscreen',
   },

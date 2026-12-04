@@ -11,6 +11,7 @@ import { createCollector } from './collector.ts';
 import { declare, GLOBALS, globalsModule, type Declared } from './declared.ts';
 import { createDevMiddleware } from './dev.ts';
 import { link, type Link } from './link.ts';
+import { mdxStories } from './mdx.ts';
 import { missingHalves } from './preview-halves.ts';
 import type { Host, Server } from '../src/manager/server.tsx';
 import { createRevisions, projectSeed, type Change } from './revisions.ts';
@@ -22,7 +23,7 @@ import type { ServerApi } from '../src/shared/server-api.ts';
 import { entryId, loadEntry, storyPageBundle } from './story-page.ts';
 
 export type TurbobookOptions = {
-  /** Globs of story files and hand-written docs pages, from the project root. */
+  /** Globs of story files and docs pages (MDX), from the project root. */
   stories?: string[];
   /** Packages (or local files) that export an addon definition. */
   addons?: string[];
@@ -43,7 +44,9 @@ export const PREVIEW = 'turbobook_preview';
 
 const pkgDir = path.join(import.meta.dirname, '..');
 
-export function turbobook({ stories = ['src/**/*.stories.tsx'], addons = [], base = '/__turbobook', outDir = 'turbobook-static', collector = true, ...declarations }: TurbobookOptions = {}): Plugin {
+const previewFile = (root: string) => ['ts', 'tsx', 'js', 'jsx'].map((extension) => path.join(root, `.turbobook/preview.${extension}`)).find(existsSync);
+
+export function turbobook({ stories = ['src/**/*.stories.tsx', 'src/**/*.mdx'], addons = [], base = '/__turbobook', outDir = 'turbobook-static', collector = true, ...declarations }: TurbobookOptions = {}): Plugin[] {
   let config: ResolvedConfig;
   let found: Promise<Addons> | undefined;
   let declared: Promise<Declared> | undefined;
@@ -81,14 +84,14 @@ export function turbobook({ stories = ['src/**/*.stories.tsx'], addons = [], bas
     return linked;
   };
 
-  return {
+  const core: Plugin = {
     name: 'turbobook',
     enforce: 'pre',
 
     async config(userConfig, { command, mode }) {
       building = command === 'build' && mode === 'turbobook';
       const root = path.resolve(userConfig.root ?? process.cwd());
-      const storyFiles = building ? (await Array.fromAsync(glob(stories, { cwd: root }))).filter((file: string) => !file.endsWith('.md')).sort() : [];
+      const storyFiles = building ? (await Array.fromAsync(glob(stories, { cwd: root }))).sort() : [];
       return {
         // The story pages are the user's code and get the user's plugins: this is their client build under another name.
         ...(building && {
@@ -176,8 +179,8 @@ export function turbobook({ stories = ['src/**/*.stories.tsx'], addons = [], bas
       // A story's revision is that of its file and all that file loads; the project's is that of the preview file.
       const seed = projectSeed(config);
       const revisions = createRevisions(client, seed);
-      const previewFile = ['ts', 'tsx', 'js', 'jsx'].map((extension) => `/.turbobook/preview.${extension}`).find((file) => existsSync(path.join(config.root, file)));
-      const rootOf = (story: StoryEntry | null) => (story ? story.importPath : previewFile);
+      const preview = previewFile(config.root);
+      const rootOf = (story: StoryEntry | null) => (story ? story.importPath : preview && `/${path.relative(config.root, preview)}`);
       const rev = (story: StoryEntry | null) => {
         const url = rootOf(story);
         return url ? revisions.of(url) : Promise.resolve(seed);
@@ -199,6 +202,7 @@ export function turbobook({ stories = ['src/**/*.stories.tsx'], addons = [], bas
         root: config.root,
         base: basename(),
         stories,
+        blocks: async () => (await getAddons()).blocks,
         declared: getDeclared,
         resolve: async (source, importer) => (await client.pluginContainer.resolveId(source, importer))?.id,
         rev,
@@ -277,4 +281,7 @@ export function turbobook({ stories = ['src/**/*.stories.tsx'], addons = [], bas
       onChange = closeReports = undefined;
     },
   };
+  // A docs page is a story file too: what it holds of the author's own JSX is stories.
+  const isDocsPage = (file: string) => stories.some((pattern) => path.matchesGlob(path.relative(config.root, file), pattern));
+  return [core, mdxStories(async () => ({ blocks: (await getAddons()).blocks, preview: previewFile(config.root), isDocsPage }))];
 }

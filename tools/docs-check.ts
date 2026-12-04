@@ -1,0 +1,182 @@
+// Checks on docs pages written in MDX, and on the page a component gets without one.
+// Usage: node tools/docs-check.ts [base] [--static]
+//   base   http://localhost:6700/__turbobook for the dev server, http://localhost:6701 for a static build
+//
+// What it looks at: the page as the server sends it, before any script (prose, blocks and the
+// height of every frame are there); that the author's own JSX is on a story page and not in the
+// manager; that a block works (the code of a canvas, controls that change the story); and, against
+// a dev server, that a saved MDX file shows without the page being loaded again.
+// It prints JSON. `problems` should be empty.
+import { readFileSync, writeFileSync } from 'node:fs';
+import path from 'node:path';
+import { chromium } from 'playwright-core';
+
+import type { Row } from '../packages/turbobook/src/shared/tree.ts';
+
+/** What this script keeps on a page: a mark that a reload would lose. The manager's own router is declared where it is set (`manager/client.tsx`). */
+declare const window: Window & typeof globalThis & { __kept?: true };
+
+const args = process.argv.slice(2);
+const base = (args.find((arg) => arg.startsWith('http')) ?? 'http://localhost:6700/__turbobook').replace(/\/$/, '');
+const isStatic = args.includes('--static');
+const host = path.join(import.meta.dirname, '../host');
+
+const problems: string[] = [];
+const check = (name: string, ok: boolean, detail?: unknown) => {
+  if (!ok) problems.push(detail === undefined ? name : `${name}: ${JSON.stringify(detail)}`);
+  return ok;
+};
+
+// ───────────────────────────── the page as the server sends it ─────────────────────────────
+
+const html = async (id: string) => (await fetch(`${base}/docs/${id}${isStatic ? '/' : ''}`)).text();
+const framesOf = (text: string) => [...text.matchAll(/<iframe[^>]*>/g)].map(([tag]) => ({ story: /data-story-frame="([^"]+)"/.exec(tag)?.[1], height: Number(/ height="(\d+)"/.exec(tag)?.[1]) }));
+
+const written = await html('example-header--docs');
+const first = { bytes: written.length, frames: framesOf(written) };
+check('the first HTML of a written page has its prose', written.includes('<h2>One story, three ways</h2>') && written.includes('Your own JSX is not a block.'));
+check('the first HTML has what its blocks show: the title, the description, the controls, the code', ['<h1>Header</h1>', 'The bar at the top of a page', 'data-testid="docs-controls"', 'onCreateAccount', 'export const LoggedOut = meta.story();', '<h2>Every story</h2>'].every((text) => written.includes(text)), first);
+check('every frame of the page is in the first HTML with the height its story has', first.frames.length === 6 && first.frames.every((frame) => frame.height > 0), first.frames);
+check('the author’s own JSX is one frame of the page: an inline story', first.frames.filter((frame) => frame.story === 'example-header--docs-inline-1').length === 1, first.frames);
+check('nothing of the author’s own JSX is in the manager’s HTML', !written.includes('Ada Lovelace') && !written.includes('like this one'));
+
+check('HTML that is written out is prose, in the first HTML, and no frame', (await html('introduction--docs')).includes('<kbd>K</kbd>'));
+
+const generated = await html('example-button--docs');
+check('a generated page is made of the same blocks: title, description, the first story, controls, the other stories', ['<h1>Button</h1>', 'Primary UI component for user interaction', 'data-testid="docs-controls"', '<h2>Stories</h2>', '<h3 id="example-button--secondary">Secondary</h3>'].every((text) => generated.includes(text)));
+
+const rows = (await (await fetch(`${base}/api/sidebar.json`)).json()) as Row[];
+check('an inline story is not in the sidebar', !rows.some(([id]) => id.includes('-inline-')), rows.filter(([id]) => id.includes('inline')));
+check('the written page is the one docs page of its component', rows.filter(([id]) => id === 'example-header--docs').length === 1);
+
+// ───────────────────────────── in a browser ─────────────────────────────
+
+const browser = await chromium.launch({ channel: 'chrome' });
+const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
+const errors: string[] = [];
+page.on('pageerror', (error) => errors.push(error.message));
+await page.goto(`${base}/docs/example-header--docs`, { waitUntil: 'load' });
+const docs = page.getByTestId('docs');
+const inline = page.frameLocator('iframe[data-story-frame="example-header--docs-inline-1"]');
+
+await page.locator('iframe[data-story-frame="example-header--docs-inline-1"]').scrollIntoViewIfNeeded();
+await inline.locator('.storybook-header').first().waitFor();
+const piece = await inline.locator('body').evaluate((body) => ({
+  headers: body.querySelectorAll('.storybook-header').length,
+  // What Markdown made of the sentence around the author's JSX, styled as the docs text is.
+  paragraph: getComputedStyle(body.querySelector('p.turbobook-md')!).fontSize,
+  // The app's own stylesheet is in the frame: a story page's, not the manager's.
+  button: getComputedStyle(body.querySelector('.storybook-button')!).borderRadius,
+  layout: body.className,
+}));
+check('the author’s JSX runs on a story page, with what the file imports and exports', piece.headers === 2, piece);
+check('Markdown around the author’s JSX reads as the docs text, and the app’s styles are the app’s', piece.paragraph === '14px' && piece.button !== '0px', piece);
+check('the manager’s own document holds none of the author’s components', (await page.locator('.storybook-header, .storybook-button').count()) === 0);
+const pieceHeight = await page.locator('iframe[data-story-frame="example-header--docs-inline-1"]').evaluate((frame: HTMLIFrameElement) => ({ given: Number(frame.height), needed: frame.contentDocument!.documentElement.scrollHeight }));
+check('the frame of the author’s JSX is as tall as what is in it', pieceHeight.given === pieceHeight.needed, pieceHeight);
+// A frame takes the height its story reports, so only the first HTML says whether the server knew it: with that height nothing moves.
+const sent = first.frames.find((frame) => frame.story === 'example-header--docs-inline-1')?.height;
+check('and the server’s HTML already had it at that height', sent === pieceHeight.needed, { sent, ...pieceHeight });
+
+// A canvas shows its code.
+const canvas = docs.locator('[data-testid=docs-story][data-story="example-header--logged-in"]').first();
+check('a canvas starts with its code closed', (await canvas.getByTestId('docs-source').count()) === 0);
+await canvas.getByRole('button', { name: 'Show code' }).click();
+check('and opens it', ((await canvas.getByTestId('docs-source').textContent()) ?? '').includes("name: 'Jane Doe'"));
+
+// A frame goes on to the next page (the pool). Whether a canvas has its code open does not.
+const open = () => docs.getByTestId('docs-source').count();
+const go = (id: string) => page.evaluate((id) => void window.__turbobookRouter.navigate({ to: `/docs/${id}` }), id);
+await go('example-button--docs');
+await docs.getByRole('heading', { name: 'Button', level: 1 }).waitFor();
+check('a page that opens no code has none open, after a page that had', (await open()) === 0, await open());
+await go('example-header--docs');
+await docs.getByRole('heading', { name: 'Header', level: 1 }).waitFor();
+// The canvas that says `sourceState="shown"`, and the `<Source>` block.
+check('a canvas that starts with its code open has it open when the page is come to by a link', (await open()) === 2, await open());
+
+// The controls of a page change the story they are of, wherever the page shows it.
+await page.goto(`${base}/docs/example-button--docs`, { waitUntil: 'load' });
+const primary = page.frameLocator('iframe[data-story-frame="example-button--primary"]').first();
+await primary.locator('button').waitFor();
+await page.getByTestId('docs-controls').locator('[data-arg=label] textarea').fill('Changed here');
+await primary.getByRole('button', { name: 'Changed here' }).waitFor({ timeout: 5000 }).then(
+  () => {},
+  () => check('the controls of a docs page change its story', false),
+);
+
+// A docs page is for reading: a story on it is shown, and its test does not run.
+const asked: string[] = [];
+page.on('request', (request) => asked.push(request.url()));
+await page.goto(`${base}/docs/fixture-notice--docs`, { waitUntil: 'load' });
+const playing = page.frameLocator('iframe[data-story-frame="fixture-notice--hard-to-read"]');
+await playing.getByRole('button', { name: 'Details' }).waitFor();
+// Long enough for a play function to have opened the details, as it does on the story's own page.
+await page.waitForTimeout(1000);
+const shownOnly = {
+  opened: await playing.getByRole('button', { name: 'Details' }).getAttribute('aria-expanded'),
+  scrolled: await docs.evaluate((element) => element.scrollTop),
+  testFiles: asked.filter((url) => /axe|\/play[-.]|expect/.test(url)).map((url) => new URL(url).pathname),
+  alone: await docs.locator('[data-story="fixture-notice--hard-to-read"] a[target=_blank]').getAttribute('href'),
+};
+check('a story on a docs page is shown and not played', shownOnly.opened === 'false', shownOnly);
+check('so no play function moves the page', shownOnly.scrolled === 0, shownOnly);
+check('and nothing a test or an addon’s check needs is loaded', shownOnly.testFiles.length === 0, shownOnly);
+check('the link to the story’s own page is to the story as it runs', shownOnly.alone !== null && !shownOnly.alone.includes('shownOnly'), shownOnly);
+check('nothing threw in the manager', errors.length === 0, errors);
+
+// ───────────────────────────── a save, in dev ─────────────────────────────
+
+let said: string | null | undefined;
+if (!isStatic) {
+  const file = path.join(host, 'src/stories/Header.mdx');
+  const source = readFileSync(file, 'utf8');
+  await page.goto(`${base}/docs/example-header--docs`, { waitUntil: 'load' });
+  // Both documents are marked: one that is loaded again has lost its mark.
+  await page.evaluate(() => void (window.__kept = true));
+  await page.locator('iframe[data-story-frame="example-header--docs-inline-1"]').scrollIntoViewIfNeeded();
+  await inline.locator('.storybook-header').first().waitFor();
+  await inline.locator('body').evaluate(() => void (window.__kept = true));
+  const kept = async () => ({ manager: await page.evaluate(() => window.__kept === true), frame: await inline.locator('body').evaluate(() => window.__kept === true) });
+  try {
+    writeFileSync(file, source.replace('## One story, three ways', '## One story, saved'));
+    await docs.getByRole('heading', { name: 'One story, saved' }).waitFor({ timeout: 5000 });
+    check('a saved change to the prose shows, and nothing is loaded again', (await kept()).manager && (await kept()).frame, await kept());
+
+    writeFileSync(file, source.replace("['Ada Lovelace', 'Grace Hopper']", "['Ada Lovelace', 'Grace Hopper', 'Margaret Hamilton']"));
+    await inline.getByText('Margaret Hamilton').waitFor({ timeout: 5000 });
+    check('a saved change to the author’s JSX shows in its frame, and nothing is loaded again', (await kept()).manager && (await kept()).frame, await kept());
+
+    writeFileSync(file, source.replace('<Stories title="Every story" />', '<Stories title="Every story" />\n\nAnd one more piece:\n\n<Button label="Added" />'));
+    await page.frameLocator('iframe[data-story-frame="example-header--docs-inline-2"]').getByRole('button', { name: 'Added' }).waitFor({ timeout: 5000 });
+    check('a new piece of JSX is a new frame of the page', (await kept()).manager, await kept());
+
+    // The page shows a story as it is written: a save of the story's own file reaches the page.
+    const storyFile = path.join(host, 'src/stories/Header.stories.tsx');
+    const stories = readFileSync(storyFile, 'utf8');
+    writeFileSync(file, source);
+    try {
+      writeFileSync(storyFile, stories.replace("name: 'Jane Doe'", "name: 'Katherine Johnson'"));
+      await docs.getByTestId('docs-source').filter({ hasText: 'Katherine Johnson' }).first().waitFor({ timeout: 5000 });
+    } catch (error) {
+      check('a saved change to a story shows in its code on the page', false, String(error));
+    } finally {
+      writeFileSync(storyFile, stories);
+    }
+
+    writeFileSync(file, source.replace('<Story of={HeaderStories.LoggedIn} />', '<div>\n  <Story of={HeaderStories.LoggedIn} />\n</div>'));
+    const alert = docs.getByRole('alert');
+    await alert.waitFor({ timeout: 5000 });
+    said = await alert.textContent();
+    check('a block inside the author’s JSX is said on the page, where it stands', /<Story> on line \d+ is inside something else/.test(said ?? ''), said);
+  } catch (error) {
+    check('a save in dev', false, String(error));
+  } finally {
+    writeFileSync(file, source);
+  }
+  await docs.getByRole('heading', { name: 'One story, three ways' }).waitFor({ timeout: 5000 });
+}
+
+await browser.close();
+console.log(JSON.stringify({ base, written: first, inline: piece, inlineHeight: pieceHeight, shownOnly, problem: said, problems }, null, 2));
+process.exit(problems.length > 0 ? 1 : 0);

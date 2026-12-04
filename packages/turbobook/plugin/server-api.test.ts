@@ -37,7 +37,7 @@ function start() {
   const bumped: string[] = [];
   const bump = signal.bump;
   signal.bump = (key) => (bumped.push(key), bump(key));
-  const state = createServerApi({ root, base: '/turbobook', stories: ['src/**/*.stories.tsx'], declared, resolve: async () => undefined, rev: async () => now.rev, signal, collector, live: true });
+  const state = createServerApi({ root, base: '/turbobook', stories: ['src/**/*.stories.tsx'], blocks: async () => [], declared, resolve: async () => undefined, rev: async () => now.rev, signal, collector, live: true });
   const label = async (id: string) => ((await state.api.story(id))?.prepared?.args as Record<string, Json> | undefined)?.label;
   return { root, state: { ...state, collector }, now, ran, bumped, label, signal };
 }
@@ -79,7 +79,7 @@ test('a report of another revision is not served: the story runs again', async (
 
 test('without a browser a story is served without what it would report', async () => {
   const { root } = start();
-  const bare = createServerApi({ root, base: '', stories: ['src/**/*.stories.tsx'], declared, resolve: async () => undefined, rev: async () => 'first', signal: createSignal(), live: true });
+  const bare = createServerApi({ root, base: '', stories: ['src/**/*.stories.tsx'], blocks: async () => [], declared, resolve: async () => undefined, rev: async () => 'first', signal: createSignal(), live: true });
   const story = (await bare.api.story('thing--one'))!;
   assert.equal(story.prepared, undefined);
   assert.deepEqual(story.reports, {});
