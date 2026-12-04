@@ -202,7 +202,7 @@ A story's status is the worst `status` among the facts of its last run on the se
 
 Not there: a status on a docs page, the status of a search result, and `pending` (a story that waits for its run shows what it showed before).
 
-`tools/statuses-check.ts` checks all of it, in dev and with `--static`, in Chrome and with `--browser webkit`. The project has no test that fails, so in dev the check writes one for as long as it runs (`Fixture/Fails Its Test`, removed also when the check dies) and follows it to the mark, the counts and the line. A static build cannot have one (it would not build), and its red mark is what the sidebar's own stories draw. The rules themselves are in `shared/tree.test.ts`.
+`tools/statuses-check.ts` checks all of it, in dev and with `--static`, in Chrome and with `--browser webkit`. The project has no test that fails, so in dev the check writes one for as long as it runs (`Fixture/Fails Its Test`, removed when the check ends, also on an error or a signal it can catch, and ignored by git) and follows it to the mark, the counts and the line. A static build cannot have one (it would not build), and its red mark is what the sidebar's own stories draw. The rules themselves are in `shared/tree.test.ts`.
 
 ## The test widget
 

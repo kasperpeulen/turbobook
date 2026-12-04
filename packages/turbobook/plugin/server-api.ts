@@ -345,13 +345,20 @@ export function createServerApi({
         if (entry.type !== 'story' || !stale(entry)) continue;
         reached.push(entry.id);
         signal.bump(`story:${entry.id}`);
-        if (worst(store.kept(entry.id))) statusesChanged();
+        if (isTest(entry) && worst(store.kept(entry.id))) statusesChanged();
       }
       if (stale(null)) signal.bump('project');
 
       // Nothing runs because a file changed. A story that is on someone's screen runs again in that
       // tab; outside a tab it runs when someone asks, and in watch mode someone has.
       tests.reached(reached);
+    },
+
+    /** Under Vitest, where nothing watches the files: `file` is read again when the list is next asked for. */
+    forget(file: string) {
+      parsed.delete(file);
+      index = undefined;
+      known = undefined;
     },
 
     close() {

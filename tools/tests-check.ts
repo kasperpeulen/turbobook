@@ -488,10 +488,11 @@ if (live) {
   await expect(
     'the widget counts what the run of the build found',
     async () => [
+      counts.error ?? null,
       await widget.getByTestId('tests-errors').count(),
       await widget.getByTestId('tests-warnings').innerText(),
     ],
-    [counts.error ?? 0, String(counts.warning)],
+    [null, 0, String(counts.warning)],
   );
   await expect(
     'and offers neither a run nor watch mode',

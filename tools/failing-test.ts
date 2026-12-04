@@ -1,7 +1,8 @@
 // A test that fails, for a check that follows one from its run to what the manager shows: the
 // mark, the counts, the lines. The project has none of its own: a story that fails on purpose is
 // tagged `!test`, which has no status, and a static build does not build with a test that fails.
-// So a check against a dev server writes one, which is there for as long as the check runs.
+// So a check against a dev server writes one, which is there for as long as the check runs. A kill
+// that cannot be caught (SIGKILL) leaves it: git ignores it, and the next check writes it again.
 import { rmSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 
@@ -33,10 +34,15 @@ export const Fails = meta.story({
 `,
   );
   process.on('exit', () => rmSync(file, { force: true }));
-  for (const signal of ['SIGINT', 'SIGTERM'] as const) process.once(signal, () => process.exit(1));
+  for (const signal of ['SIGINT', 'SIGTERM', 'SIGHUP'] as const)
+    process.once(signal, () => process.exit(1));
   const listed = async () =>
     ((await (await fetch(`${base}/api/sidebar.json`)).json()) as Row[]).some(
       ([id]) => id === FAILING_TEST,
     );
-  while (!(await listed())) await new Promise((resolve) => setTimeout(resolve, 100));
+  for (const started = Date.now(); !(await listed()); await new Promise((r) => setTimeout(r, 100)))
+    if (Date.now() - started > 30_000)
+      throw new Error(
+        `${base} does not list the story this check wrote into ${path.dirname(file)}: is it the dev server of this checkout?`,
+      );
 }

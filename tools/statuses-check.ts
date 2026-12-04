@@ -290,9 +290,10 @@ await expect(
     await shows('Hard To Read'),
     await shows('Notice'),
     await shows('Default'),
+    await shows('Not Checked'),
     await shows('Hard To Read Is An Error'),
   ],
-  [live, true, true, false, false],
+  [live, true, true, false, false, false],
 );
 await row('Default').hover();
 await expect(
