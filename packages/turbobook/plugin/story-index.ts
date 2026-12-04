@@ -190,7 +190,8 @@ export async function buildIndex(root: string, patterns: string[], resolve: Reso
       entries.set(page.id, page);
       const row: Row = [page.id, branches === parts ? page.name : parts.at(-1)!, page.type === 'docs' ? 'd' : 's', branches.length];
       // What the tag filter offers: the tags someone wrote, and `play-fn`. `autodocs` asks for a page, it says nothing about the story.
-      const tags = page.type === 'story' ? page.tags.filter((tag) => tag !== 'autodocs') : [];
+      // Neither does a tag that takes one of Storybook's own away (`!test`: this story is not a test).
+      const tags = page.type === 'story' ? page.tags.filter((tag) => tag !== 'autodocs' && !tag.startsWith('!')) : [];
       if (tags.length > 0) row.push(tags);
       rows.push(row);
     }

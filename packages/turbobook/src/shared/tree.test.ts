@@ -1,7 +1,7 @@
 // The rules of the sidebar tree, on a tree of its own. The checks in a browser (`tools/sidebar-checks.mjs`)
 // use these rules to say what a page should show, so this is where the rules themselves are checked.
 import assert from 'node:assert/strict';
-import { test } from 'node:test';
+import { test } from 'vitest';
 
 import { ALL, ancestors, countTags, DOCS_TAG, filterByTags, isOpenIn, leadingTo, neighbour, visibleRows, type Row } from './tree.ts';
 

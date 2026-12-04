@@ -15,7 +15,7 @@
     "build": "pnpm --dir host build-turbobook",
     "serve": "node tools/serve.mjs host/turbobook-static ${STATIC_PORT:-6701}",
     "typecheck": "pnpm --dir packages/turbobook exec tsc --noEmit -p .",
-    "test": "node --test \"packages/**/*.test.ts\"",
+    "test": "vitest run",
     "compare": "node tools/compare.mjs",
     "check": "node tools/e2e.mjs http://localhost:${PORT:-6700}/__turbobook && node tools/state-checks.mjs http://localhost:${PORT:-6700}/__turbobook && node tools/sidebar-checks.mjs http://localhost:${PORT:-6700}/__turbobook && node tools/shell-checks.mjs http://localhost:${PORT:-6700}/__turbobook && node tools/outside-addon.mjs http://localhost:${PORT:-6700}/__turbobook && node tools/controls-check.mjs http://localhost:${PORT:-6700}/__turbobook && node tools/session-check.mjs http://localhost:${PORT:-6700}/__turbobook && node tools/toolbar-check.mjs http://localhost:${PORT:-6700}/__turbobook && node tools/story-page.mjs http://localhost:${PORT:-6700}/__turbobook && node tools/interactions-check.mjs http://localhost:${PORT:-6700}/__turbobook && node tools/a11y-check.mjs http://localhost:${PORT:-6700}/__turbobook",
     "check:static": "node tools/e2e.mjs http://localhost:${STATIC_PORT:-6701} --static && node tools/state-checks.mjs http://localhost:${STATIC_PORT:-6701} --static && node tools/sidebar-checks.mjs http://localhost:${STATIC_PORT:-6701} && node tools/shell-checks.mjs http://localhost:${STATIC_PORT:-6701} --static && node tools/outside-addon.mjs http://localhost:${STATIC_PORT:-6701} && node tools/controls-check.mjs http://localhost:${STATIC_PORT:-6701} && node tools/session-check.mjs http://localhost:${STATIC_PORT:-6701} --static && node tools/toolbar-check.mjs http://localhost:${STATIC_PORT:-6701} --static && node tools/story-page.mjs http://localhost:${STATIC_PORT:-6701} --static && node tools/interactions-check.mjs http://localhost:${STATIC_PORT:-6701} --static && node tools/a11y-check.mjs http://localhost:${STATIC_PORT:-6701} && node tools/shift.mjs http://localhost:${STATIC_PORT:-6701} static"
@@ -27,6 +27,7 @@
     "playwright-core": "^1.65.2",
     "pngjs": "^7.0.0",
     "sirv": "^3.0.2",
-    "typescript": "^6.0.3"
+    "typescript": "^6.0.3",
+    "vitest": "5.1.2"
   }
 }

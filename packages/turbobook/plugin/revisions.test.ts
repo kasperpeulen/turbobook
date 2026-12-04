@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { test, type TestContext } from 'node:test';
+import { onTestFinished, test } from 'vitest';
 import { createServer, type Plugin } from 'vite';
 
 import { createRevisions, type Revisions } from './revisions.ts';
@@ -26,7 +26,7 @@ const B = '/src/b.stories.ts';
 const C = '/src/c.stories.ts';
 
 /** A project of its own per test, and a server that is closed with it. */
-async function start(t: TestContext, root = realpathSync(mkdtempSync(path.join(tmpdir(), 'turbobook-revisions-')))) {
+async function start(root = realpathSync(mkdtempSync(path.join(tmpdir(), 'turbobook-revisions-')))) {
   const write = (file: string, content: string) => {
     mkdirSync(path.dirname(path.join(root, file)), { recursive: true });
     writeFileSync(path.join(root, file), content);
@@ -53,7 +53,7 @@ async function start(t: TestContext, root = realpathSync(mkdtempSync(path.join(t
     },
   ];
   const server = await createServer({ root, configFile: false, logLevel: 'silent', plugins, optimizeDeps: { noDiscovery: true }, server: { middlewareMode: true, ws: false }, appType: 'custom' });
-  t.after(() => server.close());
+  onTestFinished(() => server.close());
   revisions = createRevisions(server.environments.client, 'seed');
 
   /** Vite has heard of this file and has told its module graph. */
@@ -69,15 +69,15 @@ async function start(t: TestContext, root = realpathSync(mkdtempSync(path.join(t
   return { root, revisions, change, write, notices };
 }
 
-test('a revision is the same after a restart', async (t) => {
-  const first = await start(t);
-  const second = await start(t, first.root);
+test('a revision is the same after a restart', async () => {
+  const first = await start();
+  const second = await start(first.root);
   assert.equal(await first.revisions.of(A), await second.revisions.of(A));
   assert.notEqual(await first.revisions.of(A), await first.revisions.of(B));
 });
 
-test('a change reaches the roots that load the file, and no other', async (t) => {
-  const { revisions, change } = await start(t);
+test('a change reaches the roots that load the file, and no other', async () => {
+  const { revisions, change } = await start();
   const [a, b] = [await revisions.of(A), await revisions.of(B)];
   assert.deepEqual(await change('src/shared.ts', `export const shared = 5;\n`), [A]);
   assert.notEqual(await revisions.of(A), a);
@@ -87,14 +87,14 @@ test('a change reaches the roots that load the file, and no other', async (t) =>
   assert.equal(await revisions.of(A), a);
 });
 
-test('a save that changes nothing changes no revision', async (t) => {
-  const { revisions, change } = await start(t);
+test('a save that changes nothing changes no revision', async () => {
+  const { revisions, change } = await start();
   await Promise.all([revisions.of(A), revisions.of(B)]);
   assert.deepEqual(await change('src/shared.ts', FILES['src/shared.ts']), []);
 });
 
-test('a file that is saved but that Vite has not noticed yet is not in the revision', async (t) => {
-  const { revisions, write, notices } = await start(t);
+test('a file that is saved but that Vite has not noticed yet is not in the revision', async () => {
+  const { revisions, write, notices } = await start();
   const before = await revisions.of(A);
   // On disk, and no word from the watcher yet: Vite still serves what it compiled before, and a run would see that.
   const noticed = notices('src/shared.ts');
@@ -105,14 +105,14 @@ test('a file that is saved but that Vite has not noticed yet is not in the revis
   assert.notEqual(await revisions.of(A), before);
 });
 
-test('a file that is imported in two ways counts', async (t) => {
-  const { revisions, change } = await start(t);
+test('a file that is imported in two ways counts', async () => {
+  const { revisions, change } = await start();
   await Promise.all([revisions.of(A), revisions.of(B), revisions.of(C)]);
   assert.deepEqual((await change('src/shared.ts', `export const shared = 11;\n`)).sort(), [A, C]);
 });
 
-test('a stylesheet counts by what it compiles to', async (t) => {
-  const { revisions, change } = await start(t);
+test('a stylesheet counts by what it compiles to', async () => {
+  const { revisions, change } = await start();
   await Promise.all([revisions.of(A), revisions.of(B)]);
   // A file the CSS tool reads, with no effect on the sheet: nothing changed for any story.
   assert.deepEqual(await change('src/notes.md', `Still nothing.\n`), []);
@@ -120,15 +120,15 @@ test('a stylesheet counts by what it compiles to', async (t) => {
   assert.deepEqual(await change('src/tokens.css', `:root { --color: blue; }\n`), [A]);
 });
 
-test('a new import is followed', async (t) => {
-  const { revisions, change } = await start(t);
+test('a new import is followed', async () => {
+  const { revisions, change } = await start();
   await Promise.all([revisions.of(A), revisions.of(B)]);
   assert.deepEqual(await change('src/b.ts', `import { shared } from './shared';\nexport const b = shared;\n`), [B]);
   assert.deepEqual((await change('src/shared.ts', `export const shared = 7;\n`)).sort(), [A, B]);
 });
 
-test('a file that appears changes the roots whose imports now resolve to it', async (t) => {
-  const { revisions, change } = await start(t);
+test('a file that appears changes the roots whose imports now resolve to it', async () => {
+  const { revisions, change } = await start();
   await change('src/b.ts', `import { extra } from './extra';\nexport const b = extra;\n`);
   const [a, broken] = [await revisions.of(A), await revisions.of(B)];
   assert.deepEqual(await change('src/extra.ts', `export const extra = 3;\n`), [B]);
@@ -137,8 +137,8 @@ test('a file that appears changes the roots whose imports now resolve to it', as
   assert.deepEqual(await change('src/extra.ts'), [B]);
 });
 
-test('a file that does not compile has a revision, and another one once it is fixed', async (t) => {
-  const { revisions, change } = await start(t);
+test('a file that does not compile has a revision, and another one once it is fixed', async () => {
+  const { revisions, change } = await start();
   const fine = await revisions.of(B);
   assert.deepEqual(await change('src/b.ts', `export const b = ;\n`), [B]);
   assert.notEqual(await revisions.of(B), fine);

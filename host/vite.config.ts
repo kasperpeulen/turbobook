@@ -23,6 +23,8 @@ export default defineConfig({
         },
       ],
       initialGlobals: { theme: 'light' },
+      // A story that fails, or does not run, stops the build: the build is what checks the stories. The ones that fail on purpose are tagged `!test`.
+      strict: true,
     }),
   ],
 });

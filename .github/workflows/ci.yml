@@ -1,0 +1,67 @@
+name: CI
+on:
+  pull_request:
+  push:
+    branches: [main]
+permissions:
+  contents: read
+# A newer push to a pull request stops the run of the older one. On main no run is stopped: runs go
+# one after another, and when merges come faster than runs the newest waiting one stands for those before it.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+
+jobs:
+  # The one check a merge into main needs (the ruleset "main" names it).
+  check:
+    runs-on: ubuntu-26.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      # pnpm and Node as the root package.json names them, the install, and the cache of pnpm's store.
+      - uses: pnpm/setup@731dfb6463bbd11c11fd0ee11fe00ed0e36d48a1 # v3.2.0
+        with:
+          cache: true
+      - run: pnpm typecheck
+      - run: pnpm test
+      # The static build runs every story in the runner's Chrome, and is strict (host/vite.config.ts):
+      # a story that fails or does not run, or no browser, fails it.
+      - run: pnpm build
+      # What was just checked is what the demo serves: the deploy job uploads these files and builds nothing.
+      - run: cp .github/vercel.json host/turbobook-static/vercel.json
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: demo
+          path: host/turbobook-static
+          retention-days: 1
+
+  # The demo on Vercel. It is not required for a merge: Vercel being down, or the token having
+  # expired, blocks nobody. The token is only in this job, which runs none of the repository's code.
+  deploy:
+    needs: check
+    # A pull request gets a preview, behind the Vercel login (one from a fork has no token, and gets none).
+    # main does not deploy yet. Its build is only the example stories until the one Turbobook of
+    # everything is on main (pull request 19), and https://turbobook.vercel.app must never go back to
+    # showing only those. The pull request that makes main's build the demo makes this line
+    #   if: ${{ github.event_name == 'push' || !github.event.pull_request.head.repo.fork }}
+    if: ${{ github.event_name == 'pull_request' && !github.event.pull_request.head.repo.fork }}
+    runs-on: ubuntu-26.04
+    timeout-minutes: 5
+    environment:
+      name: ${{ github.event_name == 'push' && 'production' || 'preview' }}
+      url: ${{ steps.deploy.outputs.url }}
+    env:
+      VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+      VERCEL_ORG_ID: ${{ vars.VERCEL_ORG_ID }}
+      VERCEL_PROJECT_ID: ${{ vars.VERCEL_PROJECT_ID }}
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: demo
+          path: demo
+      # A folder without a package.json: Vercel builds nothing and serves the files. As one archive,
+      # because it is thousands of files, many times a day.
+      - id: deploy
+        run: |
+          url=$(npx --yes vercel@68.5.0 deploy demo --yes --archive=tgz ${{ github.event_name == 'push' && '--prod' || '' }})
+          echo "url=$url" >> "$GITHUB_OUTPUT"

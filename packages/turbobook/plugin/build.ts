@@ -30,6 +30,8 @@ type Options = {
   preview: string;
   /** The browser that runs every story of the build once. */
   collector: false | { concurrency?: number };
+  /** A story that fails or does not run stops the build. */
+  strict: boolean;
 };
 
 const TYPES: Record<string, string> = { '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.svg': 'image/svg+xml', '.woff2': 'font/woff2' };
@@ -37,7 +39,7 @@ const TYPES: Record<string, string> = { '.html': 'text/html', '.js': 'text/javas
 const redirectPage = (url: string) =>
   `<!doctype html>\n<meta charset="utf-8">\n<title>Turbobook</title>\n<link rel="canonical" href="${url}">\n<meta http-equiv="refresh" content="0;url=${url}">\n<script>location.replace(${JSON.stringify(url)} + location.search)</script>\n`;
 
-export async function buildTurbobook(builder: ViteBuilder, { config, link, addons, declared, stories, basename, outDir, preview: previewName, collector }: Options) {
+export async function buildTurbobook(builder: ViteBuilder, { config, link, addons, declared, stories, basename, outDir, preview: previewName, collector, strict }: Options) {
   const started = performance.now();
   const out = path.resolve(config.root, outDir);
   const { pages, panels } = await addons();
@@ -53,6 +55,8 @@ export async function buildTurbobook(builder: ViteBuilder, { config, link, addon
   // The build's data. No server and no port: the browser that runs the stories is handed the files of the build directly.
   // `.localhost` is a secure context, as a deployed Turbobook is: a story that needs one (crypto, a service worker) runs.
   const origin = 'http://turbobook.localhost';
+  /** Why no story of this build runs, once that is known. */
+  let noBrowser: string | false = !collector && 'the collector is switched off';
   const browser =
     collector &&
     createCollector({
@@ -65,7 +69,10 @@ export async function buildTurbobook(builder: ViteBuilder, { config, link, addon
         },
       },
       concurrency: collector.concurrency ?? 8,
-      onUnavailable: (reason) => config.logger.warn(`Turbobook: no browser to run the stories in (${reason}). The build has none of what a story reports: its values, its height, the toolbar menus.`),
+      onUnavailable: (reason) => {
+        noBrowser = reason;
+        config.logger.warn(`Turbobook: no browser to run the stories in (${reason}). The build has none of what a story reports: its values, its height, the toolbar menus.`);
+      },
     });
   // A story's component is found the way the user's build finds it: their aliases, their resolve options.
   const resolve = createIdResolver(config);
@@ -109,10 +116,17 @@ export async function buildTurbobook(builder: ViteBuilder, { config, link, addon
   // pages made next. So every story page that was just written runs once, and the reports are
   // frozen with the build.
   await time('run stories', async () => {
-    const { ran, failed } = await fill();
+    const { ran, failed, missed } = await fill();
     written.storiesRun = ran;
     for (const { id, message } of failed) config.logger.warn(`Turbobook: the story "${id}" failed when it ran. ${message}`);
     if (browser) await browser.close();
+    if (!strict) return;
+    const count = [...entries.values()].filter((entry) => entry.type === 'story').length;
+    if (noBrowser) throw new Error(`The static build is strict, and no browser ran its ${count} stories: ${noBrowser}.`);
+    if (missed.length > 0) throw new Error(`The static build is strict, and ${missed.length} of its ${count} stories did not run: ${missed.join(', ')}.`);
+    // A story that shows what a failure looks like says that it is not a test, with Storybook's own tag.
+    const tests = failed.filter(({ id }) => !entries.get(id)?.tags.includes('!test'));
+    if (tests.length > 0) throw new Error(`The static build is strict, and ${tests.length} of its ${count} stories failed: ${tests.map(({ id }) => id).join(', ')}. What each one said is above. A story that fails on purpose is tagged \`!test\`.`);
   });
 
   // 4. Every answer of the API is a file at its own address: what the browser fetches when it
