@@ -168,8 +168,12 @@ export function turbobook({
     async config(userConfig, { command, mode }) {
       building = command === 'build' && mode === 'turbobook';
       const root = path.resolve(userConfig.root ?? process.cwd());
+      // A project may still name its entries the way Vite 7 did (`build.rollupOptions`), which Vite 8 honours.
+      const before = userConfig.build as { rollupOptions?: { input?: unknown } } | undefined;
       const leftToVite =
-        !userConfig.optimizeDeps?.entries && !userConfig.build?.rolldownOptions?.input;
+        !userConfig.optimizeDeps?.entries &&
+        !userConfig.build?.rolldownOptions?.input &&
+        !before?.rollupOptions?.input;
       const storyFiles = building
         ? (await Array.fromAsync(glob(stories, { cwd: root, withFileTypes: true })))
             .filter((entry) => entry.isFile())

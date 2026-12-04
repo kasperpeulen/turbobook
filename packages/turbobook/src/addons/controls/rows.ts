@@ -139,11 +139,12 @@ function controlOf(
   // A list to choose from needs the list, all of it: one that is empty, or has an option the server could not read, gives no control.
   if (!options || options.length === 0 || options.some(isOpaque)) return undefined;
   const label = (value: unknown) => {
-    // An option as text: what it is called in `labels`, and what it says without one.
-    const text = typeof value === 'object' ? JSON.stringify(value) : String(value as string);
+    // `labels` is keyed by an option as JavaScript writes it as text, as in Storybook (`'a,b'`).
     // `Object.hasOwn`: an option called `constructor` has no label unless the story gave it one.
-    const given = labels && Object.hasOwn(labels, text) ? labels[text] : undefined;
-    return typeof given === 'string' ? given : text;
+    const key = String(value as string);
+    const given = labels && Object.hasOwn(labels, key) ? labels[key] : undefined;
+    if (typeof given === 'string') return given;
+    return typeof value === 'object' ? JSON.stringify(value) : key;
   };
   return { ...control, options: options.map((value) => ({ value, label: label(value) })) };
 }

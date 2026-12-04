@@ -170,7 +170,10 @@ export function readProjectTools(file: string, code: string, root: string): Proj
           item !== null && typeof item === 'object' && !Array.isArray(item) && 'value' in item
             ? {
                 value: item.value as Json,
-                title: typeof item.title === 'string' ? item.title : said(item.value as Json),
+                title:
+                  typeof item.title === 'string' || typeof item.title === 'number'
+                    ? String(item.title)
+                    : said(item.value as Json),
                 ...(item.icon && { icon: item.icon as Tool['icon'] }),
               }
             : { value: item as Json, title: said(item as Json) },
