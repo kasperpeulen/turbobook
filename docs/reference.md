@@ -196,6 +196,8 @@ Sidebar, toolbar, canvas and addon panel. The toolbar is above every page: a sto
 
 A story's status is the worst `status` among the facts of its last run on the server: a failed render, a test that failed, an accessibility finding. The server works it out (`statuses.json`), and the sidebar shows it in three places.
 
+**A status is what a test found.** A story that is no test (tagged `!test`, as in Storybook, or the inline story of a docs page) has no status, also when its run failed: no mark, not in the test widget's counts, not in its lines. It keeps its facts, so its panels and the menu of its row still say what its run reported. One rule for dev, which runs only tests when someone asks, and for a static build, which runs every story so that every panel has what to show. The stories that fail on purpose to show how a failure looks are of that kind.
+
 **The sidebar says what the server knows of the project**: every story as it is written, as Vitest ran it when someone asked for a run ([The test widget](#the-test-widget)). Before any run there are no marks. A panel shows the story that is on the page, as this tab ran it. With other args or globals the two are not the same story, and can say different things: the row keeps its status, and the panel says that its findings are of the page (see [The Accessibility panel](#the-accessibility-panel)). Nothing a tab runs changes a row.
 
 **A status is of the story's current source, or it is not there.** The server keeps a run with the revision of what the story's page loads. When a file the story is made of changes, that run no longer counts: the row loses its mark until the story has run again, and the change key `statuses` then tells every tab to ask again. It runs again when someone asks for a run, and in watch mode by itself. Opening it runs it in that tab only. A static build has the statuses of the runs the build made, and they stay what they were.
@@ -208,7 +210,7 @@ A story's status is the worst `status` among the facts of its last run on the se
 
 Not there: a status on a docs page, the status of a search result, and `pending` (a story that waits for its run shows what it showed before).
 
-`tools/statuses-check.ts` checks all of it, in dev and with `--static`, in Chrome and with `--browser webkit`. The rules themselves are in `shared/tree.test.ts`.
+`tools/statuses-check.ts` checks all of it, in dev and with `--static`, in Chrome and with `--browser webkit`. The project has no test that fails, so in dev the check writes one for as long as it runs (`Fixture/Fails Its Test`, removed when the check ends, also on an error or a signal it can catch, and ignored by git) and follows it to the mark, the counts and the line. A static build cannot have one (it would not build), and its red mark is what the sidebar's own stories draw. The rules themselves are in `shared/tree.test.ts`.
 
 ## The command line and the Node SDK
 
@@ -268,7 +270,7 @@ Its public names: `connect`, the `Turbobook` it returns (`mode`, `url`, `root`, 
 
 ## The test widget
 
-At the foot of the sidebar, as in Storybook (`components/sidebar/test-widget.tsx`): **Run tests** asks for a run of every story that is a test: as in Storybook, not one tagged `!test`, and not the inline story of a docs page. The bar opens what is above it: how far the run is (`Testing... 12/68`, with a ring around the stop button that fills), how it ended (`Ran 68 tests in 4.8 s`), the eye that switches watch mode, and a line per panel that shows a fact of a run (`Interactions`, `Accessibility`): a dot in the colour of the worst status among the stories, how many stories have an error or a warning there, and a press opens the first of them on that panel. Next to the button are two counts, the stories with an error and those with a warning: a press narrows the sidebar to them, through the filter that is there (`?status=`). The menu of a row asks for a run of one story, or of the stories below a component or a group.
+At the foot of the sidebar, as in Storybook (`components/sidebar/test-widget.tsx`): **Run tests** asks for a run of every story that is a test: as in Storybook, not one tagged `!test`, and not the inline story of a docs page. The bar opens what is above it: how far the run is (`Testing... 12/68`, with a ring around the stop button that fills), how it ended (`Ran 68 tests in 4.8 s`; after the server started again, what it kept of an earlier run: `From an earlier run`), the eye that switches watch mode, and a line per panel that shows a fact of a run (`Interactions`, `Accessibility`): a dot in the colour of the worst status among the stories, how many stories have an error or a warning there, and a press opens the first of them on that panel. Next to the button are two counts, the stories with an error and those with a warning: a press narrows the sidebar to them, through the filter that is there (`?status=`). The menu of a row asks for a run of one story, or of the stories below a component or a group.
 
 **A test of a story is a run of its story page**: it renders, its play function runs, then the checks of the addons. That is the one way a story runs, so there is nothing to choose in the widget, and what it found is what every other part of the manager shows of that run: the marks in the tree, the tabs, the panels.
 
