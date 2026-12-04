@@ -9,7 +9,7 @@ The design in one paragraph: Storybook is a Vite plugin in the user's own `vite.
 The prototype is being moved to version 2 of its architecture. Read these two before you build anything:
 
 - [ARCHITECTURE.md](ARCHITECTURE.md): the runtimes, what crosses between them and why, and who owns which files.
-- [packages/sb/src/shared/contracts.ts](packages/sb/src/shared/contracts.ts): the same as code. Everything that crosses a runtime boundary is typed there: page state and both URL formats, the story page protocol, reports, the index and a prepared story, the change signal, the server's reads and writes, and what an addon declares. Sections 1 to 8 are settled; section 9 (what a view is and how it reads) is provisional.
+- [packages/sb/src/shared/contracts.ts](packages/sb/src/shared/contracts.ts): the same as code. Everything that crosses a runtime boundary is typed there: page state and both URL formats, the story page protocol, reports, the index and a prepared story, the change signal, the server's reads and writes, and what an addon declares. Sections 1 to 8 are settled, except how a read is answered and a write is called, which is provisional together with section 9 (what a view is and how it reads). The file was corrected after two reviews; section 9 of the architecture lists every decision.
 
 Import the contracts as `sb/contracts`, in the plugin, the manager, the story page and an addon alike. The file has no imports, so it pulls no runtime's code into another. `pnpm test` runs its checks. The code on `main` does not use these shapes everywhere yet: each piece adopts them as it is rebuilt.
 
