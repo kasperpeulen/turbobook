@@ -46,7 +46,7 @@ Both columns show **the same story files** (68 stories and 5 docs pages), built 
 | Static site, these 68 stories | 8.5 MB, 120 files | 22 MB, 815 files |
 | Static site, 2,000 generated stories | not measured | 676 MB, 18,826 files |
 
-A switch is equal because both switch inside a frame that is already there. 32 ms is two screen frames, and this measurement cannot see a smaller difference. The size of a static site is the largest known cost of this design: see [a static build is the server frozen as files](#10-a-static-build-is-the-server-frozen-as-files), below.
+A switch is equal because both switch inside a frame that is already there. 32 ms is two screen frames, and this measurement cannot see a smaller difference. The size of a static site is the largest known cost of this design: see [what a static build costs](#10-a-static-build-is-the-server-frozen-as-files).
 
 <details>
 <summary><b>How this was measured</b></summary>
@@ -66,10 +66,12 @@ A switch is equal because both switch inside a frame that is already there. 32 m
 
 - **Turbobook does far less.** It has no test widget, no composition, no theming, no onboarding, no Accessibility panel (the check itself runs), one renderer (React) and one bundler (Vite). Storybook's numbers carry all of that. How much of the difference is the design and how much is the missing features was not separated.
 - **Turbobook's numbers have grown with every feature.** Its first prototype painted a story in 67 ms, with 178 KB of manager JavaScript.
-- **These are static builds.** No dev server was timed against `storybook dev`. And dev has a cost that a static site has not. To know every panel's values before a page is asked for, the dev server opens each story once in a headless Chrome of its own, in the background. A page can wait up to 400 ms for that. More under [two listeners](#two-listeners).
+- **These are static builds.** No dev server was timed against `storybook dev`. And dev has a cost that a static site has not. To know every panel's values before a page is asked for, the dev server opens each story once in a headless Chrome of its own, in the background. A page that needs a story that Chrome has not opened yet waits for it, up to 400 ms. Whether it should wait at all is an [open question](#where-it-stands).
 - **Painted is not interactive.** The table says when the story is on the screen, not when the manager's buttons answer.
 
 ### Why it is faster
+
+Four things in the design that the numbers above point at. How much each one gives was not measured apart.
 
 1. **The first HTML is the complete page.** The sidebar, the toolbar, the panel with its values and the iframe of the story are in it, also with JavaScript switched off. So the browser requests the story's iframe at once. In Storybook the manager's JavaScript has to load and run before there is an iframe.
 2. **The page names everything it needs.** The scripts, the stylesheet, the fonts and one data file (the sidebar's full list) are named in the head, so the browser fetches them all at once. No script has to run to find the next request.
@@ -80,12 +82,12 @@ The section [you open a URL](#you-open-a-url) draws the first two, for Storybook
 
 ### What Storybook could take from this
 
-Advice that follows from what was built and measured here. None of it is a decision of anyone.
+Advice that follows from what was built and measured here. Nobody has decided any of it.
 
-1. **Put the first page in the HTML**, so the story's iframe is requested at once and the sidebar is there at the first paint. See [choice 3](#3-the-server-renders-the-complete-page-for-a-url).
-2. **Build the manager as one bundle**, so `__REACT__` and the other globals can go, and an addon's panel costs what it imports. See [choice 2](#2-the-manager-is-one-build-on-the-users-machine).
-3. **Declare tools, tabs and the count on a tab as data**, so they are there before any addon code loads. See [choice 7](#7-the-toolbar-and-addons-are-declared-as-data).
-4. **Hand a play function all of its tools**, in place of an instrumenter. See [choice 8](#8-a-play-function-gets-its-tools-from-its-context).
+1. **Put the first page in the HTML**, so the story's iframe is requested at once and the sidebar is there at the first paint. → [The server renders the complete page](#3-the-server-renders-the-complete-page-for-a-url)
+2. **Build the manager as one bundle**, so `__REACT__` and the other globals can go, and an addon's panel costs what it imports. → [The manager is one build](#2-the-manager-is-one-build-on-the-users-machine)
+3. **Declare toolbar tools and panel tabs as data**, so they are in the first HTML, before any addon code loads. → [The toolbar and addons are declared as data](#7-the-toolbar-and-addons-are-declared-as-data)
+4. **Hand a play function all of its tools in its context**, `expect` too, so nothing has to be patched by an instrumenter. → [A play function gets its tools from its context](#8-a-play-function-gets-its-tools-from-its-context)
 
 ## The architecture
 
@@ -96,7 +98,7 @@ Advice that follows from what was built and measured here. None of it is a decis
 An arrow shows where data goes. Two words first:
 
 - A **run** is one go of a story, from loading it to the end of its play function. Showing the same story again with other args is not a new run.
-- A **host** is whoever opened a story page and listens to it. There are two: the manager, which shows the story page in a frame, and a runner.
+- A **host** is whoever opened a story page and listens to it. There are two: the manager, which shows the story page in a frame, and a runner. Each opens its own copy of the page. A runner is not a fourth runtime.
 
 The three runtimes:
 
@@ -110,7 +112,7 @@ A static build is the server frozen as files. It is not a fourth runtime.
 
 **Wire 1. Server → manager: answers over HTTP.** The complete HTML page for a URL, and JSON answers at addresses such as `/__turbobook/api/story/<id>.json`. In dev the server also tells an open manager which of those addresses to ask again after a change, with server-sent events. A static build has the same pages and answers as files at the same addresses.
 
-**Wire 2. Host → story page: a navigation.** The URL is the whole state, and no message ever goes down. The page does not load again for this: it takes the navigation in place ([choice 4](#4-page-state-is-a-url-and-the-manager-navigates-the-frame)).
+**Wire 2. Host → story page: a navigation.** The URL is the whole state, and no message ever goes down. The page does not load again for this: it intercepts the navigation and stays the same document ([how](#4-page-state-is-a-url-and-the-manager-navigates-the-frame)).
 
 ```
 /__turbobook/preview/<story id>/
@@ -136,7 +138,7 @@ A static build is the server frozen as files. It is not a fourth runtime.
 ```
 
 - `turbobook: 2` marks the message as Turbobook's.
-- `doc` and `run` say which document and which run it is from, so a host keeps only the newest.
+- `doc` and `run` say which page load and which run it is from, so a host keeps only the newest.
 - `mode` says what kind of report it is. A **fact** replaces the one before it. A **stream** is added to.
 - `scope` says whether it is about this story or about the whole project.
 
@@ -144,7 +146,7 @@ One thing is not counted as a wire, because it carries code and no state: a stor
 
 ### Two listeners
 
-Two hosts listen on wire 3: the manager's frame, and a runner. The story page does not know which one opened it.
+Wire 3 has two listeners, the two hosts: the manager's frame, and a runner. A story page does not know which one opened it.
 
 **The rule.** A story page says the same things to whoever opened it. What a runner hears becomes what the server knows about the project. What the manager's frame hears stays in that tab, and is about the page on the screen. Nothing a tab hears is ever sent on.
 
@@ -152,9 +154,9 @@ So a tab never writes to the server.
 
 **Why a runner at all?** The server reads story files as text. Some of what the first HTML shows cannot be read that way: args that are spread, imported or computed, and how tall a story is (a docs page needs that). Only a run knows those. So something has to run stories outside the tab and keep the results.
 
-- **Today** the runner is a headless Chrome that the server starts and drives itself. It runs every story once, in dev and in a build. The server is its own listener there, which is why that arrow has no number: it is not a wire between runtimes.
+- **Today** the runner is part of the server: a headless Chrome that the server starts and drives itself. It runs every story once, in dev and in a build. Because it is part of the server, its arrow to the server has no number: nothing crosses between runtimes there.
 - **Decided, not built:** the runner becomes Vitest. A Vitest browser test opens the same story page, and Vitest's reporter tells the server.
-- **Open:** whether a page in dev may wait for such a run. See [where it stands](#where-it-stands).
+- **Open:** whether opening a page in dev should ever start such a run, or wait for one. Today it does both. See [where it stands](#where-it-stands).
 
 ### Why there is no shared store
 
@@ -165,7 +167,7 @@ Here every kind of state has one owner and nothing is mirrored, so there is noth
 - **It is shown for reading only:** a first paint, a static build, and live updates in dev. Nothing writes to the server yet. There is no `POST` endpoint, and the first write will test the claim: asking for a test run from the UI would be one.
 - **The manager does listen to its frame.** Controls shows the values the story on screen really has, the Interactions panel shows the steps as they happen, and shortcuts work while the focus is in the story. Where the server and the tab both know a thing, a panel takes the tab's. That rule is written by hand in five panels.
 - **The manager keeps a cache of the server's answers**, and the server tells it which to ask again. That is a cache of what was read, not a second owner.
-- **A proposal is the one fragile spot.** For a moment two sides hold the same state: the story page shows what it asked for before the session answers.
+- **A proposal is the one fragile spot.** For a moment two sides hold the same state: the story page shows what it asked for before the manager answers.
 - The open service system is not ruled out. This prototype set out to try without it first.
 
 ## What happens when
