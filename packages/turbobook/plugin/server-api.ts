@@ -2,11 +2,9 @@
 // facts of its last run. It is the same in dev and in a static build; what differs is handed in:
 // how a revision is found, and whether a browser is there to run stories.
 import path from 'node:path';
-import { setTimeout as delay } from 'node:timers/promises';
 import { getDescription, getProps } from 'component-meta';
 
 import {
-  COLLECT_WAIT_MS,
   reports as defs,
   STATUS_ORDER,
   storyPageUrl,
@@ -22,7 +20,7 @@ import {
   type Tool,
 } from '../src/shared/contracts.ts';
 import type { ServerApi } from '../src/shared/server-api.ts';
-import type { Collector, Fact } from './collector.ts';
+import type { Fact, Runner } from './vitest/runner.ts';
 import type { Declared } from './declared.ts';
 import { createReports } from './reports.ts';
 import type { Signal } from './signal.ts';
@@ -38,8 +36,8 @@ type Options = {
   /** The revision of what a story's page loads. `null` asks for that of the preview file. */
   rev: (story: StoryEntry | null) => Promise<string>;
   signal: Signal;
-  /** The browser that runs stories, if there is to be one. */
-  collector?: Collector;
+  /** What runs stories outside a tab, if there is to be one. */
+  runner?: Runner;
   /** Where reports outlive the server. */
   reportsFile?: string;
   /** False in a static build: nothing changes after it, and nobody waits for a run. */
@@ -47,8 +45,8 @@ type Options = {
 };
 
 const SCRIPT = /\.(m|c)?[jt]sx?$/;
-/** How long the project has to be quiet after a change before the background runs start again. */
-const QUIET_MS = 5_000;
+/** Watch mode: how long the project has to be quiet after a change before the stories it reached run again. */
+const QUIET_MS = 200;
 /** Statuses that change within this time are told as one change: a round of runs can change many. */
 const STATUSES_MS = 1_000;
 
@@ -58,7 +56,7 @@ const worst = (facts: ServerReport[]): Status | undefined => STATUS_ORDER.find((
 const toolsOf = (facts: ProjectFacts | undefined): Tool[] =>
   Object.entries(facts?.globalTypes ?? {}).flatMap(([global, type]) => (type.toolbar ? [{ ...type.toolbar, title: type.toolbar.title ?? type.description ?? global, global }] : []));
 
-export function createServerApi({ root, base, stories, declared, resolve, rev, signal, collector, reportsFile, live }: Options) {
+export function createServerApi({ root, base, stories, declared, resolve, rev, signal, runner, reportsFile, live }: Options) {
   const store = createReports(reportsFile);
   const parsed = new Map<string, Promise<Entry[]>>();
   const meta = new Map<string, Promise<ComponentMeta | undefined>>();
@@ -95,75 +93,58 @@ export function createServerApi({ root, base, stories, declared, resolve, rev, s
     const status = worst(Object.values(store.valid(story.id, storyRev)));
     let changed = false;
     for (const { kind, scope, value } of facts) {
-      if (scope === 'story') changed = store.put({ kind, storyId: story.id, value, at, by: 'collector', rev: storyRev }) || changed;
+      if (scope === 'story') changed = store.put({ kind, storyId: story.id, value, at, by: 'test', rev: storyRev }) || changed;
       // Every run reports the project's facts. They are news once per revision of the preview file.
-      else if (store.put({ kind, storyId: null, value, at, by: 'collector', rev: projectRev })) signal.bump('project');
+      else if (store.put({ kind, storyId: null, value, at, by: 'test', rev: projectRev })) signal.bump('project');
     }
     if (changed) signal.bump(`story:${story.id}`);
     if (worst(Object.values(store.valid(story.id, storyRev))) !== status) statusesChanged();
   }
 
-  const collecting = new Map<string, Promise<RenderFact | undefined>>();
-  /** Stories the browser gave up on (their page never got as far as rendering), with the revision that was tried. */
-  const gaveUp = new Map<string, string>();
+  /** One run at a time. A run that is asked for while another is under way starts after it. */
+  let running: Promise<unknown> = Promise.resolve();
+  let watching = false;
   /**
-   * Runs a story in the server's browser, unless a run of its current revision is already kept.
-   * Resolves to how the run ended, or to nothing when none was kept. `patient` tries a story again
-   * that the browser gave up on before; a page that asks does not wait for that a second time.
+   * A run someone asked for: of these stories, or of every story. A story that has a run of its
+   * current revision is not run again, unless `force` says so. Resolves to how many ran and which
+   * of those failed, or to `null` when there is nothing to run stories with.
    */
-  function collect(story: StoryEntry, patient = false): Promise<RenderFact | undefined> {
-    if (!collector) return Promise.resolve(undefined);
-    const running = collecting.get(story.id);
-    if (running) return running;
-    const work = (async () => {
-      for (let attempt = 0; attempt < 3; attempt++) {
-        const before = await rev(story);
-        if (store.valid(story.id, before)[defs.render.kind]) return;
-        if (!patient && gaveUp.get(story.id) === before) return;
-        const facts = await collector.run(story.id);
-        if (!facts) return;
-        if (facts.length === 0) return void gaveUp.set(story.id, before);
-        // A file can change while the story runs. Then nobody knows which code the run saw, so it runs again.
-        if ((await rev(story)) !== before) continue;
-        gaveUp.delete(story.id);
-        keep(story, before, await rev(null), facts);
-        return facts.find((fact) => fact.kind === defs.render.kind)?.value as RenderFact | undefined;
-      }
-    })().finally(() => collecting.delete(story.id));
-    collecting.set(story.id, work);
-    return work;
-  }
-
-  /**
-   * A read that needs a run waits for it a short time, and answers without it after that. The time
-   * starts when the browser is up and warm: the first page after a cold start waits for that, so
-   * it is as complete as every later one.
-   */
-  const collectSoon = (story: StoryEntry) =>
-    live && collector ? Promise.race([collect(story), collector.ready().then(() => delay(COLLECT_WAIT_MS, undefined, { ref: false }))]) : collect(story);
-
-  let fills = 0;
-  let quiet: NodeJS.Timeout | undefined;
-  /**
-   * Runs every story that has no run of its current revision, a few at a time, behind whatever a
-   * page asks for. Resolves to how many it ran, and which of those failed.
-   */
-  async function fill() {
-    const fill = ++fills;
-    const waiting = [...(await getIndex()).entries.values()].filter((entry) => entry.type === 'story');
-    const result = { ran: 0, failed: [] as { id: string; message: string }[] };
-    await Promise.all(
-      Array.from({ length: collector?.concurrency ?? 0 }, async () => {
-        // A newer fill starts from the top again, so this one stops.
-        for (let story = waiting.shift(); story && fill === fills; story = waiting.shift()) {
-          const render = await collect(story, true).catch(() => undefined);
-          if (render) result.ran++;
-          if (render?.phase === 'failed') result.failed.push({ id: story.id, message: render.error?.message ?? 'It failed.' });
+  function run(ids?: string[], force = false) {
+    const turn = running.then(async () => {
+      if (!runner) return null;
+      const all = [...(await getIndex()).entries.values()].filter((entry): entry is StoryEntry => entry.type === 'story');
+      let asked = ids ? all.filter((story) => ids.includes(story.id)) : all;
+      const result = { ran: 0, failed: [] as { id: string; message: string }[] };
+      for (let attempt = 0; attempt < 3 && asked.length > 0; attempt++) {
+        const before = new Map(await Promise.all(asked.map(async (story) => [story.id, await rev(story)] as const)));
+        const due = force && attempt === 0 ? asked : asked.filter((story) => !store.valid(story.id, before.get(story.id)!)[defs.render.kind]);
+        if (due.length === 0) break;
+        const heard = await runner.run(due);
+        if (!heard) return null;
+        const projectRev = await rev(null);
+        asked = [];
+        for (const story of due) {
+          const facts = heard.get(story.id) ?? [];
+          // A page that never got as far as rendering the story says nothing about the story.
+          const render = facts.find((fact) => fact.kind === defs.render.kind)?.value as RenderFact | undefined;
+          if (!render || render.phase === 'loading') continue;
+          // A file can change while the story runs. Then nobody knows which code the run saw, so it runs again.
+          if ((await rev(story)) !== before.get(story.id)) {
+            asked.push(story);
+            continue;
+          }
+          keep(story, before.get(story.id)!, projectRev, facts);
+          result.ran++;
+          if (render.phase === 'failed') result.failed.push({ id: story.id, message: render.error?.message ?? 'It failed.' });
         }
-      }),
-    );
-    return result;
+      }
+      return result;
+    });
+    running = turn.catch(() => {});
+    return turn;
   }
+
+  let quiet: NodeJS.Timeout | undefined;
 
   /** The api, telling `touch` every key an answer is computed from before it reads what is behind the key. */
   const make = (touch: (key: ChangeKey) => void): ServerApi => {
@@ -177,7 +158,6 @@ export function createServerApi({ root, base, stories, declared, resolve, rev, s
         touch(`story:${id}`);
         const entry = (await api.index()).entries.get(id);
         if (entry?.type !== 'story') return undefined;
-        if (!store.valid(id, await rev(entry))[defs.render.kind]) await collectSoon(entry);
         const storyRev = await rev(entry);
         const facts = store.valid(id, storyRev);
         return {
@@ -207,9 +187,6 @@ export function createServerApi({ root, base, stories, declared, resolve, rev, s
         touch('project');
         const projectRev = await rev(null);
         const read = () => store.valid(null, projectRev)[defs.project.kind]?.value as ProjectFacts | undefined;
-        // Any story's run reports the project's facts.
-        const first = [...(await api.index()).entries.values()].find((entry) => entry.type === 'story');
-        if (!read() && first) await collectSoon(first);
         return { facts: read(), tools: toolsOf(read()), rev: projectRev };
       },
       component(ref) {
@@ -235,7 +212,13 @@ export function createServerApi({ root, base, stories, declared, resolve, rev, s
      */
     answering: (path: string) => make((key) => signal.depends(key, path)),
 
-    fill,
+    run,
+
+    /** Watch mode: while it is on, a change runs the stories it reached, once the saving stops. */
+    watch(on?: boolean) {
+      if (on !== undefined) watching = on;
+      return watching;
+    },
 
     /**
      * Files changed. `stale` says whether the revision of a story (`null`: of the preview file) may
@@ -271,16 +254,13 @@ export function createServerApi({ root, base, stories, declared, resolve, rev, s
       }
       if (stale(null)) signal.bump('project');
 
-      // A story that is on someone's screen runs again at once: its page hears the signal and asks.
-      // The rest waits until the saving stops. A file that every story uses would otherwise run all
-      // of them after every save.
-      fills++;
+      // Nothing runs because a file changed, unless watch mode is on. Then every story without a run
+      // of its current revision runs, once the saving stops.
       clearTimeout(quiet);
-      quiet = setTimeout(() => void fill().catch(() => {}), QUIET_MS).unref();
+      if (watching) quiet = setTimeout(() => void run().catch(() => {}), QUIET_MS).unref();
     },
 
     close() {
-      fills++;
       clearTimeout(quiet);
       clearTimeout(statusesDue);
       store.flush();

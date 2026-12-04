@@ -1,3 +1,4 @@
+/// <reference types="vitest/config" />
 // Turbobook as a Vite plugin. The user adds `turbobook()` to their own `vite.config.ts`; the
 // manager is then served by their dev server under `/__turbobook/`, and built by their `vite build`.
 import { existsSync } from 'node:fs';
@@ -5,9 +6,10 @@ import { glob } from 'node:fs/promises';
 import path from 'node:path';
 import type { Plugin, ResolvedConfig } from 'vite';
 
-import { storyPageUrl, type TurbobookOptions as Contract } from '../src/shared/contracts.ts';
+import type { TurbobookOptions as Contract } from '../src/shared/contracts.ts';
 import { buildTurbobook } from './build.ts';
-import { createCollector } from './collector.ts';
+import { createRunner } from './vitest/runner.ts';
+import { HOST, NAME, NOT_A_TEST_PAGE, storiesProject, told } from './vitest/project.ts';
 import { declare, GLOBALS, globalsModule, type Declared } from './declared.ts';
 import { createDevMiddleware } from './dev.ts';
 import { link, type Link } from './link.ts';
@@ -19,7 +21,7 @@ import { createServerApi } from './server-api.ts';
 import { createSignal } from './signal.ts';
 import type { StoryEntry } from './story-index.ts';
 import type { ServerApi } from '../src/shared/server-api.ts';
-import { entryId, loadEntry, storyPageBundle } from './story-page.ts';
+import { createStoryPages, entryId, loadEntry, storyPageBundle } from './story-page.ts';
 
 export type TurbobookOptions = {
   /** Globs of story files and hand-written docs pages, from the project root. */
@@ -30,11 +32,12 @@ export type TurbobookOptions = {
   base?: string;
   outDir?: string;
   /**
-   * The background browser that runs every story once, so the server knows what a story reports
-   * before a page asks. On by default; it uses the Chrome that is installed and does without when
-   * there is none. `concurrency` is how many stories run at the same time.
+   * Runs of stories outside a tab, which go through Vitest: the ones the dev server is asked for,
+   * and the one of a static build. `false`: no such runs; a build then has nothing a story reports.
+   * `required: false` lets a build go on without a run, or with stories that fail. `concurrency`
+   * is how many story files run at the same time.
    */
-  collector?: boolean | { concurrency?: number };
+  run?: boolean | { concurrency?: number; required?: boolean };
   // The toolbar's tools of the project, and the globals a story starts with: as the contract has them.
 } & Pick<Contract, 'tools' | 'initialGlobals'>;
 
@@ -42,8 +45,12 @@ export type TurbobookOptions = {
 export const PREVIEW = 'turbobook_preview';
 
 const pkgDir = path.join(import.meta.dirname, '..');
+/** The Vitest instances that were given the stories project. */
+const given = new WeakSet<object>();
 
-export function turbobook({ stories = ['src/**/*.stories.tsx'], addons = [], base = '/__turbobook', outDir = 'turbobook-static', collector = true, ...declarations }: TurbobookOptions = {}): Plugin {
+export function turbobook({ stories = ['src/**/*.stories.tsx'], addons = [], base = '/__turbobook', outDir = 'turbobook-static', run = true, ...declarations }: TurbobookOptions = {}): Plugin[] {
+  /** `vitest` on a command line: this plugin is then in Vitest's own servers. */
+  let underVitest = false;
   let config: ResolvedConfig;
   let found: Promise<Addons> | undefined;
   let declared: Promise<Declared> | undefined;
@@ -54,7 +61,8 @@ export function turbobook({ stories = ['src/**/*.stories.tsx'], addons = [], bas
   let closeReports: (() => Promise<void>) | undefined;
   /** The dev server's reads, for the modules of the story pages. */
   let api: ServerApi | undefined;
-  const concurrency = typeof collector === 'object' ? collector.concurrency : undefined;
+  const concurrency = typeof run === 'object' ? run.concurrency : undefined;
+  const required = typeof run === 'object' ? run.required !== false : true;
   const basename = () => (building ? config.base : base).replace(/\/$/, '');
   const getAddons = () => (found ??= collectAddons(config.root, addons));
   const getDeclared = () => (declared ??= getAddons().then(({ tools }) => declare(tools, declarations)));
@@ -81,14 +89,14 @@ export function turbobook({ stories = ['src/**/*.stories.tsx'], addons = [], bas
     return linked;
   };
 
-  return {
+  const main: Plugin = {
     name: 'turbobook',
     enforce: 'pre',
 
     async config(userConfig, { command, mode }) {
       building = command === 'build' && mode === 'turbobook';
       const root = path.resolve(userConfig.root ?? process.cwd());
-      const storyFiles = building ? (await Array.fromAsync(glob(stories, { cwd: root }))).filter((file: string) => !file.endsWith('.md')).sort() : [];
+      const storyFiles = building ? (await Array.fromAsync(glob(stories, { cwd: root, withFileTypes: true }))).filter((entry) => entry.isFile() && !entry.name.endsWith('.md')).map((entry) => path.relative(root, path.join(entry.parentPath, entry.name))).sort() : [];
       return {
         // The story pages are the user's code and get the user's plugins: this is their client build under another name.
         ...(building && {
@@ -124,7 +132,7 @@ export function turbobook({ stories = ['src/**/*.stories.tsx'], addons = [], bas
                 basename: basename(),
                 outDir,
                 preview: PREVIEW,
-                collector: collector ? { concurrency } : false,
+                run: run ? { concurrency, required } : false,
               }),
           },
         }),
@@ -133,6 +141,8 @@ export function turbobook({ stories = ['src/**/*.stories.tsx'], addons = [], bas
 
     configResolved(resolved) {
       config = resolved;
+      // `vitest` on a command line, or an editor's: this config is then resolved for one of Vitest's servers.
+      underVitest = resolved.plugins.some((plugin) => plugin.name === 'vitest' || plugin.name.startsWith('vitest:'));
     },
 
     async resolveId(source, importer, options) {
@@ -178,15 +188,19 @@ export function turbobook({ stories = ['src/**/*.stories.tsx'], addons = [], bas
         return url ? revisions.of(url) : Promise.resolve(seed);
       };
 
-      // The browser asks this server for the story pages, at the address it listens on. A server
-      // that is only a middleware of another one has no address of its own, so no browser either.
+      // A run asks this server for the story pages, at the address it listens on. A server that is
+      // only a middleware of another one has no address of its own, so no runs either.
       const origin = () => new URL(server.resolvedUrls?.local[0] ?? server.resolvedUrls?.network[0] ?? 'http://localhost').origin;
-      const browser =
-        collector && server.httpServer
-          ? createCollector({
-              url: (storyId) => origin() + storyPageUrl(basename(), { storyId, args: {}, globals: {} }),
+      const runner =
+        run && !underVitest && server.httpServer
+          ? createRunner({
+              root: config.root,
+              base: basename(),
+              origin,
               concurrency,
-              onUnavailable: (reason) => server.config.logger.warn(`Turbobook: no browser to run the stories in (${reason}). Pages are served without what a story reports: its values, its height, the toolbar menus.`),
+              inPlace: process.env.TURBOBOOK_INPLACE !== '0',
+              quiet: true,
+              onUnavailable: (reason) => server.config.logger.warn(`Turbobook: nothing to run the stories with (${reason}).`),
             })
           : undefined;
 
@@ -198,16 +212,26 @@ export function turbobook({ stories = ['src/**/*.stories.tsx'], addons = [], bas
         resolve: async (source, importer) => (await client.pluginContainer.resolveId(source, importer))?.id,
         rev,
         signal,
-        collector: browser,
+        runner,
         reportsFile: path.join(config.root, 'node_modules/.cache/turbobook/reports.json'),
         live: true,
       });
       api = state.api;
+      if (underVitest) {
+        // Vitest's own server serves the story pages: it needs those, and nothing of the manager.
+        const pages = createStoryPages(server, basename(), state.api);
+        server.middlewares.use((req, res, next) => {
+          const pathname = new URL(req.url ?? '', 'http://localhost').pathname;
+          if (!pathname.startsWith(`${basename()}/preview/`)) return next();
+          void pages(pathname.slice(basename().length), req, res, next);
+        });
+        return;
+      }
       // Linked once now, and again whenever a file of the manager's graph changes. The manager has no
       // hot module replacement, so a browser loads the new files by loading the page again.
       const managerDir = path.join(config.root, 'node_modules/.cache/turbobook/dev/client');
       manager = linkManager({ outDir: managerDir, turbobook: state.answering, live: { epoch: signal.epoch, at: signal.at }, onRelink: () => signal.bump('link') });
-      const middleware = createDevMiddleware(server, { base: basename(), api: state.api, signal, manager, managerDir });
+      const middleware = createDevMiddleware(server, { base: basename(), api: state.api, signal, manager, managerDir, run: state.run, watch: state.watch });
 
       // A change to a file. Which revisions are other ones now, and who has to hear, is worked out
       // for a batch at a time, a moment later.
@@ -235,17 +259,8 @@ export function turbobook({ stories = ['src/**/*.stories.tsx'], addons = [], bas
         clearTimeout(pending);
         signal.close();
         state.close();
-        await browser?.close();
+        await runner?.close();
       };
-      // Every story runs once in the background, starting when the server is up, not before.
-      const whenUp = (start: () => void) => (server.httpServer?.listening ? start() : server.httpServer?.once('listening', start));
-      whenUp(async () => {
-        const started = performance.now();
-        const { ran, failed } = await state.fill().catch(() => ({ ran: 0, failed: [] }));
-        // `DEBUG=turbobook` says it also when every story was up to date, which is the time a warm start takes.
-        if (ran > 0 || process.env.DEBUG?.includes('turbobook')) server.config.logger.info(`  Turbobook: ran ${ran} ${ran === 1 ? 'story' : 'stories'} in the background (${((performance.now() - started) / 1000).toFixed(1)} s)${failed.length > 0 ? `, ${failed.length} failed` : ''}`);
-      });
-
       // Registered directly, so it runs before Vite's own middlewares and before whatever the host adds.
       server.middlewares.use(middleware);
       if (!server.config.isProduction) server.config.logger.info(`  Turbobook: ${basename()}/`);
@@ -272,4 +287,56 @@ export function turbobook({ stories = ['src/**/*.stories.tsx'], addons = [], bas
       onChange = closeReports = undefined;
     },
   };
+
+  /**
+   * What only `vitest` on a command line uses. Vitest reads the project's Vite config, finds this
+   * plugin in it, and is given a project of its own for the stories: there is no Vitest config to write.
+   */
+  const tests: Plugin = {
+    name: 'turbobook:vitest',
+
+    // The project that runs the stories is the one named `turbobook`. What only this plugin knows
+    // is filled in here, in place: what the config it extends says about other tests (`include`,
+    // `setupFiles`) is not for this one.
+    config(userConfig) {
+      const test = userConfig.test;
+      const name = typeof test?.name === 'object' ? test.name.label : test?.name;
+      if (!test || name !== NAME) return;
+      test.include = stories.filter((pattern) => !pattern.endsWith('.md'));
+      test.setupFiles = [];
+      test.provide = { ...test.provide, turbobook: told({ base: basename(), inPlace: process.env.TURBOBOOK_INPLACE !== '0' }) } as never;
+    },
+
+    // A config that does not list that project itself is given it: there is no Vitest config to write.
+    async configureVitest({ vitest, injectTestProjects }) {
+      // Once per Vitest: the hook is called for every project that has this plugin, all at the same
+      // time. A browser project is there once per browser, as `turbobook (chromium)`.
+      if (given.has(vitest) || vitest.projects.some((project) => project.name.replace(/ \(.*\)$/, '') === NAME)) return;
+      given.add(vitest);
+      await injectTestProjects(await storiesProject());
+    },
+
+    // Under Vitest a story file is its own test file, as a file with in-source tests: one test per
+    // story. The story page loads the same module from the same server, where `import.meta.vitest`
+    // is not defined, so there the tests are not there.
+    transform: {
+      filter: { id: /\.stories\.[jt]sx?$/ },
+      async handler(code, id) {
+        if (!underVitest || id.includes('?') || !api) return;
+        const here = [...(await api.index()).entries.values()].filter((entry): entry is StoryEntry => entry.type === 'story' && path.join(config.root, entry.importPath) === id);
+        if (here.length === 0) return;
+        const each = here.map((story) => `  test(${JSON.stringify(story.exportName)}, async (context) => (await import(${JSON.stringify(`/@fs${HOST}`)})).runStory(${JSON.stringify(story.id)}, context${story.tags.includes('screenshot') ? ', { screenshot: true }' : ''}));`);
+        return { code: `${code}\nif (import.meta.vitest) {\n  const { test } = import.meta.vitest;\n${each.join('\n')}\n}\n`, map: null };
+      },
+    },
+
+    // Vitest's server rewrites every dynamic import to a call of a global of its test page. A story
+    // page it serves is not that page, so it gets what Vitest gives a worker.
+    transformIndexHtml(html, { path: url }) {
+      if (!underVitest || !url.includes('/preview/')) return;
+      return [{ tag: 'script', injectTo: 'head-prepend', children: NOT_A_TEST_PAGE }];
+    },
+  };
+
+  return [main, tests];
 }

@@ -50,6 +50,22 @@ export function report<T>(def: ReportDef<T>, value: T) {
   post({ type: 'report', kind: def.kind, scope: def.scope, mode: def.mode, value: value as never });
 }
 
+/** The run's last word: see `settled` in the contracts. A run that was replaced in the meantime says nothing. */
+export async function settle(last: () => void) {
+  const mine = run;
+  if (document.readyState !== 'complete') await new Promise((resolve) => addEventListener('load', resolve, { once: true }));
+  await document.fonts.ready;
+  requestAnimationFrame(() =>
+    setTimeout(() => {
+      if (mine !== run) return;
+      // The page measures itself once more, by hand: a ResizeObserver says nothing when the size is
+      // back at the one it last told, which happens when a story arrives in a document that held another.
+      last();
+      post({ type: 'settled' });
+    }),
+  );
+}
+
 export const encodeEach = (values: Record<string, unknown>) => Object.fromEntries(Object.entries(values).map(([key, value]) => [key, encodeValue(value)]));
 
 /**

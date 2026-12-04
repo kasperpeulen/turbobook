@@ -2,13 +2,12 @@
 // story pages with the user's Vite, and then asks the manager's server, the same one as in dev, for
 // every answer of its API and for the page of every URL, and writes them as files. A plain file
 // server is all it needs afterwards.
-import { mkdir, readFile, writeFile } from 'node:fs/promises';
+import { mkdir, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { createIdResolver, type ResolvedConfig, type Rolldown, type ViteBuilder } from 'vite';
 
 import type { Host, Server } from '../src/manager/server.tsx';
-import { storyPageUrl } from '../src/shared/contracts.ts';
-import { createCollector } from './collector.ts';
+import { createRunner } from './vitest/runner.ts';
 import type { Link } from './link.ts';
 import type { Declared } from './declared.ts';
 import type { Addons } from './routes.ts';
@@ -28,16 +27,14 @@ type Options = {
   outDir: string;
   /** The name of the environment that builds the story pages. */
   preview: string;
-  /** The browser that runs every story of the build once. */
-  collector: false | { concurrency?: number };
+  /** The run of every story of the build. `required`: a build without it, or with a story that fails, is no build. */
+  run: false | { concurrency?: number; required: boolean };
 };
-
-const TYPES: Record<string, string> = { '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.svg': 'image/svg+xml', '.woff2': 'font/woff2' };
 
 const redirectPage = (url: string) =>
   `<!doctype html>\n<meta charset="utf-8">\n<title>Turbobook</title>\n<link rel="canonical" href="${url}">\n<meta http-equiv="refresh" content="0;url=${url}">\n<script>location.replace(${JSON.stringify(url)} + location.search)</script>\n`;
 
-export async function buildTurbobook(builder: ViteBuilder, { config, link, addons, declared, stories, basename, outDir, preview: previewName, collector }: Options) {
+export async function buildTurbobook(builder: ViteBuilder, { config, link, addons, declared, stories, basename, outDir, preview: previewName, run: running }: Options) {
   const started = performance.now();
   const out = path.resolve(config.root, outDir);
   const { pages, panels } = await addons();
@@ -50,26 +47,12 @@ export async function buildTurbobook(builder: ViteBuilder, { config, link, addon
   };
   const written = { pages: 0, storyPages: 0, storiesRun: 0, redirects: 0, answers: 0, pageBytes: 0 };
 
-  // The build's data. No server and no port: the browser that runs the stories is handed the files of the build directly.
-  // `.localhost` is a secure context, as a deployed Turbobook is: a story that needs one (crypto, a service worker) runs.
-  const origin = 'http://turbobook.localhost';
-  const browser =
-    collector &&
-    createCollector({
-      url: (storyId) => origin + storyPageUrl(basename, { storyId, args: {}, globals: {} }),
-      serve: {
-        origin,
-        async file(pathname) {
-          const file = path.join(out, pathname.slice(basename.length), path.extname(pathname) ? '' : 'index.html');
-          return readFile(file).then((body) => ({ body, contentType: TYPES[path.extname(file)] ?? 'application/octet-stream' }), () => undefined);
-        },
-      },
-      concurrency: collector.concurrency ?? 8,
-      onUnavailable: (reason) => config.logger.warn(`Turbobook: no browser to run the stories in (${reason}). The build has none of what a story reports: its values, its height, the toolbar menus.`),
-    });
+  // The build's data. The runner is handed the folder of the build, and serves the story pages from it itself.
+  let unavailable: string | undefined;
+  const runner = running && createRunner({ root: config.root, base: basename, dir: out, concurrency: running.concurrency ?? 8, quiet: true, onUnavailable: (reason) => void (unavailable = reason) });
   // A story's component is found the way the user's build finds it: their aliases, their resolve options.
   const resolve = createIdResolver(config);
-  const { api, fill } = createServerApi({
+  const { api, run } = createServerApi({
     root: config.root,
     base: basename,
     stories,
@@ -78,7 +61,7 @@ export async function buildTurbobook(builder: ViteBuilder, { config, link, addon
     // Every report of a build is collected from that build, so there is one revision.
     rev: async () => 'build',
     signal: createSignal(),
-    collector: browser || undefined,
+    runner: runner || undefined,
     live: false,
   });
 
@@ -109,10 +92,20 @@ export async function buildTurbobook(builder: ViteBuilder, { config, link, addon
   // pages made next. So every story page that was just written runs once, and the reports are
   // frozen with the build.
   await time('run stories', async () => {
-    const { ran, failed } = await fill();
+    const result = await run();
+    if (runner) await runner.close();
+    const total = [...entries.values()].filter((entry) => entry.type === 'story').length;
+    const without = 'The build has none of what a story reports: its values, its height, its status.';
+    if (running && !result) {
+      const reason = `Turbobook: nothing to run the stories with (${unavailable ?? 'the runner stopped'}).`;
+      if (running.required) throw new Error(`${reason} Install \`vitest\`, \`@vitest/browser-playwright\` and \`playwright\`, and a browser, or build without a run: \`turbobook({ run: false })\`.`);
+      config.logger.warn(`${reason} ${without}`);
+    }
+    const { ran, failed } = result ?? { ran: 0, failed: [] };
     written.storiesRun = ran;
     for (const { id, message } of failed) config.logger.warn(`Turbobook: the story "${id}" failed when it ran. ${message}`);
-    if (browser) await browser.close();
+    if (running && running.required && ran < total) throw new Error(`Turbobook: ${total - ran} of ${total} stories did not run.`);
+    if (running && running.required && failed.length > 0) throw new Error(`Turbobook: ${failed.length} of ${ran} stories failed when they ran.`);
   });
 
   // 4. Every answer of the API is a file at its own address: what the browser fetches when it

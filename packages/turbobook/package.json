@@ -12,6 +12,7 @@
     "./preview": "./src/preview/api.ts",
     "./manager": "./src/manager/api.ts",
     "./server": "./src/server/api.ts",
+    "./vitest": "./plugin/vitest/project.ts",
     "./package.json": "./package.json"
   },
   "dependencies": {
@@ -47,9 +48,26 @@
   "devDependencies": {
     "@types/react": "^19.3.3",
     "@types/react-dom": "^19.3.0",
-    "vite": "8.4.1"
+    "vite": "8.4.1",
+    "vitest": "5.1.2",
+    "@vitest/browser-playwright": "5.1.2",
+    "playwright": "1.65.2"
   },
   "peerDependencies": {
-    "vite": "^8.0.0"
+    "vite": "^8.0.0",
+    "vitest": "^5.1.2",
+    "@vitest/browser-playwright": "^5.1.2",
+    "playwright": "^1.65.2"
+  },
+  "peerDependenciesMeta": {
+    "vitest": {
+      "optional": true
+    },
+    "@vitest/browser-playwright": {
+      "optional": true
+    },
+    "playwright": {
+      "optional": true
+    }
   }
 }

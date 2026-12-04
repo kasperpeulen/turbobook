@@ -20,9 +20,12 @@ type Options = {
   /** The linked manager, and the folder the browser's files are in. */
   manager: Promise<Link<Server>>;
   managerDir: string;
+  /** A run someone asks for: of these stories, or of all of them. */
+  run: (ids?: string[], force?: boolean) => Promise<{ ran: number; failed: { id: string; message: string }[] } | null>;
+  watch: (on?: boolean) => boolean;
 };
 
-export function createDevMiddleware(server: ViteDevServer, { base, api, signal, manager, managerDir }: Options) {
+export function createDevMiddleware(server: ViteDevServer, { base, api, signal, manager, managerDir, run, watch }: Options) {
   // The link's files have a hash of their content in their name, so a browser never has to ask twice.
   const files = sirv(managerDir, { dev: true, setHeaders: (res) => res.setHeader('cache-control', 'public, max-age=31536000, immutable') });
   const storyPages = createStoryPages(server, base, api);
@@ -39,6 +42,16 @@ export function createDevMiddleware(server: ViteDevServer, { base, api, signal, 
       }
       if (url.pathname === eventsUrl(base)) return signal.connect(req, res);
       if (pathname.startsWith('/preview/')) return await storyPages(pathname, req, res, next);
+      // The one write there is: ask for a run. The test widget, a command line and an agent ask the same way.
+      if (pathname === '/api/runs' && req.method === 'POST') {
+        let body = '';
+        for await (const chunk of req) body += chunk;
+        const started = performance.now();
+        const asked = body ? (JSON.parse(body) as { stories?: string[]; force?: boolean; watch?: boolean }) : {};
+        if (asked.watch !== undefined) return void res.writeHead(200, { 'content-type': 'application/json' }).end(JSON.stringify({ watch: watch(asked.watch) }));
+        const result = await run(asked.stories, asked.force);
+        return void res.writeHead(result ? 200 : 503, { 'content-type': 'application/json' }).end(JSON.stringify({ ...result, ms: Math.round(performance.now() - started) }));
+      }
       // Everything else is the manager's own: an answer of its API, or the page for a URL. Its
       // server is a function from a request to a response, from the latest link.
       const { fetch } = await (await manager).server();

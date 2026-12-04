@@ -149,7 +149,8 @@ const autoTitle = (importPath: string) =>
 /** The index of a project: every story, a docs page per documented component, and the sidebar rows. */
 export async function buildIndex(root: string, patterns: string[], resolve: Resolve, cache = new Map<string, Promise<Entry[]>>()): Promise<StoryIndex> {
   const files: string[] = [];
-  for await (const file of glob(patterns, { cwd: root, exclude: (name) => name === 'node_modules' })) files.push(path.join(root, file));
+  // Files only: Vitest keeps the picture of a story in a folder named after the story's file, which a pattern matches too.
+  for await (const entry of glob(patterns, { cwd: root, withFileTypes: true, exclude: (entry) => entry.name === 'node_modules' })) if (entry.isFile()) files.push(path.join(entry.parentPath, entry.name));
   files.sort();
 
   const perFile = await Promise.all(

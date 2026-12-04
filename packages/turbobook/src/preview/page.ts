@@ -3,7 +3,7 @@
 // without loading again. Everything it has to say goes up through `channel.ts`.
 import { encodeValue, parseStoryPageUrl, reports, storyEntryUrl, storyPageUrl, type ErrorInfo, type PageState, type Prepared, type ProjectFacts, type StoryId } from '../shared/contracts.ts';
 import { isPageState } from '../shared/navigate.ts';
-import { answered, base, encodeEach, onProposal, report, sendKey, setState, startRun, storyShown } from './channel.ts';
+import { answered, base, encodeEach, onProposal, report, sendKey, setState, settle, startRun, storyShown } from './channel.ts';
 import { runAfterEach, type Story, type StoryContext } from './csf.ts';
 import { paint, withInitialGlobals } from './globals.ts';
 
@@ -114,6 +114,7 @@ function fail(run: Run, reason: unknown, cover: boolean, test?: ErrorInfo) {
   errorElement.classList.toggle('under', !cover);
   errorElement.hidden = false;
   root.hidden = cover;
+  void settle(measure);
 }
 
 /** How tall the story is. A frame cannot size itself to its content, so the page says it. */
@@ -228,6 +229,7 @@ async function execute(run: Run, previous: Run | undefined) {
   measure();
   run.done = true;
   report(reports.render, { phase: 'played', ms: ms() });
+  void settle(measure);
 }
 
 function start(state: PageState) {

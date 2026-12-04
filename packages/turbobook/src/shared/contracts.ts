@@ -369,6 +369,13 @@ export type Up = { turbobook: 2 } & Run &
     | { type: 'propose'; state: { storyId?: StoryId; args?: Record<string, Encoded>; globals?: Record<string, Encoded> }; history: 'replace' | 'push' }
     /** A key press outside an input, for the host's shortcuts. */
     | { type: 'key'; key: KeyInfo }
+    /**
+     * The run has had its last word. It follows the last `core/render` of a run once the page has
+     * loaded, its fonts are there and it has had a frame to measure itself again: what play did,
+     * and an image or a font that came late, can change the height once more. A host that keeps
+     * what a run said (a test) waits for this one; a host that shows it (the manager) need not.
+     */
+    | { type: 'settled' }
   );
 
 /**
@@ -384,7 +391,7 @@ export type Down = { turbobook: 2; type: string };
  */
 export const isUp = (data: unknown): data is Up => {
   const { turbobook, doc, run, storyId, url, type } = (typeof data === 'object' && data !== null ? data : {}) as Record<string, unknown>;
-  return turbobook === 2 && typeof doc === 'string' && Number.isInteger(run) && typeof storyId === 'string' && typeof url === 'string' && (type === 'report' || type === 'propose' || type === 'key');
+  return turbobook === 2 && typeof doc === 'string' && Number.isInteger(run) && typeof storyId === 'string' && typeof url === 'string' && (type === 'report' || type === 'propose' || type === 'key' || type === 'settled');
 };
 
 // The order of one run, which a story page must keep:

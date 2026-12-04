@@ -16,7 +16,10 @@
     }
     var storyId = decodeURIComponent((/\/preview\/([^/]+)\/?$/.exec(location.pathname) || [])[1] || '');
     var value = { phase: 'failed', status: 'error', error: { message: message, stack: reason && reason.stack } };
-    parent.postMessage({ turbobook: 2, doc: page.doc, run: 1, storyId: storyId, url: location.pathname + location.search, type: 'report', kind: 'core/render', scope: 'story', mode: 'fact', value: value }, '*');
+    var run = { turbobook: 2, doc: page.doc, run: 1, storyId: storyId, url: location.pathname + location.search };
+    parent.postMessage(Object.assign({ type: 'report', kind: 'core/render', scope: 'story', mode: 'fact', value: value }, run), '*');
+    // Nothing more will be said about a run that never started.
+    parent.postMessage(Object.assign({ type: 'settled' }, run), '*');
   }
   addEventListener('error', fail, true);
   addEventListener('unhandledrejection', fail);
