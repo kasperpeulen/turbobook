@@ -4,6 +4,15 @@ A prototype of what Storybook could look like if it were designed today. It is a
 
 The design in one paragraph: Storybook is a Vite plugin in the user's own `vite.config.ts`. The manager is served by their dev server under `/__storybook/`, as a guest with its own React and its own router. The server answers every URL with the complete page for that URL. A story is a page of its own, shown in a frame. Addons contribute routes: a server data function and a component, in two modules.
 
+## Where it is going
+
+The prototype is being moved to version 2 of its architecture. Read these two before you build anything:
+
+- [ARCHITECTURE.md](ARCHITECTURE.md): the runtimes, what crosses between them and why, and who owns which files.
+- [packages/sb/src/shared/contracts.ts](packages/sb/src/shared/contracts.ts): the same as code. Everything that crosses a runtime boundary is typed there: page state and both URL formats, the story page protocol, reports, the index and a prepared story, the change signal, the server's reads and writes, and what an addon declares. Sections 1 to 8 are settled; section 9 (what a view is and how it reads) is provisional.
+
+Import the contracts as `sb/contracts`, in the plugin, the manager, the story page and an addon alike. The file has no imports, so it pulls no runtime's code into another. `pnpm test` runs its checks. The code on `main` does not use these shapes everywhere yet: each piece adopts them as it is rebuilt.
+
 ## Run it
 
 Node 24 and pnpm. System Chrome is used by the checks, and by the static build to measure story heights.
@@ -42,11 +51,14 @@ Things that will bite you otherwise:
 
 ```sh
 pnpm typecheck
+pnpm test                                            # the contracts: URL formats and the encoding, no server needed
 pnpm check                                           # against the dev server: the three ways state changes, and the state checks
 node tools/e2e.mjs http://localhost:6701 --static    # the same without a server
 node tools/state-checks.mjs http://localhost:6701 --static
 node tools/shift.mjs http://localhost:6701 static    # layout shifts on a docs page, blank frames on a story switch
 ```
+
+`pnpm test` is Node's own runner over `packages/**/*.test.ts`. Node strips the types and knows no JSX, so it can test what has no `.tsx` in its imports (`src/shared`, most of `plugin`): a test that imports a `.tsx` module fails, and a `*.test.tsx` is not found at all. Tests of components need a runner that is not here yet.
 
 `pnpm check` takes `PORT`. The scripts print JSON; `problems` should be empty, `jumpedBack` false, and `shift.mjs` should report no layout shifts and no blank periods.
 
