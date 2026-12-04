@@ -75,9 +75,11 @@ export async function runStory(storyId: StoryId, { task, onTestFinished }: TestC
   const failed = [...facts.values()].find((fact) => (fact.value as { status?: string } | null)?.status === 'error');
   if (!failed) {
     if (!screenshot) return;
-    // The picture is the story page itself, as tall as the story said it is, against the picture kept next to the story file.
-    const height = (facts.get('core/height')?.value as { height?: number } | undefined)?.height;
-    if (height) frame.style.height = `${height}px`;
+    // The picture is the story page itself as the run left it, against the picture kept next to the
+    // story file. The frame keeps its size, because a page that is resized is no longer the page that
+    // ran: a menu that play opened closes. Only a story taller than the frame gets a taller one.
+    const height = (facts.get('core/height')?.value as { height?: number } | undefined)?.height ?? 0;
+    if (height > frame.clientHeight) frame.style.height = `${height}px`;
     return void (await expect(page.elementLocator(frame)).toMatchScreenshot());
   }
   const { message, stack } = (failed.value as { error?: { message: string; stack?: string } }).error ?? { message: `${failed.kind} says: error` };

@@ -66,12 +66,12 @@ export function entryId(base: string, source: string) {
  * The source of that module. It accepts its own hot updates: a change to the story's file or to the
  * preview file ends here, and the page runs the story again instead of loading again.
  */
-export async function loadEntry(api: ServerApi, id: string) {
+export async function loadEntry(api: ServerApi, id: string, query = '') {
   if (!id.startsWith(ENTRY_ID)) return;
   const storyId = id.slice(ENTRY_ID.length);
   const story = (await api.index()).entries.get(storyId);
   if (story?.type !== 'story') throw new Error(`There is no story "${storyId}".`);
-  return `${entryModule(story, story.importPath)}import { hot } from ${JSON.stringify(PAGE_SCRIPT)};
+  return `${entryModule(story, story.importPath + query)}import { hot } from ${JSON.stringify(PAGE_SCRIPT)};
 if (import.meta.hot) import.meta.hot.accept((next) => next && hot(${JSON.stringify(storyId)}, next));
 `;
 }

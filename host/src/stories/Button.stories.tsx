@@ -19,8 +19,6 @@ const meta = preview.meta({
 });
 
 export const Primary = meta.story({
-  // A picture of this story is kept next to this file, and a run from the command line compares with it.
-  tags: ['screenshot'],
   args: {
     primary: true,
     label: 'Button',

@@ -32,6 +32,8 @@ export default defineConfig({
       initialGlobals: { theme: 'light' },
       // This project has stories that fail on purpose, so its build goes on when a story fails.
       run: process.env.TURBOBOOK_RUN === '0' ? false : { required: process.env.TURBOBOOK_REQUIRED === '1' },
+      // `vitest` compares every story with the picture of it that is kept next to its file.
+      screenshots: true,
     }),
   ],
 });

@@ -38,6 +38,12 @@ export type TurbobookOptions = {
    * is how many story files run at the same time.
    */
   run?: boolean | { concurrency?: number; required?: boolean };
+  /**
+   * A run from the command line (`vitest`) compares every story with a picture of it that is kept
+   * next to its file. Without this, only a story tagged `screenshot`; with it, every story that
+   * is not tagged `!screenshot`.
+   */
+  screenshots?: boolean;
   // The toolbar's tools of the project, and the globals a story starts with: as the contract has them.
 } & Pick<Contract, 'tools' | 'initialGlobals'>;
 
@@ -48,7 +54,7 @@ const pkgDir = path.join(import.meta.dirname, '..');
 /** The Vitest instances that were given the stories project. */
 const given = new WeakSet<object>();
 
-export function turbobook({ stories = ['src/**/*.stories.tsx'], addons = [], base = '/__turbobook', outDir = 'turbobook-static', run = true, ...declarations }: TurbobookOptions = {}): Plugin[] {
+export function turbobook({ stories = ['src/**/*.stories.tsx'], addons = [], base = '/__turbobook', outDir = 'turbobook-static', run = true, screenshots = false, ...declarations }: TurbobookOptions = {}): Plugin[] {
   /** `vitest` on a command line: this plugin is then in Vitest's own servers. */
   let underVitest = false;
   let config: ResolvedConfig;
@@ -162,7 +168,8 @@ export function turbobook({ stories = ['src/**/*.stories.tsx'], addons = [], bas
     async load(id) {
       // The one crossing from the plugin's options to a story page: the globals a story starts with.
       if (id === `\0${GLOBALS}`) return globalsModule(await getDeclared());
-      if (api) return loadEntry(api, id);
+      // Under Vitest the file itself is the story's tests, and `?story` is its code (see `turbobook:vitest`).
+      if (api) return loadEntry(api, id, underVitest ? '?story' : '');
     },
 
     // An addon's half for the story page is the preview file's to import. One that it leaves out is said, every time the file is compiled.
@@ -297,6 +304,7 @@ export function turbobook({ stories = ['src/**/*.stories.tsx'], addons = [], bas
    */
   const tests: Plugin = {
     name: 'turbobook:vitest',
+    enforce: 'pre',
 
     // The project that runs the stories is the one named `turbobook`. What only this plugin knows
     // is filled in here, in place: what the config it extends says about other tests (`include`,
@@ -320,18 +328,26 @@ export function turbobook({ stories = ['src/**/*.stories.tsx'], addons = [], bas
       await injectTestProjects({ ...(await storiesProject()), extends: project.vite.config.configFile || true, root: project.config.root });
     },
 
-    // Under Vitest a story file is its own test file, as a file with in-source tests: one test per
-    // story. The story page loads the same module from the same server, where `import.meta.vitest`
-    // is not defined, so there the tests are not there.
-    transform: {
-      filter: { id: /\.stories\.[jt]sx?$/ },
-      async handler(code, id) {
-        if (!underVitest || id.includes('?') || !api) return;
-        const here = [...(await api.index()).entries.values()].filter((entry): entry is StoryEntry => entry.type === 'story' && path.join(config.root, entry.importPath) === id);
-        if (here.length === 0) return;
-        const each = here.map((story) => `  test(${JSON.stringify(story.exportName)}, async (context) => (await import(${JSON.stringify(`/@fs${HOST}`)})).runStory(${JSON.stringify(story.id)}, context${story.tags.includes('screenshot') ? ', { screenshot: true }' : ''}));`);
-        return { code: `${code}\nif (import.meta.vitest) {\n  const { test } = import.meta.vitest;\n${each.join('\n')}\n}\n`, map: null };
-      },
+    // Under Vitest a story file is a test file: one test per story, and none of the file's own
+    // code. The story's page asks for the same file as `?story` and gets the code. The test file
+    // names that module in an import it never makes, so Vitest's module graph knows that a change
+    // to the story file, or to anything it loads, is a change to these tests.
+    // Whatever a module imports from a story file is the file's code, not its tests: only Vitest's
+    // test page asks for the file by itself.
+    async resolveId(source, importer, options) {
+      if (!underVitest || !importer || source.includes('?') || !source.includes('.stories')) return;
+      const resolved = await this.resolve(source, importer, { ...options, skipSelf: true });
+      if (resolved && /\.stories\.[jt]sx?$/.test(resolved.id)) return { ...resolved, id: `${resolved.id}?story` };
+    },
+
+    async load(id) {
+      const [file, query] = id.split('?');
+      if (!underVitest || !api || !/\.stories\.[jt]sx?$/.test(file) || new URLSearchParams(query).has('story')) return;
+      const here = [...(await api.index()).entries.values()].filter((entry): entry is StoryEntry => entry.type === 'story' && path.join(config.root, entry.importPath) === file);
+      if (here.length === 0) return;
+      const shot = (story: StoryEntry) => !story.tags.includes('!screenshot') && (screenshots || story.tags.includes('screenshot'));
+      const each = here.map((story) => `test(${JSON.stringify(story.exportName)}, (context) => runStory(${JSON.stringify(story.id)}, context${shot(story) ? ', { screenshot: true }' : ''}));`);
+      return `import { test } from 'vitest';\nimport { runStory } from ${JSON.stringify(`/@fs${HOST}`)};\nexport const story = () => import(${JSON.stringify(`/@fs${file}?story`)});\n${each.join('\n')}\n`;
     },
 
     // Vitest's server rewrites every dynamic import to a call of a global of its test page. A story

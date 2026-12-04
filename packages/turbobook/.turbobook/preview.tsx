@@ -53,12 +53,19 @@ async function settled() {
   }
 }
 
+/**
+ * The manager asks for its fonts with `font-display: optional`: a page whose font comes late keeps
+ * the fallback, so nothing moves after the first paint. A story then looks one way or the other,
+ * by what a cache held. Here the fonts are there before the story is, so it always looks the same.
+ */
+const fonts = () => Promise.all(['400', '700'].map((weight) => document.fonts.load(`${weight} 1em "Nunito Sans"`)));
+
 export default definePreview({
   // The story page's halves of the addons that have one. Their other halves are listed in vite.config.ts.
   addons: [outline, a11y],
   parameters: { layout: 'padded' },
   // Every story runs in a manager of its own (in-manager.tsx): its router, its answers, its reports.
-  loaders: [manager.loader],
+  loaders: [manager.loader, fonts],
   beforeEach: [ownStorage, ownLayout, manager.beforeEach],
   afterEach: settled,
   decorators: [

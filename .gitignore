@@ -10,3 +10,5 @@ generated
 compare-out
 # Written by tools/shift.mjs
 shots/film-*
+# What Vitest writes when a picture differs: the actual picture and the diff.
+.vitest
