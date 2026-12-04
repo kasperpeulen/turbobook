@@ -1555,7 +1555,7 @@ if (only.includes('manager')) {
   const hasNavigation = await page.evaluate(() => Boolean(window.navigation));
 
   // 1. Switching stories: one frame, one document.
-  await page.goto(`${base}/story/example-button--primary/controls`);
+  await page.goto(`${base}/story/example-button--primary`);
   await frame().getByRole('button', { name: 'Button' }).waitFor();
   await page.evaluate(() => (window.__mark = 'same manager'));
   await inFrame(() => (window.__mark = 'same story page'));
@@ -1596,7 +1596,7 @@ if (only.includes('manager')) {
   if (hasNavigation) check('manager switch: the story page is kept', manager.switch.storyPageKept);
 
   // 2. The toolbar's "Reload story" runs it again, in place.
-  await page.goto(`${base}/story/fixture-greeting--default/controls`);
+  await page.goto(`${base}/story/fixture-greeting--default`);
   await frame()
     .getByRole('button', { name: /Clicked/ })
     .click();
@@ -1607,7 +1607,7 @@ if (only.includes('manager')) {
   if (hasNavigation) check('manager rerun: in place', manager.rerun.storyPageKept);
 
   // 3. A story keeps what it changes itself: the manager's URL and Controls stay as they were.
-  await page.goto(`${base}/story/fixture-greeting--default/controls`);
+  await page.goto(`${base}/story/fixture-greeting--default`);
   await frame().getByLabel('Name').fill('Linus');
   await frame().getByText('Hi, Linus!').waitFor();
   manager.ownState = {
@@ -1621,7 +1621,7 @@ if (only.includes('manager')) {
   );
 
   // 4. A link to another story is a navigation of the manager, with a history entry.
-  await page.goto(`${base}/story/fixture-greeting--links-to-another/actions`);
+  await page.goto(`${base}/story/fixture-greeting--links-to-another?panel=actions`);
   await frame().getByRole('button', { name: 'Show the played story' }).click();
   await frame().getByText('Hello, Storybook!').waitFor();
   manager.link = { url: page.url().replace(base, '') };
@@ -1630,8 +1630,8 @@ if (only.includes('manager')) {
   manager.link.back = page.url().replace(base, '');
   check(
     'manager link: URL follows, panel kept, Back returns',
-    manager.link.url === '/story/fixture-greeting--played/actions' &&
-      manager.link.back === '/story/fixture-greeting--links-to-another/actions',
+    manager.link.url === '/story/fixture-greeting--played?panel=actions' &&
+      manager.link.back === '/story/fixture-greeting--links-to-another?panel=actions',
     manager.link,
   );
 
@@ -1641,7 +1641,7 @@ if (only.includes('manager')) {
   manager.keys = { shortcutFromTheStory: page.url().replace(base, '') };
 
   // 6. A story that fails: the frame shows why, and the shell says so.
-  await page.goto(`${base}/story/fixture-greeting--throws/controls`);
+  await page.goto(`${base}/story/fixture-greeting--throws`);
   await page.getByTestId('story-status').waitFor();
   manager.failure = {
     status: await page.getByTestId('story-status').innerText(),
@@ -1667,7 +1667,7 @@ if (only.includes('manager')) {
     .catch(() => {});
 
   // 6b. An assertion that fails in a play function: the story stays in the frame with the reason under it, and the shell says so.
-  await page.goto(`${base}/story/fixture-subscribe--fails-an-assertion/controls`);
+  await page.goto(`${base}/story/fixture-subscribe--fails-an-assertion`);
   await page.getByTestId('story-status').waitFor();
   manager.assertion = {
     status: await page.getByTestId('story-status').innerText(),
@@ -1695,7 +1695,7 @@ if (only.includes('manager')) {
       path: process.env.SHOTS ? `${process.env.SHOTS}/play-fails-manager.png` : undefined,
     })
     .catch(() => {});
-  await page.goto(`${base}/story/fixture-subscribe--subscribes/controls`);
+  await page.goto(`${base}/story/fixture-subscribe--subscribes`);
   await frame().getByRole('status').waitFor();
   await page.waitForFunction(() =>
     window.__heard.some(
@@ -1730,7 +1730,7 @@ if (only.includes('manager')) {
     .catch(() => {});
 
   // 7. A flood: a control that changes an arg every 6 ms, 400 times, as a slider that is dragged does.
-  await page.goto(`${base}/story/fixture-greeting--default/controls`);
+  await page.goto(`${base}/story/fixture-greeting--default`);
   await frame().getByText('Hi, world!').waitFor();
   await inFrame(() => (window.__mark = 'same story page'));
   await page.getByLabel('Set name').evaluate(async (field) => {
@@ -1755,7 +1755,7 @@ if (only.includes('manager')) {
   );
 
   // 8. A story navigates itself away and its page is reloaded there: the frame is sent back to the story.
-  await page.goto(`${base}/story/fixture-greeting--default/controls`);
+  await page.goto(`${base}/story/fixture-greeting--default`);
   await frame().getByText('Hi, world!').waitFor();
   await inFrame(() => (window.__mark = 'the page before'));
   const started = Date.now();
@@ -1858,7 +1858,7 @@ if (only.includes('manager')) {
   );
 
   // 9. What the story page said before the manager's own script ran is not lost.
-  await page.goto(`${base}/story/example-button--primary/actions`);
+  await page.goto(`${base}/story/example-button--primary?panel=actions`);
   await page.getByTestId('rendered').waitFor();
   manager.early = {
     renderedLine: await page.getByTestId('rendered').innerText(),
@@ -1898,7 +1898,7 @@ if (only.includes('hot') && !isStatic && browserName === 'chrome') {
   const story = readFileSync(storyFile, 'utf8');
   const component = readFileSync(componentFile, 'utf8');
   try {
-    await page.goto(`${base}/story/fixture-greeting--played/controls`);
+    await page.goto(`${base}/story/fixture-greeting--played`);
     await frame().getByText('Hello, Storybook!').waitFor();
     await inFrame(() => (window.__mark = 'same story page'));
 
@@ -1936,13 +1936,13 @@ if (only.includes('hot') && !isStatic && browserName === 'chrome') {
     // The story's file while another story is on screen: the edit is there when it is shown again.
     const go = (to: string) =>
       page.evaluate((to) => void window.__turbobookRouter.navigate({ to }), to);
-    await go('/story/example-button--primary/controls');
+    await go('/story/example-button--primary');
     await frame().getByRole('button', { name: 'Button' }).waitFor();
     before = await runs();
     writeFileSync(storyFile, story.replace("greeting: 'Hello'", "greeting: 'Welcome back'"));
     await page.waitForTimeout(500);
     const ranMeanwhile = (await runs()) - before;
-    await go('/story/fixture-greeting--played/controls');
+    await go('/story/fixture-greeting--played');
     await frame()
       .getByText(/, Storybook!/)
       .waitFor();
@@ -1975,7 +1975,7 @@ if (only.includes('hot') && !isStatic && browserName === 'chrome') {
     // The same file, broken before the page loads: the run fails with Vite's reason, and runs again once the file is fixed.
     writeFileSync(storyFile, brokenStory);
     await page.waitForTimeout(500);
-    await page.goto(`${base}/story/fixture-greeting--played/controls`);
+    await page.goto(`${base}/story/fixture-greeting--played`);
     await page.getByTestId('story-status').waitFor();
     hot.brokenAtLoad = {
       reason: (await page.getByTestId('story-status').getAttribute('title'))!

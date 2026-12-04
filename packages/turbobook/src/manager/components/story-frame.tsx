@@ -1,4 +1,4 @@
-import { useLocation, useNavigate } from '@tanstack/react-router';
+import { useNavigate } from '@tanstack/react-router';
 import { useEffect, useEffectEvent, useRef, useState } from 'react';
 
 import {
@@ -228,20 +228,14 @@ export function StoryFrame({
 
 /**
  * A story page that asks to show another story: a navigation of the manager, with an entry in its
- * history. On a story, the panel that is open stays open. The router is used here and nowhere else
- * in this file.
+ * history, with the panel that is open. The router is used here and nowhere else in this file.
  */
 function useShowStory(storyId: string) {
   const navigate = useNavigate();
-  const pathname = useLocation({ select: (location) => location.pathname });
   const linkSearch = useLinkSearch();
   return (next: StoryId) => {
     if (next === storyId) return;
-    void navigate({
-      to: pathname.startsWith(`/story/${storyId}`)
-        ? pathname.replace(`/story/${storyId}`, `/story/${next}`)
-        : `/story/${next}`,
-      search: linkSearch(next),
-    });
+    // The panel that is open stays open: it is in the query, which a link to a story keeps.
+    void navigate({ to: `/story/${next}`, search: linkSearch(next) });
   };
 }

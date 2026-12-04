@@ -71,12 +71,10 @@ async function expect(name: string, read: () => unknown, expected: unknown) {
   failed.push({ name, expected, actual });
 }
 
-/** The manager's URL as the contract reads it. The panel is still a path segment, which the contract's format does not have. */
+/** The manager's URL as the contract reads it. */
 const located = (): AnyOf<ManagerLocation> => {
   const { pathname, search } = new URL(page.url());
-  return (
-    parseManagerHref(basename, pathname.replace(/(\/story\/[^/]+)\/[^/]+$/, '$1') + search) ?? {}
-  );
+  return parseManagerHref(basename, pathname + search) ?? {};
 };
 const sessionOf = () => {
   const { storyId, args, globals } = located();
@@ -87,12 +85,14 @@ const frameFollows = async () =>
   (await story.locator('body').evaluate(() => location.pathname + location.search)) ===
   storyPageUrl(basename, sessionOf() as PageState);
 const sidebarLink = (storyId: string) =>
-  page.locator(`[data-testid=sidebar] a[href*="/story/${storyId}/"]`);
+  page.locator(
+    `[data-testid=sidebar] :is(a[href$="/story/${storyId}"], a[href*="/story/${storyId}?"])`,
+  );
 const label = () => page.getByLabel('Set label');
 const button = () => story.getByRole('button');
 
 // Args per story.
-await page.goto(`${base}/story/example-button--primary/controls`);
+await page.goto(`${base}/story/example-button--primary`);
 await button().waitFor();
 await label().fill('');
 const writesBefore = await page.evaluate(() => window.__urlWrites.length);
@@ -139,8 +139,8 @@ await label().pressSequentially('?', { delay: 0 });
 await page.getByRole('link', { name: 'Actions', exact: true }).click();
 await expect(
   'another panel opened right after a key keeps the key',
-  () => [new URL(page.url()).pathname, located().args],
-  [`${basename}/story/example-button--primary/actions`, { label: 'Kept for later?' }],
+  () => [located().panel, located().args],
+  ['actions', { label: 'Kept for later?' }],
 );
 await page.getByRole('link', { name: 'Controls' }).click();
 await expect(
@@ -155,7 +155,7 @@ await expect('and the URL follows the next change', () => located().args, {
 await expect(
   'a link to another story has no args of this one',
   () => sidebarLink('example-button--secondary').getAttribute('href'),
-  `${basename}/story/example-button--secondary/controls`,
+  `${basename}/story/example-button--secondary`,
 );
 await sidebarLink('example-button--secondary').click();
 await expect('another story starts with its own args', sessionOf, {
@@ -205,12 +205,12 @@ await sidebarLink('example-button--secondary').click();
 await expect(
   'and out of the link back',
   () => sidebarLink('example-button--primary').getAttribute('href'),
-  `${basename}/story/example-button--primary/controls`,
+  `${basename}/story/example-button--primary`,
 );
 
 // Args that came with the URL are remembered like those that were typed.
 await page.goto(
-  `${base}/story/example-button--primary/controls?args=${encodeURIComponent(JSON.stringify({ label: 'From a link', size: { $undefined: true } }))}`,
+  `${base}/story/example-button--primary?args=${encodeURIComponent(JSON.stringify({ label: 'From a link', size: { $undefined: true } }))}`,
 );
 await expect('a URL with args: the story has them', () => button().innerText(), 'From a link');
 await expect(
@@ -245,7 +245,7 @@ await expect(
 
 // URLs nobody should write, and the URL the contract writes.
 await page.goto(
-  `${base}/story/example-button--primary/controls?args=${encodeURIComponent('{"label":{"$date":"nope"},')}&globals=5`,
+  `${base}/story/example-button--primary?args=${encodeURIComponent('{"label":{"$date":"nope"},')}&globals=5`,
 );
 await expect('a broken query reads as none', () => button().innerText(), 'Button');
 if (live) {
@@ -261,10 +261,10 @@ if (live) {
     ).href,
   );
   await expect(
-    'the contract’s URL, which has no panel, opens the panel with its args and globals',
+    'the contract’s URL opens the story with its args and globals',
     () => [new URL(page.url()).pathname, sessionOf()],
     [
-      `${basename}/story/example-button--primary/controls`,
+      `${basename}/story/example-button--primary`,
       {
         storyId: 'example-button--primary',
         args: { label: 'By contract' },
@@ -277,7 +277,7 @@ if (live) {
 
 // Globals.
 const staff = encodeURIComponent(JSON.stringify({ audience: 'staff' }));
-await page.goto(`${base}/story/example-eventcard--filled/controls`);
+await page.goto(`${base}/story/example-eventcard--filled`);
 await story.getByRole('heading', { name: 'React Summit' }).waitFor();
 await expect(
   'without the global, the row that depends on it is not there',
@@ -289,7 +289,7 @@ await expect(
   () => story.locator('[data-detail="Staff note"]').count(),
   0,
 );
-await page.goto(`${base}/story/example-eventcard--filled/controls?globals=${staff}&other=1`);
+await page.goto(`${base}/story/example-eventcard--filled?globals=${staff}&other=1`);
 await story.getByRole('heading', { name: 'React Summit' }).waitFor();
 await expect('globals are read from the URL', sessionOf, {
   storyId: 'example-eventcard--filled',
@@ -394,7 +394,7 @@ await expect(
 async function heldKey(name: string, held: Page, expect: Expect) {
   const field = held.getByLabel('Set label');
   const shown = held.frameLocator('iframe[data-story-frame]').getByRole('button');
-  await held.goto(`${base}/story/example-button--primary/controls`);
+  await held.goto(`${base}/story/example-button--primary`);
   await shown.waitFor();
   await field.fill('');
   await held.waitForTimeout(2 * MANAGER_GAP_MS);

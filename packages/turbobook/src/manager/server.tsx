@@ -34,17 +34,14 @@ const LEFT_TO_THE_BROWSER = '<!--$!-->';
 
 export const serve = ({ basename, components, ...linked }: Linked) => {
   // Two addons that want the same panel, page or tool: this throws, so the link that has them does not start a server.
-  const { panels, pages } = linkAddons(linked);
+  const { pages } = linkAddons(linked);
   return (host: Host) => {
     // A page render asks the same API as the browser does, in this process: no request, and the same answers.
     answerWith(host.request);
 
     return {
-      /** The paths of the panels and of the pages that have no parameter: a static build writes a page for each. */
-      routes: {
-        panels: panels.map((panel) => panel.name),
-        pages: pages.map((page) => page.path).filter((path) => !path.includes('$')),
-      },
+      /** The paths of the pages that have no parameter: a static build writes a page for each. */
+      pages: pages.map((page) => page.path).filter((path) => !path.includes('$')),
 
       /** The complete document for a URL: every loader has run and the whole route tree is rendered. */
       async fetch(request: Request): Promise<Response> {
@@ -52,7 +49,7 @@ export const serve = ({ basename, components, ...linked }: Linked) => {
         const page: Page = {
           basename,
           live: host.live && { epoch: host.live.epoch, at: host.live.at() },
-          search,
+          url: pathname + search,
           assets: await host.assets(),
         };
         const handler = createRequestHandler({

@@ -37,7 +37,7 @@ let alone: { renders: string; title: string; frames: number; problems: string[] 
   ).newPage();
   const problems: string[] = [];
   page.on('pageerror', (error) => problems.push(error.message));
-  await page.goto(`${base}/story/example-button--primary/controls`);
+  await page.goto(`${base}/story/example-button--primary`);
   await frame(page).getByRole('button', { name: 'Button' }).waitFor();
   // From here on, everything the server says arrives 200 ms late.
   await page.route('**/*', async (route) => {

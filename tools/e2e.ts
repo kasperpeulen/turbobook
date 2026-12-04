@@ -40,7 +40,7 @@ const median = (values: number[]) =>
   values.toSorted((a, b) => a - b)[Math.floor(values.length / 2)];
 
 // 1. A change from the UI: typing in a control changes the story, without reloading its page.
-await page.goto(`${origin}/story/example-button--primary/controls`);
+await page.goto(`${origin}/story/example-button--primary`);
 await frame().getByRole('button', { name: 'Button' }).waitFor();
 await page.evaluate(() => (window.__marker = 'same document'));
 await frame()
@@ -116,7 +116,7 @@ const afterReset = { url: page.url().replace(origin, ''), label: await label.inp
 out.uiChange.afterReset = afterReset;
 // A URL with args, opened cold: the story and the control both show them.
 await page.goto(
-  `${origin}/story/example-button--primary/controls?args=${encodeURIComponent(JSON.stringify({ label: 'From the URL' }))}`,
+  `${origin}/story/example-button--primary?args=${encodeURIComponent(JSON.stringify({ label: 'From the URL' }))}`,
 );
 await frame().getByRole('button', { name: 'From the URL' }).waitFor();
 await page.waitForFunction(
@@ -128,7 +128,7 @@ const argsFromUrl = {
   hydrationErrors: await page.evaluate(() => window.__turbobookRecoverable),
 };
 out.uiChange.argsFromUrl = argsFromUrl;
-await page.goto(`${origin}/story/example-button--primary/controls`);
+await page.goto(`${origin}/story/example-button--primary`);
 await frame().getByRole('button', { name: 'Button' }).waitFor();
 
 // 3. A change from the preview: the story is clicked, and the call shows up in the Actions panel.
@@ -145,14 +145,14 @@ const afterTwoClicks = (await page.getByTestId('action').allInnerTexts()).map((t
 );
 out.previewChange.afterTwoClicks = afterTwoClicks;
 // A story that acts on its own: its play function clicks "Log in", which the page then shows.
-await page.goto(`${origin}/story/example-page--logged-in/actions`);
+await page.goto(`${origin}/story/example-page--logged-in?panel=actions`);
 await frame().getByRole('button', { name: 'Log out' }).waitFor();
 out.previewChange.playFunctionRan = true;
 
 // 2. A change from the server: a story file appears, is renamed, and goes away. No reload.
 let serverChange: { oldNameGone: boolean; documentReloaded: boolean } | undefined;
 if (!isStatic) {
-  await page.goto(`${origin}/story/example-button--primary/controls`);
+  await page.goto(`${origin}/story/example-button--primary`);
   await page.evaluate(() => (window.__marker = 'same document'));
   // In the project's own language: the extension of its story files, and its import of the button as Button.stories has it.
   const buttonStories = projectFile('src/stories/Button.stories');

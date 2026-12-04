@@ -120,13 +120,16 @@ const json = async (address: string): Promise<Answer> =>
   (await fetch(`${base}/api/${address}.json`)).json();
 /** What the check found in a story, as the server says it. This script is about stories the server has checked. */
 const found = async (storyId: string) => (await json(`a11y/${storyId}`)).result!;
-const at = (storyId: string, panel = 'accessibility') => `${base}/story/${storyId}/${panel}`;
-/** The same page with other args: the contract's URL of the story, at the panel's own path. */
-const withArgs = (storyId: string, args: Args) => {
-  const url = new URL(managerHref(basename, { kind: 'story', storyId, args, globals: {} }), base);
-  url.pathname += '/accessibility';
-  return url.href;
-};
+/** The contract's URL of a story, with a panel open and these args. */
+const at = (storyId: string, panel = 'accessibility', args: Args = {}) =>
+  new URL(managerHref(basename, { kind: 'story', storyId, panel, args, globals: {} }), base).href;
+/** The same page with other args. */
+const withArgs = (storyId: string, args: Args) => at(storyId, 'accessibility', args);
+/** The panel whose tab is the open one. */
+const openTab = () =>
+  page
+    .locator('.turbobook-tab[aria-current=page]')
+    .evaluateAll((tabs) => tabs.map((tab) => tab.firstChild?.textContent));
 /** Opens a story, and waits until the page is alive and the story's run in the tab is over. */
 const go = async (storyId: string, panel?: string) => {
   await page.goto(at(storyId, panel), { waitUntil: 'load' });
@@ -211,6 +214,16 @@ const of = (result: A11yResult, list: A11yList) =>
     () => [result.status, result.violations.map(({ id }) => id)],
     ['warning', ['color-contrast']],
   );
+  /** What the panel shows of what the server's check found, and what its tab says. */
+  const shown = {
+    counts: [
+      ['Violations', String(result.violations.length), true],
+      ['Passes', String(result.passes.length), false],
+      ['Inconclusive', String(result.incomplete.length), false],
+    ],
+    rules: of(result, 'violations'),
+    tab: ['1', 'warning'],
+  };
   blocked = true;
   await page.route(scripts, (route) => route.abort());
   await page.goto(at(HARD), { waitUntil: 'load' });
@@ -219,40 +232,45 @@ const of = (result: A11yResult, list: A11yList) =>
     rules: await rules(),
     boxes: await boxes(),
     tab: await tabSays(),
+    open: await openTab(),
   };
   await page.unroute(scripts);
   blocked = false;
+  // A dev server renders the panel the URL names. A file server cannot read `?panel=`: the first
+  // HTML of a static page has the first panel, and this one is there once the page has come to life.
+  if (live)
+    await expect(
+      'the first HTML has the three lists with their counts, and the rules that failed',
+      () => [first.counts, first.rules],
+      [shown.counts, shown.rules],
+    );
+  else
+    await expect('the first HTML of a static page has the first panel', () => first.open, [
+      'Controls',
+    ]);
   await expect(
-    'the first HTML has the three lists with their counts, and the rules that failed',
-    () => [first.counts, first.rules],
-    [
-      [
-        ['Violations', String(result.violations.length), true],
-        ['Passes', String(result.passes.length), false],
-        ['Inconclusive', String(result.incomplete.length), false],
-      ],
-      of(result, 'violations'),
-    ],
+    'and the tab says how many rules failed, as a warning, whichever panel is open',
+    () => first.tab,
+    shown.tab,
   );
-  await expect('and its tab says how many rules failed, as a warning', () => first.tab, [
-    '1',
-    'warning',
-  ]);
   await go(HARD);
+  await expect('alive, the tab of the panel the URL names is the open one', openTab, [
+    'Accessibility',
+  ]);
   // The same engine finds the same. Another engine can decide a rule that Chrome, which runs Vitest's runs, could not, so only the rules that failed are compared there.
   if (browserName === 'chrome')
     await expect(
       'alive, the tab’s own check says the same',
       async () => [await counts(), await rules(), await tabSays()],
-      [first.counts, first.rules, first.tab],
+      [shown.counts, shown.rules, shown.tab],
     );
   else
     await expect(
       'alive, the tab’s own check finds the same rule',
       async () => [(await rules()).map(([id]) => id), await tabSays()],
-      [['color-contrast'], first.tab],
+      [['color-contrast'], shown.tab],
     );
-  await expect('and nothing moved: no tab, no list, no rule', boxes, first.boxes);
+  if (live) await expect('and nothing moved: no tab, no list, no rule', boxes, first.boxes);
   await expect('the browser saw no layout shift', () => page.evaluate(() => window.__shifts), []);
   await expect(
     'hydration found nothing to repair',
@@ -465,6 +483,7 @@ const of = (result: A11yResult, list: A11yList) =>
     counts: await counts(),
     rules: await rules(),
     note: await page.getByTestId('a11y-of-this-page').count(),
+    open: await openTab(),
   };
   await page.unroute(scripts);
   blocked = false;
@@ -480,14 +499,16 @@ const of = (result: A11yResult, list: A11yList) =>
         ],
         rules: [],
         note: 0,
+        open: ['Accessibility'],
       },
     );
-  // A file server cannot read a query: a static build paints the story as it is written first, as for the sidebar's filter.
+  // A file server cannot read a query: a static build paints its first panel first, and the
+  // story as it is written, as for the sidebar's filter.
   else
     await expect(
-      'a static build paints the story as it is written first: a file server cannot read a query',
-      () => [first.rules, first.note],
-      [of(result, 'violations'), 0],
+      'a static build paints its first panel first: a file server cannot read a query',
+      () => first.open,
+      ['Controls'],
     );
   await page.goto(other, { waitUntil: 'load' });
   await page.waitForFunction(
