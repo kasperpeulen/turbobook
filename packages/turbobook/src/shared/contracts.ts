@@ -336,7 +336,8 @@ export const MANAGER_GAP_MS = 125;
 //   Framed, the parent is the host and matches `event.source` to its frame.
 //   Opened alone, `window.parent` is the page's own window, so a host that opens the page as a tab
 //   (a visual test service) listens for `message` on the page itself with a script it adds before
-//   load. It sees exactly what the manager sees. A test frames the page, as the manager does.
+//   load. It sees exactly what the manager sees. A test in Vitest opens no story page: it calls
+//   the story's own run in its own page, and hears the same messages there (`hearAs`).
 //   A person who opens the page alone has no host; nothing listens and nothing is needed.
 
 /** Which run of which story a message belongs to. A host keeps only the newest run of a frame. */
