@@ -1,5 +1,7 @@
 # Turbobook
 
+**Live demo: [turbobook.vercel.app](https://turbobook.vercel.app)**
+
 A prototype of what Storybook could look like if it were designed today. It is a design exploration, not planned work: its value is what it proves and what it costs. The findings are in [REPORT.md](REPORT.md).
 
 The design in one paragraph: Turbobook is a Vite plugin in the user's own `vite.config.ts`. The manager is served by their dev server under `/__turbobook/`, with its own React and its own router. It is linked on the user's machine as one graph: the core, the addons and the user's manager file go through one Vite build with a config of the plugin's own, so an addon is plain imports. The server answers every URL with the complete page for that URL. A story is a page of its own, shown in a frame. The manager's data is a JSON API: its endpoints are routes of a Hono app, its pages are routes of TanStack Router whose loaders ask that API, and TanStack Query keeps the answers. An addon brings a server file with endpoints, and one file per panel or page.
