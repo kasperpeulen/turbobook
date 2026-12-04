@@ -1,3 +1,4 @@
+/// <reference types="vitest/config" />
 // Turbobook as a Vite plugin. The user adds `turbobook()` to their own `vite.config.ts`; the
 // manager is then served by their dev server under `/__turbobook/`, and built by their `vite build`.
 import { existsSync } from 'node:fs';
@@ -5,9 +6,8 @@ import { glob } from 'node:fs/promises';
 import path from 'node:path';
 import { normalizePath, type Plugin, type ResolvedConfig } from 'vite';
 
-import { storyPageUrl, type TurbobookOptions as Contract } from '../src/shared/contracts.ts';
+import type { TurbobookOptions as Contract } from '../src/shared/contracts.ts';
 import { buildTurbobook } from './build.ts';
-import { createCollector } from './collector.ts';
 import { declare, GLOBALS, globalsModule, type Declared } from './declared.ts';
 import { createDevMiddleware } from './dev.ts';
 import { link, type Link } from './link.ts';
@@ -20,7 +20,9 @@ import { createServerApi } from './server-api.ts';
 import { createSignal } from './signal.ts';
 import type { StoryEntry } from './story-index.ts';
 import type { ServerApi } from '../src/shared/server-api.ts';
-import { entryId, loadEntry, storyPageBundle } from './story-page.ts';
+import { createStoryPages, entryId, loadEntry, storyPageBundle } from './story-page.ts';
+import { HOST, NAME, NOT_A_TEST_PAGE, storiesProject, told } from './vitest/project.ts';
+import { createRunner } from './vitest/runner.ts';
 
 export type TurbobookOptions = {
   /** Globs of story files and docs pages (MDX), from the project root. */
@@ -31,19 +33,22 @@ export type TurbobookOptions = {
   base?: string;
   outDir?: string;
   /**
-   * The server's own browser, which runs a story when someone asks for a run (the test widget, the
-   * static build) and when a page needs what only a run can tell. On by default; it uses the
-   * Chrome that is installed and does without when there is none. `concurrency` is how many
-   * stories run at the same time.
+   * Runs of stories outside a tab: the ones the dev server is asked for (the test widget, watch
+   * mode, an agent) and the one of a static build. They go through Vitest, in the Chrome that is
+   * installed. On by default, and then a static build runs every story once and fails when one
+   * does not pass its run (it fails, it does not run to its end, or it reports an error, such as an
+   * accessibility finding that counts as one), or when nothing can run them. A story tagged `!test`
+   * is not a test, as in Storybook: it may do any of those. The build is written whole all the same.
+   * `false`: no such runs, and a static build is written without what only a run can tell (a
+   * story's own values, its height, its status). `concurrency` is how many story files run at once.
    */
-  collector?: boolean | { concurrency?: number };
+  run?: boolean | { concurrency?: number };
   /**
-   * The static build fails when a story does not pass its run: it fails, it does not run to its
-   * end, or it reports an error (an accessibility finding that counts as one). Or when no browser
-   * starts. The build is written whole all the same. Without `strict` a story that fails is a
-   * warning. A story tagged `!test` is not a test, as in Storybook: it may do any of those.
+   * A run from the command line (`vitest`) compares a story with the picture of it that is kept
+   * next to its file, in `__screenshots__`. Off by default: only a story tagged `screenshot` then.
+   * On: every story that is not tagged `!screenshot`. `vitest -u` writes the pictures.
    */
-  strict?: boolean;
+  screenshots?: boolean;
   // The toolbar's tools of the project, and the globals a story starts with: as the contract has them.
 } & Pick<Contract, 'tools' | 'initialGlobals'>;
 
@@ -51,11 +56,15 @@ export type TurbobookOptions = {
 export const PREVIEW = 'turbobook_preview';
 
 const pkgDir = path.join(import.meta.dirname, '..');
+/** The names of the story projects each Vitest was given. */
+const given = new WeakMap<object, Set<string>>();
 
 const previewFile = (root: string) => ['ts', 'tsx', 'js', 'jsx'].map((extension) => path.join(root, `.turbobook/preview.${extension}`)).find(existsSync);
 
-export function turbobook({ stories = ['src/**/*.stories.tsx', 'src/**/*.mdx'], addons = [], base = '/__turbobook', outDir = 'turbobook-static', collector = true, strict = false, ...declarations }: TurbobookOptions = {}): Plugin[] {
+export function turbobook({ stories = ['src/**/*.stories.tsx', 'src/**/*.mdx'], addons = [], base = '/__turbobook', outDir = 'turbobook-static', run = true, screenshots = false, ...declarations }: TurbobookOptions = {}): Plugin[] {
   let config: ResolvedConfig;
+  /** `vitest` on a command line, or an editor's: this plugin is then in one of Vitest's own servers. */
+  let underVitest = false;
   let found: Promise<Addons> | undefined;
   let declared: Promise<Declared> | undefined;
   let building = false;
@@ -65,7 +74,13 @@ export function turbobook({ stories = ['src/**/*.stories.tsx', 'src/**/*.mdx'], 
   let closeReports: (() => Promise<void>) | undefined;
   /** The dev server's reads, for the modules of the story pages. */
   let api: ServerApi | undefined;
-  const concurrency = typeof collector === 'object' ? collector.concurrency : undefined;
+  /** A file the story globs name, other than a docs page: under `vitest` it is a test file. Read from its name alone. */
+  const isTestFile = (file: string) => testFiles.some((pattern) => path.matchesGlob(path.relative(config.root, file), pattern));
+  /** The stories of such a file. */
+  const storiesIn = async (file: string) => (!isTestFile(file) || !api ? [] : [...(await api.index()).entries.values()].filter((entry): entry is StoryEntry => entry.type === 'story' && path.join(config.root, entry.importPath) === file));
+  const concurrency = typeof run === 'object' ? run.concurrency : undefined;
+  /** The story files that are tests under `vitest`. A docs page is run by the server and the build, not there. */
+  const testFiles = stories.filter((pattern) => !pattern.endsWith('.mdx'));
   const basename = () => (building ? config.base : base).replace(/\/$/, '');
   const getAddons = () => (found ??= collectAddons(config.root, addons));
   const getDeclared = () => (declared ??= getAddons().then(({ tools }) => declare(tools, declarations)));
@@ -99,7 +114,7 @@ export function turbobook({ stories = ['src/**/*.stories.tsx', 'src/**/*.mdx'], 
     async config(userConfig, { command, mode }) {
       building = command === 'build' && mode === 'turbobook';
       const root = path.resolve(userConfig.root ?? process.cwd());
-      const storyFiles = building ? (await Array.fromAsync(glob(stories, { cwd: root }))).sort() : [];
+      const storyFiles = building ? (await Array.fromAsync(glob(stories, { cwd: root, withFileTypes: true }))).filter((entry) => entry.isFile()).map((entry) => path.relative(root, path.join(entry.parentPath, entry.name))).sort() : [];
       return {
         // The story pages are the user's code and get the user's plugins: this is their client build under another name.
         ...(building && {
@@ -140,8 +155,7 @@ export function turbobook({ stories = ['src/**/*.stories.tsx', 'src/**/*.mdx'], 
                 basename: basename(),
                 outDir,
                 preview: PREVIEW,
-                collector: collector ? { concurrency } : false,
-                strict,
+                run: run ? { concurrency } : false,
               }),
           },
         }),
@@ -150,6 +164,7 @@ export function turbobook({ stories = ['src/**/*.stories.tsx', 'src/**/*.mdx'], 
 
     configResolved(resolved) {
       config = resolved;
+      underVitest = resolved.plugins.some((plugin) => plugin.name === 'vitest' || plugin.name.startsWith('vitest:'));
     },
 
     async resolveId(source, importer, options) {
@@ -166,7 +181,8 @@ export function turbobook({ stories = ['src/**/*.stories.tsx', 'src/**/*.mdx'], 
     async load(id) {
       // The one crossing from the plugin's options to a story page: the globals a story starts with.
       if (id === `\0${GLOBALS}`) return globalsModule(await getDeclared());
-      if (api) return loadEntry(api, id);
+      // Under Vitest a story file itself is the story's tests, and `?story` is its code (see `turbobook:vitest`).
+      if (api) return loadEntry(api, id, (importPath) => (underVitest && !importPath.endsWith('.mdx') ? `${importPath}?story` : importPath));
     },
 
     // An addon's half for the story page is the preview file's to import. One that it leaves out is said, every time the file is compiled.
@@ -195,16 +211,12 @@ export function turbobook({ stories = ['src/**/*.stories.tsx', 'src/**/*.mdx'], 
         return url ? revisions.of(url) : Promise.resolve(seed);
       };
 
-      // The browser asks this server for the story pages, at the address it listens on. A server
-      // that is only a middleware of another one has no address of its own, so no browser either.
+      // A run asks this server for the story pages, at the address it listens on. A server that is
+      // only a middleware of another one has no address of its own, so nothing runs its stories.
       const origin = () => new URL(server.resolvedUrls?.local[0] ?? server.resolvedUrls?.network[0] ?? 'http://localhost').origin;
-      const browser =
-        collector && server.httpServer
-          ? createCollector({
-              url: (storyId) => origin() + storyPageUrl(basename(), { storyId, args: {}, globals: {} }),
-              concurrency,
-              onUnavailable: (reason) => server.config.logger.warn(`Turbobook: no browser to run the stories in (${reason}). Pages are served without what a story reports: its values, its height, the toolbar menus.`),
-            })
+      const runner =
+        run && !underVitest && server.httpServer
+          ? createRunner({ root: config.root, base: basename(), origin, concurrency, stories: async () => [...(await state.api.index()).entries.values()].filter((entry) => entry.type === 'story') })
           : undefined;
 
       const state = createServerApi({
@@ -216,11 +228,21 @@ export function turbobook({ stories = ['src/**/*.stories.tsx', 'src/**/*.mdx'], 
         resolve: async (source, importer) => (await client.pluginContainer.resolveId(source, importer))?.id,
         rev,
         signal,
-        collector: browser,
+        run: runner?.run,
         reportsFile: path.join(config.root, 'node_modules/.cache/turbobook/reports.json'),
         live: true,
       });
       api = state.api;
+      if (underVitest) {
+        // Vitest's own server serves the story pages to its tests: it needs those, and nothing of the manager.
+        const pages = createStoryPages(server, basename(), state.api);
+        server.middlewares.use((req, res, next) => {
+          const pathname = new URL(req.url ?? '', 'http://localhost').pathname;
+          if (!pathname.startsWith(`${basename()}/preview/`)) return next();
+          void pages(pathname.slice(basename().length), req, res, next);
+        });
+        return;
+      }
       // Linked once now, and again whenever a file of the manager's graph changes. The manager has no
       // hot module replacement, so a browser loads the new files by loading the page again.
       const managerDir = path.join(config.root, 'node_modules/.cache/turbobook/dev/client');
@@ -253,7 +275,7 @@ export function turbobook({ stories = ['src/**/*.stories.tsx', 'src/**/*.mdx'], 
         clearTimeout(pending);
         signal.close();
         state.close();
-        await browser?.close();
+        await runner?.close();
       };
       // Registered directly, so it runs before Vite's own middlewares and before whatever the host adds.
       server.middlewares.use(middleware);
@@ -273,7 +295,7 @@ export function turbobook({ stories = ['src/**/*.stories.tsx', 'src/**/*.mdx'], 
       if (type === 'delete' && stories.some((pattern) => path.matchesGlob(path.relative(config.root, file), pattern))) return [];
     },
 
-    // The dev server is closing (or restarting): stop watching the manager's files, write the reports, close the browser.
+    // The dev server is closing (or restarting): stop watching the manager's files, write the reports, end the runner.
     async closeBundle() {
       const closing = manager;
       manager = undefined;
@@ -281,7 +303,77 @@ export function turbobook({ stories = ['src/**/*.stories.tsx', 'src/**/*.mdx'], 
       onChange = closeReports = undefined;
     },
   };
+  /**
+   * What only `vitest` on a command line uses. Vitest reads the project's Vite config, finds this
+   * plugin in it, and is given a project for the stories: there is no Vitest config to write.
+   * A test of that project runs no story code: it opens the story's page and listens (`vitest/host.ts`).
+   */
+  const vitest: Plugin = {
+    name: 'turbobook:vitest',
+    enforce: 'pre',
+
+    // The project that runs the stories is the one named `turbobook`, or `<project>:turbobook` in a
+    // workspace of several. What only this plugin knows is filled in here, in place: what the
+    // config it extends says about other tests (`include`, `setupFiles`) is not for this one.
+    config(userConfig) {
+      const test = userConfig.test;
+      const name = typeof test?.name === 'object' ? test.name.label : test?.name;
+      if (!test || !(name === NAME || name?.endsWith(`:${NAME}`))) return;
+      test.include = testFiles;
+      test.setupFiles = [];
+      test.provide = { ...test.provide, turbobook: told({ base: basename() }) } as never;
+    },
+
+    // A config that does not list that project itself is given it, once for every project that has
+    // this plugin. A browser project is there once per browser, as `turbobook (chromium)`.
+    async configureVitest({ vitest, project, injectTestProjects }) {
+      const name = project.name.replace(/ \(.*\)$/, '');
+      if (name === NAME || name.endsWith(`:${NAME}`)) return;
+      const own = name ? `${name}:${NAME}` : NAME;
+      const names = (given.get(vitest) ?? given.set(vitest, new Set()).get(vitest))!;
+      if (names.has(own) || vitest.projects.some((other) => other.name.replace(/ \(.*\)$/, '') === own)) return;
+      names.add(own);
+      const stories = await storiesProject();
+      // It extends the config this plugin is in, which need not be the root's: a workspace lists its apps as projects.
+      await injectTestProjects({ ...stories, extends: project.vite.config.configFile || true, root: project.config.root, test: { ...stories.test, name: own } });
+    },
+
+    // Whatever a module imports from a story file is the file's code, not its tests: only Vitest's
+    // test page asks for the file by itself. Known by the file's name: the index resolves imports
+    // through this hook while it is made, so asking it here would wait for itself.
+    async resolveId(source, importer, options) {
+      if (!underVitest || !importer || source.includes('?')) return;
+      const resolved = await this.resolve(source, importer, { ...options, skipSelf: true });
+      if (resolved && isTestFile(resolved.id)) return { ...resolved, id: `${resolved.id}?story` };
+    },
+
+    // Under Vitest a story file is a test file: one test per story, and none of the file's own
+    // code. The story's page asks for the same file as `?story` and gets the code. The test file
+    // names that module in an import it never makes, so Vitest's module graph knows that a change
+    // to the story file, or to anything it loads, is a change to these tests. Every test stands on
+    // the line its story is on, which is where an editor then puts its mark.
+    async transform(_code, id) {
+      if (!underVitest || !api || id.includes('?')) return;
+      const here = (await storiesIn(id)).filter((story) => !story.tags.includes('!test'));
+      if (here.length === 0) return;
+      const shot = (story: StoryEntry) => !story.tags.includes('!screenshot') && (screenshots || story.tags.includes('screenshot'));
+      const lines = [`import { test } from 'vitest'; import { runStory } from ${JSON.stringify(`/@fs${HOST}`)}; export const story = () => import(${JSON.stringify(`/@fs${id}?story`)});`];
+      for (const story of here) {
+        const line = Math.max(story.line ?? 0, 2) - 1;
+        lines[line] = `${lines[line] ?? ''}test(${JSON.stringify(story.exportName)}, (context) => runStory(${JSON.stringify(story.id)}, context${shot(story) ? ', { screenshot: true }' : ''}));`;
+      }
+      return { code: Array.from(lines, (line) => line ?? '').join('\n'), map: null };
+    },
+
+    // Vitest's server rewrites every dynamic import to a call of a global of its test page. A story
+    // page it serves is not that page, so it gets what Vitest gives a worker.
+    transformIndexHtml(_html, { path: url }) {
+      if (!underVitest || !url.includes('/preview/')) return;
+      return [{ tag: 'script', injectTo: 'head-prepend', children: NOT_A_TEST_PAGE }];
+    },
+  };
+
   // A docs page is a story file too: what it holds of the author's own JSX is stories.
   const isDocsPage = (file: string) => stories.some((pattern) => path.matchesGlob(path.relative(config.root, file), pattern));
-  return [core, mdxStories(async () => ({ blocks: (await getAddons()).blocks, preview: previewFile(config.root), isDocsPage }))];
+  return [core, vitest, mdxStories(async () => ({ blocks: (await getAddons()).blocks, preview: previewFile(config.root), isDocsPage }))];
 }

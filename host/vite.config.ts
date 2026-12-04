@@ -23,8 +23,9 @@ export default defineConfig({
         },
       ],
       initialGlobals: { theme: 'light' },
-      // The build is what checks the stories: one that does not pass its run fails it. The ones that fail on purpose are tagged `!test`.
-      strict: true,
+      // `vitest` compares every story with the picture of it that is kept next to its file, made on
+      // CI's Linux. A story tagged `!screenshot` has none.
+      screenshots: true,
     }),
   ],
 });

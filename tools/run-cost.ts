@@ -1,7 +1,6 @@
 // What a run of a story costs, on a static build: the JavaScript a story page loads, when the story
-// is on the screen, when its run is over, and how long the server's own browser takes for every story.
-// Usage: node tools/run-cost.ts <static dir> [--stories id,id,…] [--times 9] [--concurrency 8,1] [--same-as <other static dir>] [--out file.json]
-//   --same-as   the server's browser runs only the stories the other build has too, so two builds are compared over the same stories
+// is on the screen, when its run is over, and what the build's run of every story kept (its time is in build-report.json).
+// Usage: node tools/run-cost.ts <static dir> [--stories id,id,…] [--times 9] [--out file.json]
 //
 // It serves the folder itself, to a browser that has no cache, and prints JSON. Run it on two builds
 // to compare them: the checks of a piece say what should hold, this says what it costs. Where the
@@ -14,7 +13,7 @@ import { gzipSync } from 'node:zlib';
 import { chromium } from 'playwright-core';
 
 import type { A11yResult } from '../packages/addon-a11y/src/report.ts';
-import { createCollector } from '../packages/turbobook/plugin/collector.ts';
+import type { Story } from '../packages/turbobook/src/shared/contracts.ts';
 import type { CoreFact, Heard } from './heard.ts';
 
 type Said = Heard<CoreFact | A11yResult>;
@@ -39,7 +38,7 @@ const out: {
   times: number;
   pages: Record<string, { scripts: number; gzipKb: number; firstPaintMs?: number; renderedMs?: number; overMs?: number; checkedMs?: number }>;
   check?: { stories: number; ms: { min: number; median: number; max?: number }; large: { elements: number; checkMs: number; factKb: number }[] };
-  collector?: { stories: number; concurrency: number; ms: number; rounds: number[]; perStoryMs: number; facts: Record<string, Sizes> }[];
+  kept?: { stories: number; facts: Record<string, Sizes> };
   buildReport?: unknown;
 } = { dir, times, pages: {} };
 
@@ -151,32 +150,20 @@ const everyStory = readdirSync(path.join(dir, 'preview'));
 }
 await browser.close();
 
-// ───────────── Every story, as the server's own browser runs them ─────────────
-// Eight at a time is what a build does. One at a time is the sum of what the stories take.
-const sameAs = option('--same-as');
-const other = sameAs && new Set(readdirSync(path.join(path.resolve(sameAs), 'preview')));
-const all = everyStory.filter((storyId) => !other || other.has(storyId));
-const collected: NonNullable<typeof out.collector> = (out.collector = []);
-for (const concurrency of (option('--concurrency') ?? '8,1').split(',').map(Number)) {
-  const rounds: number[] = [];
-  let kinds: Record<string, number[]> = {};
-  for (let i = 0; i < Math.min(times, 5); i++) {
-    const collector = createCollector({ url: (storyId) => `${origin}/preview/${storyId}/`, serve: { origin, file }, concurrency });
-    // The browser starts with the first run. That is not what a story costs.
-    await collector.run(all[0]);
-    const started = performance.now();
-    const facts = await Promise.all(all.map((storyId) => collector.run(storyId)));
-    rounds.push(Math.round(performance.now() - started));
-    kinds = {};
-    // `null` is a collector without a browser: there is nothing to measure then, and this throws.
-    for (const fact of facts.flat()) (kinds[fact!.kind] ??= []).push(JSON.stringify(fact!.value).length);
-    await collector.close();
-  }
-  // What the server keeps of each kind: how many stories said it, and how large it is.
-  const kb = (bytes: number) => Math.round(bytes / 102.4) / 10;
-  const facts = Object.fromEntries(Object.entries(kinds).map(([kind, sizes]) => [kind, { stories: sizes.length, medianKb: kb(median(sizes)), averageKb: kb(sizes.reduce((sum, size) => sum + size, 0) / sizes.length), maxKb: kb(Math.max(...sizes)) }]));
-  collected.push({ stories: all.length, concurrency, ms: median(rounds), rounds, perStoryMs: Math.round((median(rounds) / all.length) * 10) / 10, facts });
+// ───────────── What the build's run kept of every story ─────────────
+// What the server keeps of each kind: how many stories said it, and how large it is.
+const kinds: Record<string, number[]> = {};
+for (const storyId of everyStory) {
+  const answer = await readFile(path.join(dir, 'api/story', `${storyId}.json`), 'utf8').catch(() => undefined);
+  // An inline story of a docs page has no answer of its own.
+  if (!answer) continue;
+  for (const fact of Object.values((JSON.parse(answer) as Story).reports)) (kinds[fact.kind] ??= []).push(JSON.stringify(fact.value).length);
 }
+const kb = (bytes: number) => Math.round(bytes / 102.4) / 10;
+out.kept = {
+  stories: everyStory.length,
+  facts: Object.fromEntries(Object.entries(kinds).map(([kind, sizes]) => [kind, { stories: sizes.length, medianKb: kb(median(sizes)), averageKb: kb(sizes.reduce((sum, size) => sum + size, 0) / sizes.length), maxKb: kb(Math.max(...sizes)) }])),
+};
 out.buildReport = JSON.parse(readFileSync(path.join(dir, 'build-report.json'), 'utf8')).timingsMs;
 
 const outFile = option('--out');

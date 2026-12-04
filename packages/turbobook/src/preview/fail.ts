@@ -24,6 +24,9 @@ export function reportEarlyFailures() {
     const value: RenderFact = { phase: 'failed', status: 'error', error: { message: message, stack: reason.stack } };
     const report: Up = { turbobook: 2, doc: page.doc, run: 1, storyId: storyId, url: location.pathname + location.search, type: 'report', kind: 'core/render', scope: 'story', mode: 'fact', value: value as never };
     parent.postMessage(report, '*');
+    // Nothing more will be said about a run that never started.
+    const settled: Up = { turbobook: 2, doc: page.doc, run: 1, storyId: storyId, url: location.pathname + location.search, type: 'settled' };
+    parent.postMessage(settled, '*');
   }
   addEventListener('error', fail, true);
   addEventListener('unhandledrejection', fail);

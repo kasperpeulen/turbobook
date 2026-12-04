@@ -1,7 +1,6 @@
 // The story page's half of the protocol, upwards: everything it says goes through `post`, as one
 // `postMessage` to its host. Framed, the host is the parent window. Opened alone, `window.parent` is
-// the page's own window, so a host that listens on the page itself (the server's collector, a test
-// runner) hears the same messages.
+// the page's own window, so a host that listens on the page itself hears the same messages.
 import { encodeValue, parseStoryPageUrl, storyPageUrl, type PageState, type PreviewChannel, type ReportDef, type Run, type Up } from '../shared/contracts.ts';
 import { showPage } from '../shared/navigate.ts';
 
@@ -48,6 +47,26 @@ export function setState(next: PageState) {
  */
 export function report<T>(def: ReportDef<T>, value: T) {
   post({ type: 'report', kind: def.kind, scope: def.scope, mode: def.mode, value: value as never });
+}
+
+/** A frame of the page: what was just rendered has been laid out and painted. */
+const painted = () => new Promise<void>((resolve) => requestAnimationFrame(() => setTimeout(resolve)));
+
+/** The run's last word: see `settled` in the contracts. A run that was replaced in the meantime says nothing. */
+export async function settle(last: () => void) {
+  const mine = run;
+  if (document.readyState !== 'complete') await new Promise((resolve) => addEventListener('load', resolve, { once: true }));
+  // A font is asked for when text that uses it is laid out, which a browser does when it gets to
+  // it. So the page is laid out now, by asking for a size; then the fonts that asked for; then a
+  // frame in which it is painted with them.
+  document.body.getBoundingClientRect();
+  await document.fonts.ready;
+  await painted();
+  if (mine !== run) return;
+  // The page measures itself once more, by hand: a ResizeObserver says nothing when the size is
+  // back at the one it last told, which happens when a story arrives in a document that held another.
+  last();
+  post({ type: 'settled' });
 }
 
 export const encodeEach = (values: Record<string, unknown>) => Object.fromEntries(Object.entries(values).map(([key, value]) => [key, encodeValue(value)]));

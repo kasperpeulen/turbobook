@@ -3,10 +3,11 @@
 // endpoints, the static build, and watch mode for the person who switched it on.
 //
 // This file knows nothing of what runs a story. That is a `Runner`: it is handed stories and hands
-// back what each reported. Today the server's own browser is one (`server-api.ts`); a test runner
-// in its place changes nothing here, in the report store or in the manager.
-import type { StoryId, TestRun } from '../src/shared/contracts.ts';
-import type { Fact } from './collector.ts';
+// back what each reported. The one there is, is Vitest (`vitest/runner.ts`).
+import type { Json, ReportScope, StoryId, TestRun } from '../src/shared/contracts.ts';
+
+/** One thing a story's page reported in its run: the latest of its kind. */
+export type Fact = { kind: string; scope: ReportScope; value: Json };
 
 /**
  * Runs these stories, each in a page of its own, and says what each `reported` when its run has

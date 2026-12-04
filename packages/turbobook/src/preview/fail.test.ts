@@ -36,7 +36,8 @@ test('the first script gives the document its id', () => {
 test('an error nobody caught, before the page’s own script: the run failed, said as the contract says it, and shown', () => {
   const { window, listeners, posted, shown } = page('/__turbobook/preview/example-button--primary/');
   listeners.error({ target: window, error: new SyntaxError('Unexpected token'), message: 'Uncaught SyntaxError: Unexpected token' });
-  assert.equal(posted.length, 1);
+  // The failure, and then that nothing more will be said of this run.
+  assert.deepEqual(posted.map((message) => isUp(message) && message.type), ['report', 'settled']);
   const [message] = posted;
   assert.ok(isUp(message) && message.type === 'report');
   assert.deepEqual(
@@ -55,7 +56,7 @@ test('a script that does not load, and a promise nobody caught. An image that do
   listeners.unhandledrejection({ target: window, reason: 'no such module' });
   listeners.error({ target: { src: 'http://localhost/logo.png' } });
   assert.deepEqual(
-    posted.map((message) => (message as { value: RenderFact }).value.error?.message),
+    posted.flatMap((message) => (isUp(message) && message.type === 'report' ? [(message.value as RenderFact).error?.message] : [])),
     ['The script http://localhost/assets/page.js could not be loaded.', 'no such module'],
   );
 });

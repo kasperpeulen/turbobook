@@ -4,8 +4,7 @@ import assert from 'node:assert/strict';
 import { test } from 'vitest';
 import { setTimeout as delay } from 'node:timers/promises';
 
-import type { Fact } from './collector.ts';
-import { createTests, type Runner } from './tests.ts';
+import { createTests, type Fact, type Runner } from './tests.ts';
 
 const FACTS: Fact[] = [{ kind: 'core/render', scope: 'story', value: { phase: 'played' } }];
 

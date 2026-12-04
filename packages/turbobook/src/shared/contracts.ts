@@ -333,9 +333,9 @@ export const MANAGER_GAP_MS = 125;
 // UP, story page to host: `window.parent.postMessage(message, '*')`.
 //
 //   Framed, the parent is the host and matches `event.source` to its frame.
-//   Opened alone, `window.parent` is the page's own window, so a host that is not the manager
-//   (the server's collector, a test runner, a visual test service) listens for `message` on the
-//   page itself with a script it adds before load. It sees exactly what the manager sees.
+//   Opened alone, `window.parent` is the page's own window, so a host that opens the page as a tab
+//   (a visual test service) listens for `message` on the page itself with a script it adds before
+//   load. It sees exactly what the manager sees. A test frames the page, as the manager does.
 //   A person who opens the page alone has no host; nothing listens and nothing is needed.
 
 /** Which run of which story a message belongs to. A host keeps only the newest run of a frame. */
@@ -369,6 +369,14 @@ export type Up = { turbobook: 2 } & Run &
     | { type: 'propose'; state: { storyId?: StoryId; args?: Record<string, Encoded>; globals?: Record<string, Encoded> }; history: 'replace' | 'push' }
     /** A key press outside an input, for the host's shortcuts. */
     | { type: 'key'; key: KeyInfo }
+    /**
+     * The run has had its last word. It follows the last `core/render` of a run once the page has
+     * loaded, the fonts its story asks for are there and it has had a frame to measure itself
+     * again: what play did, and an image or a font that came late, can change the height once more.
+     * A host that keeps what a run said (a test) waits for this one; a host that shows it (the
+     * manager) need not.
+     */
+    | { type: 'settled' }
   );
 
 /**
@@ -384,7 +392,7 @@ export type Down = { turbobook: 2; type: string };
  */
 export const isUp = (data: unknown): data is Up => {
   const { turbobook, doc, run, storyId, url, type } = (typeof data === 'object' && data !== null ? data : {}) as Record<string, unknown>;
-  return turbobook === 2 && typeof doc === 'string' && Number.isInteger(run) && typeof storyId === 'string' && typeof url === 'string' && (type === 'report' || type === 'propose' || type === 'key');
+  return turbobook === 2 && typeof doc === 'string' && Number.isInteger(run) && typeof storyId === 'string' && typeof url === 'string' && (type === 'report' || type === 'propose' || type === 'key' || type === 'settled');
 };
 
 // The order of one run, which a story page must keep:
@@ -403,7 +411,7 @@ export const isUp = (data: unknown): data is Up => {
 //   `core/height` whenever the height changes.
 //   A render in place (the same story, other args or globals) reports nothing of its own, unless
 //   it throws: then `core/render` { phase: 'failed' }. A host that has to know what is on screen
-//   loads a fresh page for that state, as the collector does.
+//   loads a fresh page for that state.
 // The page starts with a small classic script that reports uncaught errors and failed module loads
 // as `core/render` { phase: 'failed' }. A host that sees the frame's `load` and no message within
 // two seconds sends its URL once more, with `location.replace(url)`. Silent again, the page has
@@ -566,8 +574,8 @@ export const reports = {
 //   a11y/result          fact     { status, count, violations, incomplete, passes } (`turbobook-addon-a11y/report`)
 
 /**
- * A fact as the server keeps it. Only runs the server itself started write these: its collector
- * (a background browser, the one the static build has) and a test run. A tab's reports stay in the tab.
+ * A fact as the server keeps it. Only a run someone asked the server for writes these (the test
+ * widget, watch mode, an agent, the static build). A tab's reports stay in the tab.
  */
 export type ServerReport<T = Json> = {
   kind: string;
@@ -575,7 +583,7 @@ export type ServerReport<T = Json> = {
   storyId: StoryId | null;
   value: T;
   at: number;
-  by: 'collector' | 'test';
+  by: 'test';
   /** The source revision the run saw. See `Story.rev`. */
   rev: string;
 };
@@ -585,10 +593,9 @@ export type ServerReport<T = Json> = {
 // that from Vite's client module graph (the importers of the changed file), so it runs no user code.
 // A stylesheet counts by what it compiles to, not by the files it was compiled from: Tailwind makes
 // every file it scans a dependency of the stylesheet, so otherwise every save would end every report.
-// An invalid report is never served. A read that needs it asks the collector and waits a short
-// time (`COLLECT_WAIT_MS`); past that it answers without, and the tab fills the value in.
-// In a static build every report was collected from that build, so all are valid.
-export const COLLECT_WAIT_MS = 400;
+// An invalid report is never served, and no read starts a run or waits for one: it answers
+// without, and the tab fills the value in from its own run of the story.
+// In a static build every report is of the run of that build, so all are valid.
 
 // What a tab shows for a story: the reports of a frame it has open for that story, newest run only;
 // for every other story, and for kinds that frame has not reported, the server's.
@@ -620,7 +627,7 @@ export type DocsEntry = { type: 'docs'; id: string; title: string; name: string;
  * A docs page is MDX. Markdown and docs blocks are rendered by the manager, as data. Every other
  * piece of JSX is the author's own code, so it is an inline story: an unnamed story made from that
  * piece, shown in a story frame like any other. Neighbouring pieces are one inline story.
- * An inline story is a `StoryEntry` with this tag. It is in the index, so the collector measures
+ * An inline story is a `StoryEntry` with this tag. It is in the index, so a run measures
  * it, and the sidebar leaves it out. Its `title`, `componentId` and `importPath` are the docs
  * page's, its `name` is `<the page's name> inline <n>`, and its `exportName` is `Inline<n>` in the
  * module the split writes. So its id is made like any story's and has one `--`.
@@ -949,8 +956,8 @@ export type TurbobookOptions = {
    * both URLs hold only what differs from these, as they do for args.
    */
   initialGlobals?: Record<string, Json>;
-  /** The background browser that fills the report cache. Default: on when Chrome is found. */
-  collector?: boolean | { concurrency?: number };
+  /** Runs of stories outside a tab, through Vitest. Default: on. */
+  run?: boolean | { concurrency?: number };
 };
 
 /** What preview code calls. `turbobook/preview` implements it over section 3. */
