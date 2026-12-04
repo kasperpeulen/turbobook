@@ -209,6 +209,12 @@ importers:
       '@tailwindcss/vite':
         specifier: ^4.3.5
         version: 4.3.5(vite@8.4.1(@types/node@26.6.11)(esbuild@0.28.2)(jiti@2.7.0))
+      '@turbobook/addon-a11y':
+        specifier: workspace:*
+        version: link:../packages/addon-a11y
+      '@turbobook/addon-outline':
+        specifier: workspace:*
+        version: link:../packages/addon-outline
       '@types/react':
         specifier: ^19.3.3
         version: 19.3.3
@@ -221,12 +227,6 @@ importers:
       turbobook:
         specifier: workspace:*
         version: link:../packages/turbobook
-      turbobook-addon-a11y:
-        specifier: workspace:*
-        version: link:../packages/addon-a11y
-      turbobook-addon-outline:
-        specifier: workspace:*
-        version: link:../packages/addon-outline
       typescript:
         specifier: ^6.0.3
         version: 6.0.3
@@ -251,7 +251,14 @@ importers:
         version: link:../turbobook
 
   packages/addon-outline:
+    dependencies:
+      '@storybook/icons':
+        specifier: ^2.2.0
+        version: 2.2.0(react@19.3.1)
     devDependencies:
+      '@types/react':
+        specifier: ^19.3.3
+        version: 19.3.3
       turbobook:
         specifier: workspace:*
         version: link:../turbobook

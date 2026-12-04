@@ -1,6 +1,6 @@
 // How long the manager takes to link: the host's manager, linked from scratch a few times into a
 // temporary folder, with the same code and the same Vite as the dev server and the static build.
-// Usage: node tools/link-time.ts [runs] [extra addon definition file ...]
+// Usage: node tools/link-time.ts [runs]
 import { mkdtempSync, readdirSync, rmSync, statSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
@@ -8,15 +8,17 @@ import path from 'node:path';
 // The plugin's own Vite: the root of the repository has none.
 import { version } from '../packages/turbobook/node_modules/vite/dist/node/index.js';
 import { link } from '../packages/turbobook/plugin/link.ts';
-import { addonFile, clientEntryModule, collectAddons, serverEntryModule } from '../packages/turbobook/plugin/routes.ts';
+import a11y from '../packages/addon-a11y/addon.ts';
+import outline from '../packages/addon-outline/addon.ts';
+import { clientEntryModule, collectAddons, serverEntryModule } from '../packages/turbobook/plugin/addons.ts';
+import { BUILT_IN } from '../packages/turbobook/plugin/builtin.ts';
+import file from '../outside-addon/addon.ts';
 
 const repo = path.join(import.meta.dirname, '..');
 
-const [runs = '5', ...extra] = process.argv.slice(2);
-const root = path.join(repo, 'host');
-// The addons of `host/vite.config.ts`. What is core is linked without being listed.
-const addons = ['turbobook-addon-outline', 'turbobook-addon-a11y', '../outside-addon/addon.ts', ...extra.map((file) => path.relative(root, path.resolve(file)).replace(/^(?!\.)/, './'))];
-const found = await collectAddons(root, addons);
+const [runs = '5'] = process.argv.slice(2);
+// The addons of `host/vite.config.ts`, after what is core.
+const found = collectAddons([...BUILT_IN, outline(), a11y(), file()]);
 const times: number[] = [];
 let out: { files: number; clientKB: number; serverKB: number } | undefined;
 for (let run = 0; run < Number(runs); run++) {
@@ -28,7 +30,7 @@ for (let run = 0; run < Number(runs); run++) {
     outDir: path.join(workDir, 'client'),
     client: clientEntryModule(found),
     server: serverEntryModule(found, ''),
-    sources: addons.map((addon) => path.dirname(addonFile(root, addon))),
+    sources: found.sources,
     base: '',
     // Nothing is served here: the server's module is loaded, which is part of what a link takes.
     start: (exported: unknown) => exported,

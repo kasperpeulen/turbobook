@@ -1,16 +1,15 @@
 import preview from '../../../.turbobook/preview.tsx';
 
-import { DECLARED, SHOWN } from '../../../.turbobook/fixtures.ts';
+import { PROJECT_TOOLS, SHOWN, TOOLS } from '../../../.turbobook/fixtures.ts';
 import { at, inManager, isWide } from '../../../.turbobook/in-manager.tsx';
 import { Toolbar } from './toolbar.tsx';
 
 const meta = preview.meta({
   title: 'Shell/Toolbar',
   component: Toolbar,
-  parameters: { layout: 'fullscreen', ...inManager({ answers: { declared: DECLARED } }) },
+  parameters: { layout: 'fullscreen', ...inManager({ tools: TOOLS, answers: { tools: PROJECT_TOOLS } }) },
   // The menus open under the strip.
   decorators: [(Story) => <div className="min-h-72">{Story()}</div>],
-  args: { declared: DECLARED },
 });
 
 /** The built-in tools, an addon's switch (outline) and a menu of the project's own (theme). A switch sets a global, and the URL follows. */
@@ -57,7 +56,7 @@ export const AMenuThatIsOpen = meta.story({
 
 /** A link is the whole state: the toolbar of a page that was opened with globals in its URL. */
 export const GlobalsFromTheUrl = meta.story({
-  parameters: inManager({ answers: { declared: DECLARED }, url: at('/', { globals: { grid: true, outline: true, theme: 'dark', zoom: 1.5, background: '#333333' } }) }),
+  parameters: inManager({ tools: TOOLS, answers: { tools: PROJECT_TOOLS }, url: at('/', { globals: { grid: true, outline: true, theme: 'dark', zoom: 1.5, background: '#333333' } }) }),
   play: ({ canvas, expect }) => {
     expect(canvas.getByRole('switch', { name: 'Grid' })).toHaveAttribute('aria-checked', 'true');
     expect(canvas.getByRole('button', { name: 'Theme: Dark' })).toBeVisible();
@@ -99,10 +98,19 @@ export const FullScreen = meta.story({
   },
 });
 
-/** A tool whose icon the manager does not have shows its title. */
+/** A tool whose icon the manager does not have shows its title: a project's is read from its preview file, which nothing checked against the icon set. */
 export const AToolWithoutAnIcon = meta.story({
-  args: { declared: { tools: [{ global: 'measure', title: 'Measure' }, { global: 'locale', title: 'Locale', icon: 'no-such-icon', items: [{ value: 'en', title: 'English' }, { value: 'nl', title: 'Nederlands' }] }], initialGlobals: { locale: 'en' } } },
-  parameters: inManager({ answers: { declared: { tools: [], initialGlobals: { locale: 'en' } } } }),
+  parameters: inManager({
+    answers: { tools: { tools: [{ name: 'measure', reader: 'story', title: 'Measure' }, { name: 'locale', reader: 'story', title: 'Locale', icon: 'no-such-icon', items: [{ value: 'en', title: 'English' }, { value: 'nl', title: 'Nederlands' }] }], initialGlobals: { locale: 'en' }, problems: [] } },
+  }),
 });
 
-export const NoTools = meta.story({ args: { declared: { tools: [], initialGlobals: {} } } });
+/** A tool of the preview file that is not a literal is not drawn: the toolbar says where it is. */
+export const ToolsNotRead = meta.story({
+  parameters: inManager({ tools: TOOLS, answers: { tools: { tools: [], initialGlobals: {}, problems: [{ file: '.turbobook/preview.tsx', line: 12, message: 'this is not a literal' }] } } }),
+  play: ({ canvas, expect }) => {
+    expect(canvas.getByRole('img', { name: /Tools not shown\. \.turbobook\/preview\.tsx:12/ })).toBeVisible();
+  },
+});
+
+export const NoTools = meta.story({});

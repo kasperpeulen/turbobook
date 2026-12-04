@@ -1,13 +1,12 @@
-// The story page's half of an addon is not injected into a story page: the project's preview file
-// imports it and lists it in `addons`, so a story file carries everything it needs through its own
-// imports (CSF4). An addon is therefore named twice, in `vite.config.ts` and in the preview file.
-// This is what finds the second one missing.
+// An addon's preview entry is not injected into a story page: a preview file imports it and lists
+// it in `addons`, so a story file carries everything it needs through its own imports (CSF4). An
+// addon is therefore listed twice, in `vite.config.ts` and in the preview file. This is what finds
+// the second one missing, in the project's preview file. A project can have more preview files
+// (a package of its own, with stories made from its own): what one of those lists is for its stories.
 import path from 'node:path';
 import { parseSync } from 'vite';
 
-import type { Addons } from './routes.ts';
-
-type Half = Addons['previews'][number];
+import type { Half } from './addons.ts';
 
 /**
  * The halves that the preview file does not import. The file is parsed, not run: every module its

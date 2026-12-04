@@ -1,11 +1,9 @@
-import type { Addon } from 'turbobook/contracts';
+import type { Addon } from 'turbobook/vite';
 
 /**
- * Outline: a line around every element of the story. The whole manager half is this declaration:
- * a tool without items is a switch, and the toolbar draws it. The story page's half is
- * `src/preview.ts`, which the project's preview file lists in its `addons`.
+ * Outline: a line around every element of the story. Its manager entry is one tool, a switch the
+ * toolbar draws; its preview entry reads the global the tool sets. No endpoint.
  */
-export default {
-  tools: [{ global: 'outline', title: 'Outline', icon: 'outline' }],
-  preview: './src/preview.ts',
-} satisfies Addon;
+export default function outline(): Addon {
+  return { name: 'outline', manager: new URL('./src/manager.tsx', import.meta.url), preview: new URL('./src/preview.ts', import.meta.url) };
+}

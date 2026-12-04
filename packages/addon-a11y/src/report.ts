@@ -80,4 +80,7 @@ export type A11yParameters = {
  * element inside a shadow tree or a frame gets no line.
  */
 export const HIGHLIGHT = 'a11yHighlight';
+
+/** What the addon adds to the types of a project whose preview file lists it. */
+export type A11yTypes = { parameters: { a11y?: A11yParameters } };
 export type A11yHighlight = { list: A11yList; rule?: string };

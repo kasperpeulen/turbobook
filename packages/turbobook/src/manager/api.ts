@@ -6,7 +6,9 @@ export { useSuspenseQuery } from '@tanstack/react-query';
 
 export { api, read } from './read.ts';
 export { useParams } from './router.tsx';
-export type { LoaderArgs, RouteModule } from './router.tsx';
+export type { LoaderArgs } from './router.tsx';
+export { defineManagerAddon } from './addon.ts';
+export type { Loader, ManagerAddon, ManagerPage, ManagerPanel, ManagerTool, ToolIcon } from './addon.ts';
 
 export { useArgs, useGlobal, useGlobals, useLinkSearch, usePageState, useSession, useStoryGlobal } from './session.ts';
 export { meets, sameArg } from '../shared/conditions.ts';

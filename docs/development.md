@@ -25,8 +25,8 @@ To keep servers running after the shell is gone, use `tools/dev.sh` and `tools/s
 
 Things that will bite you otherwise:
 
-- **A change in `packages/turbobook/src/manager` or in an addon's source needs nothing.** The dev server links the manager again (about 0.2 s) and reloads the page. There is no build step to run and no `dist` folder. A link that fails is printed in the terminal and the page stays as it was.
-- **After a change to what is linked, restart the dev server**: the list of addons, an `addon.ts`, adding or removing `.turbobook/manager.*`.
+- **A change in `packages/turbobook/src/manager`, in an addon's manager entry or in its endpoints needs nothing.** The dev server links the manager again (about 0.2 s), or loads the endpoints again, and reloads the page. There is no build step to run and no `dist` folder. A link that fails, or one whose addons clash, is printed in the terminal and the page stays as it was.
+- **After a change to what is linked, restart the dev server**: the list of addons, an addon's Node half (`addon.ts`), adding or removing `.turbobook/manager.*`.
 - The dev server's memory grows with every link (about 2 GB after 200 saves). Restart it now and then when you work on the manager all day.
 - **After a change in `packages/turbobook/plugin`, restart the dev server.** Vite does not watch the plugin.
 - **After a static build, restart the file server** (`tools/static.sh`). It reads the list of files once.
@@ -46,10 +46,10 @@ Things that will bite you otherwise:
 | `packages/turbobook/src/manager/shortcuts.ts` | The keyboard shortcuts: one table, one key listener. A component supplies what its shortcuts do. |
 | `packages/turbobook/src/manager/layout.ts` | The layout a browser remembers. See [The shell](reference.md#the-shell). |
 | `packages/turbobook/src/preview/` | The story page: its script and what it says to its host, CSF4 and its lifecycle, how React shows a story, and what a play function tests with. See [The story page](reference.md#the-story-page) and [A play function is a test](reference.md#a-play-function-is-a-test). |
-| `packages/turbobook/src/addons/` | What is core: Controls, Actions, Interactions and Docs. The rule: delete a feature's folder, and if what is left (the contracts, the play context, the index) still names it, it is core. They are always there, and a project lists nothing for them (`BUILT_IN` in `plugin/routes.ts`). Each is still made as an addon is: an `addon.ts` (a manifest, read in Node), a server file with its endpoints where it has any, and one file per panel or page with its loader and its component. They import `react`, `turbobook/manager` and `turbobook/server` by name, as an addon in a package of its own does. Docs also has the blocks of a docs page: see [Docs pages](reference.md#docs-pages). |
-| `packages/addon-outline` | An addon that is a tool: one declaration for the toolbar, and a decorator for the story page. |
-| `packages/addon-a11y` | Accessibility: the story page's half checks every story with axe once it has run, and reports what it found. See [An addon on the story page](reference.md#an-addon-on-the-story-page) and [Accessibility](reference.md#accessibility). Its panel lists what was found and highlights it in the story: [The Accessibility panel](reference.md#the-accessibility-panel). |
-| `outside-addon/` | An addon that is not a workspace package: no `package.json`, no dependencies, no build, its own CSS file. It proves the addon contract. |
+| `packages/turbobook/src/addons/` | What is core: Controls, Actions, Interactions and Docs. The rule: delete a feature's folder, and if what is left (the contracts, the play context, the index) still names it, it is core. They are always there, and a project lists nothing for them (`BUILT_IN` in `plugin/builtin.ts`). Each is still made as an addon is: an `addon.ts`, the function whose Node half names its other files with `new URL`; a manager entry (`manager.tsx`, `defineManagerAddon`) with its panels or pages; and an `api.ts` with its endpoints where it has any. They import `react`, `turbobook/manager` and `turbobook/server` by name, as an addon in a package of its own does. Docs also has the blocks of a docs page: see [Docs pages](reference.md#docs-pages). |
+| `packages/addon-outline` | `@turbobook/addon-outline`, an addon that is a tool: one tool in its manager entry, and a hook on the story page that needs no renderer. |
+| `packages/addon-a11y` | `@turbobook/addon-a11y`, Accessibility: the story page's half checks every story with axe once it has run, and reports what it found. See [An addon on the story page](reference.md#an-addon-on-the-story-page) and [Accessibility](reference.md#accessibility). Its panel lists what was found and highlights it in the story: [The Accessibility panel](reference.md#the-accessibility-panel). |
+| `outside-addon/` | An addon that is not a workspace package: no `package.json`, no dependencies, no build, its own CSS file. It has all three halves (a manager entry, endpoints in Node, a preview entry that reports a fact), so it proves the addon contract from a folder outside the project. |
 | `packages/component-meta/` | The seam around Storybook's own React component meta extractor. |
 | `real/` | The real Storybook over the host's story files: the other side of `pnpm compare`. |
 | `docs/` | This manual, [how each part works](reference.md), the README's diagrams as data with the program that draws them (`diagrams/`), and two documents kept as history (`history/`). |
@@ -88,7 +88,7 @@ const meta = preview.meta({
   title: 'Panels/Controls/Panel',
   component: ControlsPanel,
   parameters: inManager({
-    path: 'story/$storyId/controls',                  // the route, as an addon's manifest writes it: `useParams()` has `storyId`
+    path: 'story/$storyId/controls',                  // the route, a panel under a story: `useParams()` has `storyId`
     url: '/story/example-button--primary/controls',   // where the router is; `at(url, { globals: { theme: 'dark' } })` adds a query
     answers: { 'controls/example-button--primary': { rows, args, props: [] } },   // what the server answers, by address; any other address answers 404
     reports: [{ def: reports.render, storyId, value: { phase: 'played', ms: 12 } }],   // what a story page reported

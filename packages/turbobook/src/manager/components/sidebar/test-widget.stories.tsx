@@ -7,9 +7,9 @@ import { TestWidget } from './test-widget.tsx';
 
 /** The panels whose fact the widget has a line for, as the project of this Turbobook has them. */
 const PANELS = [
-  { path: 'controls', title: 'Controls' },
-  { path: 'interactions', title: 'Interactions', fact: 'core/test' },
-  { path: 'accessibility', title: 'Accessibility', fact: 'a11y/result' },
+  { name: 'controls', title: 'Controls' },
+  { name: 'interactions', title: 'Interactions', fact: 'core/test' },
+  { name: 'accessibility', title: 'Accessibility', fact: 'a11y/result' },
 ];
 /** What the bar opens is there once its content is shown. A build that runs every story at once is slower than a person. */
 const OPENED = { timeout: 5000 };
