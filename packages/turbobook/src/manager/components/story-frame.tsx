@@ -92,7 +92,8 @@ export function StoryFrame({
   useEffect(() => {
     const element = frame.current!;
     const page = element.contentWindow!;
-    const joined = (heard.current = listen(page, storyId, (message) => {
+    // Joined once for the frame, with the story it was first sent to. A later one it is told (`shows`).
+    const joined = (heard.current = listen(page, sent.current.storyId, (message) => {
       if (message.type === 'propose') propose(message);
     }));
 
@@ -162,7 +163,7 @@ export function StoryFrame({
     // Another state before this fires takes its place.
     else timer = setTimeout(go, wait);
     return () => clearTimeout(timer);
-  }, [url, reruns]);
+  }, [url, reruns, storyId]);
 
   // A story that is running keeps the focus it has. A play function types into whatever has the
   // focus in its page, and a browser has one focus: when the manager's document takes it, the page
@@ -201,7 +202,7 @@ export function StoryFrame({
     // What is on screen does not move. A frame that was never seen (it is below the viewport) can still become right.
     if (frame.current!.getBoundingClientRect().top >= window.innerHeight)
       setSized({ storyId, height: reported });
-  }, [storyId, reported, scale]);
+  }, [storyId, reported, scale, known]);
 
   // Zoomed: the page inside is `scale` times the frame's size, drawn at `1 / scale`. A margin gives back the height the scaling took, or takes what it added.
   // In whole pixels, as a frame's height is: the margin is then exactly what the frame is short of, or over.

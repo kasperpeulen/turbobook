@@ -53,4 +53,4 @@ export function reportEarlyFailures() {
 }
 
 /** The script, as a page gets it. */
-export const EARLY_FAILURES = `(${reportEarlyFailures})()`;
+export const EARLY_FAILURES = `(${reportEarlyFailures.toString()})()`;

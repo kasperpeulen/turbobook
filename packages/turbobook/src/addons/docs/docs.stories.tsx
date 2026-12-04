@@ -9,7 +9,8 @@ import DocsPage from './docs.tsx';
 const ID = 'example-button--docs';
 /** A docs component of a project, as its manager file would export it. */
 function Callout({ tone = 'note', children }: { tone?: 'note' | 'warning'; children?: ReactNode }) {
-  if (tone !== 'note' && tone !== 'warning') throw new Error(`There is no tone "${tone}".`);
+  if (tone !== 'note' && tone !== 'warning')
+    throw new Error(`There is no tone ${JSON.stringify(tone)}.`);
   return (
     <aside
       role="note"

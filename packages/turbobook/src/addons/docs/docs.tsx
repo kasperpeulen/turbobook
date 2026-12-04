@@ -508,7 +508,7 @@ function Contents({
     mark();
     element.addEventListener('scroll', mark, { passive: true });
     return () => element.removeEventListener('scroll', mark);
-  }, [toc]);
+  }, [toc, scroller]);
   return (
     <aside className="turbobook-toc" aria-labelledby="turbobook-toc">
       <nav>

@@ -20,5 +20,8 @@ export default defineConfig({
     // finds is a native method kept to be put back or wrapped (`history.replaceState`), read as text
     // to see whether it is native (`Storage.prototype.setItem`), or a function written as a method.
     'typescript/unbound-method': 'off',
+    // A control character in a regex is a slip the rule is for. The one there is, is on purpose: it
+    // takes a terminal's colour codes out of an assertion's message (`preview/run.ts`, `plain`).
+    'eslint/no-control-regex': 'off',
   },
 });

@@ -42,7 +42,7 @@ check(
 );
 check(
   'what it talked to is on stderr, not in the answer',
-  /^turbobook: /.test(catalog.stderr) && !catalog.stdout.includes('turbobook: '),
+  catalog.stderr.startsWith('turbobook: ') && !catalog.stdout.includes('turbobook: '),
   catalog.stderr,
 );
 

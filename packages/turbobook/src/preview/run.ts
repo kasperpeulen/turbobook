@@ -73,7 +73,6 @@ const uncaught = (reason: unknown) => {
 
 /** What an error says, as a report carries it. Chrome is given messages with the colour codes of a terminal: those go. */
 // The escape that starts a colour code is a control character, and finding it is the point here.
-// oxlint-disable-next-line no-control-regex
 const plain = (text: string) => text.replace(/\u001b\[[\d;]*m/g, '');
 export function describe(reason: unknown): ErrorInfo {
   const { message, stack } =

@@ -8,6 +8,9 @@ import { parseSync } from 'vite';
 
 import type { Json, ProjectTools, SourceProblem, Tool } from '../src/shared/contracts.ts';
 
+/** A value as the title of a toolbar item: text as it is, anything else as JSON. */
+const said = (value: Json) => (typeof value === 'string' ? value : JSON.stringify(value));
+
 type Node = { type: string; start: number; end: number; [key: string]: any };
 
 /** What a literal is worth, or `undefined` and a problem where it is not one. */
@@ -167,10 +170,10 @@ export function readProjectTools(file: string, code: string, root: string): Proj
           item !== null && typeof item === 'object' && !Array.isArray(item) && 'value' in item
             ? {
                 value: item.value as Json,
-                title: String(item.title ?? item.value),
+                title: typeof item.title === 'string' ? item.title : said(item.value as Json),
                 ...(item.icon && { icon: item.icon as Tool['icon'] }),
               }
-            : { value: item as Json, title: String(item) },
+            : { value: item as Json, title: said(item as Json) },
         ),
       }),
       ...(dynamicTitle !== undefined && { dynamicTitle }),

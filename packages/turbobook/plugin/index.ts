@@ -6,6 +6,7 @@ import { existsSync } from 'node:fs';
 import { glob, mkdir, readFile, rename, rm, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
+import { inspect } from 'node:util';
 
 import { normalizePath, type Plugin, type ResolvedConfig } from 'vite';
 
@@ -400,7 +401,7 @@ export function turbobook({
             signal.bump('link');
           } catch (error) {
             server.config.logger.error(
-              `Turbobook: the endpoints of the addon "${half.addon}" could not be loaded again. The ones before stay.\n${(error as Error)?.stack ?? error}`,
+              `Turbobook: the endpoints of the addon "${half.addon}" could not be loaded again. The ones before stay.\n${inspect(error)}`,
             );
           }
         }));

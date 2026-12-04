@@ -199,8 +199,12 @@ export function createApp(
         dir,
         concurrency: 16,
         extensionMap,
-        beforeRequestHook: (request) =>
-          new Request(request, { headers: { accept: 'text/markdown' } }),
+        plugins: [
+          {
+            beforeRequestHook: (request) =>
+              new Request(request, { headers: { accept: 'text/markdown' } }),
+          },
+        ],
       });
       if (!text.success) throw text.error;
       return [...result.files, ...text.files];
