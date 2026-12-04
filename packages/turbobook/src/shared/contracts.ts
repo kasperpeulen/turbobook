@@ -847,8 +847,8 @@ export type Turbobook = {
   /**
    * Asks for a run of these stories, or of every story: each runs again, whatever is kept of it, and
    * what it reports is kept. It does not wait for the run: `tests()` says how far it is. Stories
-   * asked for while a run is under way join it. What runs a story is not said here: today the
-   * server's own browser.
+   * asked for while a run is under way join it. What runs a story is not said here: it is
+   * Vitest (`plugin/vitest/runner.ts`).
    */
   run(storyIds?: StoryId[]): Promise<void>;
   /** Stops the run: what waits does not start. Resolves when it is over. */

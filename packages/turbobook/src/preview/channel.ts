@@ -1,7 +1,7 @@
 // The story page's half of the protocol, upwards: everything it says goes through `post`, as one
 // `postMessage` to its host. Framed, the host is the parent window. Opened alone, `window.parent` is
-// the page's own window, so a host that listens on the page itself (the server's collector, a test
-// runner) hears the same messages.
+// the page's own window, so a host that listens on the page itself hears the same messages. A
+// document that is its own host, a test in Vitest's page, hears them by `hearAs`.
 import { encodeValue, parseStoryPageUrl, storyPageUrl, type PageState, type PreviewChannel, type ReportDef, type Run, type Up } from '../shared/contracts.ts';
 import { showPage } from '../shared/navigate.ts';
 

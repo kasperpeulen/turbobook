@@ -2,8 +2,8 @@
 // Usage: node tools/story-page.ts [base] [--static] [--browser chrome|firefox|webkit] [--only alone,play,manager,hot] [--no-navigation]
 //   --no-navigation   takes the Navigation API away, to see what a browser without it gets: a fresh page for every change.
 //
-//   alone      the page as a host that is not the manager meets it (the server's collector, a test
-//              runner): opened as a top-level page, heard through a listener added before load,
+//   alone      the page as a host that is not the manager meets it (another tool that opens a
+//              story page): opened as a top-level page, heard through a listener added before load,
 //              and given its next state by navigating it.
 //   play       a play function that is a test: what it asserts, its steps as a stream, `mount`,
 //              `afterEach`, `waitFor` and `spyOn`, how a failure is reported and shown, the summary
@@ -311,7 +311,7 @@ if (only.includes('play')) {
   });
   const play: Notes = (out.play = {});
   const ended = () => window.__heard.some((message) => message.value?.phase === 'played' || message.value?.phase === 'failed');
-  /** A fresh page for a story, as the server's collector opens it. Resolves to what the run said. */
+  /** A fresh page for a story, opened alone. Resolves to what the run said. */
   const run = async (storyId: string, query?: Record<string, unknown>) => {
     await page.goto(origin + pageUrl(storyId, query));
     await page.waitForFunction(ended);
@@ -592,7 +592,7 @@ if (only.includes('play')) {
   check('a story that plays loads the assertions, the user events and the reader of source maps', plays.assertions && plays.domMatchers && plays.userEvents && plays.sourceMaps && fails.sourceMaps, { plays, fails });
   for (const load of Object.values<Notes>(play.loads)) for (const key of ['assertions', 'domMatchers', 'userEvents', 'spy', 'sourceMaps', 'checker']) if (!load[key]) delete load[key];
 
-  // 11. Dev only: the server's own browser runs the same stories when someone asks, and keeps how they ended. A stream is not kept.
+  // 11. Dev only: a run someone asks for (Vitest, outside a tab) runs the same stories, and the server keeps how they ended. A stream is not kept.
   if (!isStatic) {
     await fetch(`${base}/api/tests/run.json`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ storyIds: ['fixture-subscribe--fails-an-assertion', 'fixture-subscribe--subscribes', 'fixture-greeting--default'] }) });
     for (let run: TestRun = { total: 0, done: 0, running: true, watching: false }; run.running; run = await (await fetch(`${base}/api/tests.json`)).json()) await new Promise((resolve) => setTimeout(resolve, 100));

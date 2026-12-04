@@ -7,6 +7,7 @@
   "exports": {
     "./contracts": "./src/shared/contracts.ts",
     "./vite": "./plugin/index.ts",
+    "./vitest": "./plugin/vitest/project.ts",
     "./react": "./src/preview/react.tsx",
     "./test": "./src/preview/test.ts",
     "./preview": "./src/preview/api.ts",

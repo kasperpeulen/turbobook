@@ -202,7 +202,6 @@ export function turbobook({ stories = ['src/**/*.stories.tsx', 'src/**/*.mdx'], 
     async load(id) {
       // The one crossing from the plugin's options to a story page: the globals a story starts with.
       if (id === `\0${GLOBALS}`) return globalsModule(await getDeclared());
-      // Under Vitest a story file itself is the story's tests, and `?story` is its code (see `turbobook:vitest`).
       // Under Vitest a story file itself is its stories' tests, and `?story` is its code (see `turbobook:vitest`).
       if (api) return loadEntry(api, id, (importPath) => (underVitest ? `${importPath}?story` : importPath));
     },

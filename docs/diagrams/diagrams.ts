@@ -73,13 +73,13 @@ export const diagrams: Record<string, Diagram> = {
 
   architecture: {
     type: 'picture',
-    alt: 'Three runtimes: the server, the manager and the story page. Wire 1: the server answers the manager over HTTP. Wire 2: a host navigates a story page to a URL. Wire 3: the story page sends messages to its host. Wire 3 has two listeners: the manager’s frame, which keeps what it hears in the tab, and a runner, whose results the server keeps.',
-    title: 'Three runtimes, three wires, two listeners',
+    alt: 'Three runtimes: the server, the manager and the story page. Wire 1: the server answers the manager over HTTP. Wire 2: a host navigates a story page to a URL. Wire 3: the story page sends messages to its host. The manager’s frame keeps what it hears in the tab. Outside a tab, a Vitest test runs the same story by calling the story’s own run, in Vitest’s page, and the server keeps what that run said.',
+    title: 'Three runtimes, three wires, two callers of one run',
     height: 388,
     boxes: [
       { x: 12, y: 0, w: 376, h: 64, colour: 'server', name: 'Server', lines: ["Node: a Vite plugin in the app's own dev server", 'Owns what it reads from source, and the results of runs'] },
       { x: 12, y: 150, w: 180, h: 88, colour: 'manager', name: 'Manager', lines: ['The top page, own React', 'Owns the session:', 'story, args, globals'] },
-      { x: 208, y: 150, w: 180, h: 88, colour: 'other', name: 'Runner', lines: ['A second host', "Today: the server's own", 'headless Chrome'] },
+      { x: 208, y: 150, w: 180, h: 88, colour: 'other', name: 'Vitest', lines: ['A test per story, in', "Vitest's own page, calls", "the story's own run"] },
       { x: 12, y: 324, w: 376, h: 64, colour: 'page', name: 'Story page', lines: ["One story, in a frame, with the app's own React", 'Owns nothing that outlives it. Its input is its URL'] },
     ],
     arrows: [
@@ -87,8 +87,6 @@ export const diagrams: Record<string, Diagram> = {
       { from: [360, 150], to: [360, 64], colour: 'other', side: 'left', label: ['Results of runs,', 'kept by the server'] },
       { from: [36, 238], to: [36, 324], colour: 'manager', wire: 2, label: ['a URL'] },
       { from: [112, 324], to: [112, 238], colour: 'page', wire: 3, label: ['messages'] },
-      { from: [232, 238], to: [232, 324], colour: 'manager', wire: 2, label: ['a URL'] },
-      { from: [308, 324], to: [308, 238], colour: 'page', wire: 3, label: ['messages'] },
     ],
   },
 
