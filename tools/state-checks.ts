@@ -16,6 +16,20 @@ const isStatic = process.argv.includes('--static');
 const browser = await chromium.launch({ channel: 'chrome' });
 const out: Notes = {};
 const frame = (page: Page) => page.frameLocator('iframe[data-story-frame]');
+let typing: {
+  jumpedBack: boolean;
+  finalValue: boolean;
+  storyShowsIt: boolean;
+  requestsWhileTyping: string[];
+  problems: string[];
+};
+let settingsAndArgs: {
+  story: { background: string; grid: boolean };
+  zoom: string;
+  requests: string[];
+  url: string;
+};
+let alone: { renders: string; title: string; frames: number; problems: string[] } | undefined;
 
 {
   const page = await (
@@ -48,7 +62,7 @@ const frame = (page: Page) => page.frameLocator('iframe[data-story-frame]');
   await frame(page).getByRole('button', { name: text }).waitFor();
   await page.waitForTimeout(600);
   const seen = await page.evaluate(() => window.__seen);
-  out.typingWithLatency = {
+  const typingWithLatency = {
     typed: text.length,
     valuesSeen: seen.length,
     jumpedBack: seen.some(
@@ -57,8 +71,9 @@ const frame = (page: Page) => page.frameLocator('iframe[data-story-frame]');
     ),
     finalValue: seen.at(-1) === text,
     storyShowsIt: (await frame(page).getByRole('button').innerText()) === text,
-    requestsWhileTyping: requests,
+    requestsWhileTyping: [...requests],
   };
+  out.typingWithLatency = typingWithLatency;
 
   // The toolbar's tools, which set globals, and args.
   requests.length = 0;
@@ -72,7 +87,7 @@ const frame = (page: Page) => page.frameLocator('iframe[data-story-frame]');
   await page.getByRole('radio', { name: 'large' }).check();
   await frame(page).locator('.storybook-button--large').waitFor();
   await page.waitForTimeout(400);
-  out.settingsAndArgs = {
+  settingsAndArgs = {
     url: decodeURIComponent(page.url().replace(base, '')),
     story: await frame(page)
       .locator('body')
@@ -85,6 +100,8 @@ const frame = (page: Page) => page.frameLocator('iframe[data-story-frame]');
       .evaluate((element) => getComputedStyle(element).zoom),
     requests,
   };
+  out.settingsAndArgs = settingsAndArgs;
+  typing = { ...typingWithLatency, problems };
   out.typingWithLatency.problems = problems;
   await page.context().close();
 }
@@ -107,25 +124,29 @@ if (isStatic) {
       }),
     { waitUntil: 'networkidle' },
   );
-  out.storyPageOnItsOwn = {
+  alone = {
     renders: await page.getByRole('button').innerText(),
     title: await page.title(),
     frames: page.frames().length,
     problems,
   };
+  out.storyPageOnItsOwn = alone;
   await page.getByRole('button').click();
   out.storyPageOnItsOwn.problemsAfterClick = problems;
 }
 await browser.close();
 verdict(out, {
-  'a typed value never jumps back while answers are late': !out.typingWithLatency.jumpedBack,
-  'the control ends at what was typed': out.typingWithLatency.finalValue,
-  'and so does the story': out.typingWithLatency.storyShowsIt,
-  'nothing threw while typing': out.typingWithLatency.problems.length === 0,
+  'a typed value never jumps back while answers are late': !typing.jumpedBack,
+  'the control ends at what was typed': typing.finalValue,
+  'and so does the story': typing.storyShowsIt,
+  'nothing threw while typing': typing.problems.length === 0,
+  'the toolbar sets the background': settingsAndArgs.story.background === 'rgb(51, 51, 51)',
+  'and the grid': settingsAndArgs.story.grid,
+  'and the zoom': settingsAndArgs.zoom === '1.25',
   ...(isStatic && {
-    'a static build asks nothing for args and tools': out.settingsAndArgs.requests.length === 0,
-    'a story page opened alone renders': out.storyPageOnItsOwn.renders === 'On its own',
-    'and nothing on it threw or logged an error':
-      out.storyPageOnItsOwn.problemsAfterClick.length === 0,
+    'a static build asks nothing for args': typing.requestsWhileTyping.length === 0,
+    'nor for tools': settingsAndArgs.requests.length === 0,
+    'a story page opened alone renders': alone?.renders === 'On its own',
+    'and nothing on it threw or logged an error': alone?.problems.length === 0,
   }),
 });

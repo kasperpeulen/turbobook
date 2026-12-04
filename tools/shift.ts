@@ -5,7 +5,6 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 
 import { chromium, type Page } from 'playwright-core';
 
-import type { Notes } from './heard.ts';
 import { verdict } from './verdict.ts';
 
 /** A layout shift, as Chrome reports it. Not in TypeScript's own types of the DOM. */
@@ -26,7 +25,7 @@ const docs = rest.includes('--docs')
   : '/docs/example-button--docs';
 mkdirSync(`shots/film-${label}`, { recursive: true });
 const browser = await chromium.launch({ channel: 'chrome' });
-const out: Notes = { label };
+const out: Record<string, unknown> = { label };
 
 const watchLayout = () => {
   if (window !== window.top) return;
@@ -63,6 +62,15 @@ const summarize = ({ shifts, heights }: { shifts: Shift[]; heights: Heights[] })
   heights: heights.slice(0, 6),
 });
 
+let docsFirstLoad: ReturnType<typeof summarize>;
+let docsReload: ReturnType<typeof summarize>;
+let docsScrollShifts: number;
+let storySwitch: {
+  blankPeriods: number;
+  layoutShifts: number;
+  timeline: { at: number; state: string }[];
+} & Record<string, unknown>;
+
 // Docs: first load, reload, then scrolling to the end.
 {
   const context = await browser.newContext({ viewport: { width: 1280, height: 800 } });
@@ -70,11 +78,13 @@ const summarize = ({ shifts, heights }: { shifts: Shift[]; heights: Heights[] })
   const page = await context.newPage();
   await page.goto(`${base}${docs}`, { waitUntil: 'load' });
   await page.waitForTimeout(1500);
-  out.docsFirstLoad = summarize(await read(page));
+  docsFirstLoad = summarize(await read(page));
+  out.docsFirstLoad = docsFirstLoad;
   await page.screenshot({ path: `shots/film-${label}/docs-loaded.png` });
   await page.reload({ waitUntil: 'load' });
   await page.waitForTimeout(1500);
-  out.docsReload = summarize(await read(page));
+  docsReload = summarize(await read(page));
+  out.docsReload = docsReload;
   await page.evaluate(() => (window.__shifts.length = 0));
   const scroller = page.getByTestId('docs');
   for (let i = 0; i < 12; i++) {
@@ -83,6 +93,7 @@ const summarize = ({ shifts, heights }: { shifts: Shift[]; heights: Heights[] })
   }
   await page.waitForTimeout(800);
   const scrolled = await read(page);
+  docsScrollShifts = scrolled.shifts.length;
   out.docsScroll = {
     layoutShifts: scrolled.shifts.length,
     shiftSum: Number(scrolled.shifts.reduce((sum, shift) => sum + shift.value, 0).toFixed(4)),
@@ -143,31 +154,39 @@ const summarize = ({ shifts, heights }: { shifts: Shift[]; heights: Heights[] })
     ),
   );
   const timeline = await page.evaluate(() => window.__canvas);
-  const blanks = timeline
-    .map((entry, i) =>
-      entry.state === 'blank' || entry.state === 'no frame'
-        ? (timeline[i + 1]?.at ?? entry.at) - entry.at
-        : 0,
-    )
-    .filter(Boolean);
-  out.storySwitch = {
+  const end = await page.evaluate(() => Math.round(performance.now()));
+  // A blank stretch lasts until the next entry, and the last one until now.
+  const blanks = timeline.flatMap((entry, i) =>
+    entry.state === 'blank' || entry.state === 'no frame'
+      ? [(timeline[i + 1]?.at ?? end) - entry.at]
+      : [],
+  );
+  // Every shift: one that follows a click is still a jump of what is on screen.
+  const shifts = await page.evaluate(() => window.__shifts);
+  storySwitch = {
     switches: 4,
     blankPeriods: blanks.length,
     blankMs: blanks,
     timeline: timeline.slice(0, 14),
-    layoutShifts: (await read(page)).shifts.length,
+    layoutShifts: shifts.length,
     filmFrames: frames.length,
   };
+  out.storySwitch = storySwitch;
   await context.close();
 }
 await browser.close();
 // The server returns the whole page for a URL: nothing moves after the first paint.
 verdict(out, {
-  'a docs page does not shift when it loads': out.docsFirstLoad.layoutShifts === 0,
-  'nor do its frames change height': out.docsFirstLoad.frameHeightChanges === 0,
-  'nor when it is loaded again':
-    out.docsReload.layoutShifts + out.docsReload.frameHeightChanges === 0,
-  'nor while it is scrolled': out.docsScroll.layoutShifts === 0,
-  'switching stories never shows a blank canvas': out.storySwitch.blankPeriods === 0,
-  'and shifts nothing': out.storySwitch.layoutShifts === 0,
+  'a docs page does not shift when it loads': docsFirstLoad.layoutShifts === 0,
+  'nor do its frames change height': docsFirstLoad.frameHeightChanges === 0,
+  'nor when it is loaded again': docsReload.layoutShifts === 0,
+  'nor do its frames then': docsReload.frameHeightChanges === 0,
+  'nor while it is scrolled': docsScrollShifts === 0,
+  'every story that was picked was shown, the last one last':
+    storySwitch.timeline.map((entry) => entry.state).join() ===
+    ['primary', 'secondary', 'large', 'small', 'primary']
+      .map((name) => `example-button--${name}`)
+      .join(),
+  'switching stories never shows a blank canvas': storySwitch.blankPeriods === 0,
+  'and shifts nothing': storySwitch.layoutShifts === 0,
 });
