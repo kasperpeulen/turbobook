@@ -1061,7 +1061,9 @@ export type ChangeKey =
   | 'link'
   | `story:${string}`
   | `docs:${string}`
-  | `component:${string}`;
+  | `component:${string}`
+  /** A file of the project that an answer read as text: the Markdown a docs page imports, a story file. */
+  | `file:${string}`;
 
 /**
  * Where a manager listens for the signal: server-sent events, one `ChangeSignal` as JSON per event.
