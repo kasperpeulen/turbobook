@@ -4,25 +4,34 @@
 import { readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 
+import type { controlsOf } from '../packages/addon-controls/src/rows.ts';
+import type { ChangeSignal, Story } from '../packages/turbobook/src/shared/contracts.ts';
+import type { Declared } from '../packages/turbobook/src/shared/server-api.ts';
+
+/** The answer of the Controls addon's endpoint. */
+type Controls = ReturnType<typeof controlsOf>;
+/** A change signal, with the id of its event. */
+type Heard = ChangeSignal & { id: string };
+
 const origin = process.argv[2] ?? 'http://localhost:6700/__turbobook';
 const host = path.join(import.meta.dirname, '../host');
-const problems = [];
-const out = { problems };
-const check = (name, ok, detail) => void (ok || problems.push(detail === undefined ? name : `${name}: ${JSON.stringify(detail)}`));
-const text = async (pathname) => (await fetch(origin + pathname)).text();
+const problems: string[] = [];
+const out: Record<string, unknown> = { problems };
+const check = (name: string, ok: unknown, detail?: unknown) => void (ok || problems.push(detail === undefined ? name : `${name}: ${JSON.stringify(detail)}`));
+const text = async (pathname: string) => (await fetch(origin + pathname)).text();
 /** An answer of the API, by its address. */
-const json = async (address) => (await fetch(`${origin}/api/${address}.json`)).json();
-const controls = (id) => json(`controls/${id}`);
-const valueOf = (body, name) => body.rows.find((row) => row.name === name)?.value;
+const json = async <Answer>(address: string): Promise<Answer> => (await fetch(`${origin}/api/${address}.json`)).json();
+const controls = (id: string) => json<Controls>(`controls/${id}`);
+const valueOf = (body: Controls, name: string) => body.rows.find((row) => row.name === name)?.value;
 
 /** The change signal, as a manager hears it. `since(mark)` is what arrived after a point in time. */
-async function listen(lastEventId) {
+async function listen(lastEventId?: string) {
   const abort = new AbortController();
   const response = await fetch(`${origin}/_events`, { signal: abort.signal, headers: lastEventId ? { 'last-event-id': lastEventId } : {} });
-  const events = [];
+  const events: Heard[] = [];
   (async () => {
     let buffer = '';
-    for await (const chunk of response.body.pipeThrough(new TextDecoderStream())) {
+    for await (const chunk of response.body!.pipeThrough(new TextDecoderStream())) {
       buffer += chunk;
       for (let end = buffer.indexOf('\n\n'); end >= 0; end = buffer.indexOf('\n\n')) {
         const fields = Object.fromEntries(buffer.slice(0, end).split('\n').map((line) => [line.slice(0, line.indexOf(':')), line.slice(line.indexOf(':') + 2)]));
@@ -33,11 +42,11 @@ async function listen(lastEventId) {
   })().catch(() => {});
   return { events, close: () => abort.abort() };
 }
-const until = async (test, ms = 5000) => {
-  for (const started = Date.now(); Date.now() - started < ms; await new Promise((resolve) => setTimeout(resolve, 20))) if (test()) return true;
+const until = async (test: () => boolean | Promise<boolean>, ms = 5000) => {
+  for (const started = Date.now(); Date.now() - started < ms; await new Promise((resolve) => setTimeout(resolve, 20))) if (await test()) return true;
   return false;
 };
-const edit = (file, change) => {
+const edit = (file: string, change: (source: string) => string) => {
   const original = readFileSync(path.join(host, file), 'utf8');
   writeFileSync(path.join(host, file), change(original));
   return () => writeFileSync(path.join(host, file), original);
@@ -51,11 +60,11 @@ const OTHER = 'example-header--logged-in';
   const html = await text(`/story/${FIXTURE}/controls`);
   check('a value from an imported fixture is in the first HTML', html.includes('Save changes'));
   check('options computed from the fixture are in the first HTML', html.includes('Discard') && html.includes('Publish'));
-  const story = await json(`story/${FIXTURE}`);
+  const story = await json<Pick<Story, 'prepared'>>(`story/${FIXTURE}`);
   check('the layout a story composes is known', story.prepared?.parameters.layout === 'centered', story.prepared?.parameters);
   check('args that a story spreads from a fixture are known', story.prepared?.args.label === 'Save changes', story.prepared?.args);
-  const theme = (await json('declared')).tools.find((tool) => tool.global === 'theme');
-  check('the toolbar menu the project declares is known to the server', theme?.items.length === 2, theme);
+  const theme = (await json<Declared>('declared')).tools.find((tool) => tool.global === 'theme');
+  check('the toolbar menu the project declares is known to the server', theme?.items?.length === 2, theme);
   await controls(FIXTURE);
   const docs = await text('/docs/example-swatch--docs');
   const heights = [...docs.matchAll(/<iframe[^>]*data-story-frame="[^"]+"[^>]*height="(\d+)"/g)].map((match) => Number(match[1]));
@@ -83,7 +92,7 @@ const OTHER = 'example-header--logged-in';
     const keys = signal.events.slice(mark).map((event) => event.key);
     out.signalledByFixtureEdit = [...new Set(keys)];
     check('only the stories of the file that imports the fixture are signalled', keys.every((key) => key.startsWith('story:example-button--') || key.startsWith('component:')), keys);
-    const named = (key) => signal.events.slice(mark).find((event) => event.key.startsWith(key))?.paths ?? [];
+    const named = (key: string) => signal.events.slice(mark).find((event) => event.key.startsWith(key))?.paths ?? [];
     out.answersOfTheStory = named(`story:${FIXTURE}`);
     check('the signal names the answers that were computed from the story', [`story/${FIXTURE}`, `controls/${FIXTURE}`].every((address) => named(`story:${FIXTURE}`).includes(address)), named(`story:${FIXTURE}`));
     check('and the one that was computed from the component, under its own key', named('component:').includes(`controls/${FIXTURE}`) && !named('component:').includes(`story/${FIXTURE}`), named('component:'));
@@ -123,7 +132,7 @@ const OTHER = 'example-header--logged-in';
   const seen = signal.events.at(-1);
   signal.close();
   const restoreHeader = edit('src/stories/Header.tsx', (source) => source.replace('Acme', 'Acme Inc'));
-  const again = await listen(seen.id);
+  const again = await listen(seen!.id);
   try {
     check('a manager that connects again hears what it missed', await until(() => again.events.some((event) => event.key === `story:${OTHER}`)), again.events);
     await new Promise((resolve) => setTimeout(resolve, 300));

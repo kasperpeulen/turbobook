@@ -2,20 +2,27 @@
 //   docs page: layout-shift entries and the height of every story frame over time, on load, reload and scroll
 //   story view: what the canvas shows, frame by frame, while switching stories (old story, blank, new story)
 import { mkdirSync, writeFileSync } from 'node:fs';
-import { chromium } from 'playwright-core';
+import { chromium, type Page } from 'playwright-core';
+
+/** A layout shift, as Chrome reports it. Not in TypeScript's own types of the DOM. */
+type LayoutShift = PerformanceEntry & { value: number; hadRecentInput: boolean };
+type Shift = { at: number; value: number; input: boolean };
+type Heights = { at: number; heights: number[] };
+/** What this script keeps on the manager's page: the layout shifts, the heights of the frames, and what the canvas showed. */
+declare const window: Window & typeof globalThis & { __shifts: Shift[]; __heights: Heights[]; __canvas: { at: number; state: string }[] };
 
 const [base, label, ...rest] = process.argv.slice(2);
 const docs = rest.includes('--docs') ? rest[rest.indexOf('--docs') + 1] : '/docs/example-button--docs';
 mkdirSync(`shots/film-${label}`, { recursive: true });
 const browser = await chromium.launch({ channel: 'chrome' });
-const out = { label };
+const out: Record<string, unknown> = { label };
 
 const watchLayout = () => {
   if (window !== window.top) return;
   window.__shifts = [];
   window.__heights = [];
   new PerformanceObserver((list) => {
-    for (const entry of list.getEntries()) window.__shifts.push({ at: Math.round(entry.startTime), value: Number(entry.value.toFixed(4)), input: entry.hadRecentInput });
+    for (const entry of list.getEntries() as LayoutShift[]) window.__shifts.push({ at: Math.round(entry.startTime), value: Number(entry.value.toFixed(4)), input: entry.hadRecentInput });
   }).observe({ type: 'layout-shift', buffered: true });
   const tick = () => {
     const heights = [...document.querySelectorAll('iframe')].map((frame) => Math.round(frame.getBoundingClientRect().height));
@@ -24,8 +31,8 @@ const watchLayout = () => {
   };
   document.addEventListener('DOMContentLoaded', tick);
 };
-const read = (page) => page.evaluate(() => ({ shifts: window.__shifts.filter((shift) => !shift.input), heights: window.__heights }));
-const summarize = ({ shifts, heights }) => ({ layoutShifts: shifts.length, shiftSum: Number(shifts.reduce((sum, shift) => sum + shift.value, 0).toFixed(4)), shifts, frameHeightChanges: heights.length - 1, heights: heights.slice(0, 6) });
+const read = (page: Page) => page.evaluate(() => ({ shifts: window.__shifts.filter((shift) => !shift.input), heights: window.__heights }));
+const summarize = ({ shifts, heights }: { shifts: Shift[]; heights: Heights[] }) => ({ layoutShifts: shifts.length, shiftSum: Number(shifts.reduce((sum, shift) => sum + shift.value, 0).toFixed(4)), shifts, frameHeightChanges: heights.length - 1, heights: heights.slice(0, 6) });
 
 // Docs: first load, reload, then scrolling to the end.
 {
@@ -64,21 +71,21 @@ const summarize = ({ shifts, heights }) => ({ layoutShifts: shifts.length, shift
     window.__shifts.length = 0;
     const sample = () => {
       // The frame the user sees: the last one that is not hidden.
-      const frames = [...document.querySelectorAll('.turbobook-canvas iframe')].filter((frame) => getComputedStyle(frame).visibility !== 'hidden' && getComputedStyle(frame).opacity !== '0');
+      const frames = [...document.querySelectorAll<HTMLIFrameElement>('.turbobook-canvas iframe')].filter((frame) => getComputedStyle(frame).visibility !== 'hidden' && getComputedStyle(frame).opacity !== '0');
       const frame = frames.at(-1);
-      let state = 'no frame';
+      let state: string | undefined = 'no frame';
       try {
         const root = frame?.contentDocument?.getElementById('turbobook-root');
-        state = root && root.childElementCount > 0 ? frame.dataset.storyFrame : 'blank';
+        state = root && root.childElementCount > 0 ? frame!.dataset.storyFrame : 'blank';
       } catch {
         state = 'blank';
       }
-      if (window.__canvas.at(-1)?.state !== state) window.__canvas.push({ at: Math.round(performance.now()), state });
+      if (window.__canvas.at(-1)?.state !== state) window.__canvas.push({ at: Math.round(performance.now()), state: state! });
       requestAnimationFrame(sample);
     };
     sample();
   });
-  const frames = [];
+  const frames: string[] = [];
   cdp.on('Page.screencastFrame', (frame) => {
     frames.push(frame.data);
     cdp.send('Page.screencastFrameAck', { sessionId: frame.sessionId }).catch(() => {});

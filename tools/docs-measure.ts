@@ -3,9 +3,12 @@
 // loaded at that point, and the JavaScript heap before and after every frame is loaded.
 import { chromium } from 'playwright-core';
 
+/** What this script keeps on a story page: when its story was painted. */
+declare const window: Window & typeof globalThis & { __painted?: number };
+
 const [base, route = '/docs/example-swatch--docs'] = process.argv.slice(2).filter((arg) => !arg.startsWith('--') && !/^\d+$/.test(arg));
 const runs = Number(process.argv.includes('--runs') ? process.argv[process.argv.indexOf('--runs') + 1] : 5);
-const median = (values) => values.toSorted((a, b) => a - b)[Math.floor(values.length / 2)];
+const median = (values: number[]) => values.toSorted((a, b) => a - b)[Math.floor(values.length / 2)];
 const browser = await chromium.launch({ channel: 'chrome', args: ['--enable-precise-memory-info'] });
 const results = [];
 
@@ -15,7 +18,7 @@ for (let i = 0; i < runs; i++) {
     if (window === window.top) return;
     const attach = () => {
       const check = () => {
-        if (window.__painted || !(document.getElementById('turbobook-root')?.childElementCount > 0)) return false;
+        if (window.__painted || !((document.getElementById('turbobook-root')?.childElementCount ?? 0) > 0)) return false;
         requestAnimationFrame(() => setTimeout(() => (window.__painted = performance.timeOrigin + performance.now()), 0));
         return true;
       };
@@ -30,16 +33,18 @@ for (let i = 0; i < runs; i++) {
   const cdp = await context.newCDPSession(page);
   const heap = async () => {
     await cdp.send('HeapProfiler.collectGarbage');
-    return page.evaluate(() => performance.memory.usedJSHeapSize);
+    // Chrome's own, and not in the standard.
+    return page.evaluate(() => (performance as Performance & { memory: { usedJSHeapSize: number } }).memory.usedJSHeapSize);
   };
   await page.goto(`${base}${route}`, { waitUntil: 'load' });
   await page.waitForTimeout(1500);
   const read = () =>
     page.evaluate(() => {
-      const frames = [...document.querySelectorAll('iframe[data-story-frame]')];
+      const frames = [...document.querySelectorAll<HTMLIFrameElement>('iframe[data-story-frame]')];
       const painted = frames.map((frame) => {
         try {
-          return frame.contentWindow.__painted ? frame.contentWindow.__painted - performance.timeOrigin : null;
+          const painted = (frame.contentWindow as typeof window).__painted;
+          return painted ? painted - performance.timeOrigin : null;
         } catch {
           return null;
         }
@@ -49,8 +54,8 @@ for (let i = 0; i < runs; i++) {
         frames: frames.length,
         inView: inView.filter(Boolean).length,
         loaded: painted.filter((at) => at !== null).length,
-        inViewPainted: Math.round(Math.max(...painted.filter((at, index) => inView[index] && at !== null))),
-        articleVisible: Math.round(performance.getEntriesByType('paint').find((paint) => paint.name === 'first-contentful-paint')?.startTime),
+        inViewPainted: Math.round(Math.max(...painted.filter((at, index) => inView[index] && at !== null).map(Number))),
+        articleVisible: Math.round(performance.getEntriesByType('paint').find((paint) => paint.name === 'first-contentful-paint')?.startTime ?? NaN),
         headings: document.querySelectorAll('[data-testid=docs] h3').length,
       };
     });
@@ -69,7 +74,7 @@ for (let i = 0; i < runs; i++) {
   await context.close();
 }
 const first = results[0];
-const round = (value) => Math.round(value * 10) / 10;
+const round = (value: number) => Math.round(value * 10) / 10;
 console.log(
   JSON.stringify({
     url: `${base}${route}`,

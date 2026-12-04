@@ -9,7 +9,10 @@
 //                the manager just set for another arg?
 //   drag         an arg changed 60 times a second, as a range control that is dragged does: how
 //                many states the story shows. With `--video` it is recorded.
-import { chromium } from 'playwright-core';
+import { chromium, type Locator, type Page } from 'playwright-core';
+
+/** What this script keeps on a page: the values an input showed, the widths the slider showed, and what the story showed. */
+declare const window: Window & typeof globalThis & { __seen: string[]; __sampling: number; __changes: number[]; __shown: { value: string | null; at: number }[] };
 
 const args = process.argv.slice(2);
 const base = args.find((arg) => arg.startsWith('http')) ?? 'http://localhost:6700/__turbobook';
@@ -17,17 +20,17 @@ const video = args.includes('--video') ? args[args.indexOf('--video') + 1] : und
 const origin = new URL(base).origin;
 const prefix = new URL(base).pathname.replace(/\/$/, '');
 const browser = await chromium.launch({ channel: 'chrome', ignoreDefaultArgs: ['--disable-ipc-flooding-protection'] });
-const out = { base };
+const out: Record<string, unknown> = { base };
 const text = 'The quick brown fox jumps over';
 
 /** Types into the story's input and watches it every frame. */
-async function typeAt(page, input, delay) {
+async function typeAt(page: Page, input: Locator, delay: number) {
   await input.fill('');
   await page.waitForTimeout(300);
   await input.evaluate((element) => {
     window.__seen = [];
     const sample = () => {
-      if (window.__seen.at(-1) !== element.ownerDocument.querySelector('input').value) window.__seen.push(element.ownerDocument.querySelector('input').value);
+      if (window.__seen.at(-1) !== element.ownerDocument.querySelector('input')!.value) window.__seen.push(element.ownerDocument.querySelector('input')!.value);
       window.__sampling = requestAnimationFrame(sample);
     };
     sample();
@@ -38,29 +41,30 @@ async function typeAt(page, input, delay) {
   const value = await input.inputValue();
   return { msPerKey: delay, typed: text.length, arrived: value.length, lost: text.length - value.length, intact: value === text, jumpedBack: seen.some((shown, i) => i > 0 && shown.length < seen[i - 1].length), finalValue: value };
 }
-async function caret(page, input) {
+async function caret(page: Page, input: Locator) {
   await input.fill('abcdef');
   await page.waitForTimeout(300);
-  await input.evaluate((element) => element.setSelectionRange(3, 3));
+  await input.evaluate((element: HTMLInputElement) => element.setSelectionRange(3, 3));
   await input.pressSequentially('XYZ', { delay: 120 });
   await page.waitForTimeout(400);
-  return { typedInTheMiddleOf: 'abcdef', expected: 'abcXYZdef', got: await input.inputValue(), caretAt: await input.evaluate((element) => element.selectionStart), caretExpected: 6 };
+  return { typedInTheMiddleOf: 'abcdef', expected: 'abcXYZdef', got: await input.inputValue(), caretAt: await input.evaluate((element: HTMLInputElement) => element.selectionStart), caretExpected: 6 };
 }
 
 // ───────────── controlled input ─────────────
 {
   const context = await browser.newContext({ viewport: { width: 1440, height: 900 } });
   const page = await context.newPage();
-  out.controlled = {};
-  for (const [where, url, find] of [
+  const controlled: Record<string, object> = (out.controlled = {});
+  const places: [string, string, () => Locator][] = [
     ['inTheManager', `${base}/story/fixture-greeting--controlled-by-its-args/controls`, () => page.frameLocator('iframe[data-story-frame]').getByLabel('Name')],
     ['alone', `${origin}${prefix}/preview/fixture-greeting--controlled-by-its-args/`, () => page.getByLabel('Name')],
-  ]) {
+  ];
+  for (const [where, url, find] of places) {
     await page.goto(url);
     await find().waitFor();
-    const speeds = [];
+    const speeds: object[] = [];
     for (const delay of [150, 80, 40]) speeds.push(await typeAt(page, find(), delay));
-    out.controlled[where] = { speeds, caret: await caret(page, find()) };
+    controlled[where] = { speeds, caret: await caret(page, find()) };
   }
   await context.close();
 }
@@ -72,12 +76,12 @@ async function caret(page, input) {
   await page.goto(`${base}/story/fixture-greeting--controlled-by-its-args/controls`);
   const input = page.frameLocator('iframe[data-story-frame]').getByLabel('Name');
   await input.waitFor();
-  const results = [];
+  const results: { expected: string; inManager: string; inStory: string }[] = [];
   for (let round = 0; round < 10; round++) {
     // As a control of the panel does it: the field gets a value and says so.
-    const set = (greeting) =>
+    const set = (greeting: string) =>
       page.getByLabel('Set greeting').evaluate((field, greeting) => {
-        Object.getOwnPropertyDescriptor(Object.getPrototypeOf(field), 'value').set.call(field, greeting);
+        Object.getOwnPropertyDescriptor(Object.getPrototypeOf(field), 'value')!.set!.call(field, greeting);
         field.dispatchEvent(new Event('input', { bubbles: true }));
       }, greeting);
     // The manager sets one arg twice in a row: the first goes to the story at once, the second waits out the gap.
@@ -106,8 +110,8 @@ async function caret(page, input) {
   // Every value the control itself shows while it is dragged.
   await page.evaluate(() => {
     window.__changes = [];
-    const track = document.querySelector('[data-slot=slider-range]');
-    let last;
+    const track = document.querySelector('[data-slot=slider-range]')!;
+    let last: number | undefined;
     const sample = () => {
       const width = track.getBoundingClientRect().width;
       if (width !== last) window.__changes.push((last = width));
@@ -117,11 +121,11 @@ async function caret(page, input) {
   });
   await story.locator('body').evaluate(() => {
     window.__shown = [];
-    new MutationObserver(() => window.__shown.push({ value: document.querySelector('p').textContent, at: performance.now() })).observe(document.getElementById('turbobook-root'), { subtree: true, characterData: true, childList: true });
+    new MutationObserver(() => window.__shown.push({ value: document.querySelector('p')!.textContent, at: performance.now() })).observe(document.getElementById('turbobook-root')!, { subtree: true, characterData: true, childList: true });
   });
   // The range control of the Controls panel, dragged with the mouse: back and forth, a mouse event every 16 ms.
-  const track = await page.locator('[data-slot=slider-track]').boundingBox();
-  const thumb = await page.locator('[data-slot=slider-thumb]').boundingBox();
+  const track = (await page.locator('[data-slot=slider-track]').boundingBox())!;
+  const thumb = (await page.locator('[data-slot=slider-thumb]').boundingBox())!;
   const y = thumb.y + thumb.height / 2;
   await page.mouse.move(thumb.x + thumb.width / 2, y);
   await page.mouse.down();
@@ -135,16 +139,16 @@ async function caret(page, input) {
   await page.waitForTimeout(600);
   const shown = await story.locator('body').evaluate(() => window.__shown);
   const gaps = shown.slice(1).map((entry, i) => entry.at - shown[i].at).toSorted((a, b) => a - b);
-  out.drag = {
+  const drag: Record<string, unknown> = (out.drag = {
     seconds: Math.round(seconds * 10) / 10,
     positionsTheControlShowed: await page.evaluate(() => window.__changes.length),
     statesTheStoryShowed: shown.length,
     perSecond: Math.round((shown.length / seconds) * 10) / 10,
     medianMsBetweenStates: Math.round(gaps[Math.floor(gaps.length / 2)]),
     lastValueArrived: shown.at(-1)?.value === (await page.locator('[data-slot=slider] input').inputValue()),
-  };
+  });
   await context.close();
-  if (video) out.drag.video = await page.video().path();
+  if (video) drag.video = await page.video()!.path();
 }
 
 console.log(JSON.stringify(out, null, 2));

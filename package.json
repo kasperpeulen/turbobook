@@ -23,6 +23,7 @@
   "devDependencies": {
     "@polka/compression": "^1.0.0-next.28",
     "@types/node": "^26.0.0",
+    "@types/pngjs": "^6.0.5",
     "pixelmatch": "^8.0.0",
     "playwright-core": "^1.65.2",
     "pngjs": "^7.0.0",

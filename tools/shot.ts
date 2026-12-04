@@ -2,8 +2,8 @@
 import { chromium } from 'playwright-core';
 
 const [url, out, ...flags] = process.argv.slice(2);
-const flag = (name) => flags.includes(`--${name}`);
-const opt = (name, fallback) => (flags.includes(`--${name}`) ? flags[flags.indexOf(`--${name}`) + 1] : fallback);
+const flag = (name: string) => flags.includes(`--${name}`);
+const opt = (name: string, fallback: number) => (flags.includes(`--${name}`) ? flags[flags.indexOf(`--${name}`) + 1] : fallback);
 const browser = await chromium.launch({ channel: 'chrome' });
 const context = await browser.newContext({
   viewport: { width: Number(opt('width', 1440)), height: Number(opt('height', 900)) },

@@ -1,5 +1,9 @@
 // What `pnpm compare` looks at: the screens it captures on both sides, and the landmarks it measures
 // on each of them. This is the file to edit when you add a screen or build a part of the UI.
+import type { Locator, Page } from 'playwright-core';
+
+/** Finds a part of the UI: an area from the page, a part of an area from that area. */
+type Find = (from: Page | Locator) => Locator;
 
 /** The real Storybook draws stories and docs pages in this frame. */
 export const realFrame = '#storybook-preview-iframe';
@@ -8,7 +12,7 @@ export const realFrame = '#storybook-preview-iframe';
 export const popup = '[role=menu], [role=dialog], dialog[open], [role=listbox]';
 
 /** The row of one arg in the Controls panel. */
-const controlsRow = (arg) => (panel) => panel.getByRole('row', { name: new RegExp(`^${arg}\\b`) });
+const controlsRow = (arg: string): Find => (panel) => panel.getByRole('row', { name: new RegExp(`^${arg}\\b`) });
 
 /**
  * Named parts of the UI, and how to find each with a Playwright locator. One function when it finds
@@ -86,26 +90,32 @@ export const landmarks = {
   'docs: first story': [(docs) => docs.locator('.sbdocs-preview'), (docs) => docs.getByTestId('docs-story')],
   'docs: props table': [(docs) => docs.locator('.docblock-argstable'), (docs) => docs.getByTestId('docs-props')],
   'docs: heading "Stories"': (docs) => docs.getByRole('heading', { name: 'Stories', level: 2 }),
-};
+} satisfies Record<string, Find | [Find, Find]>;
+
+export type Landmark = keyof typeof landmarks;
+/** An action of a Playwright locator that needs no argument. */
+export type Action = 'click' | 'dblclick' | 'hover' | 'focus' | 'check' | 'uncheck' | 'scrollIntoViewIfNeeded';
+export type Step = { press: string } | { fill: Landmark; with: string } | { [Name in Action]?: Landmark };
+export type Screen = { name: string; real: string; proto: string; width?: number; height?: number; steps?: Step[] };
 
 // The two sides keep their state in different places, so a screen says where it is on each side.
 // The shape of the prototype's URLs is in `story` and `docs`, and in the state that a screen adds.
 
 /** A story, with a panel open. `real` and `proto` are appended to that side's URL. */
-export const story = (id, { panel = 'controls', real = '', proto = '' } = {}) => ({
+export const story = (id: string, { panel = 'controls', real = '', proto = '' } = {}) => ({
   real: `?path=/story/${id}${real}`,
   proto: `story/${id}/${panel}${proto}`,
 });
-export const docs = (id) => ({ real: `?path=/docs/${id}`, proto: `docs/${id}` });
+export const docs = (id: string) => ({ real: `?path=/docs/${id}`, proto: `docs/${id}` });
 const narrow = { width: 390, height: 844 };
 /** The prototype's globals in its URL: the values themselves, in the contract's encoding. */
-const globals = (values) => `?globals=${encodeURIComponent(JSON.stringify(values))}`;
+const globals = (values: Record<string, unknown>) => `?globals=${encodeURIComponent(JSON.stringify(values))}`;
 
 const button = 'example-button--primary';
 const counter = 'fixture-deep-deeper-deepest-counter';
 const everyControl = 'fixture-every-control';
 // The panel shows four rows of controls at a time. These are the rows to scroll to, to have seen all fourteen.
-const laterRows = ['date', 'file', 'inlineRadio', 'inlineCheck', 'multiSelect'];
+const laterRows = ['date', 'file', 'inlineRadio', 'inlineCheck', 'multiSelect'] as const;
 
 /**
  * A screen: `name`, where it is on each side, and optionally `width`, `height` and `steps`.
@@ -115,7 +125,7 @@ const laterRows = ['date', 'file', 'inlineRadio', 'inlineCheck', 'multiSelect'];
  * A step runs on both sides, on a landmark: { click }, { hover }, { scrollIntoViewIfNeeded } or any
  * other action of a Playwright locator that needs no argument, { fill, with }, or { press: 'Escape' } for a key.
  */
-export const screens = [
+export const screens: Screen[] = [
   { name: 'shell-story', ...story(button) },
   { name: 'shell-full-screen', ...story(button), steps: [{ press: 'Alt+KeyF' }] },
   { name: 'shell-not-found', ...story('nope--nope') },
@@ -145,9 +155,9 @@ export const screens = [
   { name: 'controls-edited', ...story(button, { real: '&args=label:Hello;size:large', proto: `?args=${encodeURIComponent('{"label":"Hello","size":"large"}')}` }) },
   { name: 'controls-none', ...story('example-page--logged-out') },
   { name: 'controls-every-type', ...story(`${everyControl}--filled`) },
-  ...laterRows.map((row) => ({ name: `controls-every-type-${row}`, ...story(`${everyControl}--filled`), steps: [{ scrollIntoViewIfNeeded: `panel: row "${row}"` }] })),
+  ...laterRows.map((row): Screen => ({ name: `controls-every-type-${row}`, ...story(`${everyControl}--filled`), steps: [{ scrollIntoViewIfNeeded: `panel: row "${row}"` }] })),
   { name: 'controls-unset', ...story(`${everyControl}--unset`) },
-  ...laterRows.map((row) => ({ name: `controls-unset-${row}`, ...story(`${everyControl}--unset`), steps: [{ scrollIntoViewIfNeeded: `panel: row "${row}"` }] })),
+  ...laterRows.map((row): Screen => ({ name: `controls-unset-${row}`, ...story(`${everyControl}--unset`), steps: [{ scrollIntoViewIfNeeded: `panel: row "${row}"` }] })),
 
   { name: 'actions-empty', ...story(button, { panel: 'actions' }), steps: [{ click: 'panel: Actions tab' }] },
   { name: 'actions-calls', ...story(button, { panel: 'actions' }), steps: [{ click: 'panel: Actions tab' }, { click: 'canvas: first button in the story' }] },

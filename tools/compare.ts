@@ -5,16 +5,26 @@ import { execFile } from 'node:child_process';
 import { rmSync } from 'node:fs';
 import { mkdir, mkdtemp, writeFile } from 'node:fs/promises';
 import http from 'node:http';
+import type { AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { parseArgs, promisify } from 'node:util';
 
 import pixelmatch from 'pixelmatch';
-import { chromium } from 'playwright-core';
+import { chromium, type Browser, type Page } from 'playwright-core';
 import { PNG } from 'pngjs';
 import sirv from 'sirv';
 
-import { docs, landmarks, popup, realFrame, screens, story } from './screens.ts';
+import { docs, landmarks, popup, realFrame, screens, story, type Action, type Landmark, type Screen } from './screens.ts';
+
+type Side = 'real' | 'proto';
+type Box = { x: number; y: number; w: number; h: number };
+/** What `look` sees of a landmark in the page: how much of it is in view, and its first text with how that looks. */
+type Seen = { inView: number; inPopup: boolean; text?: string; font?: string; family?: string; ink?: number[]; textAt?: Box };
+/** A landmark as it is compared: where it is, what `look` saw, and its colors as the picture has them. */
+type Part = Box & Omit<Seen, 'ink' | 'textAt'> & { color?: string; background?: string; seen?: boolean };
+type Measured = Record<string, Part | undefined>;
+type Result = { name: string; file?: string; urls?: string; pixels?: string; lines: string[]; notes: string[] };
 
 const USAGE = `pnpm compare [name…]     only the screens whose name contains one of these
   --dark                 in the dark color scheme
@@ -23,10 +33,10 @@ const USAGE = `pnpm compare [name…]     only the screens whose name contains o
   --real <url>           a real Storybook that already runs (default: real/ is built and served here)
   --out <dir>            where the pictures and report.md go (default: compare-out/)`;
 
-const stop = (message) => {
+function stop(message: string): never {
   console.error(message);
   process.exit(1);
-};
+}
 const root = path.resolve(import.meta.dirname, '..');
 const { values: options, positionals: filters } = (() => {
   try {
@@ -35,7 +45,7 @@ const { values: options, positionals: filters } = (() => {
       options: { dark: { type: 'boolean' }, area: { type: 'string' }, proto: { type: 'string' }, real: { type: 'string' }, out: { type: 'string' }, help: { type: 'boolean', short: 'h' } },
     });
   } catch (error) {
-    return stop(`${error.message}\n\n${USAGE}`);
+    return stop(`${(error as Error).message}\n\n${USAGE}`);
   }
 })();
 if (options.help) {
@@ -45,7 +55,7 @@ if (options.help) {
 const out = path.resolve(options.out ?? path.join(root, 'compare-out'));
 const selected = screens.filter((screen) => filters.length === 0 || filters.some((filter) => screen.name.includes(filter)));
 if (selected.length === 0) stop(`No screen has ${filters.join(' or ')} in its name. The screens:\n  ${screens.map((screen) => screen.name).join('\n  ')}`);
-const isArea = (name) => !name.includes(': ');
+const isArea = (name: string) => !name.includes(': ');
 const areas = Object.keys(landmarks).filter(isArea);
 if (options.area && !areas.includes(options.area)) stop(`There is no area "${options.area}". The areas: ${areas.join(', ')}`);
 
@@ -56,13 +66,13 @@ async function serveReal() {
   // A folder of this run's own, so that two runs at once do not build over each other.
   const dir = await mkdtemp(path.join(tmpdir(), 'storybook-real-'));
   process.on('exit', () => rmSync(dir, { recursive: true, force: true }));
-  await promisify(execFile)('pnpm', ['--dir', path.join(root, 'real'), 'build', '--output-dir', dir]).catch((error) => stop(`The real Storybook did not build:\n${error.stdout}${error.stderr}`));
+  await promisify(execFile)('pnpm', ['--dir', path.join(root, 'real'), 'build', '--output-dir', dir]).catch((error: { stdout: string; stderr: string }) => stop(`The real Storybook did not build:\n${error.stdout}${error.stderr}`));
   const server = http.createServer(sirv(dir)).unref();
-  await new Promise((resolve) => server.listen(0, resolve));
-  return `http://localhost:${server.address().port}/`;
+  await new Promise<void>((resolve) => server.listen(0, resolve));
+  return `http://localhost:${(server.address() as AddressInfo).port}/`;
 }
 
-const slash = (url) => (url.endsWith('/') ? url : `${url}/`);
+const slash = (url: string) => (url.endsWith('/') ? url : `${url}/`);
 const base = {
   real: slash(options.real ?? (await serveReal())),
   proto: slash(options.proto ?? `http://localhost:${process.env.PORT ?? 6700}/__turbobook`),
@@ -76,7 +86,8 @@ if (!(await fetch(base.proto).catch(() => null))?.ok) {
  * files, so there should be none. It is not checked the other way round: the prototype has no list to ask for.
  */
 async function missingPages() {
-  const { entries } = await (await fetch(new URL('index.json', base.real))).json();
+  // The index of the real Storybook, in its own shape.
+  const { entries } = (await (await fetch(new URL('index.json', base.real))).json()) as { entries: Record<string, { type: string; id: string }> };
   const pages = Object.values(entries).map(({ type, id }) => (type === 'docs' ? docs(id) : story(id)).proto);
   const found = await Promise.all(pages.map(async (page) => (await fetch(new URL(page, base.proto))).ok));
   return { count: pages.length, missing: pages.filter((_, i) => !found[i]) };
@@ -92,7 +103,7 @@ const loaded = () => {
 };
 
 /** Waits until the page has loaded and stands still, and returns its picture: two captures in a row that are the same. */
-async function settle(page, notes) {
+async function settle(page: Page, notes: string[]) {
   const deadline = Date.now() + 15_000;
   const ready = async () => (await Promise.all(page.frames().map((each) => each.evaluate(loaded).catch(() => false)))).every(Boolean);
   while (!(await ready())) {
@@ -117,9 +128,9 @@ async function settle(page, notes) {
 const PIXELS = 2;
 
 /** A landmark on one side: an area is found from the page, a part from its area. */
-const locate = (page, side, name) => {
-  const find = (key) => [landmarks[key]].flat().at(side === 'real' ? 0 : -1);
-  const [areaName] = name.split(': ');
+const locate = (page: Page, side: Side, name: Landmark) => {
+  const find = (key: Landmark) => [landmarks[key]].flat().at(side === 'real' ? 0 : -1)!;
+  const [areaName] = name.split(': ') as [Landmark];
   const area = find(areaName)(page).first();
   return name === areaName ? area : find(name)(area).first();
 };
@@ -128,26 +139,27 @@ const locate = (page, side, name) => {
  * Runs in the page. `inView`: the share of the element that is in view, not scrolled away or cut off.
  * `inPopup`: it is part of a popup. And the first text one can see in it, as it is shown, with how that text looks.
  */
-const look = async (element, popup) => {
+const look = async (element: HTMLElement | SVGElement, popup: string): Promise<Seen> => {
   const box = element.getBoundingClientRect();
-  const { intersectionRatio } = await new Promise((resolve) => new IntersectionObserver(([entry], observer) => resolve(entry) || observer.disconnect()).observe(element));
+  const { intersectionRatio } = await new Promise<IntersectionObserverEntry>((resolve) => new IntersectionObserver(([entry], observer) => (resolve(entry), observer.disconnect())).observe(element));
   const seen = { inView: intersectionRatio, inPopup: Boolean(element.closest(popup)) };
   // A text is a piece of text in the page, or what a field to type in shows: its value or its placeholder.
   const nodes = document.createTreeWalker(element, NodeFilter.SHOW_TEXT | NodeFilter.SHOW_ELEMENT);
-  let holder;
-  let text;
-  for (let node = element; node && !text; node = nodes.nextNode()) {
-    const field = node.matches?.('textarea, input:is(:not([type]), [type=text], [type=search], [type=number])');
-    const candidate = field ? node : node.nodeType === Node.TEXT_NODE ? node.parentElement : undefined;
+  let holder: Element | null | undefined;
+  let text: string | undefined;
+  for (let node: Node | null = element; node && !text; node = nodes.nextNode()) {
+    const field = (node as Element).matches?.('textarea, input:is(:not([type]), [type=text], [type=search], [type=number])') ? (node as HTMLInputElement | HTMLTextAreaElement) : undefined;
+    const candidate = field ?? (node.nodeType === Node.TEXT_NODE ? node.parentElement : undefined);
     // Text for screen readers only sits in a box of a pixel.
-    const { width, height } = candidate?.getBoundingClientRect() ?? {};
-    if (width > 1 && height > 1) [holder, text] = [candidate, field ? node.value || node.placeholder : node.data.trim()];
+    const { width, height } = candidate?.getBoundingClientRect() ?? { width: 0, height: 0 };
+    if (width > 1 && height > 1) [holder, text] = [candidate, field ? field.value || field.placeholder : (node as Text).data.trim()];
   }
-  if (!text) return seen;
+  if (!text || !holder) return seen;
+  const said = text;
   const style = getComputedStyle(holder);
-  const shown = { uppercase: () => text.toUpperCase(), lowercase: () => text.toLowerCase(), capitalize: () => text.replace(/(?<!\p{L})\p{L}/gu, (letter) => letter.toUpperCase()) };
+  const shown: Record<string, () => string> = { uppercase: () => said.toUpperCase(), lowercase: () => said.toLowerCase(), capitalize: () => said.replace(/(?<!\p{L})\p{L}/gu, (letter) => letter.toUpperCase()) };
   // A canvas turns any way of writing a color into red, green, blue and alpha.
-  const paint = document.createElement('canvas').getContext('2d', { willReadFrequently: true });
+  const paint = document.createElement('canvas').getContext('2d', { willReadFrequently: true })!;
   paint.fillStyle = style.color;
   paint.fillRect(0, 0, 1, 1);
   const at = holder.getBoundingClientRect();
@@ -164,7 +176,7 @@ const look = async (element, popup) => {
 };
 
 /** The part of a box that is inside the picture, if it has one. */
-const clip = (box, png) => {
+const clip = (box: Box | undefined, png: PNG): Box | undefined => {
   if (!box) return undefined;
   const x = Math.max(0, box.x);
   const y = Math.max(0, box.y);
@@ -172,57 +184,58 @@ const clip = (box, png) => {
   return w > 0 && h > 0 ? { x, y, w, h } : undefined;
 };
 
-const hex = (channels) => `#${channels.map((channel) => Math.round(channel).toString(16).padStart(2, '0')).join('')}`;
+const hex = (channels: number[]) => `#${channels.map((channel) => Math.round(channel).toString(16).padStart(2, '0')).join('')}`;
 
 /** The color most of a box has in the picture. That is its background as one sees it, however it is painted. */
-function backgroundOf(png, box) {
-  const counts = new Map();
-  let most;
+function backgroundOf(png: PNG, box: Box) {
+  const counts = new Map<number, number>();
+  let most = -1;
   for (let y = box.y; y < box.y + box.h; y++) {
     for (let x = box.x; x < box.x + box.w; x++) {
       const i = (y * png.width + x) * 4;
       const color = (png.data[i] << 16) | (png.data[i + 1] << 8) | png.data[i + 2];
       const count = (counts.get(color) ?? 0) + 1;
       counts.set(color, count);
-      if (most === undefined || count > counts.get(most)) most = color;
+      if (most === -1 || count > counts.get(most)!) most = color;
     }
   }
   return [most >> 16, (most >> 8) & 255, most & 255];
 }
 
 /** Every landmark that is on the page: its box, its background, and its first text with how that looks. */
-async function measure(page, side, png) {
+async function measure(page: Page, side: Side, png: PNG) {
   const measured = await Promise.all(
-    Object.keys(landmarks).map(async (name) => {
+    (Object.keys(landmarks) as Landmark[]).map(async (name): Promise<[string, Part | undefined]> => {
       const target = locate(page, side, name);
       try {
         if (!(await target.isVisible())) return [name, undefined];
         const [bounds, { ink, textAt, ...seen }] = await Promise.all([target.boundingBox(), target.evaluate(look, popup)]);
-        const round = ({ x, y, width, height }) => ({ x: Math.round(x), y: Math.round(y), w: Math.round(width), h: Math.round(height) });
+        const round = ({ x, y, width, height }: { x: number; y: number; width: number; height: number }): Box => ({ x: Math.round(x), y: Math.round(y), w: Math.round(width), h: Math.round(height) });
+        if (!bounds) return [name, undefined];
         const box = round(bounds);
         // Colors are read from the picture, so a part has them when all of it is in view.
         const whole = seen.inView > 0.99 && clip(box, png);
         const background = whole && backgroundOf(png, whole);
         // The text lies over what is behind it, where it is: a label can sit on a pill of its own.
         const behind = whole && textAt && clip(round({ x: bounds.x + textAt.x, y: bounds.y + textAt.y, width: textAt.w, height: textAt.h }), png);
-        const color = behind && hex(backgroundOf(png, behind).map((channel, i) => (ink[i] * ink[3] + channel * (255 - ink[3])) / 255));
+        const color = behind && hex(backgroundOf(png, behind).map((channel, i) => (ink![i] * ink![3] + channel * (255 - ink![3])) / 255));
         return [name, { ...box, ...seen, color: color || undefined, background: background ? hex(background) : undefined }];
       } catch {
         return [name, undefined];
       }
     }),
   );
-  const all = Object.fromEntries(measured);
+  const all: Measured = Object.fromEntries(measured);
   // A part is seen when some of it is in view and no popup lies over it: a popup is on top of the rest of the page.
   const over = all.popup;
-  const overlap = (a, b) => Math.min(a.x + a.w, b.x + b.w) - Math.max(a.x, b.x) > PIXELS && Math.min(a.y + a.h, b.y + b.h) - Math.max(a.y, b.y) > PIXELS;
+  const overlap = (a: Box, b: Box) => Math.min(a.x + a.w, b.x + b.w) - Math.max(a.x, b.x) > PIXELS && Math.min(a.y + a.h, b.y + b.h) - Math.max(a.y, b.y) > PIXELS;
   for (const part of Object.values(all)) {
     if (part) part.seen = part.inView > 0 && !(over && !part.inPopup && overlap(part, over));
   }
   return all;
 }
 
-async function capture(browser, side, screen) {
+async function capture(browser: Browser, side: Side, screen: Screen) {
   const context = await browser.newContext({
     viewport: { width: screen.width ?? 1440, height: screen.height ?? 900 },
     deviceScaleFactor: 1,
@@ -235,7 +248,7 @@ async function capture(browser, side, screen) {
   const hosts = [new URL(base.real).hostname, new URL(base.proto).hostname];
   await context.route((url) => !hosts.includes(url.hostname), (route) => route.abort());
   const page = await context.newPage();
-  const notes = [];
+  const notes: string[] = [];
   page.on('pageerror', (error) => notes.push(`page error: ${error.message.split('\n')[0].slice(0, 160)}`));
   try {
     await page.goto(new URL(screen[side], base[side]).href, { waitUntil: 'load', timeout: 30_000 });
@@ -243,11 +256,11 @@ async function capture(browser, side, screen) {
     if (side === 'real') await page.frameLocator(realFrame).locator('#storybook-root').waitFor({ state: 'attached', timeout: 10_000 }).catch(() => {});
     let shot = await settle(page, notes);
     for (const step of screen.steps ?? []) {
-      const [[action, target]] = Object.entries(step);
+      const [[action, target]] = Object.entries(step) as [[string, string]];
       try {
-        if (action === 'press') await page.keyboard.press(target);
-        else if (action === 'fill') await locate(page, side, target).fill(step.with, { timeout: 2000 });
-        else await locate(page, side, target)[action]({ timeout: 2000 });
+        if ('press' in step) await page.keyboard.press(step.press);
+        else if ('fill' in step) await locate(page, side, step.fill).fill(step.with, { timeout: 2000 });
+        else await locate(page, side, target as Landmark)[action as Action]({ timeout: 2000 });
       } catch {
         notes.push(`could not ${action} "${target}"`);
       }
@@ -263,28 +276,28 @@ async function capture(browser, side, screen) {
 // ---- Compare ----
 
 /** Two colors that nobody can tell apart, or that cannot be compared because one of the parts is not wholly in the picture. */
-const sameColor = (a, b) => !a || !b || [1, 3, 5].every((i) => Math.abs(parseInt(a.slice(i, i + 2), 16) - parseInt(b.slice(i, i + 2), 16)) <= 2);
+const sameColor = (a: string | undefined, b: string | undefined) => !a || !b || [1, 3, 5].every((i) => Math.abs(parseInt(a.slice(i, i + 2), 16) - parseInt(b.slice(i, i + 2), 16)) <= 2);
 
-const quote = (text) => (text ? `"${text}"` : 'none');
+const quote = (text: string | undefined) => (text ? `"${text}"` : 'none');
 
 const NOT_FOUND = 'not found in the prototype: ';
 const ONLY_FOUND = 'found only in the prototype: ';
 
 /** What differs between the landmarks of the two sides, as lines a person can read. */
-function compareLandmarks(real, proto) {
+function compareLandmarks(real: Measured, proto: Measured) {
   const names = Object.keys(landmarks).filter((name) => !options.area || name === options.area || name.startsWith(`${options.area}: `));
-  const lines = [];
+  const lines: string[] = [];
   for (const name of names.filter((each) => real[each] && proto[each])) {
-    const a = real[name];
-    const b = proto[name];
+    const a = real[name]!;
+    const b = proto[name]!;
     // A part that is not seen on a side is not in that side's picture, so there is nothing to compare.
     if (!isArea(name) && !(a.seen && b.seen)) continue;
-    const differs = ['x', 'y', 'w', 'h'].filter((key) => Math.abs(a[key] - b[key]) > PIXELS);
+    const differs: (keyof Part)[] = (['x', 'y', 'w', 'h'] as const).filter((key) => Math.abs(a[key] - b[key]) > PIXELS);
     if (!sameColor(a.background, b.background)) differs.push('background');
     // An area holds other parts, and their text is theirs. A part's text is the first one can see in it,
     // and how it looks is compared when both sides show the same text there.
     const sameText = !isArea(name) && a.text === b.text;
-    if (sameText && a.text) differs.push(...['font', 'family'].filter((key) => a[key] !== b[key]), ...(sameColor(a.color, b.color) ? [] : ['color']));
+    if (sameText && a.text) differs.push(...(['font', 'family'] as const).filter((key) => a[key] !== b[key]), ...(sameColor(a.color, b.color) ? [] : (['color'] as const)));
     const said = differs.map((key) => `${key} ${a[key]} → ${b[key]}`);
     if (!isArea(name) && !sameText) said.push(`first text ${quote(a.text)} → ${quote(b.text)}`);
     if (said.length > 0) lines.push(`${name}: ${said.join(', ')}`);
@@ -296,25 +309,25 @@ function compareLandmarks(real, proto) {
 }
 
 /** For reading: the parts that were not found on one line, and those found on one side only on another. */
-const fold = (lines) =>
+const fold = (lines: string[]) =>
   [NOT_FOUND, ONLY_FOUND]
-    .map((start) => [start, lines.filter((line) => line.startsWith(start)).map((line) => line.slice(start.length))])
+    .map((start): [string, string[]] => [start, lines.filter((line) => line.startsWith(start)).map((line) => line.slice(start.length))])
     .filter(([, parts]) => parts.length > 0)
     .map(([start, parts]) => `${start}${parts.join(' · ')}`)
     .concat(lines.filter((line) => !line.startsWith(NOT_FOUND) && !line.startsWith(ONLY_FOUND)));
 
-const whole = (png) => ({ x: 0, y: 0, w: png.width, h: png.height });
-const crop = (png, box) => {
+const whole = (png: PNG): Box => ({ x: 0, y: 0, w: png.width, h: png.height });
+const crop = (png: PNG, box: Box) => {
   const part = new PNG({ width: box.w, height: box.h });
   PNG.bitblt(png, part, box.x, box.y, box.w, box.h, 0, 0);
   return part;
 };
 
 /** The share of a box, at the same place in both pictures, whose pixels differ to the eye. A rough number: it says where to look, not how alike the two are. */
-const differing = (real, proto, box) => (pixelmatch(crop(real, box).data, crop(proto, box).data, undefined, box.w, box.h) / (box.w * box.h)) * 100;
+const differing = (real: PNG, proto: PNG, box: Box) => (pixelmatch(crop(real, box).data, crop(proto, box).data, undefined, box.w, box.h) / (box.w * box.h)) * 100;
 
 /** One picture: the real Storybook on the left, the prototype on the right. */
-function sideBySide(real, realBox, proto, protoBox) {
+function sideBySide(real: PNG, realBox: Box, proto: PNG, protoBox: Box) {
   const gap = 16;
   const side = new PNG({ width: realBox.w + gap + protoBox.w, height: Math.max(realBox.h, protoBox.h) });
   for (let i = 0; i < side.data.length; i += 4) side.data.set([255, 0, 128, 255], i);
@@ -323,21 +336,21 @@ function sideBySide(real, realBox, proto, protoBox) {
   return PNG.sync.write(side);
 }
 
-const percent = (value) => `${value < 10 ? value.toFixed(1) : Math.round(value)}%`;
+const percent = (value: number) => `${value < 10 ? value.toFixed(1) : Math.round(value)}%`;
 
-async function compareScreen(browser, screen) {
-  const [real, proto] = await Promise.all(['real', 'proto'].map((side) => capture(browser, side, screen)));
+async function compareScreen(browser: Browser, screen: Screen): Promise<Result> {
+  const [real, proto] = await Promise.all((['real', 'proto'] as const).map((side) => capture(browser, side, screen)));
 
   // With --area, the picture and the pixel score are of that area, where both sides show it.
   const area = options.area;
-  const areaBoxes = area && [clip(real.measured[area], real.png), clip(proto.measured[area], proto.png)];
+  const areaBoxes = area ? [clip(real.measured[area], real.png), clip(proto.measured[area], proto.png)] : undefined;
   const cropped = areaBoxes?.every(Boolean);
-  const [realBox, protoBox] = cropped ? areaBoxes : [whole(real.png), whole(proto.png)];
+  const [realBox, protoBox] = cropped ? (areaBoxes as Box[]) : [whole(real.png), whole(proto.png)];
   const notes = [...real.notes.map((note) => `real: ${note}`), ...proto.notes.map((note) => `prototype: ${note}`)];
-  if (area && !cropped) notes.push(`no "${area}" on ${areaBoxes[0] ? 'the prototype' : 'the real Storybook'} here, so this is the whole screen`);
+  if (area && !cropped) notes.push(`no "${area}" on ${areaBoxes?.[0] ? 'the prototype' : 'the real Storybook'} here, so this is the whole screen`);
 
   // Pixel scores, of the place a part has on the real side: the whole, and without --area each area.
-  const scored = cropped ? [] : areas.map((name) => [name, clip(real.measured[name], real.png)]).filter(([, box]) => box);
+  const scored = cropped ? [] : areas.flatMap((name): [string, Box][] => [clip(real.measured[name], real.png)].flatMap((box) => (box ? [[name, box]] : [])));
   const scores = [`${percent(differing(real.png, proto.png, realBox))} of ${cropped ? `the ${area}` : 'the screen'}`, ...scored.map(([name, box]) => `${name} ${percent(differing(real.png, proto.png, box))}`)];
 
   const file = `${screen.name}${options.dark ? '.dark' : ''}${cropped ? `.${area}` : ''}.png`;
@@ -362,7 +375,7 @@ const stories =
     : `The prototype has no page for ${pages.missing.length} of the ${pages.count} stories and docs pages of the real Storybook: ${pages.missing.join(', ')}`;
 
 const browser = await chromium.launch({ channel: 'chrome' });
-const results = [];
+const results: Result[] = [];
 const queue = [...selected.entries()];
 await Promise.all(
   Array.from({ length: 4 }, async () => {
@@ -377,8 +390,8 @@ await browser.close();
 
 // A line is given on the first screen that has it. After that a screen only counts it, so that its list is what is new there.
 // A note is about the capture of one screen, so it is always given there.
-const given = new Set();
-const list = (lines) => lines.map((line) => `- ${line}`).join('\n');
+const given = new Set<string>();
+const list = (lines: string[]) => lines.map((line) => `- ${line}`).join('\n');
 const sections = results.map(({ name, file, urls, pixels, lines, notes }) => {
   const fresh = lines.filter((line) => !given.has(line));
   for (const line of lines) given.add(line);
@@ -395,4 +408,4 @@ const report = [
 ].join('\n\n');
 await writeFile(path.join(out, 'report.md'), `${report}\n`);
 // The same text for the terminal, with the path of each picture in place of the picture.
-console.log(`\n\n${report.replace(/^!\[.*\]\((.*)\)$/gm, (_, file) => path.join(out, file))}\n\n${results.length} screens. Report: ${path.join(out, 'report.md')}`);
+console.log(`\n\n${report.replace(/^!\[.*\]\((.*)\)$/gm, (_, file: string) => path.join(out, file))}\n\n${results.length} screens. Report: ${path.join(out, 'report.md')}`);

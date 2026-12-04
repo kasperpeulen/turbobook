@@ -10,16 +10,17 @@ const [base, label, route = '/story/example-button--primary/controls'] = process
 const origin = new URL(base).origin;
 const deep = `${base}${route}`;
 const browser = await chromium.launch({ channel: 'chrome' });
-const out = { label, deep };
+type Bytes = { raw: number; gzip: number; files: number };
+const out: { label: string; deep: string; noJs?: object; load?: object; managerJs?: object } = { label, deep };
 mkdirSync('shots', { recursive: true });
 
 // 1. JavaScript disabled: the HTML alone has to be the final manager page.
-for (const scheme of ['light', 'dark']) {
+for (const scheme of ['light', 'dark'] as const) {
   const context = await browser.newContext({ javaScriptEnabled: false, viewport: { width: 1440, height: 900 }, colorScheme: scheme });
   const page = await context.newPage();
   const response = await page.goto(deep);
   if (scheme === 'light') {
-    const html = await response.text();
+    const html = await response!.text();
     out.noJs = {
       htmlBytes: { raw: Buffer.byteLength(html), gzip: gzipSync(html).length },
       sidebarRows: await page.locator('#turbobook-explorer-tree .turbobook-row').allInnerTexts(),
@@ -28,7 +29,7 @@ for (const scheme of ['light', 'dark']) {
       canvasFrame: await page.locator('iframe').first().getAttribute('src'),
       panelTabs: route.includes('/docs/') ? undefined : await page.getByTestId('panel').locator('nav a').allInnerTexts(),
       panel: route.includes('/docs/') ? undefined : (await page.getByTestId('panel').locator('tbody tr, [data-testid=actions]').allInnerTexts()).map((text) => text.replace(/\s+/g, ' ')),
-      controlValues: await page.locator('[data-testid=controls] textarea, [data-testid=controls] [aria-pressed=true]').evaluateAll((elements) => elements.map((element) => element.value ?? element.textContent)),
+      controlValues: await page.locator('[data-testid=controls] textarea, [data-testid=controls] [aria-pressed=true]').evaluateAll((elements) => elements.map((element) => (element as HTMLTextAreaElement).value ?? element.textContent)),
       article: route.includes('/docs/') ? (await page.getByTestId('docs').innerText()).replace(/\s+/g, ' ').slice(0, 400) : undefined,
       title: await page.title(),
     };
@@ -45,7 +46,8 @@ await cdp.send('Network.enable');
 await cdp.send('Network.setCacheDisabled', { cacheDisabled: true });
 await cdp.send('Target.setAutoAttach', { autoAttach: true, waitForDebuggerOnStart: false, flatten: true });
 
-const requests = [];
+type Request = { id: string; url: string; type?: string; document: string; initiator: string | null };
+const requests: Request[] = [];
 cdp.on('Network.requestWillBeSent', (event) => {
   // Icons inlined in the stylesheet are not requests.
   if (event.request.url.startsWith('data:')) return;
@@ -59,7 +61,7 @@ cdp.on('Network.requestWillBeSent', (event) => {
     initiator: event.initiator.url ?? frame?.url ?? (event.type === 'Document' ? null : event.documentURL),
   });
 });
-const problems = [];
+const problems: string[] = [];
 page.on('console', (message) => ['error', 'warning'].includes(message.type()) && problems.push(`${message.type()}: ${message.text()}`));
 page.on('pageerror', (error) => problems.push(`pageerror: ${error.message}`));
 
@@ -69,19 +71,20 @@ await page.frameLocator('iframe[data-story-frame]').first().locator('#turbobook-
 await page.waitForLoadState('networkidle');
 
 /** Wave 1 is a document. A request is one wave later than the response that revealed it. */
-const waveOf = new Map();
-const wave = (request) => {
-  if (waveOf.has(request.id)) return waveOf.get(request.id);
+const waveOf = new Map<string, number>();
+const wave = (request: Request): number => {
+  const known = waveOf.get(request.id);
+  if (known !== undefined) return known;
   waveOf.set(request.id, 1);
   const parent = requests.find((candidate) => candidate.url === request.initiator && candidate !== request);
-  const depth = request.type === 'Document' && request.url !== deep ? wave(requests.find((candidate) => candidate.url === deep)) + 1 : parent ? wave(parent) + 1 : 1;
+  const depth = request.type === 'Document' && request.url !== deep ? wave(requests.find((candidate) => candidate.url === deep)!) + 1 : parent ? wave(parent) + 1 : 1;
   waveOf.set(request.id, depth);
   return depth;
 };
-const short = (url) => url.replace(origin, '').replace(/\/Users\/[^?]*?\/turbobook/, '~').replace(/\/node_modules\/\.pnpm\/[^/]+/, '/…');
-const isPreview = (request) => request.document.includes('/preview/') || request.url.includes('/preview/');
-const waves = (list) => {
-  const byWave = {};
+const short = (url: string) => url.replace(origin, '').replace(/\/Users\/[^?]*?\/turbobook/, '~').replace(/\/node_modules\/\.pnpm\/[^/]+/, '/…');
+const isPreview = (request: Request) => request.document.includes('/preview/') || request.url.includes('/preview/');
+const waves = (list: Request[]) => {
+  const byWave: Record<number, string[]> = {};
   for (const request of list) (byWave[wave(request)] ??= []).push(short(request.url));
   return byWave;
 };
@@ -98,9 +101,9 @@ out.load = {
 };
 
 // 3. JavaScript bytes of the manager for this URL, by kind.
-const kind = (url) => (/react-[\w-]+\.m?js|chunks\/react-/.test(url) ? 'react' : /router-[\w-]+\.m?js|chunks\/router-/.test(url) ? 'router' : /ui-[\w-]+\.m?js|chunks\/ui-/.test(url) ? 'ui library' : 'turbobook and addons');
-const bytes = {};
-const files = [];
+const kind = (url: string) => (/react-[\w-]+\.m?js|chunks\/react-/.test(url) ? 'react' : /router-[\w-]+\.m?js|chunks\/router-/.test(url) ? 'router' : /ui-[\w-]+\.m?js|chunks\/ui-/.test(url) ? 'ui library' : 'turbobook and addons');
+const bytes: Record<string, Bytes> = {};
+const files: object[] = [];
 for (const request of manager.filter((request) => request.type === 'Script')) {
   const { body, base64Encoded } = await cdp.send('Network.getResponseBody', { requestId: request.id });
   const buffer = Buffer.from(body, base64Encoded ? 'base64' : 'utf8');
