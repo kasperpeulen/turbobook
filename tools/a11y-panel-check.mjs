@@ -187,9 +187,23 @@ const of = (result) => (list) => result[list].map(({ id, impact, total }) => [id
   const first = { counts: await counts(), rules: await rules(), note: await page.getByTestId('a11y-of-this-page').count() };
   await page.unroute(scripts);
   blocked = false;
-  await expect('the first HTML of a page with other args has none of the server’s findings: they are of another story', () => first, { counts: [['Violations', null, true], ['Passes', null, false], ['Inconclusive', null, false]], rules: [], note: 0 });
+  if (live) await expect('the first HTML of a page with other args has none of the server’s findings: they are of another story', () => first, { counts: [['Violations', null, true], ['Passes', null, false], ['Inconclusive', null, false]], rules: [], note: 0 });
+  // A file server cannot read a query: a static build paints the story as it is written first, as for the sidebar's filter.
+  else await expect('a static build paints the story as it is written first: a file server cannot read a query', () => [first.rules, first.note], [of(result)('violations'), 0]);
   await page.goto(other, { waitUntil: 'load' });
   await page.waitForFunction((id) => window.__turbobookHydrated && window.__ended.includes(id), HARD);
+  if (!live) {
+    // The frame of a static build starts as the story is written too, and is given the args once
+    // the page is alive. When its check was under way by then, it is of the story as written: the
+    // story page says that it changed since, and the story is run again.
+    await page.waitForFunction(() => document.querySelector('iframe[data-story-frame]').contentWindow.location.search.includes('args='));
+    await page.evaluate(() => new Promise((resolve) => setTimeout(resolve, 200)));
+    if ((await page.getByTestId('a11y-changed').count()) > 0) {
+      await page.evaluate(() => (window.__ended.length = 0));
+      await page.getByTestId('a11y-changed').getByRole('button', { name: 'Run it again' }).click();
+      await page.waitForFunction((id) => window.__ended.includes(id), HARD);
+    }
+  }
   await expect('the tab’s own check fills the panel: with this arg nothing is hard to read', async () => [(await counts())[0], await tabSays()], [['Violations', '0', true], ['0', 'success']]);
   await expect('the panel says which story its findings are of', () => page.getByTestId('a11y-of-this-page').innerText(), 'These are the findings of the story as this page shows it, with other args or globals. The sidebar says how the story went as it is written.');
   await expect('and the sidebar keeps saying how the story as it is written went', () => page.getByRole('treeitem', { name: 'Hard To Read', exact: true }).locator('.turbobook-mark').getAttribute('data-status'), result.status);
