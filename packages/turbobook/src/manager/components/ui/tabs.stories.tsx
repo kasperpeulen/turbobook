@@ -1,6 +1,6 @@
-import preview from '../../../../.turbobook/preview.tsx';
 import { fn } from 'turbobook/test';
 
+import preview from '../../../../.turbobook/preview.tsx';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from './tabs.tsx';
 
 const meta = preview.meta({

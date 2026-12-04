@@ -11,12 +11,13 @@ import { useManager } from '../context.tsx';
 import { closeDrawer, movePanel, toggle } from '../layout.ts';
 import { story as storyOf } from '../read.ts';
 import { useReport } from '../reports.ts';
-import { useParams, type LoaderArgs } from '../router.tsx';
 import { useReruns } from '../rerun.ts';
+import { useParams, type LoaderArgs } from '../router.tsx';
 import { leaveStory, useGlobal } from '../session.ts';
 
 /** A story's page asks for the story. A panel under it that reads the same answer finds it there. */
-export const loader = ({ params, context }: LoaderArgs) => context.queryClient.fetchQuery(storyOf(params.storyId));
+export const loader = ({ params, context }: LoaderArgs) =>
+  context.queryClient.fetchQuery(storyOf(params.storyId));
 
 export default function StoryRoute() {
   const { storyId } = useParams();
@@ -32,18 +33,39 @@ export default function StoryRoute() {
   const [zoom] = useGlobal<number>('zoom');
   const [viewport] = useGlobal<{ width?: unknown; height?: unknown }>('viewport');
   // A link can say anything. A viewport is one when it has both sizes.
-  const sized = typeof viewport?.width === 'number' && typeof viewport.height === 'number' ? viewport : undefined;
-  const frame = { '--zoom': zoom, '--viewport-width': sized?.width, '--viewport-height': sized?.height } as CSSProperties;
+  const sized =
+    typeof viewport?.width === 'number' && typeof viewport.height === 'number'
+      ? viewport
+      : undefined;
+  const frame = {
+    '--zoom': zoom,
+    '--viewport-width': sized?.width,
+    '--viewport-height': sized?.height,
+  } as CSSProperties;
 
   return (
     <div className="turbobook-story">
       <title>{`${story.title.split('/').at(-1)} - ${story.name} ⋅ Turbobook`}</title>
-      <div className="turbobook-canvas" style={frame} data-viewport={sized ? '' : undefined} data-testid="canvas">
+      <div
+        className="turbobook-canvas"
+        style={frame}
+        data-viewport={sized ? '' : undefined}
+        data-testid="canvas"
+      >
         {/* One frame for every story: the next story is a navigation of the page inside it. */}
-        <StoryFrame storyId={story.id} title={`${story.title} / ${story.name}`} reruns={reruns} own />
+        <StoryFrame
+          storyId={story.id}
+          title={`${story.title} / ${story.name}`}
+          reruns={reruns}
+          own
+        />
         {/* Shown only when something went wrong. */}
         {render?.phase === 'failed' && (
-          <span className="bg-background text-destructive border-border absolute top-2 right-2 rounded-md border px-2 py-1 text-[12px] font-bold shadow-sm" data-testid="story-status" title={render.error?.message}>
+          <span
+            className="bg-background text-destructive border-border absolute top-2 right-2 rounded-md border px-2 py-1 text-[12px] font-bold shadow-sm"
+            data-testid="story-status"
+            title={render.error?.message}
+          >
             Story failed
           </span>
         )}
@@ -55,19 +77,35 @@ export default function StoryRoute() {
           <div className="border-border flex h-10 shrink-0 border-b">
             <nav className="flex min-w-0 flex-1 overflow-x-auto" aria-label="Addon panels">
               {panels.map((panel) => (
-                <Link key={panel.name} to={`/story/$storyId/${panel.name}`} params={{ storyId }} search className="turbobook-tab" replace resetScroll={false}>
+                <Link
+                  key={panel.name}
+                  to={`/story/$storyId/${panel.name}`}
+                  params={{ storyId }}
+                  search
+                  className="turbobook-tab"
+                  replace
+                  resetScroll={false}
+                >
                   {panel.title}
-                  {panel.fact && <Fact kind={panel.fact} storyId={storyId} known={story.facts[panel.fact]} />}
+                  {panel.fact && (
+                    <Fact kind={panel.fact} storyId={storyId} known={story.facts[panel.fact]} />
+                  )}
                 </Link>
               ))}
             </nav>
             <div className="flex items-center gap-1 px-2">
-              <Tool label="Move addon panel to the right" className="max-wide:hidden panel-right:hidden">
+              <Tool
+                label="Move addon panel to the right"
+                className="max-wide:hidden panel-right:hidden"
+              >
                 <button type="button" onClick={movePanel}>
                   <SidebarAltIcon />
                 </button>
               </Tool>
-              <Tool label="Move addon panel to the bottom" className="panel-right:wide:inline-flex hidden">
+              <Tool
+                label="Move addon panel to the bottom"
+                className="panel-right:wide:inline-flex hidden"
+              >
                 <button type="button" onClick={movePanel}>
                   <BottomBarIcon />
                 </button>
@@ -104,9 +142,17 @@ export default function StoryRoute() {
 function Fact({ kind, storyId, known }: { kind: string; storyId: string; known?: FactFields }) {
   const { status, count } = useReport(defineReport<FactFields>(kind), storyId) ?? known ?? {};
   const said = status !== undefined || count !== undefined;
-  const words = [count, status === 'success' ? 'passed' : status === 'error' ? 'failed' : status].filter((part) => part !== undefined).join(' ');
+  const words = [count, status === 'success' ? 'passed' : status === 'error' ? 'failed' : status]
+    .filter((part) => part !== undefined)
+    .join(' ');
   return (
-    <span className="turbobook-fact" data-status={status} data-testid={said ? 'tab-fact' : undefined} aria-label={said ? words : undefined} aria-hidden={!said || undefined}>
+    <span
+      className="turbobook-fact"
+      data-status={status}
+      data-testid={said ? 'tab-fact' : undefined}
+      aria-label={said ? words : undefined}
+      aria-hidden={!said || undefined}
+    >
       {count ?? ''}
     </span>
   );

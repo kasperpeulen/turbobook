@@ -1,11 +1,33 @@
-import { DocumentIcon, FilterIcon, PlayHollowIcon, ShareAltIcon, StatusFailIcon, StatusWarnIcon } from '@storybook/icons';
-import { useMemo, type ReactNode } from 'react';
+import {
+  DocumentIcon,
+  FilterIcon,
+  PlayHollowIcon,
+  ShareAltIcon,
+  StatusFailIcon,
+  StatusWarnIcon,
+} from '@storybook/icons';
 import { useNavigate, useSearch } from '@tanstack/react-router';
+import { useMemo, type ReactNode } from 'react';
 
 import type { Status, Statuses } from '../../../shared/contracts.ts';
-import { countStatuses, countTags, DOCS_TAG, LOUD, readFilter, type Filter as Chosen, type Row } from '../../../shared/tree.ts';
+import {
+  countStatuses,
+  countTags,
+  DOCS_TAG,
+  LOUD,
+  readFilter,
+  type Filter as Chosen,
+  type Row,
+} from '../../../shared/tree.ts';
 import type { Search } from '../../session.ts';
-import { DropdownMenu, DropdownMenuCheckboxItem, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from '../ui/dropdown-menu.tsx';
+import {
+  DropdownMenu,
+  DropdownMenuCheckboxItem,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from '../ui/dropdown-menu.tsx';
 
 /** The two kinds of page Turbobook itself knows. Every other tag is one somebody wrote on a story. */
 const BUILT_IN: [tag: string, label: string, icon: ReactNode][] = [
@@ -30,14 +52,33 @@ export function Filter({ rows, statuses }: { rows?: Row[]; statuses?: Statuses }
   const counts = useMemo(() => rows && countTags(rows), [rows]);
   const found = useMemo(() => rows && statuses && countStatuses(rows, statuses), [rows, statuses]);
   // The tags somebody wrote: those on a page, and those the URL asks for.
-  const written = [...new Set([...(counts?.keys() ?? []), ...chosen.tags])].filter((tag) => !BUILT_IN.some(([builtIn]) => builtIn === tag)).sort();
+  const written = [...new Set([...(counts?.keys() ?? []), ...chosen.tags])]
+    .filter((tag) => !BUILT_IN.some(([builtIn]) => builtIn === tag))
+    .sort();
 
   const choose = (next: Partial<Chosen>) => {
     const { tags, statuses } = { ...chosen, ...next };
-    return navigate({ to: '.', search: (previous: Search) => ({ ...previous, tags: tags.join(',') || undefined, status: statuses.join(',') || undefined }), replace: true, resetScroll: false });
+    return navigate({
+      to: '.',
+      search: (previous: Search) => ({
+        ...previous,
+        tags: tags.join(',') || undefined,
+        status: statuses.join(',') || undefined,
+      }),
+      replace: true,
+      resetScroll: false,
+    });
   };
-  const toggled = <T,>(list: T[], item: T, checked: boolean) => (checked ? [...list, item] : list.filter((other) => other !== item));
-  const item = (key: string, label: string, icon: ReactNode, count: number | undefined, checked: boolean, onCheckedChange: (checked: boolean) => void) => (
+  const toggled = <T,>(list: T[], item: T, checked: boolean) =>
+    checked ? [...list, item] : list.filter((other) => other !== item);
+  const item = (
+    key: string,
+    label: string,
+    icon: ReactNode,
+    count: number | undefined,
+    checked: boolean,
+    onCheckedChange: (checked: boolean) => void,
+  ) => (
     <DropdownMenuCheckboxItem key={key} checked={checked} onCheckedChange={onCheckedChange}>
       <span className="flex size-3.5 items-center justify-center">{icon}</span>
       <span className="truncate">{label}</span>
@@ -49,23 +90,64 @@ export function Filter({ rows, statuses }: { rows?: Row[]; statuses?: Statuses }
   return (
     <DropdownMenu>
       {/* Named as in Storybook, where it filters by tag. */}
-      <DropdownMenuTrigger className="turbobook-icon-button" aria-label="Tag filters" data-active={active || undefined}>
+      <DropdownMenuTrigger
+        className="turbobook-icon-button"
+        aria-label="Tag filters"
+        data-active={active || undefined}
+      >
         <FilterIcon />
       </DropdownMenuTrigger>
       <DropdownMenuContent className="w-60" align="start" alignOffset={-120} sideOffset={8}>
-        {LOUD.map((status) => item(status, FOUND[status]![0], FOUND[status]![1], found && (found[status] ?? 0), chosen.statuses.includes(status), (checked) => choose({ statuses: toggled(chosen.statuses, status, checked) })))}
+        {LOUD.map((status) =>
+          item(
+            status,
+            FOUND[status]![0],
+            FOUND[status]![1],
+            found && (found[status] ?? 0),
+            chosen.statuses.includes(status),
+            (checked) => choose({ statuses: toggled(chosen.statuses, status, checked) }),
+          ),
+        )}
         <DropdownMenuSeparator />
-        {BUILT_IN.map(([tag, label, icon]) => item(tag, label, icon, counts && (counts.get(tag) ?? 0), chosen.tags.includes(tag), (checked) => choose({ tags: toggled(chosen.tags, tag, checked) })))}
+        {BUILT_IN.map(([tag, label, icon]) =>
+          item(
+            tag,
+            label,
+            icon,
+            counts && (counts.get(tag) ?? 0),
+            chosen.tags.includes(tag),
+            (checked) => choose({ tags: toggled(chosen.tags, tag, checked) }),
+          ),
+        )}
         {written.length > 0 && <DropdownMenuSeparator />}
-        {written.map((tag) => item(tag, tag, undefined, counts && (counts.get(tag) ?? 0), chosen.tags.includes(tag), (checked) => choose({ tags: toggled(chosen.tags, tag, checked) })))}
+        {written.map((tag) =>
+          item(
+            tag,
+            tag,
+            undefined,
+            counts && (counts.get(tag) ?? 0),
+            chosen.tags.includes(tag),
+            (checked) => choose({ tags: toggled(chosen.tags, tag, checked) }),
+          ),
+        )}
         {active && (
           <>
             <DropdownMenuSeparator />
-            <DropdownMenuItem onClick={() => choose({ tags: [], statuses: [] })}>Show everything</DropdownMenuItem>
+            <DropdownMenuItem onClick={() => choose({ tags: [], statuses: [] })}>
+              Show everything
+            </DropdownMenuItem>
           </>
         )}
         <DropdownMenuSeparator />
-        <DropdownMenuItem render={<a href="https://storybook.js.org/docs/writing-stories/tags" target="_blank" rel="noreferrer" />}>
+        <DropdownMenuItem
+          render={
+            <a
+              href="https://storybook.js.org/docs/writing-stories/tags"
+              target="_blank"
+              rel="noreferrer"
+            />
+          }
+        >
           <DocumentIcon />
           Learn how to add tags
           <ShareAltIcon className="ml-auto" />

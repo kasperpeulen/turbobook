@@ -18,7 +18,8 @@ export default definePreview({
   // storage with whatever else is on this origin.
   beforeEach() {
     const forget = () => {
-      for (const key of Object.keys(localStorage)) if (key.startsWith('app:')) localStorage.removeItem(key);
+      for (const key of Object.keys(localStorage))
+        if (key.startsWith('app:')) localStorage.removeItem(key);
     };
     forget();
     return forget;

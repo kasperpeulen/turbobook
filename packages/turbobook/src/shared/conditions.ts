@@ -3,9 +3,14 @@
 import { encodeValue, type Args, type Condition, type Globals } from './contracts.ts';
 
 /** Same value, as far as the encoding that crosses the frame can tell. */
-export const sameArg = (a: unknown, b: unknown) => JSON.stringify(encodeValue(a)) === JSON.stringify(encodeValue(b));
+export const sameArg = (a: unknown, b: unknown) =>
+  JSON.stringify(encodeValue(a)) === JSON.stringify(encodeValue(b));
 
-export function meets(condition: Condition | undefined, args: Args, globals: Globals = {}): boolean {
+export function meets(
+  condition: Condition | undefined,
+  args: Args,
+  globals: Globals = {},
+): boolean {
   if (!condition) return true;
   const value = condition.arg !== undefined ? args[condition.arg] : globals[condition.global!];
   if ('eq' in condition) return sameArg(value, condition.eq);

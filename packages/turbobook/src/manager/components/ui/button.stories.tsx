@@ -1,7 +1,7 @@
-import preview from '../../../../.turbobook/preview.tsx';
 import { PlusIcon } from '@storybook/icons';
 import { fn } from 'turbobook/test';
 
+import preview from '../../../../.turbobook/preview.tsx';
 import { Button } from './button.tsx';
 
 const VARIANTS = ['default', 'outline', 'secondary', 'ghost', 'destructive', 'link'] as const;
@@ -89,8 +89,17 @@ export const Disabled = meta.story({
  * read as a link takes the button's look and not the button (see Shell/Tool).
  */
 export const AsLink = meta.story({
-  args: { variant: 'outline', nativeButton: false, render: <a href="https://storybook.js.org/docs" />, children: 'Documentation', onClick: undefined },
+  args: {
+    variant: 'outline',
+    nativeButton: false,
+    render: <a href="https://storybook.js.org/docs" />,
+    children: 'Documentation',
+    onClick: undefined,
+  },
   play: ({ canvas, expect }) => {
-    expect(canvas.getByRole('button', { name: 'Documentation' })).toHaveAttribute('href', 'https://storybook.js.org/docs');
+    expect(canvas.getByRole('button', { name: 'Documentation' })).toHaveAttribute(
+      'href',
+      'https://storybook.js.org/docs',
+    );
   },
 });

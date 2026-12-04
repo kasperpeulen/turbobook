@@ -1,9 +1,23 @@
 import { BottomBarToggleIcon, MenuIcon } from '@storybook/icons';
 import { useQuery, useSuspenseQuery } from '@tanstack/react-query';
-import { Outlet, rootRouteId, Scripts, useLoaderData, useLocation, useMatch } from '@tanstack/react-router';
+import {
+  Outlet,
+  rootRouteId,
+  Scripts,
+  useLoaderData,
+  useLocation,
+  useMatch,
+} from '@tanstack/react-router';
 import { useEffect, type ReactNode } from 'react';
 
-import { ancestors, countStatuses, filterRows, readFilter, shownOf, type Sidebar as SidebarData } from '../../shared/tree.ts';
+import {
+  ancestors,
+  countStatuses,
+  filterRows,
+  readFilter,
+  shownOf,
+  type Sidebar as SidebarData,
+} from '../../shared/tree.ts';
 import { MARK_SVG } from '../components/brand.tsx';
 import { Resizer } from '../components/resizer.tsx';
 import { Sidebar } from '../components/sidebar.tsx';
@@ -11,7 +25,14 @@ import { PLACED } from '../components/sidebar/tree.tsx';
 import { Toolbar } from '../components/toolbar.tsx';
 import { TooltipProvider } from '../components/ui/tooltip.tsx';
 import { useManager, usePage } from '../context.tsx';
-import { closeDrawer, movePanel, openDrawer, RESTORE, toggle, toggleFullScreen } from '../layout.ts';
+import {
+  closeDrawer,
+  movePanel,
+  openDrawer,
+  RESTORE,
+  toggle,
+  toggleFullScreen,
+} from '../layout.ts';
 import { api, ask, found, projectTools, sidebarRows, statuses, tests } from '../read.ts';
 import { useParams, type LoaderArgs } from '../router.tsx';
 import { onKeyDown, useShortcuts } from '../shortcuts.ts';
@@ -26,15 +47,35 @@ import { onKeyDown, useShortcuts } from '../shortcuts.ts';
  * every row and every status, once: the page tells it to before its scripts run, and the two
  * lists replace what the page came with without a visible change.
  */
-export async function loader({ context: { queryClient }, location }: LoaderArgs): Promise<SidebarData> {
+export async function loader({
+  context: { queryClient },
+  location,
+}: LoaderArgs): Promise<SidebarData> {
   // The toolbar, and the test widget: the run someone asked for, and what the runs found.
-  const rest = Promise.all([queryClient.fetchQuery(projectTools), queryClient.fetchQuery(tests), queryClient.fetchQuery(found)]);
+  const rest = Promise.all([
+    queryClient.fetchQuery(projectTools),
+    queryClient.fetchQuery(tests),
+    queryClient.fetchQuery(found),
+  ]);
   // The browser has the two lists, or waits for them here: the sidebar is made from those.
-  if (!import.meta.env.SSR) return Promise.all([queryClient.fetchQuery(sidebarRows), queryClient.fetchQuery(statuses), rest]).then(() => IN_THE_LISTS);
+  if (!import.meta.env.SSR)
+    return Promise.all([
+      queryClient.fetchQuery(sidebarRows),
+      queryClient.fetchQuery(statuses),
+      rest,
+    ]).then(() => IN_THE_LISTS);
   // Asked without the cache: what is in the cache is in the page.
   const [rows, all] = await Promise.all([ask(api().sidebar), ask(api().statuses), rest]);
   // A page is named by the second part of its path: `/story/<id>/…`, `/docs/<id>`.
-  return { ...shownOf(filterRows(rows, readFilter(location.search), all), all, location.pathname.split('/')[2]), counts: countStatuses(rows, all), partial: true };
+  return {
+    ...shownOf(
+      filterRows(rows, readFilter(location.search), all),
+      all,
+      location.pathname.split('/')[2],
+    ),
+    counts: countStatuses(rows, all),
+    partial: true,
+  };
 }
 /** What a navigation in the browser answers: nothing of its own. The same object every time, so nothing renders for it. */
 const IN_THE_LISTS: SidebarData = { rows: [], statuses: {}, counts: {}, partial: false };
@@ -52,7 +93,10 @@ export function Document({ children }: { children: ReactNode }) {
   const page = usePage();
   const { entry, modules, styles, fonts } = page.assets;
   // Nothing, when the root had nothing to show.
-  const partial = useMatch({ from: rootRouteId, select: (match): boolean => match.loaderData?.partial === true });
+  const partial = useMatch({
+    from: rootRouteId,
+    select: (match): boolean => match.loaderData?.partial === true,
+  });
   return (
     // The layout a browser remembers is put on this element before React is there, and React leaves it alone.
     <html lang="en" suppressHydrationWarning>
@@ -76,15 +120,31 @@ export function Document({ children }: { children: ReactNode }) {
           <link key={href} rel="preload" as="font" type="font/woff2" crossOrigin="" href={href} />
         ))}
         {/* Every row of the sidebar and every status are not in this page. They are fetched next to the scripts, not after them. */}
-        {partial && <link rel="preload" as="fetch" crossOrigin="" href={`${page.basename}/api/sidebar.json`} />}
-        {partial && <link rel="preload" as="fetch" crossOrigin="" href={`${page.basename}/api/statuses.json`} />}
+        {partial && (
+          <link
+            rel="preload"
+            as="fetch"
+            crossOrigin=""
+            href={`${page.basename}/api/sidebar.json`}
+          />
+        )}
+        {partial && (
+          <link
+            rel="preload"
+            as="fetch"
+            crossOrigin=""
+            href={`${page.basename}/api/statuses.json`}
+          />
+        )}
         {modules.map((href) => (
           <link key={href} rel="modulepreload" href={href} />
         ))}
       </head>
       <body>
         {children}
-        <script {...inline(`window.__turbobook=${JSON.stringify(page).replace(/</g, '\\u003c')}`)} />
+        <script
+          {...inline(`window.__turbobook=${JSON.stringify(page).replace(/</g, '\\u003c')}`)}
+        />
         <script type="module" src={entry} />
         {/* The router's own: the answers this page was rendered from, for the browser to start with. */}
         <Scripts />
@@ -112,9 +172,18 @@ export default function Root() {
   const current: string | undefined = params.storyId ?? params.docsId;
   const known = rows ?? rendered.rows;
   const names = new Map(known.map((row) => [row[0], row[1]]));
-  const trail = current && names.has(current) ? [...ancestors(known, current).reverse(), current].map((id) => names.get(id)) : [];
+  const trail =
+    current && names.has(current)
+      ? [...ancestors(known, current).reverse(), current].map((id) => names.get(id))
+      : [];
 
-  useShortcuts({ fullScreen: toggleFullScreen, toggleNav: () => toggle('nav'), togglePanel: () => toggle('panel'), panelPosition: movePanel, toolbar: () => toggle('toolbar') });
+  useShortcuts({
+    fullScreen: toggleFullScreen,
+    toggleNav: () => toggle('nav'),
+    togglePanel: () => toggle('panel'),
+    panelPosition: movePanel,
+    toolbar: () => toggle('toolbar'),
+  });
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
       if (event.key === 'Escape') closeDrawer();
@@ -131,7 +200,13 @@ export default function Root() {
     <TooltipProvider delay={400}>
       <div className="turbobook-shell">
         <div className="turbobook-nav">
-          <Sidebar rendered={rendered} rows={rows} statuses={all} current={current} panel={panel?.name} />
+          <Sidebar
+            rendered={rendered}
+            rows={rows}
+            statuses={all}
+            current={current}
+            panel={panel?.name}
+          />
           <Resizer size="--nav-width" edge="right" min={240} label="Resize the sidebar" />
         </div>
         <main className="turbobook-main">
@@ -141,12 +216,22 @@ export default function Root() {
           </div>
         </main>
         <div className="turbobook-bar">
-          <button type="button" className="flex h-full min-w-0 items-center gap-2.5 px-2.5" onClick={() => openDrawer('nav')} aria-label="Open navigation menu">
+          <button
+            type="button"
+            className="flex h-full min-w-0 items-center gap-2.5 px-2.5"
+            onClick={() => openDrawer('nav')}
+            aria-label="Open navigation menu"
+          >
             <MenuIcon />
             <span className="truncate">{trail.join('/')}</span>
           </button>
           {/* The stylesheet shows this one on a page that has a panel. */}
-          <button type="button" className="turbobook-bar-panel h-full items-center px-2.5" onClick={() => openDrawer('panel')} aria-label="Open addon panel">
+          <button
+            type="button"
+            className="turbobook-bar-panel h-full items-center px-2.5"
+            onClick={() => openDrawer('panel')}
+            aria-label="Open addon panel"
+          >
             <BottomBarToggleIcon />
           </button>
         </div>

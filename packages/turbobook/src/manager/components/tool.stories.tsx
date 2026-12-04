@@ -1,7 +1,7 @@
-import preview from '../../../.turbobook/preview.tsx';
 import { ShareAltIcon, SyncIcon } from '@storybook/icons';
 import { fn } from 'turbobook/test';
 
+import preview from '../../../.turbobook/preview.tsx';
 import { Tool } from './tool.tsx';
 
 const onPress = fn().mockName('onPress');
@@ -39,7 +39,10 @@ export const Default = meta.story({
 export const Active = meta.story({
   args: { active: true },
   play: ({ canvas, expect }) => {
-    expect(canvas.getByRole('button', { name: 'Reload story' })).toHaveAttribute('aria-pressed', 'true');
+    expect(canvas.getByRole('button', { name: 'Reload story' })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
   },
 });
 
@@ -54,6 +57,9 @@ export const AsALink = meta.story({
     ),
   },
   play: ({ canvas, expect }) => {
-    expect(canvas.getByRole('link', { name: 'Open the story page in a new tab' })).toHaveAttribute('href', 'https://storybook.js.org');
+    expect(canvas.getByRole('link', { name: 'Open the story page in a new tab' })).toHaveAttribute(
+      'href',
+      'https://storybook.js.org',
+    );
   },
 });

@@ -1,7 +1,6 @@
-import preview from '../../.turbobook/preview';
-
 import { fn } from 'turbobook/test';
 
+import preview from '../../.turbobook/preview';
 import { Header } from './Header';
 
 const meta = preview.meta({

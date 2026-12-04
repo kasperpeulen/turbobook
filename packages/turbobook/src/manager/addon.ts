@@ -21,14 +21,24 @@ export type ToolIcon = IconName | ComponentType<{ className?: string }>;
  * its tab. `fact`: the tab shows that fact's `status` and `count` next to its title, for every
  * story that has it, whichever panel is open.
  */
-export type ManagerPanel = { name: string; title: string; component: Component; loader?: Loader; fact?: ReportDef<FactFields> };
+export type ManagerPanel = {
+  name: string;
+  title: string;
+  component: Component;
+  loader?: Loader;
+  fact?: ReportDef<FactFields>;
+};
 /** A page of its own, next to a story's. `path` is from the base, in the router's words: `docs/$docsId`. */
 export type ManagerPage = { path: string; component: Component; loader?: Loader };
 /** A tool in the toolbar (see `Tool` in the contracts), with an icon that is a component. */
 export type ManagerTool = Tool<ToolIcon>;
 
 /** What an addon brings to the manager. Every part is optional. */
-export type ManagerAddon = { panels?: ManagerPanel[]; pages?: ManagerPage[]; tools?: ManagerTool[] };
+export type ManagerAddon = {
+  panels?: ManagerPanel[];
+  pages?: ManagerPage[];
+  tools?: ManagerTool[];
+};
 
 /**
  * An addon's manager entry: the default export of the module its Node half names as `manager`.
@@ -57,7 +67,10 @@ export function linkAddons({ names, addons }: Linked) {
   const claim = (addon: string, what: string, key: string) => {
     const other = taken.get(`${what} ${key}`);
     if (other === addon) throw new Error(`The addon "${addon}" has two ${what}s ${key}.`);
-    if (other !== undefined) throw new Error(`The addons "${other}" and "${addon}" both have a ${what} ${key}. A ${what} is the whole project's, so one of them has to give way.`);
+    if (other !== undefined)
+      throw new Error(
+        `The addons "${other}" and "${addon}" both have a ${what} ${key}. A ${what} is the whole project's, so one of them has to give way.`,
+      );
     taken.set(`${what} ${key}`, addon);
   };
   const panels: (ManagerPanel & { addon: string })[] = [];
@@ -67,7 +80,10 @@ export function linkAddons({ names, addons }: Linked) {
     for (const panel of manager.panels ?? []) {
       claim(name, 'panel', `named "${panel.name}"`);
       const owner = panel.fact?.kind.split('/')[0];
-      if (owner !== undefined && !names.includes(owner)) throw new Error(`The panel "${panel.name}" of the addon "${name}" shows the fact "${panel.fact!.kind}", and no addon is named "${owner}". A report starts with the name of the addon that makes it.`);
+      if (owner !== undefined && !names.includes(owner))
+        throw new Error(
+          `The panel "${panel.name}" of the addon "${name}" shows the fact "${panel.fact!.kind}", and no addon is named "${owner}". A report starts with the name of the addon that makes it.`,
+        );
       panels.push({ ...panel, addon: name });
     }
     for (const page of manager.pages ?? []) {

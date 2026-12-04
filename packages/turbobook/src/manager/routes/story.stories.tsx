@@ -1,14 +1,29 @@
-import preview from '../../../.turbobook/preview.tsx';
-
 import { PROJECT_TOOLS, PANELS, SHOWN, story } from '../../../.turbobook/fixtures.ts';
-import { at, inManager, isWide, NOT_IN_FRAMES, type Manager } from '../../../.turbobook/in-manager.tsx';
+import {
+  at,
+  inManager,
+  isWide,
+  NOT_IN_FRAMES,
+  type Manager,
+} from '../../../.turbobook/in-manager.tsx';
+import preview from '../../../.turbobook/preview.tsx';
 import StoryRoute from './story.tsx';
 
 const url = `/story/${SHOWN}/controls`;
 /** A story's page at `url`: the story is a real one of this Turbobook, so its frame has a page to show. */
 const page = (more: Manager = {}) => ({
   ...NOT_IN_FRAMES,
-  ...inManager({ path: 'story/$storyId/$panel', url, panels: PANELS, ...more, answers: { tools: PROJECT_TOOLS, [`story/${SHOWN}`]: story(SHOWN, { title: 'Shadcn/Button', name: 'Variants' }), ...more.answers } }),
+  ...inManager({
+    path: 'story/$storyId/$panel',
+    url,
+    panels: PANELS,
+    ...more,
+    answers: {
+      tools: PROJECT_TOOLS,
+      [`story/${SHOWN}`]: story(SHOWN, { title: 'Shadcn/Button', name: 'Variants' }),
+      ...more.answers,
+    },
+  }),
 });
 
 const meta = preview.meta({
@@ -27,7 +42,9 @@ export const Default = meta.story({
     expect(canvas.getByRole('link', { name: 'Controls' })).toHaveAttribute('aria-current', 'page');
     await userEvent.click(canvas.getByRole('link', { name: 'Actions' }));
     expect(loaded.manager.router.history.location.pathname).toBe(`/story/${SHOWN}/actions`);
-    await waitFor(() => expect(canvas.getByRole('link', { name: 'Actions' })).toHaveAttribute('aria-current', 'page'));
+    await waitFor(() =>
+      expect(canvas.getByRole('link', { name: 'Actions' })).toHaveAttribute('aria-current', 'page'),
+    );
   },
 });
 
@@ -38,9 +55,23 @@ export const Default = meta.story({
  */
 export const TabsWithFacts = meta.story({
   parameters: page({
-    panels: [...PANELS, { name: 'contrast', title: 'Contrast', fact: 'fixture/contrast' }, { name: 'coverage', title: 'Coverage', fact: 'fixture/coverage' }, { name: 'design', title: 'Design', fact: 'fixture/design' }],
+    panels: [
+      ...PANELS,
+      { name: 'contrast', title: 'Contrast', fact: 'fixture/contrast' },
+      { name: 'coverage', title: 'Coverage', fact: 'fixture/coverage' },
+      { name: 'design', title: 'Design', fact: 'fixture/design' },
+    ],
     answers: {
-      [`story/${SHOWN}`]: story(SHOWN, { title: 'Shadcn/Button', name: 'Variants', facts: { 'core/test': { status: 'success', count: 12 }, 'fixture/contrast': { status: 'warning', count: 2 }, 'fixture/coverage': { status: 'error', count: 1 }, 'fixture/design': { status: 'pending' } } }),
+      [`story/${SHOWN}`]: story(SHOWN, {
+        title: 'Shadcn/Button',
+        name: 'Variants',
+        facts: {
+          'core/test': { status: 'success', count: 12 },
+          'fixture/contrast': { status: 'warning', count: 2 },
+          'fixture/coverage': { status: 'error', count: 1 },
+          'fixture/design': { status: 'pending' },
+        },
+      }),
     },
   }),
   play: ({ canvas, expect }) => {
@@ -53,9 +84,14 @@ export const TabsWithFacts = meta.story({
 
 /** A story that failed says so in a corner of the canvas. Here it is a story that does not exist: its page loads, and reports nothing. */
 export const AStoryThatFailed = meta.story({
-  parameters: page({ url: '/story/no-such--story/controls', answers: { 'story/no-such--story': story('no-such--story', { name: 'Gone' }) } }),
+  parameters: page({
+    url: '/story/no-such--story/controls',
+    answers: { 'story/no-such--story': story('no-such--story', { name: 'Gone' }) },
+  }),
   play: async ({ canvas, expect }) => {
-    expect(await canvas.findByTestId('story-status', {}, { timeout: 10_000 })).toHaveTextContent('Story failed');
+    expect(await canvas.findByTestId('story-status', {}, { timeout: 10_000 })).toHaveTextContent(
+      'Story failed',
+    );
   },
 });
 

@@ -1,8 +1,8 @@
-import preview from '../../../../.turbobook/preview.tsx';
 import { CogIcon, InfoIcon, TrashIcon } from '@storybook/icons';
 import { useState } from 'react';
 import { fn } from 'turbobook/test';
 
+import preview from '../../../../.turbobook/preview.tsx';
 import { Button } from './button.tsx';
 import {
   DropdownMenu,
@@ -77,7 +77,9 @@ export const WithTheKeyboard = meta.story({
   play: async ({ canvas, screen, userEvent, expect, waitFor }) => {
     canvas.getByRole('button', { name: 'Settings' }).focus();
     await userEvent.keyboard('{Enter}');
-    await waitFor(() => expect(screen.getByRole('menuitem', { name: 'About your Turbobook' })).toHaveFocus());
+    await waitFor(() =>
+      expect(screen.getByRole('menuitem', { name: 'About your Turbobook' })).toHaveFocus(),
+    );
     await userEvent.keyboard('{ArrowDown}');
     expect(screen.getByRole('menuitem', { name: /Keyboard shortcuts/ })).toHaveFocus();
     await userEvent.keyboard('{Escape}');
@@ -94,7 +96,13 @@ function Tags() {
       <DropdownMenuTrigger render={<Button variant="outline" />}>Tags</DropdownMenuTrigger>
       <DropdownMenuContent className="w-48">
         {['autodocs', 'play-fn', 'experimental'].map((tag) => (
-          <DropdownMenuCheckboxItem key={tag} checked={chosen.includes(tag)} onCheckedChange={(checked) => setChosen(checked ? [...chosen, tag] : chosen.filter((other) => other !== tag))}>
+          <DropdownMenuCheckboxItem
+            key={tag}
+            checked={chosen.includes(tag)}
+            onCheckedChange={(checked) =>
+              setChosen(checked ? [...chosen, tag] : chosen.filter((other) => other !== tag))
+            }
+          >
             {tag}
           </DropdownMenuCheckboxItem>
         ))}
@@ -111,7 +119,10 @@ export const WithCheckboxItems = meta.story({
     expect(item).toHaveAttribute('aria-checked', 'false');
     await userEvent.click(item);
     expect(item).toHaveAttribute('aria-checked', 'true');
-    expect(screen.getByRole('menuitemcheckbox', { name: 'play-fn' })).toHaveAttribute('aria-checked', 'true');
+    expect(screen.getByRole('menuitemcheckbox', { name: 'play-fn' })).toHaveAttribute(
+      'aria-checked',
+      'true',
+    );
   },
 });
 
@@ -133,8 +144,14 @@ export const WithRadioItems = meta.story({
   },
   play: async ({ screen, userEvent, expect }) => {
     await userEvent.click(await screen.findByRole('menuitemradio', { name: 'Dark' }));
-    expect(screen.getByRole('menuitemradio', { name: 'Dark' })).toHaveAttribute('aria-checked', 'true');
-    expect(screen.getByRole('menuitemradio', { name: 'Light' })).toHaveAttribute('aria-checked', 'false');
+    expect(screen.getByRole('menuitemradio', { name: 'Dark' })).toHaveAttribute(
+      'aria-checked',
+      'true',
+    );
+    expect(screen.getByRole('menuitemradio', { name: 'Light' })).toHaveAttribute(
+      'aria-checked',
+      'false',
+    );
   },
 });
 

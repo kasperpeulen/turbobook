@@ -4,7 +4,10 @@ import { definePreview } from '@turbobook/react';
 
 import a11y from './preview.ts';
 
-const preview = definePreview({ addons: [a11y()], parameters: { a11y: { test: 'error' }, layout: 'centered', anything: 'of the project’s own' } });
+const preview = definePreview({
+  addons: [a11y()],
+  parameters: { a11y: { test: 'error' }, layout: 'centered', anything: 'of the project’s own' },
+});
 const meta = preview.meta({ component: () => null, parameters: { a11y: { test: 'todo' } } });
 meta.story({ parameters: { a11y: { test: 'off', options: { runOnly: ['wcag2a'] } } } });
 

@@ -7,7 +7,8 @@
 
 const MARK = { turbobook: 2 };
 
-export const isPageState = (info: unknown) => (info as { turbobook?: unknown } | null | undefined)?.turbobook === 2;
+export const isPageState = (info: unknown) =>
+  (info as { turbobook?: unknown } | null | undefined)?.turbobook === 2;
 
 const quiet = (result: NavigationResult) => {
   // A navigation that is overtaken by the next one rejects. That is how it is meant to end.

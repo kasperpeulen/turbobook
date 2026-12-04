@@ -5,5 +5,9 @@ import type { Addon } from 'turbobook/vite';
  * toolbar draws; its preview entry reads the global the tool sets. No endpoint.
  */
 export default function outline(): Addon {
-  return { name: 'outline', manager: new URL('./src/manager.tsx', import.meta.url), preview: new URL('./src/preview.ts', import.meta.url) };
+  return {
+    name: 'outline',
+    manager: new URL('./src/manager.tsx', import.meta.url),
+    preview: new URL('./src/preview.ts', import.meta.url),
+  };
 }

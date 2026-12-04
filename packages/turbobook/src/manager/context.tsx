@@ -40,7 +40,13 @@ export type Page = {
 export type DocsComponents = Record<string, Record<string, unknown>>;
 
 /** The router's context: what every loader is handed, and every component can ask for. `tools`: those of the core and the addons, from their manager entries. */
-export type Context = { queryClient: QueryClient; panels: Panel[]; tools: ManagerTool[]; page: Page; components: DocsComponents };
+export type Context = {
+  queryClient: QueryClient;
+  panels: Panel[];
+  tools: ManagerTool[];
+  page: Page;
+  components: DocsComponents;
+};
 
 /** The router knows its routes only when it runs, so its own types do not say what its context is. This is the one place that does. */
 const useContext = () => useRouter().options.context as Context;

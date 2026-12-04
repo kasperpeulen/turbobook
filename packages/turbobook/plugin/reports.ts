@@ -12,12 +12,14 @@ export type Reports = ReturnType<typeof createReports>;
 export function createReports(file?: string) {
   /** By story id (`''` for the project), then by kind. */
   const facts = new Map<string, Map<string, ServerReport>>();
-  const of = (storyId: StoryId | null) => facts.get(storyId ?? '') ?? facts.set(storyId ?? '', new Map()).get(storyId ?? '')!;
+  const of = (storyId: StoryId | null) =>
+    facts.get(storyId ?? '') ?? facts.set(storyId ?? '', new Map()).get(storyId ?? '')!;
   let pending: NodeJS.Timeout | undefined;
 
   if (file) {
     try {
-      for (const report of JSON.parse(readFileSync(file, 'utf8')) as ServerReport[]) of(report.storyId).set(report.kind, report);
+      for (const report of JSON.parse(readFileSync(file, 'utf8')) as ServerReport[])
+        of(report.storyId).set(report.kind, report);
     } catch {}
   }
 
@@ -26,13 +28,18 @@ export function createReports(file?: string) {
     pending = undefined;
     if (!file) return;
     mkdirSync(path.dirname(file), { recursive: true });
-    writeFileSync(file, JSON.stringify([...facts.values()].flatMap((kinds) => [...kinds.values()])));
+    writeFileSync(
+      file,
+      JSON.stringify([...facts.values()].flatMap((kinds) => [...kinds.values()])),
+    );
   };
 
   return {
     /** The facts of a story (`null`: of the project) that a run at this revision reported. */
     valid(storyId: StoryId | null, rev: string): Record<string, ServerReport> {
-      return Object.fromEntries([...(facts.get(storyId ?? '') ?? [])].filter(([, report]) => report.rev === rev));
+      return Object.fromEntries(
+        [...(facts.get(storyId ?? '') ?? [])].filter(([, report]) => report.rev === rev),
+      );
     },
 
     /** Every fact kept for a story, whatever revision its run saw. */
@@ -45,7 +52,9 @@ export function createReports(file?: string) {
       kinds.set(report.kind, report);
       // Written at most once a second, not once per run.
       if (file) pending ??= setTimeout(save, 1000).unref();
-      return before?.rev !== report.rev || JSON.stringify(before.value) !== JSON.stringify(report.value);
+      return (
+        before?.rev !== report.rev || JSON.stringify(before.value) !== JSON.stringify(report.value)
+      );
     },
 
     /**
@@ -55,7 +64,10 @@ export function createReports(file?: string) {
      */
     replace(storyId: StoryId, reports: ServerReport[]): boolean {
       const before = facts.get(storyId);
-      const said = (kinds: Map<string, ServerReport> | undefined) => JSON.stringify([...(kinds ?? [])].map(([kind, { rev, value }]) => [kind, rev, value]).sort());
+      const said = (kinds: Map<string, ServerReport> | undefined) =>
+        JSON.stringify(
+          [...(kinds ?? [])].map(([kind, { rev, value }]) => [kind, rev, value]).sort(),
+        );
       const kinds = new Map(reports.map((report) => [report.kind, report]));
       facts.set(storyId, kinds);
       if (file) pending ??= setTimeout(save, 1000).unref();
@@ -64,7 +76,8 @@ export function createReports(file?: string) {
 
     /** Forgets the facts of stories that no longer exist. */
     prune(exists: (storyId: StoryId) => boolean) {
-      for (const storyId of facts.keys()) if (storyId !== '' && !exists(storyId)) facts.delete(storyId);
+      for (const storyId of facts.keys())
+        if (storyId !== '' && !exists(storyId)) facts.delete(storyId);
     },
 
     /** Writes what is pending now, for when the server stops. */

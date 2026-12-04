@@ -1,5 +1,4 @@
 import preview from '../../../../.turbobook/preview.tsx';
-
 import { useShortcuts } from '../../shortcuts.ts';
 import { SettingsMenu } from './settings-menu.tsx';
 
@@ -7,7 +6,10 @@ const meta = preview.meta({
   title: 'Sidebar/Settings Menu',
   component: SettingsMenu,
   decorators: [(Story) => <div className="min-h-80">{Story()}</div>],
-  args: { settings: (page) => ({ to: `/settings/${page}`, search: {} }), from: '/story/example-button--primary/controls' },
+  args: {
+    settings: (page) => ({ to: `/settings/${page}`, search: {} }),
+    from: '/story/example-button--primary/controls',
+  },
 });
 
 /** The settings pages, and the sidebar's commands with their shortcuts. A page is a link, and remembers where it was opened from. */

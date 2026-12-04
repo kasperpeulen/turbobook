@@ -1,5 +1,4 @@
 import preview from '../../.turbobook/preview';
-
 import { EveryControl } from './EveryControl';
 
 const sizes = ['small', 'medium', 'large'];

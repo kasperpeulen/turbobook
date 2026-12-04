@@ -7,7 +7,14 @@ import { userEvent, type UserEvent } from '@testing-library/user-event';
 import { restoreAllMocks, spyOn } from '@vitest/spy';
 import { processError } from '@vitest/utils/error';
 
-import { encodeValue, foldSteps, PAUSE_AFTER, reports, type ErrorInfo, type StepEntry } from '../shared/contracts.ts';
+import {
+  encodeValue,
+  foldSteps,
+  PAUSE_AFTER,
+  reports,
+  type ErrorInfo,
+  type StepEntry,
+} from '../shared/contracts.ts';
 import { channel, report } from './channel.ts';
 import { runAfterEach, type PlayContext, type Story, type StoryContext } from './csf.ts';
 import { createExpect } from './expect.ts';
@@ -20,18 +27,26 @@ type Options = {
   describe: (error: unknown) => ErrorInfo;
 };
 
-const isThenable = (value: unknown): value is PromiseLike<unknown> => typeof (value as PromiseLike<unknown> | null)?.then === 'function';
+const isThenable = (value: unknown): value is PromiseLike<unknown> =>
+  typeof (value as PromiseLike<unknown> | null)?.then === 'function';
 
 /**
  * The test of a story: its play function, and then the `afterEach` hooks that take a tool, however
  * the play function went. When it is over it says how it went and what its steps were, as one fact
  * (`core/test`). Resolves to the first thing that failed, and what it says.
  */
-export async function play(story: Story, context: StoryContext, { mount, describe }: Options): Promise<{ error: unknown; says: ErrorInfo } | undefined> {
+export async function play(
+  story: Story,
+  context: StoryContext,
+  { mount, describe }: Options,
+): Promise<{ error: unknown; says: ErrorInfo } | undefined> {
   const signal = context.abortSignal;
   let shown = !mount;
   const { playing, locate, group, steps, settled } = playContext(context, describe, () => {
-    if (!mount) throw new Error('This story was shown before its play function ran. A play function that shows the story itself takes `mount` in its parameter: `play: async ({ mount }) => { … }`.');
+    if (!mount)
+      throw new Error(
+        'This story was shown before its play function ran. A play function that shows the story itself takes `mount` in its parameter: `play: async ({ mount }) => { … }`.',
+      );
     mount();
     shown = true;
   });
@@ -47,7 +62,14 @@ export async function play(story: Story, context: StoryContext, { mount, describ
   // A run also fails outside its test: the story throws on a click, something is caught by nobody.
   // Its signal then has what it failed with as its reason, where a run that is replaced has an
   // `AbortError`. The test says what it had got to, before the run says that it failed.
-  signal.addEventListener('abort', () => void ((signal.reason as { name?: string } | undefined)?.name === 'AbortError' || sum('error')), { once: true });
+  signal.addEventListener(
+    'abort',
+    () =>
+      void (
+        (signal.reason as { name?: string } | undefined)?.name === 'AbortError' || sum('error')
+      ),
+    { once: true },
+  );
   const attempt = async (part: () => unknown) => {
     try {
       await part();
@@ -61,10 +83,14 @@ export async function play(story: Story, context: StoryContext, { mount, describ
   if (signal.aborted) return;
   // A play function that took `mount` and is over without the story on the page: it threw before that, or never called it.
   if (!shown) {
-    const error = new Error('The play function took `mount` and did not call it, so the story was never shown.');
+    const error = new Error(
+      'The play function took `mount` and did not call it, so the story was never shown.',
+    );
     failure ??= { error, says: describe(error) };
   } else if (story.afterEach.test.length > 0) {
-    await attempt(() => group('afterEach', [], {}, () => runAfterEach(story.afterEach.test, playing)));
+    await attempt(() =>
+      group('afterEach', [], {}, () => runAfterEach(story.afterEach.test, playing)),
+    );
     if (signal.aborted) return;
   }
   // What a step that failed says comes a moment after it failed. The summary has all of it.
@@ -114,7 +140,9 @@ function playContext(context: StoryContext, describe: Options['describe'], mount
     const said = describe(reason);
     // An assertion that compares two values says them in full, as a diff: its own message cuts them short.
     const diff = reason instanceof Error && processError(reason).diff;
-    const error = diff ? { ...said, message: describe(`${said.message}\n\n${diff}`).message } : said;
+    const error = diff
+      ? { ...said, message: describe(`${said.message}\n\n${diff}`).message }
+      : said;
     const found = where(site ?? error.stack).then((at) => (at ? { ...error, at } : error));
     if (key) located.set(key, found);
     return found;
@@ -146,13 +174,25 @@ function playContext(context: StoryContext, describe: Options['describe'], mount
    * `site` is where the author called it from.
    * `waits`: the step is asynchronous anyway, so the debugger can hold it before it starts. It says so.
    */
-  function record<T>(name: string, args: unknown[], run: (id: number) => T, options: { site: Site; subject?: unknown; waits?: boolean }): T {
+  function record<T>(
+    name: string,
+    args: unknown[],
+    run: (id: number) => T,
+    options: { site: Site; subject?: unknown; waits?: boolean },
+  ): T {
     // A `waitFor` tries its callback again and again. What happens in there is not a step: the `waitFor` is.
     if (trying > 0) return (signal.throwIfAborted(), run(0));
-    return options.waits ? (held().then(() => begin(name, args, run, options)) as T) : begin(name, args, run, options);
+    return options.waits
+      ? (held().then(() => begin(name, args, run, options)) as T)
+      : begin(name, args, run, options);
   }
 
-  function begin<T>(name: string, args: unknown[], run: (id: number) => T, options: { site: Site; subject?: unknown; waits?: boolean }): T {
+  function begin<T>(
+    name: string,
+    args: unknown[],
+    run: (id: number) => T,
+    options: { site: Site; subject?: unknown; waits?: boolean },
+  ): T {
     signal.throwIfAborted();
     const id = ++last;
     const started = performance.now();
@@ -160,9 +200,19 @@ function playContext(context: StoryContext, describe: Options['describe'], mount
     const failed = (error: unknown) => {
       // The step is over now. What its error says comes a moment later.
       const end = ended();
-      saying.push(locate(error, options.site.stack).then((error) => say({ ...end, status: 'failed', error })));
+      saying.push(
+        locate(error, options.site.stack).then((error) => say({ ...end, status: 'failed', error })),
+      );
     };
-    say({ id, ...(inside.length > 0 && { parent: inside.at(-1) }), name, args: args.map(encodeValue), ...('subject' in options && { subject: encodeValue(options.subject) }), ...(options.waits && { waits: true as const }), status: 'running' });
+    say({
+      id,
+      ...(inside.length > 0 && { parent: inside.at(-1) }),
+      name,
+      args: args.map(encodeValue),
+      ...('subject' in options && { subject: encodeValue(options.subject) }),
+      ...(options.waits && { waits: true as const }),
+      status: 'running',
+    });
     let result: T;
     try {
       result = run(id);
@@ -184,18 +234,28 @@ function playContext(context: StoryContext, describe: Options['describe'], mount
   }
 
   /** Stands in front of a library's object: each of its methods is a step, except those that `own` has another answer for. */
-  const recorded = <T extends object>(name: string, target: T, waits: (method: string) => boolean, own: Partial<T> = {}): T =>
+  const recorded = <T extends object>(
+    name: string,
+    target: T,
+    waits: (method: string) => boolean,
+    own: Partial<T> = {},
+  ): T =>
     new Proxy(target, {
       get(object, key, receiver) {
         if (key in own) return own[key as keyof T];
         const value = Reflect.get(object, key, receiver);
         if (typeof value !== 'function' || typeof key !== 'string') return value;
-        const method = (...args: unknown[]): unknown => record(`${name}.${key}`, args, () => value.apply(object, args), { site: callerOf(method), waits: waits(key) });
+        const method = (...args: unknown[]): unknown =>
+          record(`${name}.${key}`, args, () => value.apply(object, args), {
+            site: callerOf(method),
+            waits: waits(key),
+          });
         return method;
       },
     });
   // Every method of `userEvent` is asynchronous, so it can wait. `setup` makes another `userEvent`, which is stood in front of like the first.
-  const user = (events: UserEvent): UserEvent => recorded('userEvent', events, () => true, { setup: (...args) => user(events.setup(...args)) });
+  const user = (events: UserEvent): UserEvent =>
+    recorded('userEvent', events, () => true, { setup: (...args) => user(events.setup(...args)) });
 
   /** A step that other steps happen in: they are its children, and one that fails there fails the group. */
   const group = (name: string, args: unknown[], site: Site, body: () => unknown) =>
@@ -212,11 +272,17 @@ function playContext(context: StoryContext, describe: Options['describe'], mount
       },
       { site, waits: true },
     );
-  const canvas = recorded('canvas', within(context.canvasElement), (method) => method.startsWith('find'));
+  const canvas = recorded('canvas', within(context.canvasElement), (method) =>
+    method.startsWith('find'),
+  );
   // A menu, a tooltip or a dialog is drawn outside the story's element, on the page.
-  const screen = recorded('screen', within(context.canvasElement.ownerDocument.body), (method) => method.startsWith('find'));
-  const step = (label: string, body: (context: PlayContext) => unknown) => group('step', [label], callerOf(step), () => body(playing));
-  const mountStory = () => record('mount', [], async () => (mount(), canvas), { site: callerOf(mountStory), waits: true });
+  const screen = recorded('screen', within(context.canvasElement.ownerDocument.body), (method) =>
+    method.startsWith('find'),
+  );
+  const step = (label: string, body: (context: PlayContext) => unknown) =>
+    group('step', [label], callerOf(step), () => body(playing));
+  const mountStory = () =>
+    record('mount', [], async () => (mount(), canvas), { site: callerOf(mountStory), waits: true });
 
   const waitForIt: typeof waitFor = (callback, options) =>
     record(
@@ -251,8 +317,26 @@ function playContext(context: StoryContext, describe: Options['describe'], mount
       { site: callerOf(waitForIt), waits: true },
     );
 
-  const spyOnIt = ((...args: Parameters<typeof record>[1]) => record('spyOn', args, () => (spyOn as (...args: unknown[]) => unknown)(...args), { site: callerOf(spyOnIt) })) as typeof spyOn;
+  const spyOnIt = ((...args: Parameters<typeof record>[1]) =>
+    record('spyOn', args, () => (spyOn as (...args: unknown[]) => unknown)(...args), {
+      site: callerOf(spyOnIt),
+    })) as typeof spyOn;
 
-  const playing: PlayContext = Object.assign(context, { canvas, screen, userEvent: user(userEvent.setup()), expect: createExpect(record), step, mount: mountStory, waitFor: waitForIt, spyOn: spyOnIt });
-  return { playing, locate, group, steps: () => foldSteps(said), settled: () => Promise.all(saying) };
+  const playing: PlayContext = Object.assign(context, {
+    canvas,
+    screen,
+    userEvent: user(userEvent.setup()),
+    expect: createExpect(record),
+    step,
+    mount: mountStory,
+    waitFor: waitForIt,
+    spyOn: spyOnIt,
+  });
+  return {
+    playing,
+    locate,
+    group,
+    steps: () => foldSteps(said),
+    settled: () => Promise.all(saying),
+  };
 }

@@ -46,8 +46,11 @@
 }
 
 @theme inline {
-  --font-sans: 'Nunito Sans', -apple-system, system-ui, 'Segoe UI', 'Helvetica Neue', Helvetica, Arial, sans-serif;
-  --font-mono: ui-monospace, Menlo, Monaco, 'Lucida Console', 'Liberation Mono', 'Courier New', monospace;
+  --font-sans:
+    'Nunito Sans', -apple-system, system-ui, 'Segoe UI', 'Helvetica Neue', Helvetica, Arial,
+    sans-serif;
+  --font-mono:
+    ui-monospace, Menlo, Monaco, 'Lucida Console', 'Liberation Mono', 'Courier New', monospace;
   --color-background: var(--background);
   --color-foreground: var(--foreground);
   --color-card: var(--card);
@@ -255,7 +258,8 @@
     color: var(--muted-foreground);
     opacity: 0;
     background: currentColor;
-    mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 14 14'%3E%3Cpath d='M11.841 2.159a2.25 2.25 0 00-3.182 0l-2.5 2.5a2.25 2.25 0 000 3.182.5.5 0 01-.707.707 3.25 3.25 0 010-4.596l2.5-2.5a3.25 3.25 0 014.596 4.596l-2.063 2.063a4.27 4.27 0 00-.094-1.32l1.45-1.45a2.25 2.25 0 000-3.182z'/%3E%3Cpath d='M3.61 7.21c-.1-.434-.132-.88-.095-1.321L1.452 7.952a3.25 3.25 0 104.596 4.596l2.5-2.5a3.25 3.25 0 000-4.596.5.5 0 00-.707.707 2.25 2.25 0 010 3.182l-2.5 2.5A2.25 2.25 0 112.159 8.66l1.45-1.45z'/%3E%3C/svg%3E") center / 14px no-repeat;
+    mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 14 14'%3E%3Cpath d='M11.841 2.159a2.25 2.25 0 00-3.182 0l-2.5 2.5a2.25 2.25 0 000 3.182.5.5 0 01-.707.707 3.25 3.25 0 010-4.596l2.5-2.5a3.25 3.25 0 014.596 4.596l-2.063 2.063a4.27 4.27 0 00-.094-1.32l1.45-1.45a2.25 2.25 0 000-3.182z'/%3E%3Cpath d='M3.61 7.21c-.1-.434-.132-.88-.095-1.321L1.452 7.952a3.25 3.25 0 104.596 4.596l2.5-2.5a3.25 3.25 0 000-4.596.5.5 0 00-.707.707 2.25 2.25 0 010 3.182l-2.5 2.5A2.25 2.25 0 112.159 8.66l1.45-1.45z'/%3E%3C/svg%3E")
+      center / 14px no-repeat;
   }
   .turbobook-prose :is(h1, h2, h3, h4, h5, h6):hover > .turbobook-anchor {
     opacity: 1;
@@ -569,7 +573,9 @@
     }
     /* The panel has a handle for each place it can be in. */
     :root[data-panel-position='right'] .turbobook-resizer[data-edge='top'],
-    :root:not([data-panel-position='right']) .turbobook-panel > .turbobook-resizer[data-edge='left'] {
+    :root:not([data-panel-position='right'])
+      .turbobook-panel
+      > .turbobook-resizer[data-edge='left'] {
       display: none;
     }
   }

@@ -9,14 +9,14 @@
     "./manager": "./src/manager.tsx",
     "./package.json": "./package.json"
   },
-  "peerDependencies": {
-    "turbobook": "workspace:*"
-  },
-  "devDependencies": {
-    "turbobook": "workspace:*",
-    "@types/react": "^19.3.3"
-  },
   "dependencies": {
     "@storybook/icons": "^2.2.0"
+  },
+  "devDependencies": {
+    "@types/react": "^19.3.3",
+    "turbobook": "workspace:*"
+  },
+  "peerDependencies": {
+    "turbobook": "workspace:*"
   }
 }
