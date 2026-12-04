@@ -1,18 +1,23 @@
+import { fn as spy, type Mock, type Procedure } from '@vitest/spy';
+
 import { actionCalls } from '../shared/actions.ts';
 import type { Json } from '../shared/contracts.ts';
 import { report } from './channel.ts';
 
-type AnyFunction = (...args: any[]) => any;
-export type ActionFunction<T extends AnyFunction = AnyFunction> = T & { isAction: true; actionName?: string };
+export type { Mock } from '@vitest/spy';
 
-/** A function arg whose calls are reported to the manager. The story's arg key becomes its name. */
-export function fn<T extends AnyFunction>(implementation?: T): ActionFunction<T> {
-  const action = ((...args: unknown[]) => {
-    report(actionCalls, { name: action.actionName ?? 'fn', args: args.map((arg) => serialize(arg)), at: Date.now() });
-    return implementation?.(...args);
-  }) as ActionFunction<T>;
-  action.isAction = true;
-  return action;
+/**
+ * A spy: Vitest's own, so `expect(args.onSave).toHaveBeenCalledWith(…)` works on it. Every call
+ * is also reported to the Actions panel, under the name of the arg the spy is passed as.
+ */
+export function fn<T extends Procedure = Procedure>(implementation?: T): Mock<T> {
+  const mock = spy(implementation).mockName('fn');
+  return new Proxy(mock, {
+    apply(target, self, args) {
+      report(actionCalls, { name: mock.getMockName(), args: args.map((arg) => serialize(arg)), at: Date.now() });
+      return Reflect.apply(target, self, args);
+    },
+  });
 }
 
 /** Turns a call argument into something `postMessage` can carry and a log can show. */

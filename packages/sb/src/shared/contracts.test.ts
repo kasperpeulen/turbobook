@@ -183,3 +183,20 @@ test('the id of an inline story has one separator, like any story id', () => {
 test('the change signal has an address', () => {
   assert.equal(c.eventsUrl('/__storybook'), '/__storybook/_events');
 });
+
+test('an element of the page is encoded as a selector would name it, and is a marker', () => {
+  // Node has no elements: this stands in for the page's own.
+  class Element {
+    localName = 'button';
+    id = 'save';
+    classList = ['primary', 'large'];
+  }
+  Object.assign(globalThis, { Element });
+  try {
+    assert.deepEqual(c.encodeValue([new Element(), Object.assign(new Element(), { id: '', classList: [] })]), [{ $element: 'button#save.primary.large' }, { $element: 'button' }]);
+  } finally {
+    Reflect.deleteProperty(globalThis, 'Element');
+  }
+  assert.equal(c.isOpaque({ $element: 'p' }), true);
+  assert.deepEqual(c.decodeValue({ $element: 'p' }), { $element: 'p' });
+});

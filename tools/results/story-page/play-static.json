@@ -1,0 +1,274 @@
+{
+  "browser": "chrome 158.0.8127.108",
+  "base": "http://localhost:6761",
+  "play": {
+    "passes": {
+      "phase": "played",
+      "steps": [
+        "step(Fill in the form)",
+        "1>canvas.getByLabelText",
+        "1>userEvent.type",
+        "1>step(Send it)",
+        "4>canvas.getByRole",
+        "4>userEvent.click",
+        "step(The form says thanks)",
+        "7>canvas.findByRole",
+        "7>expect.toHaveTextContent",
+        "7>expect.toHaveBeenCalledWith",
+        "7>canvas.queryByRole",
+        "7>expect.not.toBeInTheDocument",
+        "afterEach",
+        "13>canvas.queryAllByRole",
+        "13>canvas.queryAllByRole",
+        "13>expect.toBeLessThanOrEqual"
+      ],
+      "statuses": [
+        "passed"
+      ],
+      "typed": {
+        "id": 3,
+        "parent": 1,
+        "name": "userEvent.type",
+        "args": [
+          {
+            "$element": "input"
+          },
+          "ada@example.com"
+        ],
+        "status": "passed",
+        "ms": 63
+      },
+      "asserted": {
+        "id": 10,
+        "parent": 7,
+        "name": "expect.toHaveBeenCalledWith",
+        "args": [
+          "ada@example.com"
+        ],
+        "subject": {
+          "$fn": "Mock"
+        },
+        "status": "passed",
+        "ms": 0
+      }
+    },
+    "fails": {
+      "fact": {
+        "phase": "failed",
+        "status": "error",
+        "error": {
+          "message": "expect(element).toHaveTextContent()\n\nExpected element to have text content:\n  Thanks!\nReceived:\n  Enter an email address.",
+          "at": {
+            "file": "/src/stories/Subscribe.stories.tsx",
+            "line": 46,
+            "column": 39
+          }
+        },
+        "during": "play"
+      },
+      "step": {
+        "id": 7,
+        "name": "expect.toHaveTextContent",
+        "at": {
+          "file": "/src/stories/Subscribe.stories.tsx",
+          "line": 46,
+          "column": 39
+        }
+      },
+      "expectedAt": {
+        "file": "/src/stories/Subscribe.stories.tsx",
+        "line": 46,
+        "column": 39
+      },
+      "after": [
+        "afterEach",
+        "8>canvas.queryAllByRole",
+        "8>canvas.queryAllByRole",
+        "8>expect.toBeLessThanOrEqual"
+      ],
+      "page": "expect(element).toHaveTextContent() | Expected element to have text content:\n  Thanks!\nReceived:\n  Enter an email address. | at /src/stories/Subscribe.stories.tsx:46:39",
+      "storyStays": true
+    },
+    "mounts": {
+      "phases": [
+        "loading",
+        "rendered",
+        "played"
+      ],
+      "steps": [
+        "mount",
+        "canvas.getByLabelText",
+        "expect.toHaveValue",
+        "afterEach",
+        "4>canvas.queryAllByRole",
+        "4>canvas.queryAllByRole",
+        "4>expect.toBeLessThanOrEqual"
+      ],
+      "statuses": [
+        "passed",
+        "passed",
+        "passed",
+        "passed",
+        "passed",
+        "passed",
+        "passed"
+      ],
+      "shows": "grace@example.com"
+    },
+    "clean": {
+      "draft": "",
+      "steps": [
+        "afterEach",
+        "1>canvas.queryAllByRole",
+        "1>canvas.queryAllByRole",
+        "1>expect.toBeLessThanOrEqual"
+      ],
+      "phase": "played"
+    },
+    "failsAfterwards": {
+      "phase": "failed",
+      "during": "play",
+      "message": "expected 2 to be less than or equal to 1",
+      "at": {
+        "file": "/src/stories/Subscribe.stories.tsx",
+        "line": 16,
+        "column": 92
+      },
+      "expectedAt": {
+        "file": "/src/stories/Subscribe.stories.tsx",
+        "line": 16,
+        "column": 92
+      },
+      "steps": [
+        "canvas.getByRole",
+        "userEvent.click",
+        "afterEach",
+        "3>canvas.queryAllByRole",
+        "3>canvas.queryAllByRole",
+        "3>expect.toBeLessThanOrEqual"
+      ],
+      "failed": [
+        "afterEach",
+        "expect.toBeLessThanOrEqual"
+      ]
+    },
+    "diff": "expected { email: 'ada@example.com', \u2026(2) } to deeply equal { email: 'grace@example.com', \u2026(2) }\n\n- Expected\n+ Received\n\n  {\n    \"button\": \"Subscribe\",\n-   \"email\": \"grace@example.com\",\n-   \"says\": \"Thanks! A confirmation is on its way to grace@example.com.\",\n+   \"email\": \"ada@example.com\",\n+   \"says\": \"Thanks! A confirmation is on its way to ada@example.com.\",\n  }",
+    "throws": {
+      "during": "play",
+      "message": "Expected the button to say \"Count: 2\", but it says \"Count: 1\".",
+      "at": {
+        "file": "/src/stories/Counter.stories.tsx",
+        "line": 24,
+        "column": 50
+      },
+      "expectedAt": {
+        "file": "/src/stories/Counter.stories.tsx",
+        "line": 24,
+        "column": 40
+      },
+      "failedSteps": 0
+    },
+    "queryFails": {
+      "step": [
+        "canvas.getByRole"
+      ],
+      "status": "failed",
+      "message": "Unable to find an accessible element with the role \"button\" and name \"A button that is not there\"",
+      "at": {
+        "file": "/src/stories/Greeting.stories.tsx",
+        "line": 100,
+        "column": 12
+      }
+    },
+    "shownFirst": {
+      "renderedMs": 4,
+      "playedMs": 1260
+    },
+    "uncaught": {
+      "fact": {
+        "phase": "failed",
+        "during": null,
+        "message": "Nobody caught this."
+      },
+      "saidAfterwards": [],
+      "storyStays": true
+    },
+    "noMap": {
+      "phase": "failed",
+      "during": "play",
+      "at": null,
+      "afterMs": 2314
+    },
+    "renderFails": {
+      "phase": "failed",
+      "during": null,
+      "steps": 0,
+      "rootHidden": true
+    },
+    "pause": {
+      "after3": {
+        "phase": "rendered",
+        "steps": [
+          "1 step running",
+          "2 canvas.getByLabelText passed",
+          "3 userEvent.type passed"
+        ]
+      },
+      "after6": {
+        "phase": "rendered",
+        "steps": 6
+      },
+      "released": {
+        "phase": "played",
+        "steps": 16,
+        "runs": 1,
+        "sameDocument": true
+      },
+      "back": {
+        "phase": "rendered",
+        "steps": [
+          "1 step running",
+          "2 canvas.getByLabelText passed"
+        ]
+      }
+    },
+    "replaced": {
+      "stepsOfTheNextRun": 0,
+      "sameDocument": true
+    },
+    "loads": {
+      "plain": {
+        "scripts": 7,
+        "bytes": 157113,
+        "gzip": 53319
+      },
+      "spyOnly": {
+        "scripts": 10,
+        "bytes": 164886,
+        "gzip": 56303,
+        "spy": true
+      },
+      "plays": {
+        "scripts": 10,
+        "bytes": 609940,
+        "gzip": 166263,
+        "assertions": true,
+        "domMatchers": true,
+        "userEvents": true,
+        "spy": true,
+        "sourceMaps": true
+      },
+      "fails": {
+        "scripts": 10,
+        "bytes": 609954,
+        "gzip": 166276,
+        "assertions": true,
+        "domMatchers": true,
+        "userEvents": true,
+        "spy": true,
+        "sourceMaps": true
+      }
+    }
+  },
+  "problems": []
+}

@@ -100,8 +100,14 @@ export function storybook({ stories = ['src/**/*.stories.tsx'], addons = [], bas
             },
           },
         }),
-        // The story page imports these before Vite's scanner could have seen it.
-        optimizeDeps: { include: ['react', 'react/jsx-runtime', 'react/jsx-dev-runtime', 'react-dom', 'react-dom/client'] },
+        // The story page imports these before Vite's scanner could have seen it. Without the second
+        // line the first story that plays would bring them in, and Vite would load its page again.
+        optimizeDeps: {
+          include: [
+            ...['react', 'react/jsx-runtime', 'react/jsx-dev-runtime', 'react-dom', 'react-dom/client'],
+            ...['@testing-library/dom', '@testing-library/user-event', '@testing-library/jest-dom/matchers', '@vitest/expect', '@vitest/spy', '@vitest/utils/error', '@jridgewell/trace-mapping'].map((name) => `sb > ${name}`),
+          ],
+        },
         ...(building && {
           builder: {
             buildApp: (builder) =>

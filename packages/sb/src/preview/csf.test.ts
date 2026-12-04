@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { compose, type StoryContext } from './csf.ts';
+import { compose, type PlayContext, type StoryContext } from './csf.ts';
 
 const context = (): StoryContext => ({ storyId: 's', args: {}, globals: {}, argTypes: {}, parameters: {}, tags: [], loaded: {}, canvasElement: undefined as never, abortSignal: new AbortController().signal });
 
@@ -82,4 +82,27 @@ test('a run that was told to stop starts no further step', async () => {
   await story.load(run);
   await story.beforeEach(run, []);
   assert.equal(ran, 0);
+});
+
+test('afterEach: the story own first, then its meta, then the preview', () => {
+  const order: string[] = [];
+  const story = compose([{ afterEach: () => void order.push('preview') }, { afterEach: [() => void order.push('meta 1'), () => void order.push('meta 2')] }, { afterEach: () => void order.push('story') }]);
+  for (const hook of story.afterEach) hook(context() as PlayContext);
+  assert.deepEqual(order, ['story', 'meta 2', 'meta 1', 'preview']);
+  assert.deepEqual(compose([{ beforeEach: () => {} }, {}]).afterEach, []);
+});
+
+test('a play function that takes mount shows the story itself; the innermost play function counts', () => {
+  assert.equal(compose([{}, { play: async ({ mount }) => void mount }]).mountsItself, true);
+  assert.equal(compose([{}, { play: async ({ mount }) => void mount }, { play: async ({ canvas }) => void canvas }]).mountsItself, false);
+  assert.equal(compose([{}, {}]).mountsItself, false);
+});
+
+test('a spy among the args is named after its arg, and a run starts with it never called', async () => {
+  let cleared = 0;
+  const spy = Object.assign(() => {}, { _isMockFunction: true, mockName: (name: string) => void (spy.named = name), mockClear: () => void cleared++, named: '' });
+  const story = compose([{}, { args: { onSave: spy, label: 'Save' } }]);
+  assert.equal(spy.named, 'onSave');
+  await story.beforeEach(context(), []);
+  assert.equal(cleared, 1);
 });

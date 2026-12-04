@@ -1,10 +1,13 @@
 // Checks on the story page and its protocol.
-// Usage: node tools/story-page.mjs [base] [--static] [--browser chrome|firefox|webkit] [--only alone,manager,hot] [--no-navigation]
+// Usage: node tools/story-page.mjs [base] [--static] [--browser chrome|firefox|webkit] [--only alone,play,manager,hot] [--no-navigation]
 //   --no-navigation   takes the Navigation API away, to see what a browser without it gets: a fresh page for every change.
 //
 //   alone      the page as a host that is not the manager meets it (the server's collector, a test
 //              runner): opened as a top-level page, heard through a listener added before load,
 //              and given its next state by navigating it.
+//   play       a play function that is a test: what it asserts, its steps as a stream, `mount`,
+//              `afterEach`, how a failure is reported and shown, the debugger's pause, and what a
+//              story that does none of this loads.
 //   manager    the same page in the manager's frame: switching, running again, what a story asks
 //              of its host, keys, failures, a flood of changes, a page that goes silent.
 //   hot        dev only: edits to a story file, on screen and off, and to a component.
@@ -12,12 +15,13 @@
 // It prints JSON. `problems` should be empty.
 import { readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
+import { gzipSync } from 'node:zlib';
 import { chromium, firefox, webkit } from 'playwright-core';
 
 const args = process.argv.slice(2);
 const base = args.find((arg) => arg.startsWith('http')) ?? 'http://localhost:6700/__storybook';
 const isStatic = args.includes('--static');
-const only = args.includes('--only') ? args[args.indexOf('--only') + 1].split(',') : ['alone', 'manager', 'hot'];
+const only = args.includes('--only') ? args[args.indexOf('--only') + 1].split(',') : ['alone', 'play', 'manager', 'hot'];
 const noNavigation = args.includes('--no-navigation');
 const browserName = args.includes('--browser') ? args[args.indexOf('--browser') + 1] : 'chrome';
 const host = path.join(import.meta.dirname, '../host');
@@ -269,6 +273,231 @@ if (only.includes('alone')) {
   await context.close();
 }
 
+// ───────────────────────────── play functions that test ─────────────────────────────
+if (only.includes('play')) {
+  const context = await newContext({ viewport: { width: 958, height: 600 } });
+  const page = await context.newPage();
+  await page.addInitScript(() => {
+    window.__heard = [];
+    window.addEventListener('message', (event) => event.data?.sb === 2 && window.__heard.push(event.data));
+  });
+  const play = (out.play = {});
+  const ended = () => window.__heard.some((message) => message.value?.phase === 'played' || message.value?.phase === 'failed');
+  /** A fresh page for a story, as the server's collector opens it. Resolves to what the run said. */
+  const run = async (storyId, query) => {
+    await page.goto(origin + pageUrl(storyId, query));
+    await page.waitForFunction(ended);
+    await settle(page);
+    const messages = await page.evaluate(() => window.__heard);
+    // What a panel does with the stream: one step per id, the later entry on top of the earlier.
+    const steps = {};
+    for (const { value } of messages.filter((message) => message.kind === 'core/steps')) steps[value.id] = { ...steps[value.id], ...value };
+    return { messages, steps: Object.values(steps), entries: messages.filter((message) => message.kind === 'core/steps'), render: messages.findLast((message) => message.kind === 'core/render').value };
+  };
+  const named = (steps) => steps.map((step) => `${step.parent ? `${step.parent}>` : ''}${step.name}${step.name === 'step' ? `(${step.args[0]})` : ''}`);
+  /** Where a piece of text is in a file of the host, as a stack would say it: line and column from 1. */
+  const position = (file, text, offset = 0) => {
+    const source = readFileSync(path.join(host, file), 'utf8');
+    const before = source.slice(0, source.indexOf(text) + offset).split('\n');
+    return { file: `/${file}`, line: before.length, column: before.at(-1).length + 1 };
+  };
+  const stories = 'src/stories/Subscribe.stories.tsx';
+
+  // 1. A play function that passes: named steps, one inside another, assertions on the page and on a spy.
+  let ran = await run('fixture-subscribe--subscribes');
+  play.passes = { phase: ran.render.phase, steps: named(ran.steps), statuses: [...new Set(ran.steps.map((step) => step.status))], typed: ran.steps[2], asserted: ran.steps[9] };
+  check('passes: played', ran.render.phase === 'played' && ran.render.status === undefined, ran.render);
+  check(
+    'passes: every call is a step, in order, inside the step it happened in',
+    named(ran.steps).join() ===
+      'step(Fill in the form),1>canvas.getByLabelText,1>userEvent.type,1>step(Send it),4>canvas.getByRole,4>userEvent.click,step(The form says thanks),7>canvas.findByRole,7>expect.toHaveTextContent,7>expect.toHaveBeenCalledWith,7>canvas.queryByRole,7>expect.not.toBeInTheDocument,afterEach,13>canvas.queryAllByRole,13>canvas.queryAllByRole,13>expect.toBeLessThanOrEqual',
+    named(ran.steps),
+  );
+  check('passes: every step passed, and says how long it took', ran.steps.every((step) => step.status === 'passed' && typeof step.ms === 'number'), ran.steps);
+  check('passes: a step says that it started before it says how it ended', ran.entries.length === ran.steps.length * 2 && ran.steps.every((step) => ran.entries.find((entry) => entry.value.id === step.id).value.status === 'running'));
+  check('passes: a stream, in the envelope of the run', ran.entries.every((entry) => entry.mode === 'stream' && entry.scope === 'story' && entry.run === 1 && entry.storyId === 'fixture-subscribe--subscribes'));
+  check('passes: an element and a spy cross as markers', ran.steps[2].args[0].$element === 'input' && ran.steps[2].args[1] === 'ada@example.com' && '$element' in ran.steps[8].subject && '$fn' in ran.steps[9].subject, [ran.steps[2], ran.steps[8], ran.steps[9]]);
+  check('passes: the group took as long as what is in it', ran.steps[6].ms >= ran.steps[7].ms && ran.steps[7].ms >= 100, [ran.steps[6].ms, ran.steps[7].ms]);
+
+  // 2. An assertion that fails: a failed run, with a message a person can read and the place in the story file.
+  ran = await run('fixture-subscribe--fails-an-assertion');
+  const failedStep = ran.steps.find((step) => step.status === 'failed');
+  const expectedAt = position(stories, ".toHaveTextContent('Thanks!')", 1);
+  play.fails = {
+    fact: { ...ran.render, error: { message: ran.render.error.message, at: ran.render.error.at } },
+    step: failedStep && { id: failedStep.id, name: failedStep.name, at: failedStep.error.at },
+    expectedAt,
+    after: named(ran.steps.filter((step) => step.id > failedStep?.id)),
+    page: await page.locator('#storybook-error').innerText().then((text) => text.split('\n\n').slice(0, 3).join(' | ')),
+    storyStays: await page.getByRole('alert').isVisible(),
+  };
+  check('fails: the run failed, during play, with status error', ran.render.phase === 'failed' && ran.render.status === 'error' && ran.render.during === 'play', ran.render);
+  check('fails: a message a person can read', ran.render.error.message === 'expect(element).toHaveTextContent()\n\nExpected element to have text content:\n  Thanks!\nReceived:\n  Enter an email address.', ran.render.error.message);
+  check('fails: where in the story file', JSON.stringify(ran.render.error.at) === JSON.stringify(expectedAt), [ran.render.error.at, expectedAt]);
+  check('fails: the step that failed says the same', failedStep?.name === 'expect.toHaveTextContent' && JSON.stringify(failedStep.error) === JSON.stringify(ran.render.error) && ran.steps.filter((step) => step.status === 'failed').length === 1, failedStep);
+  check('fails: the step is reported before the run', ran.messages.findLastIndex((message) => message.kind === 'core/steps' && message.value.status === 'failed') < ran.messages.findLastIndex((message) => message.kind === 'core/render'));
+  check('fails: afterEach still ran, as a group of its own', play.fails.after.join() === 'afterEach,8>canvas.queryAllByRole,8>canvas.queryAllByRole,8>expect.toBeLessThanOrEqual', play.fails.after);
+  check('fails: the step says how long it took, not how long its place took to find', failedStep?.ms < 50, failedStep?.ms);
+  check('fails: the story stays, and the page says why under it', play.fails.storyStays && /^expect\(element\)\.toHaveTextContent\(\) \| Expected element .* \| at \/src\/stories\/Subscribe\.stories\.tsx:\d+:\d+$/s.test(play.fails.page), play.fails.page);
+  await page.screenshot({ path: process.env.SHOTS ? `${process.env.SHOTS}/play-fails-alone.png` : undefined }).catch(() => {});
+
+  // 3. A play function that shows the story itself, after it has done something first.
+  ran = await run('fixture-subscribe--mounts-itself');
+  play.mounts = { phases: ran.messages.filter((message) => message.kind === 'core/render').map((message) => message.value.phase), steps: named(ran.steps), statuses: ran.steps.map((step) => step.status), shows: await page.getByLabel('Email').inputValue() };
+  check('mount: the story opened with what the play function saved first', play.mounts.shows === 'grace@example.com' && play.mounts.steps[0] === 'mount' && play.mounts.steps[2] === 'expect.toHaveValue' && play.mounts.statuses.every((status) => status === 'passed'), play.mounts);
+  check('mount: the same phases as any run', play.mounts.phases.join() === 'loading,rendered,played', play.mounts.phases);
+  check('mount: rendered is said inside the mount step', ran.messages.findIndex((message) => message.value?.phase === 'rendered') > ran.messages.findIndex((message) => message.kind === 'core/steps'));
+
+  // 4. The project's beforeEach: what a story saved is gone for the next one, also in a page of its own.
+  ran = await run('fixture-subscribe--default');
+  play.clean = { draft: await page.getByLabel('Email').inputValue(), steps: named(ran.steps), phase: ran.render.phase };
+  check('beforeEach of the project: the next story starts without the draft', play.clean.draft === '', play.clean);
+  check('afterEach of the meta runs for a story without a play function', play.clean.phase === 'played' && play.clean.steps.join() === 'afterEach,1>canvas.queryAllByRole,1>canvas.queryAllByRole,1>expect.toBeLessThanOrEqual', play.clean);
+
+  // 5. An afterEach that fails is a failed run too. Its play function made a `userEvent` of its own, whose steps are reported like any.
+  ran = await run('fixture-subscribe--fails-afterwards');
+  play.failsAfterwards = { phase: ran.render.phase, during: ran.render.during, message: ran.render.error?.message, at: ran.render.error?.at, expectedAt: position(stories, '.toBeLessThanOrEqual(1)', 1), steps: named(ran.steps), failed: ran.steps.filter((step) => step.status === 'failed').map((step) => step.name) };
+  check('afterEach fails: a failed run, with the place of the hook', ran.render.phase === 'failed' && ran.render.during === 'play' && ran.render.error.message === 'expected 2 to be less than or equal to 1' && JSON.stringify(ran.render.error.at) === JSON.stringify(play.failsAfterwards.expectedAt), play.failsAfterwards);
+  check('afterEach fails: the assertion and the group it is in', play.failsAfterwards.failed.join() === 'afterEach,expect.toBeLessThanOrEqual', play.failsAfterwards.failed);
+  check('a userEvent made with setup reports its steps', play.failsAfterwards.steps.slice(0, 2).join() === 'canvas.getByRole,userEvent.click', play.failsAfterwards.steps);
+
+  // 5b. An assertion that compares two values says both in full.
+  ran = await run('fixture-subscribe--fails-with-diff');
+  play.diff = ran.render.error.message;
+  check('a comparison that fails says both values, as a diff', /^expected \{ email: 'ada@example\.com', …\(2\) \} to deeply equal .*\n\n- Expected\n\+ Received\n\n {2}\{\n {4}"button": "Subscribe",\n- {3}"email": "grace@example\.com",/.test(play.diff) && !play.diff.includes('\u001b'), play.diff);
+
+  // 6. A play function that throws by itself, and a query that finds nothing.
+  ran = await run('fixture-deep-deeper-deepest-counter--play-fails');
+  play.throws = { during: ran.render.during, message: ran.render.error.message, at: ran.render.error.at, expectedAt: position('src/stories/Counter.stories.tsx', 'throw new Error(`Expected the button'), failedSteps: ran.steps.filter((step) => step.status === 'failed').length };
+  // The line of the throw. Its column is where the engine made the error: at `new` as written, at `Error` once a build has minified `new` away.
+  check('play throws: failed during play, no step failed, and the line of the throw', ran.render.during === 'play' && play.throws.failedSteps === 0 && play.throws.at?.file === play.throws.expectedAt.file && play.throws.at.line === play.throws.expectedAt.line, play.throws);
+  ran = await run('fixture-greeting--fails-in-play');
+  play.queryFails = { step: named(ran.steps), status: ran.steps[0].status, message: ran.render.error.message.split('\n')[0], at: ran.render.error.at };
+  check('a query that finds nothing is the step that failed', ran.steps[0].name === 'canvas.getByRole' && ran.steps[0].status === 'failed' && /Unable to find an accessible element with the role "button"/.test(play.queryFails.message) && ran.render.error.at?.file === '/src/stories/Greeting.stories.tsx', play.queryFails);
+
+  // 6b. A story that plays is shown without waiting for what it plays with.
+  const tools = /\/(play-[\w-]+\.js|preview\/play\.ts)/;
+  await page.route(tools, async (route) => {
+    await new Promise((resolve) => setTimeout(resolve, 1000));
+    await route.continue();
+  });
+  ran = await run('fixture-subscribe--subscribes');
+  play.shownFirst = { renderedMs: ran.messages.find((message) => message.value?.phase === 'rendered').value.ms, playedMs: ran.render.ms };
+  check('a story that plays is shown before its tools have arrived', play.shownFirst.renderedMs < 700 && play.shownFirst.playedMs >= 1000, play.shownFirst);
+  await page.unroute(tools);
+
+  // 6c. Something nobody caught while a play function runs: the story failed, not its test, and the play function stops there.
+  await page.goto(origin + pageUrl('fixture-greeting--plays-on'));
+  await page.getByRole('button', { name: /Clicked [3-9]/ }).waitFor();
+  await page.evaluate(() => void setTimeout(() => { throw new Error('Nobody caught this.'); }));
+  await page.waitForFunction(ended);
+  await settle(page, 400);
+  play.uncaught = await page.evaluate(() => {
+    const failed = window.__heard.findIndex((message) => message.value?.phase === 'failed');
+    return { fact: (({ phase, during, error }) => ({ phase, during: during ?? null, message: error.message }))(window.__heard[failed].value), saidAfterwards: window.__heard.slice(failed + 1).map((message) => message.kind), storyStays: !document.getElementById('storybook-root').hidden };
+  });
+  check('uncaught while playing: failed, not during play, the story stays and its play function says no more', play.uncaught.fact.phase === 'failed' && play.uncaught.fact.during === null && play.uncaught.fact.message === 'Nobody caught this.' && play.uncaught.storyStays && !play.uncaught.saidAfterwards.includes('core/steps') && !play.uncaught.saidAfterwards.includes('core/render'), play.uncaught);
+
+  // 6d. A build: a source map that never answers does not keep a failed run from ending.
+  if (isStatic) {
+    await page.route('**/*.map', () => {});
+    const started = Date.now();
+    ran = await run('fixture-subscribe--fails-an-assertion');
+    play.noMap = { phase: ran.render.phase, during: ran.render.during, at: ran.render.error.at ?? null, afterMs: Date.now() - started };
+    check('a source map that never answers: the run still fails, without a place', ran.render.phase === 'failed' && ran.render.during === 'play' && play.noMap.at === null && play.noMap.afterMs < 4000, play.noMap);
+    await page.unroute('**/*.map');
+  }
+
+  // 7. A story that throws while it renders is not a failed play function.
+  ran = await run('fixture-greeting--throws');
+  play.renderFails = { phase: ran.render.phase, during: ran.render.during ?? null, steps: ran.steps.length, rootHidden: await page.locator('#storybook-root').isHidden() };
+  check('render throws: failed, not during play, the error where the story would be', ran.render.phase === 'failed' && ran.render.during === undefined && play.renderFails.rootHidden, play.renderFails);
+
+  // 8. The step debugger is a global: the play function is held after the step it names.
+  const stepsNow = () =>
+    page.evaluate(() => {
+      const steps = {};
+      const run = window.__heard.at(-1).run;
+      for (const { value } of window.__heard.filter((message) => message.kind === 'core/steps' && message.run === run)) steps[value.id] = { ...steps[value.id], ...value };
+      return Object.values(steps).map((step) => `${step.id} ${step.name} ${step.status}`);
+    });
+  const phaseNow = () => page.evaluate(() => window.__heard.findLast((message) => message.kind === 'core/render').value.phase);
+  await page.goto(origin + pageUrl('fixture-subscribe--subscribes', { globals: { pauseAfter: 3 } }));
+  await page.waitForFunction(() => window.__heard.some((message) => message.kind === 'core/steps' && message.value.id === 3 && message.value.status === 'passed'));
+  await settle(page, 400);
+  play.pause = { after3: { phase: await phaseNow(), steps: await stepsNow() } };
+  check('pause: held after step 3, the run not over', play.pause.after3.phase === 'rendered' && play.pause.after3.steps.join() === '1 step running,2 canvas.getByLabelText passed,3 userEvent.type passed', play.pause.after3);
+  if (await page.evaluate(() => Boolean(window.navigation))) {
+    const show = (url) => page.evaluate((url) => void window.navigation.navigate(url, { history: 'replace', info: { sb: 2 } }).finished.catch(() => {}), url);
+    await page.evaluate(() => (window.__mark = 'same document'));
+    await show(pageUrl('fixture-subscribe--subscribes', { globals: { pauseAfter: 6 } }));
+    await page.waitForFunction(() => window.__heard.some((message) => message.kind === 'core/steps' && message.value.id === 6 && message.value.status === 'passed'));
+    await settle(page, 400);
+    play.pause.after6 = { phase: await phaseNow(), steps: (await stepsNow()).length };
+    await show(pageUrl('fixture-subscribe--subscribes'));
+    await page.waitForFunction(ended);
+    play.pause.released = { phase: await phaseNow(), steps: (await stepsNow()).length, runs: await page.evaluate(() => window.__heard.at(-1).run), sameDocument: await page.evaluate(() => window.__mark === 'same document') };
+    check('pause: another number moves the hold, none lets the play function finish, all in one run', play.pause.after6.phase === 'rendered' && play.pause.after6.steps === 6 && play.pause.released.phase === 'played' && play.pause.released.steps === 16 && play.pause.released.runs === 1 && play.pause.released.sameDocument, play.pause);
+    // Going back is a rerun with a lower number.
+    await show(pageUrl('fixture-subscribe--subscribes', { globals: { pauseAfter: 1 } }));
+    await page.evaluate(() => void window.navigation.reload({ info: { sb: 2 } }).finished.catch(() => {}));
+    await page.waitForFunction(() => window.__heard.some((message) => message.run === 2 && message.kind === 'core/steps' && message.value.id === 2 && message.value.status === 'passed'));
+    await settle(page, 300);
+    play.pause.back = { phase: await phaseNow(), steps: await stepsNow() };
+    check('pause: going back is a rerun that is held earlier', play.pause.back.phase === 'rendered' && play.pause.back.steps.join() === '1 step running,2 canvas.getByLabelText passed', play.pause.back);
+
+    // 9. A run that was replaced says nothing more: no step of the story before is heard as the next one's.
+    await show(pageUrl('fixture-greeting--plays-on'));
+    await page.getByRole('button', { name: /Clicked [3-9]/ }).waitFor();
+    await show(pageUrl('fixture-greeting--default'));
+    await page.waitForFunction(() => window.__heard.some((message) => message.storyId === 'fixture-greeting--default' && message.value?.phase === 'played'));
+    await settle(page, 300);
+    play.replaced = await page.evaluate(() => ({ stepsOfTheNextRun: window.__heard.filter((message) => message.kind === 'core/steps' && message.storyId === 'fixture-greeting--default').length, sameDocument: window.__mark === 'same document' }));
+    check('replaced: the story before says nothing in the next run', play.replaced.stepsOfTheNextRun === 0 && play.replaced.sameDocument, play.replaced);
+  }
+
+  // 10. What a story that does not test loads of all this: nothing. And what one that does, loads.
+  const loads = async (storyId) => {
+    const fresh = await context.newPage();
+    const scripts = [];
+    fresh.on('response', (response) => {
+      if (response.request().resourceType() !== 'script') return;
+      scripts.push(response.body().then((body) => ({ url: response.url(), bytes: body.length, gzip: gzipSync(body).length, text: body.toString() }), () => undefined));
+    });
+    await fresh.addInitScript(() => {
+      window.__heard = [];
+      window.addEventListener('message', (event) => event.data?.sb === 2 && window.__heard.push(event.data));
+    });
+    await fresh.goto(origin + pageUrl(storyId));
+    await fresh.waitForFunction(ended);
+    await settle(fresh, 300);
+    const loaded = (await Promise.all(scripts)).filter(Boolean);
+    await fresh.close();
+    const has = (text) => loaded.some((script) => script.text.includes(text));
+    // A piece of text that only that library has, and keeps when it is minified.
+    const sum = (key) => loaded.reduce((sum, script) => sum + script[key], 0);
+    return { scripts: loaded.length, bytes: sum('bytes'), gzip: sum('gzip'), assertions: has('expect-global'), domMatchers: has('toHaveAccessibleDescription'), userEvents: has('pointerEventsCheck'), spy: has('mockImplementationOnce'), sourceMaps: has('must be greater than 0') };
+  };
+  play.loads = { plain: await loads('fixture-deep-deeper-deepest-counter--default'), spyOnly: await loads('example-button--primary'), plays: await loads('fixture-subscribe--subscribes'), fails: await loads('fixture-subscribe--fails-an-assertion') };
+  const { plain, spyOnly, plays, fails } = play.loads;
+  check('a story without a spy or a play function loads none of the test API', !plain.assertions && !plain.domMatchers && !plain.userEvents && !plain.spy && !plain.sourceMaps, plain);
+  check('a story with a spy and no play function loads the spy, and nothing else of it', spyOnly.spy && !spyOnly.assertions && !spyOnly.domMatchers && !spyOnly.userEvents && !spyOnly.sourceMaps, spyOnly);
+  check('a story that plays loads the assertions, the user events and the reader of source maps', plays.assertions && plays.domMatchers && plays.userEvents && plays.sourceMaps && fails.sourceMaps, { plays, fails });
+  for (const load of Object.values(play.loads)) for (const key of ['assertions', 'domMatchers', 'userEvents', 'spy', 'sourceMaps']) if (!load[key]) delete load[key];
+
+  // 11. Dev only: the server's own browser ran the same stories, and kept how they ended. A stream is not kept.
+  if (!isStatic) {
+    const kept = JSON.parse(readFileSync(path.join(host, 'node_modules/.cache/storybook/reports.json'), 'utf8'));
+    const render = (storyId) => kept.find((report) => report.storyId === storyId && report.kind === 'core/render')?.value;
+    const failed = render('fixture-subscribe--fails-an-assertion');
+    play.server = { failed: failed && { phase: failed.phase, status: failed.status, during: failed.during, at: failed.error?.at }, passed: render('fixture-subscribe--subscribes')?.phase, kinds: [...new Set(kept.map((report) => report.kind))].sort() };
+    check('server: the failed assertion is a failed run there too, with its message and place', failed?.status === 'error' && failed.during === 'play' && /Expected element to have text content/.test(failed.error.message) && failed.error.at?.file === `/${stories}`, play.server);
+    check('server: a play function that passed ended its run', play.server.passed === 'played', play.server);
+    check('server: no stream is kept', !play.server.kinds.includes('core/steps') && !play.server.kinds.includes('actions/calls'), play.server.kinds);
+  }
+  await context.close();
+}
+
 // ───────────────────────────── in the manager ─────────────────────────────
 if (only.includes('manager')) {
   const context = await newContext({ viewport: { width: 1440, height: 900 } });
@@ -341,6 +570,19 @@ if (only.includes('manager')) {
   await frame().getByText('Hi, world!').waitFor();
   check('manager failure: gone with the next story', (await page.getByTestId('story-status').count()) === 0);
   await page.screenshot({ path: process.env.SHOTS ? `${process.env.SHOTS}/story-page-failure-next.png` : undefined }).catch(() => {});
+
+  // 6b. An assertion that fails in a play function: the story stays in the frame with the reason under it, and the shell says so.
+  await page.goto(`${base}/story/fixture-subscribe--fails-an-assertion/controls`);
+  await page.getByTestId('story-status').waitFor();
+  manager.assertion = { status: await page.getByTestId('story-status').innerText(), title: (await page.getByTestId('story-status').getAttribute('title')).split('\n\n').slice(0, 2).join(' | '), storyStays: await frame().getByRole('alert').isVisible(), frame: (await frame().locator('#storybook-error').innerText()).split('\n\n').slice(0, 3).join(' | ') };
+  check('manager assertion: the shell says the run failed, with the message', /Expected element to have text content/.test(manager.assertion.title) && manager.assertion.storyStays && /at \/src\/stories\/Subscribe\.stories\.tsx:\d+:\d+/.test(manager.assertion.frame), manager.assertion);
+  await page.screenshot({ path: process.env.SHOTS ? `${process.env.SHOTS}/play-fails-manager.png` : undefined }).catch(() => {});
+  await page.goto(`${base}/story/fixture-subscribe--subscribes/controls`);
+  await frame().getByRole('status').waitFor();
+  await page.waitForFunction(() => window.__heard.some((message) => message.storyId === 'fixture-subscribe--subscribes' && message.value?.phase === 'played'));
+  manager.passes = { status: await page.getByTestId('story-status').count(), steps: await page.evaluate(() => new Set(window.__heard.filter((message) => message.kind === 'core/steps' && message.storyId === 'fixture-subscribe--subscribes').map((message) => message.value.id)).size) };
+  check('manager: a play function that passes has no failure, and its steps reach the manager', manager.passes.status === 0 && manager.passes.steps === 16, manager.passes);
+  await page.screenshot({ path: process.env.SHOTS ? `${process.env.SHOTS}/play-passes-manager.png` : undefined }).catch(() => {});
 
   // 7. A flood: a control that changes an arg every 6 ms, 400 times, as a slider that is dragged does.
   await page.goto(`${base}/story/fixture-greeting--default/controls`);

@@ -27,9 +27,10 @@ export type DocId = string;
 /**
  * One encoding for everything that crosses: URLs, reports, answers of reads.
  * It is JSON plus a few tags. `$date` and `$undefined` decode back to the real value.
- * `$fn`, `$jsx` and `$instance` are markers: the real value never leaves the story page.
+ * `$fn`, `$jsx`, `$element` and `$instance` are markers: the real value never leaves the story page.
+ * `$element` is an element of the page, as a selector would name it: `button#save.primary`.
  */
-export type Opaque = { $fn: string } | { $jsx: string } | { $instance: string };
+export type Opaque = { $fn: string } | { $jsx: string } | { $element: string } | { $instance: string };
 
 const isPlain = (value: object) => {
   const proto = Object.getPrototypeOf(value);
@@ -55,6 +56,10 @@ export function encodeValue(value: unknown): Encoded {
     if (typeof value === 'function') return { $fn: named(value.name, 'anonymous') };
     // A date that is not a moment in time stays a date: it decodes to an invalid date again.
     if (value instanceof Date) return { $date: Number.isNaN(value.getTime()) ? 'Invalid Date' : value.toISOString() };
+    // Only a page has elements. What a play function clicked on is the most common argument of a step.
+    if (typeof Element === 'function' && value instanceof Element) {
+      return { $element: [value.localName, value.id && `#${value.id}`, ...[...value.classList].map((name) => `.${name}`)].filter(Boolean).join('') };
+    }
     if (!Array.isArray(value)) {
       const object = value as Record<string, unknown>;
       if ('$$typeof' in object) {
@@ -91,7 +96,7 @@ export function decodeValue(json: Encoded): unknown {
 }
 
 export const isOpaque = (json: unknown): json is Opaque =>
-  typeof json === 'object' && json !== null && ('$fn' in json || '$jsx' in json || '$instance' in json);
+  typeof json === 'object' && json !== null && ('$fn' in json || '$jsx' in json || '$element' in json || '$instance' in json);
 
 // ───────────────────── 2. Page state and the two URL formats ─────────────────────
 
@@ -363,7 +368,9 @@ export const isUp = (data: unknown): data is Up => {
 //   2. import the entry; on failure report `core/render` { phase: 'failed', error } and stop
 //   3. report `core/prepared` (and `core/project` once per document)
 //   4. loaders, beforeEach, mount; report `core/render` { phase: 'rendered' }
-//   5. play; report `core/render` { phase: 'played' } or { phase: 'failed' }
+//      A play function that takes `mount` is called first, and the story is shown when it calls it.
+//   5. play, then afterEach; report `core/render` { phase: 'played' } or { phase: 'failed', during: 'play' }
+//      What the two do is the stream `core/steps`, as it happens. A run that failed says no step after that.
 //   `core/height` whenever the height changes.
 //   A render in place (the same story, other args or globals) reports nothing of its own, unless
 //   it throws: then `core/render` { phase: 'failed' }. A host that has to know what is on screen
@@ -400,7 +407,13 @@ export const STATUS_ORDER: Status[] = ['error', 'warning', 'pending', 'success']
 /** Any fact may carry these. The sidebar and a panel's tab read nothing else of an addon's fact. */
 export type FactFields = { status?: Status; count?: number };
 
-export type ErrorInfo = { message: string; stack?: string };
+/**
+ * Where in the author's code. `file` is as a browser imports it from the dev server: root-relative
+ * (`/src/Button.stories.tsx`), or `/@fs/…` for a file outside the root. `line` and `column` count from 1.
+ */
+export type SourceLocation = { file: string; line: number; column: number };
+/** `at`: the place in the author's own code that the error came from, when the page could tell. */
+export type ErrorInfo = { message: string; stack?: string; at?: SourceLocation };
 
 /** `failed` always comes with `status: 'error'`. No other phase sets a status: a story that merely rendered has none. */
 export type RenderFact = FactFields & {
@@ -408,7 +421,54 @@ export type RenderFact = FactFields & {
   /** Milliseconds from the start of the run. */
   ms?: number;
   error?: ErrorInfo;
+  /**
+   * With `failed`: what failed is the story's test. Its play function or an `afterEach` threw.
+   * Without it the story itself failed: it did not load, it threw while rendering, or it threw
+   * something nobody caught.
+   */
+  during?: 'play';
 };
+
+/**
+ * One entry of the stream `core/steps`: something a play function or an `afterEach` did with what
+ * its context gave it. A step has two entries with the same `id`: one when it starts, with what
+ * was called, and one when it ends, with how. So the list is `steps[id] = { ...steps[id], ...entry }`,
+ * in the order of `id`.
+ */
+export type StepEntry =
+  | {
+      /** Counts the steps of one run in the order they started, from 1. */
+      id: number;
+      status: 'running';
+      /**
+       * What was called: `userEvent.click`, `canvas.findByRole`, `expect.not.toHaveTextContent`, `mount`.
+       * Two names are groups, with the steps that happened in them as their children: `step`, which
+       * the author named with its first argument, and `afterEach`, the hooks after the play function.
+       */
+      name: string;
+      /** The arguments of the call. Of a `step`, its name only. */
+      args: Encoded[];
+      /** The group this step happened in. */
+      parent?: number;
+      /** Of an `expect`: the value the assertion is about. */
+      subject?: Encoded;
+    }
+  | {
+      id: number;
+      status: 'passed' | 'failed';
+      /** How long the step took. */
+      ms: number;
+      error?: ErrorInfo;
+    };
+
+/**
+ * The step debugger's whole protocol is this global, set for one story (`SessionState.stories`).
+ * A number n holds the play function after step n: the next step that can wait (a user event, a
+ * `findBy` query, a `step`, `mount`) does not start while the global says so. Another number moves
+ * the hold, `undefined` lets the play function go on, and going back is a rerun with a lower number.
+ * A step that cannot wait (`getBy`, a plain `expect`) runs on to the next one that can.
+ */
+export const PAUSE_AFTER = 'pauseAfter';
 
 /** The story as its own code composed it (CSF4 `story.composed`), encoded. */
 export type Prepared = {
@@ -436,11 +496,10 @@ export const reports = {
   prepared: defineReport<Prepared>('core/prepared'),
   height: defineReport<{ height: number; width: number }>('core/height'),
   project: defineReport<ProjectFacts>('core/project', { scope: 'project' }),
+  steps: defineReport<StepEntry>('core/steps', { mode: 'stream' }),
 };
 // Kinds the built-in addons are expected to define, for orientation:
 //   actions/calls        stream   one entry per call of an action
-//   interactions/calls   stream   one entry per instrumented call or step
-//   interactions/play    fact     { status, count }
 //   a11y/result          fact     { status, count, violations }
 //   test/result          fact     { status } written by a test run
 

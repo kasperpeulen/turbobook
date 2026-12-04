@@ -3,6 +3,7 @@
 // (`composeStory` and `prepareStory`); what was left out is listed in the README.
 import { meets } from '../shared/conditions.ts';
 import { isOpaque, type DeclaredArgType, type ProjectFacts } from '../shared/contracts.ts';
+import { takesMount } from './takes-mount.ts';
 
 export type Args = Record<string, any>;
 export type Globals = Record<string, any>;
@@ -26,12 +27,25 @@ export type StoryContext<TArgs = Args> = {
   abortSignal: AbortSignal;
 };
 
+type Canvas = import('@testing-library/dom').BoundFunctions<typeof import('@testing-library/dom').queries>;
 export type Step<TArgs = Args> = (label: string, body: (context: PlayContext<TArgs>) => unknown) => Promise<void>;
+/**
+ * What a play function and an `afterEach` get on top of the story's context. Everything here
+ * belongs to one run and reports what it is asked to do as a step of that run (`play.ts`).
+ */
 export type PlayContext<TArgs = Args> = StoryContext<TArgs> & {
   /** Testing Library's queries, bound to the story's element. */
-  canvas: import('@testing-library/dom').BoundFunctions<typeof import('@testing-library/dom').queries>;
+  canvas: Canvas;
   userEvent: import('@testing-library/user-event').UserEvent;
+  /** Vitest's `expect`, with Testing Library's matchers for the DOM. */
+  expect: import('./expect.ts').Expect;
+  /** A group of steps with a name. Groups nest. */
   step: Step<TArgs>;
+  /**
+   * Shows the story. A play function that takes it in its parameter, `({ mount }) => …`, is called
+   * before the story is shown: it does what has to come first, and then calls `mount`.
+   */
+  mount: () => Promise<Canvas>;
 };
 
 type Cleanup = () => unknown;
@@ -49,6 +63,12 @@ export type Annotations<TArgs = Args> = {
   /** Runs before the story is shown. What it returns runs when the story goes away. */
   beforeEach?: OneOrMore<(context: StoryContext<TArgs>) => void | Cleanup | Promise<void | Cleanup>>;
   play?: (context: PlayContext<TArgs>) => unknown;
+  /**
+   * Runs after the play function, with the story still on the page, also when the play function
+   * failed. Not when the story was never shown or the run was stopped: what has to be undone in
+   * any case is what a `beforeEach` returns.
+   */
+  afterEach?: OneOrMore<(context: PlayContext<TArgs>) => unknown>;
 };
 
 export type ProjectAnnotations = Annotations & Partial<Pick<ProjectFacts, 'globalTypes'>> & { initialGlobals?: Globals };
@@ -78,10 +98,10 @@ export function compose(levels: [ProjectAnnotations, ...Annotations<any>[]]) {
     tags: [...tags],
     globals: Object.assign({}, ...levels.slice(1).map((level) => level.globals)) as Globals,
   };
-  // An action is named after the arg it is passed as.
-  for (const [name, value] of Object.entries(composed.args)) {
-    if (value?.isAction) value.actionName ??= name;
-  }
+  // A spy (`fn()` of `sb/test`) is named after the arg it is passed as.
+  const spies = Object.entries(composed.args).filter(([, value]) => value?._isMockFunction);
+  for (const [name, spy] of spies) spy.mockName(name);
+  const play = levels.findLast((level) => level.play)?.play;
   const loaders = levels.map((level) => [level.loaders ?? []].flat());
   const beforeEach = all((level) => level.beforeEach);
 
@@ -89,7 +109,11 @@ export function compose(levels: [ProjectAnnotations, ...Annotations<any>[]]) {
     composed,
     /** What only the preview file knows. It is the same for every story. */
     project: { globalTypes: project.globalTypes ?? {}, initialGlobals: project.initialGlobals ?? {}, parameters: project.parameters ?? {} },
-    play: levels.findLast((level) => level.play)?.play,
+    play,
+    /** The play function shows the story itself, so it is called before the story is on the page. */
+    mountsItself: Boolean(play && takesMount(play)),
+    /** The hooks that run after the play function, the story's own first: what was set up last is looked at first. */
+    afterEach: all((level) => level.afterEach).reverse(),
 
     /**
      * The args a story is shown with. A marker for a value that could not leave the page is not an
@@ -117,6 +141,8 @@ export function compose(levels: [ProjectAnnotations, ...Annotations<any>[]]) {
     },
     /** One after the other, outermost first. Every cleanup is handed over as soon as it exists, so a hook that throws leaves none behind. */
     async beforeEach(context: StoryContext, cleanups: Cleanup[]) {
+      // A run starts with spies that were never called. What a spy was taught to answer, it keeps.
+      for (const [, spy] of spies) spy.mockClear();
       for (const hook of beforeEach) {
         if (context.abortSignal.aborted) return;
         const cleanup = await hook(context);
