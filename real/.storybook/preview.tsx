@@ -4,6 +4,7 @@
 import addonA11y from '@storybook/addon-a11y';
 import addonDocs from '@storybook/addon-docs';
 import { definePreview } from '@storybook/react-vite';
+import { expect } from 'storybook/test';
 
 import '../../host/src/theme.css';
 
@@ -11,6 +12,16 @@ export default definePreview({
   addons: [addonDocs(), addonA11y()],
   parameters: {
     layout: 'padded',
+  },
+  // As in the host's preview file: a story starts and ends without what a story saved. And one
+  // thing more: the prototype hands a play function its `expect` in the context, so it is put there.
+  beforeEach(context) {
+    Object.assign(context, { expect });
+    const forget = () => {
+      for (const key of Object.keys(localStorage)) if (key.startsWith('app:')) localStorage.removeItem(key);
+    };
+    forget();
+    return forget;
   },
   globalTypes: {
     theme: {

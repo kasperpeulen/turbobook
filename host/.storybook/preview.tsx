@@ -8,6 +8,16 @@ export default definePreview({
   parameters: {
     layout: 'padded',
   },
+  // Before every story: nothing an earlier story saved is there. And once more when the story
+  // goes, so it leaves nothing behind either. Only the app's own keys: a story page shares its
+  // storage with whatever else is on this origin.
+  beforeEach() {
+    const forget = () => {
+      for (const key of Object.keys(localStorage)) if (key.startsWith('app:')) localStorage.removeItem(key);
+    };
+    forget();
+    return forget;
+  },
   decorators: [
     withOutline,
     // The theme menu is declared in vite.config.ts, where the server reads it. This is its other half: the story reads the global.

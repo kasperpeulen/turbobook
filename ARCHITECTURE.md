@@ -320,7 +320,7 @@ So "the docs components" can include ones users write, as addon blocks. The app'
 | The server render from the linked bundle | Render a page with it; check hydration against the browser bundle. |
 | Revisions after a restart | Edit a fixture while the server is down; the story's reports must be invalid at start. |
 | The first load of a docs page with many visible frames | Measure at 300 and 1,000 modules, with heights from the cache. |
-| The step debugger on state alone | Build it on a story global. If it needs an event, the reserved `Down` shape is there. |
+| The step debugger on state alone | Build it on a story global. If it needs an event, the reserved `Down` shape is there. **The page's side is built that way (SB-2654):** the global `pauseAfter` holds a play function after step n, moves the hold and lets go, and going back is a rerun. No event was needed. Open: the controls, and that a step which cannot wait (`getBy`, a plain `expect`) runs on to the next one that can. |
 | Views and reads | The two spikes. |
 
 ## 8. Files

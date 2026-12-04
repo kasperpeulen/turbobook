@@ -26,12 +26,25 @@ export type StoryContext<TArgs = Args> = {
   abortSignal: AbortSignal;
 };
 
+type Canvas = import('@testing-library/dom').BoundFunctions<typeof import('@testing-library/dom').queries>;
 export type Step<TArgs = Args> = (label: string, body: (context: PlayContext<TArgs>) => unknown) => Promise<void>;
+/**
+ * What a play function and an `afterEach` get on top of the story's context. Everything here
+ * belongs to one run and reports what it is asked to do as a step of that run (`play.ts`).
+ */
 export type PlayContext<TArgs = Args> = StoryContext<TArgs> & {
   /** Testing Library's queries, bound to the story's element. */
-  canvas: import('@testing-library/dom').BoundFunctions<typeof import('@testing-library/dom').queries>;
+  canvas: Canvas;
   userEvent: import('@testing-library/user-event').UserEvent;
+  /** Vitest's `expect`, with Testing Library's matchers for the DOM. */
+  expect: import('./expect.ts').Expect;
+  /** A group of steps with a name. Groups nest. */
   step: Step<TArgs>;
+  /**
+   * Shows the story. A play function that takes it in its parameter, `({ mount }) => …`, is called
+   * before the story is shown: it does what has to come first, and then calls `mount`.
+   */
+  mount: () => Promise<Canvas>;
 };
 
 type Cleanup = () => unknown;
@@ -49,6 +62,8 @@ export type Annotations<TArgs = Args> = {
   /** Runs before the story is shown. What it returns runs when the story goes away. */
   beforeEach?: OneOrMore<(context: StoryContext<TArgs>) => void | Cleanup | Promise<void | Cleanup>>;
   play?: (context: PlayContext<TArgs>) => unknown;
+  /** Runs after the play function, with the story still on the page, also when the play function failed. */
+  afterEach?: OneOrMore<(context: PlayContext<TArgs>) => unknown>;
 };
 
 export type ProjectAnnotations = Annotations & Partial<Pick<ProjectFacts, 'globalTypes'>> & { initialGlobals?: Globals };
@@ -78,12 +93,13 @@ export function compose(levels: [ProjectAnnotations, ...Annotations<any>[]]) {
     tags: [...tags],
     globals: Object.assign({}, ...levels.slice(1).map((level) => level.globals)) as Globals,
   };
-  // An action is named after the arg it is passed as.
-  for (const [name, value] of Object.entries(composed.args)) {
-    if (value?.isAction) value.actionName ??= name;
-  }
+  // A spy (`fn()` of `sb/test`) is named after the arg it is passed as.
+  const spies = Object.entries(composed.args).filter(([, value]) => value?._isMockFunction);
+  for (const [name, spy] of spies) spy.mockName(name);
   const loaders = levels.map((level) => [level.loaders ?? []].flat());
   const beforeEach = all((level) => level.beforeEach);
+  // The story's own first: what was set up last is looked at first.
+  const afterEach = all((level) => level.afterEach).reverse();
 
   return {
     composed,
@@ -117,10 +133,21 @@ export function compose(levels: [ProjectAnnotations, ...Annotations<any>[]]) {
     },
     /** One after the other, outermost first. Every cleanup is handed over as soon as it exists, so a hook that throws leaves none behind. */
     async beforeEach(context: StoryContext, cleanups: Cleanup[]) {
+      // A run starts with spies that were never called.
+      for (const [, spy] of spies) spy.mockClear();
       for (const hook of beforeEach) {
         if (context.abortSignal.aborted) return;
         const cleanup = await hook(context);
         if (typeof cleanup === 'function') cleanups.push(cleanup);
+      }
+    },
+    /** Whether a run of this story has something to do once the story is shown. */
+    plays: levels.some((level) => level.play || level.afterEach),
+    /** One after the other, innermost first. */
+    async afterEach(context: PlayContext) {
+      for (const hook of afterEach) {
+        if (context.abortSignal.aborted) return;
+        await hook(context);
       }
     },
   };

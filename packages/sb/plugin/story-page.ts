@@ -25,7 +25,8 @@ const escape = (value: string) => value.replace(/&/g, '&amp;').replace(/</g, '&l
 const STYLE = `html,body{margin:0}
 body.sb-padded{padding:1rem}
 body.sb-centered{display:flex;justify-content:center;align-items:center;min-height:100vh;box-sizing:border-box;padding:1rem}
-#storybook-error{margin:0;padding:1rem;color:#c23400;font:12px/1.5 ui-monospace,Menlo,monospace;white-space:pre-wrap}`;
+#storybook-error{margin:0;padding:1rem;color:#c23400;font:12px/1.5 ui-monospace,Menlo,monospace;white-space:pre-wrap}
+#storybook-error.under{position:fixed;inset:auto 0 0;max-height:50%;overflow:auto;box-sizing:border-box;background:#fff5f2;border-top:1px solid #f3b9a7}`;
 
 function storyPage(story: StoryEntry, script: string, head: string[]) {
   return `<!doctype html>
@@ -110,6 +111,9 @@ type Chunk = Rolldown.OutputChunk & { viteMetadata?: { importedCss: Set<string> 
 export const storyPageBundle = (root: string, storyFiles: string[]): Rolldown.RolldownOptions => ({
   input: { 'story-page': PAGE_SCRIPT, ...Object.fromEntries(storyFiles.map((file, i) => [`story-${i}`, path.join(root, file)])) },
   preserveEntrySignatures: 'exports-only',
+  // A play function that fails says where in the author's file. The maps are files next to the
+  // scripts and no script names its own, so they cost a page nothing until one is asked for.
+  output: { sourcemap: 'hidden' },
 });
 
 /**
