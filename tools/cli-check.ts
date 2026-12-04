@@ -5,10 +5,11 @@
 // Usage: node tools/cli-check.ts [base] [--static]      base: http://localhost:6700/__turbobook (dev) or http://localhost:6701 (static)
 // Prints JSON. `failed` should be empty.
 import { spawnSync } from 'node:child_process';
+import { readFileSync } from 'node:fs';
 import path from 'node:path';
 
 import { connect, parseResponse } from '../packages/turbobook/src/node/connect.ts';
-import { project } from './project.ts';
+import { project, projectFile } from './project.ts';
 
 const args = process.argv.slice(2);
 const base = args.find((arg) => arg.startsWith('http')) ?? 'http://localhost:6700/__turbobook';
@@ -47,10 +48,14 @@ check(
 );
 
 const component = turbobook('component/example-button');
+// How the project's story file imports the button: `import { Button } from './Button';` in React, `import Button from './Button.vue';` in Vue.
+const importButton = /^import .*\bButton\b.* from '\.\/Button(\.\w+)?';$/m.exec(
+  readFileSync(path.join(project, projectFile('src/stories/Button.stories')), 'utf8'),
+)![0];
 check(
   'a component reads with its props, its import and its stories',
   component.stdout.includes('| label | `string` |') &&
-    component.stdout.includes("import { Button } from './Button';") &&
+    component.stdout.includes(importButton) &&
     component.stdout.includes('### Primary: `example-button--primary`'),
   component.stdout.slice(0, 800),
 );
