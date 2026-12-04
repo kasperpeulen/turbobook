@@ -1487,7 +1487,8 @@ if (only.includes('play')) {
       failed?.status === 'error' &&
         failed.during === 'play' &&
         /Expected element to have text content/.test(failed.error.message) &&
-        failed.error.at?.file === placeOf(stories, true),
+        // A file outside the project's folder is named by its place on disk in a run of Vitest.
+        [placeOf(stories, true), path.join(project, stories)].includes(failed.error.at?.file ?? ''),
       play.server,
     );
     check(
