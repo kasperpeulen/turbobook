@@ -1,6 +1,7 @@
 packages:
   - packages/*
   - host
+  - real
 minimumReleaseAgeExclude:
   - '@shadcn/registry@0.3.0'
   - lucide-react@1.87.0

@@ -48,7 +48,8 @@ Things that will bite you otherwise:
 | `packages/sb/src/preview/` | The story page: CSF4 for React (`definePreview`, `preview.meta`, `meta.story`), `fn()`, and the page script. |
 | `packages/addon-controls`, `addon-actions`, `addon-docs` | Addons. Each is an `addon.ts` that declares routes, a server loader and a component. They are compiled on the user's machine. |
 | `packages/component-meta/` | The seam around Storybook's own React component meta extractor. |
-| `tools/` | Measurements: `measure.mjs`, `profile.mjs`, `shift.mjs`, `docs-measure.mjs`, `e2e.mjs`, `state-checks.mjs`, `sidebar-checks.mjs`, `sidebar-scale.mjs`, `generate.mjs`. |
+| `real/` | The real Storybook over the host's story files: the other side of `pnpm compare`. |
+| `tools/` | Measurements: `measure.mjs`, `profile.mjs`, `shift.mjs`, `docs-measure.mjs`, `e2e.mjs`, `state-checks.mjs`, `sidebar-checks.mjs`, `sidebar-scale.mjs`, `generate.mjs`. The UI comparison: `compare.mjs`, `screens.mjs`. |
 
 ## Check it
 
@@ -65,6 +66,39 @@ node tools/sidebar-checks.mjs http://localhost:6700/__storybook   # search, tree
 `pnpm test` is Node's own runner over `packages/**/*.test.ts`. Node strips the types and knows no JSX, so it can test what has no `.tsx` in its imports (`src/shared`, most of `plugin`): a test that imports a `.tsx` module fails, and a `*.test.tsx` is not found at all. Tests of components need a runner that is not here yet.
 
 `pnpm check` takes `PORT`. The scripts print JSON; `problems` should be empty, `jumpedBack` false, and `shift.mjs` should report no layout shifts and no blank periods.
+
+## Compare it with the real Storybook
+
+`real/` is the real Storybook (11.1.0-alpha.0), built from the same story files as the prototype: `host/src/**/*.stories.tsx`. One command captures a list of screens on both and says what differs:
+
+```sh
+PORT=6710 pnpm compare                  # every screen, against your dev server (PORT as for `pnpm dev`)
+pnpm compare sidebar                    # only the screens with "sidebar" in their name
+pnpm compare controls --area panel      # only the panel of those screens: pictures cropped to it, its parts only
+pnpm compare shell-story --dark         # in the dark color scheme
+pnpm compare --proto http://localhost:6701/   # against a static build
+```
+
+It builds and serves the real Storybook itself (a second), so the only thing to have running is the prototype. In `compare-out/` (not in git) it leaves one picture per screen, the real Storybook left and the prototype right, and `report.md`, which is also what it prints. Per screen that is a short list:
+
+```
+## shell-story
+- pixels that differ: 2.6% of the screen · sidebar 7.1% · toolbar 1.7% · canvas 0.1% · panel 3.4%
+- missing in the prototype: sidebar: settings button · toolbar: zoom · panel: Interactions tab
+- panel: Controls tab: x 300 → 301, w 109 → 81, font 13px/12px 700 → 13px/19.5px 700
+- panel: text control: w 820 → 250, family Nunito Sans → ui-monospace
+```
+
+A line is a landmark: a named part of the UI, found on both sides, with its box, its font and its colors compared, real value first. The list is for a person to judge by. The bar is that the UI reads as Storybook's, not that it matches to the pixel, so nothing here fails.
+
+Everything to edit is in `tools/screens.mjs`:
+
+- **A screen** is a name, where it is on each side, and optionally steps (click, hover, fill, press) and a size. Start the name with the part of the UI it is about.
+- **A landmark** is a name and a Playwright locator, one for both sides when the prototype gives the part the role and the accessible name the real one has. When you build a part that was missing, this is where you say how to find it.
+
+**The stories are shared, three things are not.** A story file imports `sb/test` and `.storybook/preview`; for the real Storybook, `real/.storybook/main.ts` points those two at Storybook's own. What exists twice, and has to be kept in step by hand: the preview file (`host/.storybook/preview.ts` and `real/.storybook/preview.ts`, which also lists the addons), the story globs and addons (`host/vite.config.ts` and `real/.storybook/main.ts`), and hand-written docs pages (`host/src/stories/Introduction.docs.md` is markdown with two tags, `real/Introduction.mdx` is MDX). The run starts by saying whether the prototype has a page for every story and docs page of the real one.
+
+The stories under `Fixture/` are there for this comparison: `EveryControl.stories.tsx` has an arg for every type of control, `Counter.stories.tsx` sits deep in the tree, has tags, a play function that passes, one that fails, and a story that throws.
 
 ## Measure it
 
