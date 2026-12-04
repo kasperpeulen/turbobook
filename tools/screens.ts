@@ -47,7 +47,7 @@ export const landmarks = {
   'toolbar: vision': (toolbar) => toolbar.getByRole('button', { name: 'Vision filter' }),
   // The project's own menu. The real Storybook names its button after what is chosen ("Light Light"), the prototype "Theme: Light".
   'toolbar: theme': [(toolbar) => toolbar.getByRole('button', { name: /^(Light|Dark)\b/ }), (toolbar) => toolbar.getByRole('button', { name: /^Theme\b/ })],
-  'toolbar: open alone': [(toolbar) => toolbar.getByRole('button', { name: 'Open in isolation mode' }), (toolbar) => toolbar.getByRole('button', { name: 'Open the story page in a new tab' })],
+  'toolbar: open alone': [(toolbar) => toolbar.getByRole('button', { name: 'Open in isolation mode' }), (toolbar) => toolbar.getByRole('link', { name: 'Open the story page in a new tab' })],
   'toolbar: zoom': [(toolbar) => toolbar.getByRole('switch', { name: 'Change zoom level' }), (toolbar) => toolbar.getByRole('button', { name: 'Zoom' })],
   'toolbar: full screen': (toolbar) => toolbar.getByRole('button', { name: /full screen/i }),
 

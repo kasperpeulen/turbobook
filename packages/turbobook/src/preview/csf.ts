@@ -36,6 +36,8 @@ export type Step<TArgs = Args> = (label: string, body: (context: PlayContext<TAr
 export type PlayContext<TArgs = Args> = StoryContext<TArgs> & {
   /** Testing Library's queries, bound to the story's element. */
   canvas: Canvas;
+  /** The same queries, bound to the whole page: for what a story draws outside its own element, as a menu, a tooltip and a dialog are. */
+  screen: Canvas;
   userEvent: import('@testing-library/user-event').UserEvent;
   /** Vitest's `expect`, with Testing Library's matchers for the DOM. */
   expect: import('./expect.ts').Expect;
@@ -56,7 +58,7 @@ export type PlayContext<TArgs = Args> = StoryContext<TArgs> & {
 };
 
 /** The tools: what the play context has on top of the story's. Each loads a library, and each reports steps. */
-const TOOLS: Record<Exclude<keyof PlayContext, keyof StoryContext>, true> = { canvas: true, userEvent: true, expect: true, step: true, mount: true, waitFor: true, spyOn: true };
+const TOOLS: Record<Exclude<keyof PlayContext, keyof StoryContext>, true> = { canvas: true, screen: true, userEvent: true, expect: true, step: true, mount: true, waitFor: true, spyOn: true };
 /** Whether a hook takes a tool in its parameter: `({ canvas, expect }) => …`. One that takes its context whole may use them all. */
 const takesTools = (hook: (...args: never[]) => unknown) => {
   const names = taken(hook);
@@ -150,6 +152,8 @@ export function compose(levels: ProjectAnnotations[], projectLevels = 1) {
 
   return {
     composed,
+    /** What the preview file itself said: the same object for every story that was made with that file. */
+    preview: levels[projectLevels - 1],
     /** What only the project knows: its addons and its preview file. It is the same for every story. */
     project: {
       globalTypes: Object.assign({}, ...project.map((level) => level.globalTypes)) as ProjectFacts['globalTypes'],

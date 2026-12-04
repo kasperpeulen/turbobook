@@ -42,11 +42,8 @@ jobs:
   deploy:
     needs: check
     # A pull request gets a preview, behind the Vercel login (one from a fork has no token, and gets none).
-    # main does not deploy yet. Its build is only the example stories until the one Turbobook of
-    # everything is on main (pull request 19), and https://turbobook.vercel.app must never go back to
-    # showing only those. The pull request that makes main's build the demo makes this line
-    #   if: ${{ github.event_name == 'push' || !github.event.pull_request.head.repo.fork }}
-    if: ${{ github.event_name == 'pull_request' && !github.event.pull_request.head.repo.fork }}
+    # A push to main is https://turbobook.vercel.app: main's build is the one Turbobook of everything.
+    if: ${{ github.event_name == 'push' || !github.event.pull_request.head.repo.fork }}
     runs-on: ubuntu-26.04
     timeout-minutes: 5
     environment:
