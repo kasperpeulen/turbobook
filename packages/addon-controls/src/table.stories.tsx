@@ -1,6 +1,6 @@
-import { fn } from 'sb/test';
+import { fn } from 'turbobook/test';
 
-import preview from '../../sb/.storybook/preview.tsx';
+import preview from '../../turbobook/.turbobook/preview.tsx';
 import type { Row } from './rows.ts';
 import { ControlsTable } from './table.tsx';
 

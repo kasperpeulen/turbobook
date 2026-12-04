@@ -1,9 +1,9 @@
-import { reports } from 'sb/contracts';
-import { actionCalls } from 'sb/manager';
+import { reports } from 'turbobook/contracts';
+import { actionCalls } from 'turbobook/manager';
 
-import { story } from '../../sb/.storybook/fixtures.ts';
-import { inManager, type Manager } from '../../sb/.storybook/in-manager.tsx';
-import preview from '../../sb/.storybook/preview.tsx';
+import { story } from '../../turbobook/.turbobook/fixtures.ts';
+import { inManager, type Manager } from '../../turbobook/.turbobook/in-manager.tsx';
+import preview from '../../turbobook/.turbobook/preview.tsx';
 import ActionsPanel from './panel.tsx';
 
 const ID = 'example-button--primary';

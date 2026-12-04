@@ -8,7 +8,7 @@ const story = process.argv[3] ?? 'utilities-widget190--selected';
 const browser = await chromium.launch({ channel: 'chrome' });
 const out = {};
 const inView = () => {
-  const tree = document.querySelector('#storybook-explorer-tree');
+  const tree = document.querySelector('#turbobook-explorer-tree');
   const row = tree?.querySelector('[aria-selected="true"]');
   if (!tree || !row) return null;
   const [outer, inner] = [tree.getBoundingClientRect(), row.getBoundingClientRect()];
@@ -35,13 +35,13 @@ await page.addInitScript(() => {
   new PerformanceObserver((list) => {
     for (const entry of list.getEntries()) for (const source of entry.sources) if (source.node?.closest?.('[data-testid="sidebar"]')) window.__moves.push({ shift: entry.value, at: Math.round(entry.startTime) });
   }).observe({ type: 'layout-shift', buffered: true });
-  document.addEventListener('scroll', (event) => event.target.id === 'storybook-explorer-tree' && window.__moves.push({ scrollTop: event.target.scrollTop, at: Math.round(performance.now()) }), true);
+  document.addEventListener('scroll', (event) => event.target.id === 'turbobook-explorer-tree' && window.__moves.push({ scrollTop: event.target.scrollTop, at: Math.round(performance.now()) }), true);
   new PerformanceObserver((list) => (window.__firstPaint = Math.round(list.getEntries()[0].startTime))).observe({ type: 'paint', buffered: true });
 });
 await page.goto(`${origin}/story/${story}/controls`, { waitUntil: 'commit' });
 await page.waitForFunction(() => window.__firstPaint !== undefined);
 const atFirstPaint = await page.evaluate(inView);
-await page.waitForFunction(() => window.__sbHydrated && window.__sbQueries.getQueryData(['sidebar']));
+await page.waitForFunction(() => window.__turbobookHydrated && window.__turbobookQueries.getQueryData(['sidebar']));
 await page.waitForTimeout(1500);
 out.deepUrl = { firstPaintMs: await page.evaluate(() => window.__firstPaint), atFirstPaint, afterTheFullList: await page.evaluate(inView), movesInBetween: await page.evaluate(() => window.__moves) };
 
@@ -52,13 +52,13 @@ const timed = async (action, done) => {
   await page.waitForFunction(done);
   return page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => setTimeout(() => resolve(Math.round(performance.now() - window.__t)), 0))));
 };
-const rows = () => page.evaluate(() => document.querySelector('#storybook-explorer-tree').childElementCount);
+const rows = () => page.evaluate(() => document.querySelector('#turbobook-explorer-tree').childElementCount);
 const key = (keys) => () => page.keyboard.press(keys);
 out.rows = { open: await rows() };
-out.expandAllMs = await timed(key('ControlOrMeta+Shift+ArrowDown'), () => document.querySelector('#storybook-explorer-tree').childElementCount > 2000);
+out.expandAllMs = await timed(key('ControlOrMeta+Shift+ArrowDown'), () => document.querySelector('#turbobook-explorer-tree').childElementCount > 2000);
 out.rows.expanded = await rows();
 out.nextStoryExpandedMs = await timed(key('Alt+ArrowRight'), () => !location.pathname.includes('--selected'));
-out.collapseAllMs = await timed(key('ControlOrMeta+Shift+ArrowUp'), () => document.querySelector('#storybook-explorer-tree').childElementCount < 300);
+out.collapseAllMs = await timed(key('ControlOrMeta+Shift+ArrowUp'), () => document.querySelector('#turbobook-explorer-tree').childElementCount < 300);
 out.rows.collapsed = await rows();
 await page.evaluate(() => (window.__from = location.pathname));
 out.nextStoryMs = await timed(key('Alt+ArrowRight'), () => location.pathname !== window.__from);
@@ -88,7 +88,7 @@ out.rows.filtered = await rows();
 // rows it shows: per key, the time until the frame after it, and the JavaScript the page ran for it.
 {
   await page.goto(`${origin}/story/${story}/controls`);
-  await page.waitForFunction(() => window.__sbHydrated && window.__sbQueries.getQueryData(['sidebar']));
+  await page.waitForFunction(() => window.__turbobookHydrated && window.__turbobookQueries.getQueryData(['sidebar']));
   const cdp = await context.newCDPSession(page);
   await cdp.send('Performance.enable');
   const scriptMs = async () => (await cdp.send('Performance.getMetrics')).metrics.find((metric) => metric.name === 'ScriptDuration').value * 1000;
@@ -103,7 +103,7 @@ out.rows.filtered = await rows();
   // A shortcut is not for someone who is typing.
   await page.getByLabel('Set label').blur();
   await page.keyboard.press('ControlOrMeta+Shift+ArrowDown');
-  await page.waitForFunction(() => document.querySelector('#storybook-explorer-tree').childElementCount > 2000);
+  await page.waitForFunction(() => document.querySelector('#turbobook-explorer-tree').childElementCount > 2000);
   out.typingInAControl.expanded = await typing();
 }
 

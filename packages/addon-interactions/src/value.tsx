@@ -2,7 +2,7 @@
 // The values are in the contracts' encoding, where what cannot leave the story page is a marker
 // that names it: an element, a function, an instance of a class.
 import { Fragment, type ReactNode } from 'react';
-import type { Encoded } from 'sb/contracts';
+import type { Encoded } from 'turbobook/contracts';
 
 import type { Row } from './steps.ts';
 

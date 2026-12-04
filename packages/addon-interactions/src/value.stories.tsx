@@ -1,4 +1,4 @@
-import preview from '../../sb/.storybook/preview.tsx';
+import preview from '../../turbobook/.turbobook/preview.tsx';
 import { Call } from './value.tsx';
 
 const meta = preview.meta({

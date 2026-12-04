@@ -1,6 +1,6 @@
 // Every story of a Storybook, as its server last ran it: which failed and why, and what the
 // accessibility check found. It asks the API, so it works against a dev server and a static build.
-// Usage: node tools/stories-report.mjs <base>     e.g. http://localhost:6780/__storybook
+// Usage: node tools/stories-report.mjs <base>     e.g. http://localhost:6780/__turbobook
 const [base] = process.argv.slice(2);
 const get = async (address) => (await fetch(`${base}/api/${address}.json`)).json();
 

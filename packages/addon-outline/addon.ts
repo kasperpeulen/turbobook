@@ -1,4 +1,4 @@
-import type { Addon } from 'sb/contracts';
+import type { Addon } from 'turbobook/contracts';
 
 /**
  * Outline: a line around every element of the story. The whole manager half is this declaration:

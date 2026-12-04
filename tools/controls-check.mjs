@@ -1,9 +1,9 @@
 // Every control of the Controls panel, used as a person would, against the story it changes.
-// Usage: node tools/controls-check.mjs [base]      base: http://localhost:6700/__storybook (dev) or http://localhost:6701 (static)
+// Usage: node tools/controls-check.mjs [base]      base: http://localhost:6700/__turbobook (dev) or http://localhost:6701 (static)
 // Prints JSON. `failed` and `problems` should be empty.
 import { chromium } from 'playwright-core';
 
-const base = process.argv[2] ?? 'http://localhost:6700/__storybook';
+const base = process.argv[2] ?? 'http://localhost:6700/__turbobook';
 const browser = await chromium.launch({ channel: 'chrome' });
 // A time zone that is not UTC and not the server's: dates must still read the same everywhere.
 const context = await browser.newContext({ viewport: { width: 1440, height: 900 }, timezoneId: 'Pacific/Auckland' });
@@ -126,7 +126,7 @@ await story.getByRole('heading', { name: 'Vite Conf' }).waitFor();
 await expect('a URL with args, opened cold: the story', shown, before);
 await expect('a URL with args, opened cold: a date control', () => page.getByLabel('Set ends').inputValue(), '2027-07-03T17:00');
 await expect('a URL with args, opened cold: the cleared select', () => page.getByLabel('Set venue').evaluate((select) => select.selectedOptions[0].label), 'Choose option...');
-await expect('a URL with args, opened cold: hydration errors', () => page.evaluate(() => window.__sbRecoverable), []);
+await expect('a URL with args, opened cold: hydration errors', () => page.evaluate(() => window.__turbobookRecoverable), []);
 
 // Sections fold.
 await page.getByRole('button', { name: 'Numbers' }).click();
@@ -149,7 +149,7 @@ const title = page.getByLabel('Set title');
 await title.fill('');
 await story.locator('body').evaluate(() => {
   window.__paints = [];
-  new MutationObserver(() => requestAnimationFrame(() => window.__paints.push({ text: document.querySelector('h3').textContent, at: performance.timeOrigin + performance.now() }))).observe(document.getElementById('storybook-root'), { subtree: true, characterData: true, childList: true });
+  new MutationObserver(() => requestAnimationFrame(() => window.__paints.push({ text: document.querySelector('h3').textContent, at: performance.timeOrigin + performance.now() }))).observe(document.getElementById('turbobook-root'), { subtree: true, characterData: true, childList: true });
 });
 await page.evaluate(() => {
   window.__keys = [];

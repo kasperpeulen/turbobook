@@ -1,4 +1,4 @@
-import { api, read, ShareAltIcon, StoryFrame, storyPageUrl, useManager, usePageState, useParams, useSuspenseQuery, type Inline, type LoaderArgs, type Prop } from 'sb/manager';
+import { api, read, ShareAltIcon, StoryFrame, storyPageUrl, useManager, usePageState, useParams, useSuspenseQuery, type Inline, type LoaderArgs, type Prop } from 'turbobook/manager';
 
 import type server from './api.ts';
 import type { DocsBlock, DocsStory } from './api.ts';
@@ -138,9 +138,9 @@ export default function DocsPage() {
   const key = (block: DocsBlock, i: number) => (block.type === 'story' ? `frame-${frames++}` : `${title}:${i}`);
   return (
     <>
-      <title>{`${title.split('/').at(-1)} - Docs ⋅ Storybook`}</title>
+      <title>{`${title.split('/').at(-1)} - Docs ⋅ Turbobook`}</title>
       <div className="bg-background min-h-0 flex-1 overflow-auto" data-testid="docs">
-        <article className="sb-prose mx-auto max-w-[1000px] px-5 py-16">
+        <article className="turbobook-prose mx-auto max-w-[1000px] px-5 py-16">
           {blocks.map((block, i) => (
             <BlockView key={key(block, i)} block={block} />
           ))}
