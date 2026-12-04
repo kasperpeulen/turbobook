@@ -107,7 +107,7 @@ Nothing reaches `main` without a pull request and a green `check`. That holds fo
 `https://turbobook.vercel.app` is public and is the static build of the repository's one Turbobook. The second job of the workflow, `deploy`, uploads the very files `check` built to the Vercel project `turbobook`, which is not connected to Git and builds nothing itself.
 
 * **Every pull request gets a preview** of its own build, linked on the pull request as its deployment. It is behind the product owner's Vercel login.
-* **`main` does not deploy yet.** Its build is only the example stories until the one Turbobook of everything is on `main` (pull request 19), and the demo must never go back to showing only those. Until then the builder of that pull request (SB-2678) deploys its branch by hand, with the Vercel CLI. The pull request that makes `main`'s build the demo changes one line of the `deploy` job, as the comment above that line says.
+* **Every push to `main` deploys** `https://turbobook.vercel.app`, the one Turbobook of the repository.
 * `deploy` is not required for a merge. When it is red (Vercel is down, the token has expired), say so to the product owner and do not wait for it.
 
 ## A branch with scripts from before TypeScript only
@@ -134,7 +134,7 @@ The program knows the names `main` had. A name the branch made up itself (a scri
 ## Where things are
 
 * One Turbobook for the repository: `host/` is the project, and it shows the stories of the packages too (the shadcn/ui components, the manager's own parts, the panels of the addons) before its own examples and fixtures. A new component of the manager gets a story next to it, made with `packages/turbobook/.turbobook/preview.tsx`. `docs/development.md` says how.
-* The public demo, `https://turbobook.vercel.app`, is the static build of `main`. Until CI deploys it (SB-2685) a builder that changes what it shows deploys it by hand after the merge: `docs/development.md` says how.
+* The public demo, `https://turbobook.vercel.app`, is the static build of `main`, deployed by CI after every merge.
 * The real Storybook, to compare against: a static build at `http://localhost:6740`. Its source is the monorepo at `/Users/kasperpeulen/.t3/worktrees/storybook/t3-ea514331-11956236b9909aad` (read only).
 * Playwright is installed in that monorepo; launch with `channel: 'chrome'`. Wait for `load`, not `networkidle`, against the dev server.
 * Several builders running browsers at once make each other's checks time out and their measurements noisy.

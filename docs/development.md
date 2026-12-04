@@ -120,7 +120,7 @@ pnpm node tools/story-run.ts http://localhost:6700/__turbobook shadcn-button--de
 
 The report fails on a story that did not run, and on one that failed and is not under `Fixture`: some of those are there to fail.
 
-**The demo** is the static build of this project. Until CI does it (SB-2685), by hand: `pnpm build`, copy `host/turbobook-static` to a folder outside the repository, add a `vercel.json` that marks `/assets/(.*)` as immutable for a year, `vercel link --yes --project turbobook --scope kasper-peulens-projects`, `vercel deploy --prod --yes --archive=tgz`. The project is not connected to Git: Vercel serves the files and builds nothing, because the build runs every story in a browser.
+**The demo** is the static build of this project: CI deploys `main`'s to https://turbobook.vercel.app after every merge, and a pull request's to a preview. Vercel serves the files and builds nothing, because the build runs every story in a browser.
 
 Not there: a story of the document the root renders (a story lives inside a document), a test of a drag of the resizer (a play function's pointer is not a real one), and stories of the outside addon. The Accessibility panel gets its stories with the piece that builds it.
 
