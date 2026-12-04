@@ -80,15 +80,16 @@ pnpm compare --proto http://localhost:6701/   # against a static build
 pnpm compare --help                     # the rest: --real <url>, --out <dir>
 ```
 
-It builds and serves the real Storybook itself (a second), so the only thing to have running is the prototype. In `compare-out/` (not in git) it leaves one picture per screen, the real Storybook left and the prototype right, and `report.md`, which is also what it prints. Per screen that is a list, here with most of its 21 lines cut:
+It builds and serves the real Storybook itself (a second), so the only thing to have running is the prototype. In `compare-out/` (not in git) it leaves one picture per screen, the real Storybook left and the prototype right, and `report.md`, which is also what it prints. Per screen that is a list, here with most of its 22 lines cut:
 
 ```
 ## shell-story
-- pixels that differ: 2.6% of the screen · sidebar 7.1% · toolbar 1.7% · canvas 0.1% · panel 3.4%
-- not found in the prototype: sidebar: brand · sidebar: settings button · toolbar: zoom · panel: Interactions tab · …
-- sidebar: search field: y 76 → 80, w 177 → 208, h 28 → 20, background #f6f9fc → #ffffff
+- pixels that differ: 2.5% of the screen · sidebar 6.9% · toolbar 1.7% · canvas 0.1% · panel 3.4%
+- not found in the prototype: sidebar: brand · toolbar: zoom · panel: Interactions tab · panel: move button · …
+- sidebar: settings button: x 255 → 260, w 32 → 28, h 32 → 28
 - panel: Controls tab: w 109 → 81
 - panel: first control cell: x 585 → 581, y 680 → 686, w 855 → 859, h 57 → 49, color #8d9398 → #5c6570
+- panel: text control: w 820 → 250, font 13px 400 → 14px 400, family Nunito Sans → ui-monospace
 ```
 
 How to read it:
