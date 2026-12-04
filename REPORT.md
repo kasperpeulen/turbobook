@@ -4,39 +4,79 @@ Every statement is marked: **[V]** verified by running it, **[D]** read in docs 
 
 Measured on an Apple M5 Pro with Chrome 158.0.8127.89, medians of 5 to 7 cold-cache runs. Other agents were using the machine, so read small differences as noise. The raw results are in `tools/results/`.
 
+A second builder later replaced how the manager is built and served ("Linking the manager", below). The sections that describe it and the JavaScript numbers were measured again then, on the same machine; the timings under "Numbers" were not.
+
 ## What holds and what does not
 
 | Design point | Verdict |
 | -- | -- |
 | Storybook is a Vite plugin | Holds. One `storybook()` line in the user's `vite.config.ts`; dev under `/__storybook/`, static build with `vite build --mode storybook`. **[V]** |
-| The manager is a guest in its own environment | Holds, but an environment does not isolate by itself. Four leaks had to be closed by hand (below). **[V]** |
+| The manager is a guest in the user's Vite | **Replaced.** As an environment in the user's config it leaked in four places. It is now linked next to the user's Vite, with a config of its own, and three of the four leaks are gone (below). **[V]** |
 | React Router as a library, server rendering, server loaders | Holds. Clean hydration, redirects and errors travel in the data protocol. **[V]** |
 | No shells with waterfalls | Holds for the manager: 2 request waves in dev and in the static build. The story page is a second document, so its scripts are wave 3. **[V]** |
-| As little JavaScript as possible | 178 KB gzip against 1,165 KB today. 65 KB of it is the UI library. **[V]** |
+| As little JavaScript as possible | 207 KB gzip against 1,165 KB today. 68 KB of it is code from packages that pages share: the UI library, the icons, the search. **[V]** |
 | CSF4 only | Holds, with a runtime of my own (115 lines), not Storybook's. The index is read without running story files, so the server only knows args that are literals. **[V]** |
 | A story is a page | Holds. `/preview/<id>?args=…` renders on its own, with nothing injected and no index. **[V]** |
-| Addons contribute routes | Holds. Three addons, each a 6-line manifest, a server loader and a component. **[V]** |
+| Addons contribute routes | Holds. Three addons, each a 6-line manifest, a server loader and a component. A fourth is a folder outside the workspace with no dependencies and no build. **[V]** |
 | Props from React component meta | Holds, through an internal hook of the published `@storybook/react`. **[V]** |
 | State without a sync engine | Holds for the three paths. The router's actions are not used: nothing in the prototype writes to the server through the router. **[V]** |
 | A static build | Holds on a plain file server. The page no longer grows with the sidebar. The output folder does grow, with stories times panels. **[V]** |
 | Docs in the manager | Holds, generated and hand-written. Frame heights needed a browser at build time. **[V]** |
 
-### The guest: what an environment does not isolate
+### Linking the manager
 
-1. **Plugins are shared.** Every plugin runs in every environment unless it opts out. The plugin opts the host's plugins out of the manager's two environments in `configResolved`. Vite's docs say `applyToEnvironment` is called after `configResolved` because projects change plugins there. **[D]** With that, `@vitejs/plugin-react`'s "can't detect preamble" error is gone. **[V]**
-2. **Top-level config is shared.** `@vitejs/plugin-react` turns Fast Refresh on through the top-level `oxc.jsx.refresh` and `jsxRefreshInclude`, and Vite's own transform applies them in every browser environment. An environment cannot override `oxc`. **[D]** Result: `$RefreshSig$ is not defined` in addon code, even with the plugin itself opted out. **[V]** A host's `jsxImportSource` would leak the same way. **[J]** The fix: the manager compiles its own TypeScript and JSX and names the result `.mjs`, the one script extension neither filter matches.
-3. **On the server, bare imports skip plugins.** Vite's module runner resolves an external dependency with Node, from the importer's location, and falls back to the project root. An addon's `react/jsx-runtime` became the host's React 18, and React 19 refused its elements. **[V]** The fix: `react` and `react-dom` are not external in the server environment and resolve to a generated ES module over the core's own copy.
-4. **The preview runtime lives in the Storybook package**, so in a build its `react` resolved to the manager's React 19 and the story page got two Reacts (React error 525). **[V]** The fix: its React is resolved from the host's root.
+**Before.** The manager had two environments in the user's Vite config: one for its browser code and one for the server that renders it. An environment has its own module graph but shares the user's plugins and top-level config, so four things leaked:
 
-Also: Vite's dev server serves only its `client` environment. A second browser environment is served by the plugin under `/__storybook/@m/`, with every import URL rewritten to that prefix. The prebuilt core is not sent through Vite at all; it is served as files. **[V]**
+1. Every host plugin ran on the manager's code. The plugin patched each of them to stay out.
+2. The host's JSX settings (Fast Refresh, an import source) are top-level config that Vite applies everywhere. The manager compiled its own source and named the result `.mjs` to get past it.
+3. On the server, a bare import is resolved by Node from the importer's folder, so an addon got the host's React 18. The plugin generated an ES module over the core's own copy.
+4. The preview runtime lives in the Storybook package, so its `react` resolved to the manager's React 19.
+
+And Vite's dev server serves only its `client` environment, so the plugin served the second browser environment itself, rewrote every import URL, and tied the prebuilt core to the addons with a made-up `sbcore://` scheme. **[V]**
+
+**Now.** The plugin links the manager: one Vite app build (`createBuilder`) with a config of its own, using the user's installed Vite and nothing of the user's: not their Vite config, not a `tsconfig.json` or a PostCSS config near a linked file. The core, both halves of every addon and the user's manager file are one module graph. Two environments are built from that one config: the files the browser loads, and one module the server renders pages with. Dev and the static build run the same link; in dev it watches its files and links again. The output is plain files, and the page is tied to them through the build's manifest, which is Vite's documented way to link a built client from a server-rendered page. **[V]**
+
+- **Leaks 1, 2 and 3 are gone**, with the module server, the `sbcore://` scheme, the React facade files, the `.mjs` naming, the patching of the host's plugins, the two environments, the publish-time build and the second Vite server of the static build. Leak 4 is about the story page and is still there. **[V]**
+- **An addon is plain imports.** `outside-addon/` has no `package.json`, no dependencies and no build. It imports `react` and `sb/manager` (any export of `sb` resolves, through the package's own `exports`), uses the manager's Tailwind classes and brings a CSS file of its own. Its state hook works (one React), its styles are in the first paint with JavaScript disabled, and its page still loads in two request waves. A missing export fails when linking, with the file and the line. **[V]**
+- **The server render is part of the link**, not left in the user's Vite. Left there, a host that sets a JSX import source of its own (as Emotion and Preact users do) made every manager page an HTTP 500, because the manager's source was compiled with the host's settings. **[V]**
+- **Tailwind is compiled at link time**, over the core and the folder of every addon. That puts Tailwind on the user's machine. In return a class used only by an addon just works, and there is one stylesheet with one order. **[V]**
+
+**What it costs.**
+
+| | Prebuilt core | Linked |
+| -- | -- | -- |
+| Link, both halves and the CSS (264 modules each) | 0.9 s, at publish time | 172 to 186 ms, 240 ms inside the dev server and in the static build |
+| The same with 800 more modules | — | 231 to 250 ms |
+| Dev server start until the first complete page | 550 to 591 ms | 669 to 731 ms |
+| Saving an addon file until the page shows it | 182 ms (167 to 789) | 196 ms (186 to 306) |
+| JavaScript for a story URL with Controls, gzip | 178.5 KB in 12 files | 179.8 KB in 12 files |
+| JavaScript for a docs URL, gzip | 175.4 KB in 11 files | 158.8 KB in 10 files |
+
+That table was measured before the sidebar and the shell were on `main`. With them, and after the review of this change: a link takes 196 to 248 ms, saving to seeing 189 ms (180 to 289), a story URL is 206.7 KB in 14 files and a docs URL 204.5 KB in 12.
+
+All **[V]** (`tools/link-time.mjs`, `tools/save-to-seen.mjs`, `tools/measure.mjs`; raw numbers in `tools/results/link.json`). The link gives the same output, within 0.6% in size, on Vite 8.0.0, 8.1.0, 8.2.0, 8.3.0 and 8.4.1, and on 8.0.0 the static build passes the checks. **[V]**
+
+The bundler drops almost nothing today: the core already uses nearly all it ships. Code from packages is kept in files of its own: React, the router, and what at least two pages share. Without that last file a story URL was 4 KB and three files more. **[V]**
+
+**What is fragile in it.**
+
+- **Vite decides "production" from `NODE_ENV`, once, for the whole process**, and a dev server has set that to `development`. Without care the link inside a dev server is a development build: React's development JSX against a production React, and the router's development files. The link sets `NODE_ENV` to `production` while Vite resolves its config and puts it back, during the plugin's own start-up hook, before the dev server does anything else. A link in a process of its own would not need this. **[V]**
+- Each environment has its own watcher. A link counts as done when neither is building; in every edit traced the two started within 2 ms of each other. If one ever started after the other finished, a page could be rendered by a server module that is one link behind the browser's files, and would reload twice. Building both again from one watcher of our own would rule that out. **[V]** for the trace, **[J]** for the rest.
+- **A link that fails changes nothing.** Vite prints the error (twice, once per environment), open pages stay, and the last link that worked keeps serving until a link works again. Only when the very first link fails is there nothing to serve, and the page shows the error. **[V]**
+- **What is linked is decided once, when the dev server starts.** A change to the list of addons, to an `addon.ts`, or adding or removing `.storybook/manager.*` needs a restart of the dev server; removing the manager file without one makes every link fail. **[V]**
+- **The link runs wherever the plugin's dev server is created**, also when a tool only loads the user's Vite config to start a server of its own. **[D]**
+- **The manager in dev is the production build**: minified, with React's production build, so a hydration mismatch is "Minified React error #418" without the diff. The browser's files have source maps in dev. **[V]**
+- **The dev server's memory grows with every link.** In three runs of 200 saves it went from about 570 MB to between 1.6 and 2.4 GB, most of it in the first 40. The server's module is imported under a new name after every link, and Node never forgets a module; with the code from packages in a file of its own that import costs about 0.4 MB (4 MB as one file). The rest is in the bundler's watch mode, and is not tracked down. A day of work on the manager needs a restart now and then. **[V]** for the numbers, **[J]** for where the rest is.
+- An edit to a server loader now links again and reloads the page (about 0.2 s). Before, the loader ran again without a reload. **[V]**
+- The static build finds a story's component with Vite's `createIdResolver`: the user's aliases and resolve options, but not a resolver that only exists as a plugin. **[D]**
 
 The host page reports React 18.3.1; the manager runs 19.3.1. **[V]**
 
 ### No waterfalls, and JavaScript disabled
 
 - Static build, deep URL: the manager is 1 document and then 16 requests in parallel. The story page is requested in that same second wave; its 5 files are wave 3. **[V]**
-- Dev: 1 document, then 22 in parallel. The story page's 17 unbundled modules were 6 more waves; they are 1 now, because the story page gets a preload list too. **[V]**
-- With JavaScript disabled the manager page is complete: 11 sidebar rows, the selection, 8 toolbar controls, both tabs, 5 control rows with their values (`label` is "Button", `primary` is True). 28.1 KB raw, 5.1 KB gzip. **[V]**
+- Dev: 1 document, then 17 in parallel: the same linked files as the static build. The story page's 17 unbundled modules were 6 more waves; they are 1 now, because the story page gets a preload list too. **[V]**
+- With JavaScript disabled the manager page is complete: 11 sidebar rows, the selection, 8 toolbar controls, the three tabs, 5 control rows with their values (`label` is "Button", `primary` is True). 27.8 KB raw, 5.0 KB gzip. **[V]**
 - **The canvas is blank without JavaScript.** The story is rendered in the browser. Rendering it on the server would mean running the user's components there. **[V]**
 - Canvas settings (background, grid, zoom, viewport) are links, so they work without JavaScript in dev. **[V]**
 
@@ -124,11 +164,11 @@ On Fast 4G the prototype is slower than the plain React page of the brief (230 m
 
 | For the deep URL, static build | Raw | Gzip | Files |
 | -- | -- | -- | -- |
-| React | 222.1 KB | 68.7 KB | 1 |
-| Router | 95.4 KB | 31.4 KB | 1 |
-| UI library (Base UI, Floating UI, tailwind-merge, icons) | 185.4 KB | 65.0 KB | 1 |
-| Storybook and addons | 31.8 KB | 13.2 KB | 9 |
-| **Manager total** | **534.6 KB** | **178.4 KB** | **12** |
+| React | 218.4 KB | 67.5 KB | 1 |
+| Router | 97.3 KB | 31.6 KB | 1 |
+| Other packages that pages share (Base UI, Floating UI, tailwind-merge, icons, the search) | 202.2 KB | 68.0 KB | 1 |
+| Storybook and addons, with the package code only this page uses | 107.4 KB | 39.6 KB | 11 |
+| **Manager total** | **625.3 KB** | **206.7 KB** | **14** |
 | Current Storybook manager, measured again | 4,596 KB | 1,165 KB | 49 |
 
 | The preview | Transfer | Decoded | Requests |
@@ -170,27 +210,26 @@ All **[V]**. I chose a fresh document per story and the browser's own lazy loadi
 
 ## The glue
 
-About 2,000 lines, without the UI components, the routes and the addons.
+About 1,850 lines, without the UI components, the routes and the addons.
 
 | Piece | Lines | How fragile |
 | -- | -- | -- |
-| `plugin/index.ts`: environments, isolation, resolution | 243 | **High.** The `.mjs` naming depends on the filters of Vite's transform and of plugin-react. The host-plugin opt-out depends on plugin identity. |
-| `plugin/modules.ts`: serving a second browser environment, preload list | 81 | **High.** Depends on how Vite writes module URLs and on a made-up `sbcore://` scheme that Vite leaves alone. |
+| `plugin/link.ts`: the link of the manager, its watchers, the page's list of files | 219 | Medium. `NODE_ENV` is set while Vite resolves the config. Two watchers are counted by hand. Memory grows with every link. |
 | `packages/component-meta`: the extractor | 59 | **High.** An internal hook of the published `@storybook/react` preset, switched on by faking a feature flag. |
-| `plugin/build.ts`: the static build | 179 | Medium. A second Vite server renders the pages; a module-level variable tells its plugin instance the base path. Uses the static handler's private `match`. |
+| `plugin/index.ts`: the plugin, the story pages' environment and React | 163 | Low. The manager is no longer in the user's config. |
+| `plugin/build.ts`: the static build | 145 | Medium. Uses the static handler's private `match`. |
 | `plugin/story-index.ts`, `markdown.ts`: reading CSF4 and docs as data | 316 | Medium. Only literal args, one meta per file. |
-| `manager/client.tsx`, `server.tsx`: data protocol, answer cache, hydration | 248 | Medium. Relies on `loader.hydrate` rendering with the page's data while it loads, which I read in the router's source. |
+| `manager/client.tsx`, `server.tsx`: data protocol, answer cache, hydration | 255 | Medium. Relies on `loader.hydrate` rendering with the page's data while it loads, which I read in the router's source. |
 | `plugin/heights.ts`, `measure.ts`, `components/story-frame.tsx` | 181 | Medium. Chrome at build time; one height per story. |
-| `scripts/prebuild.ts`: the publish-time build | 113 | Medium. ES module facades over React's CommonJS; chunk groups. |
-| `plugin/dev.ts`, `routes.ts`, `server-api.ts`, `story-page.ts` | 290 | Low. |
+| `plugin/dev.ts`, `routes.ts`, `preload.ts`, `server-api.ts`, `story-page.ts` | 309 | Low. |
 | `preview/`: CSF4 runtime, page script, `fn`, channel | 218 | Low, but it is not Storybook's CSF. |
 
 ## What is missing
 
-- **Hot module replacement for the manager.** An addon edit reloads the page. **[V]**
-- **A deploy-anywhere static build.** The build is tied to Vite's `base`. **[V]**
-- **CSS for third-party addons.** The stylesheet is built at publish time and only knows the three first-party addons. **[D]**
-- **Dependencies of addons.** The manager environment has no dependency optimizer, so an addon with a CommonJS dependency will not load in dev. **[J]**, not tested.
+- **Hot module replacement for the manager.** An edit to the core or an addon links again and reloads the page, about 0.2 s. **[V]**
+- **A deploy-anywhere static build.** The linked files are relative now, but the pages are still rendered for Vite's `base`. **[V]**
+- **An addon with a dependency of its own**, to check that the bundler takes a CommonJS package as it takes React. **[J]**, not tested.
+- **A user's manager file that does something.** `.storybook/manager.ts` is imported by the browser's entry, and a CSS file it imports lands in the stylesheet. There is no API yet for it to call, and the server does not import it. **[V]**
 - **Most of CSF**: globals, loaders, `beforeEach`, deep parameter merging, testing-library in play functions, more than one renderer.
 - **Controls for args the index cannot read** (anything that is not a literal).
 - Tests and statuses, accessibility, viewport presets, resizable panels, search without JavaScript, MDX, composition.
@@ -200,7 +239,7 @@ About 2,000 lines, without the UI components, the routes and the addons.
 
 1. Decide whether stories on a docs page stay frames. The heights now work, at the price of Chrome in the build. **[J]**
 2. Cut the output folder: fewer pages per story, or one page per story with the panel loaded in. Both bend "the complete page for a URL". **[J]**
-3. Ask Vite for per-environment transform options. Two of the four leaks exist only because `oxc` is global. **[J]**
+3. Ask Vite for a way to resolve a config as a production build whatever `NODE_ENV` says, or run the link in a process of its own. **[J]**
 4. Replace the internal hook with a public entry to the component meta extractor. **[J]**
 5. Preload the story's chunks from the manager page, to take the story from wave 3 to wave 2 on hosts that cache hashed files. **[J]**
 

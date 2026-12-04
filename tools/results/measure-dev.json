@@ -1,10 +1,10 @@
 {
   "label": "dev",
-  "deep": "http://localhost:6700/__storybook/story/example-button--primary/controls",
+  "deep": "http://localhost:6782/__storybook/story/example-button--primary/controls",
   "noJs": {
     "htmlBytes": {
-      "raw": 28647,
-      "gzip": 5118
+      "raw": 28242,
+      "gzip": 5062
     },
     "sidebarRows": [
       "Example",
@@ -24,7 +24,8 @@
     "canvasFrame": "/__storybook/preview/example-button--primary",
     "panelTabs": [
       "Controls",
-      "Actions"
+      "Actions",
+      "File"
     ],
     "panel": [
       "primary False True",
@@ -40,10 +41,10 @@
     "title": "Button - Primary ⋅ Storybook"
   },
   "load": {
-    "managerRequests": 23,
+    "managerRequests": 18,
     "managerWaves": {
       "1": 1,
-      "2": 22
+      "2": 17
     },
     "previewRequests": 18,
     "previewWaves": {
@@ -56,27 +57,22 @@
           "/__storybook/story/example-button--primary/controls"
         ],
         "2": [
-          "/__storybook/@core/assets/style.css",
-          "/__storybook/@core/assets/nunito-sans-regular.woff2",
-          "/__storybook/@core/assets/nunito-sans-bold.woff2",
+          "/__storybook/assets/style-DncaZswX.css",
+          "/__storybook/assets/nunito-sans-bold-DbnbhSlc.woff2",
+          "/__storybook/assets/nunito-sans-regular-DttGaath.woff2",
           "/__storybook/_data/root.json",
-          "/__storybook/@core/client.mjs",
-          "/__storybook/@core/chunks/react-C71yjuqe.mjs",
-          "/__storybook/@core/chunks/rolldown-runtime-DoHqwKmD.mjs",
-          "/__storybook/@core/chunks/router-B_MnQrE4.mjs",
-          "/__storybook/@core/chunks/context-CVYoIjVd.mjs",
-          "/__storybook/@core/chunks/ui-CON0O5f0.mjs",
-          "/__storybook/@core/chunks/preview-store-DAdxwjEv.mjs",
-          "/__storybook/@m/@id/__x00__virtual:sb/routes",
-          "/__storybook/@core/routes/root.mjs",
-          "/__storybook/@core/chunks/tooltip-Bt-dyTF0.mjs",
-          "/__storybook/@core/routes/story.mjs",
-          "/__storybook/@core/chunks/button-8DwPh86M.mjs",
-          "/__storybook/@m~/packages/addon-controls/src/panel.tsx.mjs",
-          "/__storybook/@core/react.mjs",
-          "/__storybook/@core/manager.mjs",
-          "/__storybook/@core/jsx-runtime.mjs",
-          "/__storybook/@m/@id/__x00__virtual:sb/boot/root+story+controls",
+          "/__storybook/assets/rolldown-runtime-Dl_DZoUm.js",
+          "/__storybook/assets/react-5QawtxTM.js",
+          "/__storybook/assets/router-BT46Qf_8.js",
+          "/__storybook/assets/root-DGi59TzO.js",
+          "/__storybook/assets/tooltip-DMPibPZ7.js",
+          "/__storybook/assets/ui-CJTYNYoa.js",
+          "/__storybook/assets/story-DWtCNuXG.js",
+          "/__storybook/assets/args-DVYn4PuW.js",
+          "/__storybook/assets/button-CBgfL3GR.js",
+          "/__storybook/assets/panel-BsHzS38y.js",
+          "/__storybook/assets/api-BAtYQXeJ.js",
+          "/__storybook/assets/client-DMjYRxab.js",
           "/__storybook/_events"
         ]
       },
@@ -87,20 +83,20 @@
         "3": [
           "/@vite/client",
           "/src/stories/Button.stories.tsx",
-          "/@fs~/packages/sb/src/preview/page.ts",
+          "/@fs~/sb-2642-one-graph-3b9a5cb3a87f7058/packages/sb/src/preview/page.ts",
           "/.storybook/preview.ts",
-          "/@fs~/packages/sb/src/preview/test.ts",
+          "/@fs~/sb-2642-one-graph-3b9a5cb3a87f7058/packages/sb/src/preview/test.ts",
           "/src/stories/Button.tsx",
-          "/@fs~/packages/sb/src/preview/channel.ts",
-          "/@fs~/packages/sb/src/preview/react.tsx",
+          "/@fs~/sb-2642-one-graph-3b9a5cb3a87f7058/packages/sb/src/preview/channel.ts",
+          "/@fs~/sb-2642-one-graph-3b9a5cb3a87f7058/packages/sb/src/preview/react.tsx",
           "/src/stories/button.css",
-          "/node_modules/.vite/deps/react_jsx-dev-runtime.js?v=8065114c",
+          "/node_modules/.vite/deps/react_jsx-dev-runtime.js?v=5777bf89",
           "/@react-refresh",
-          "/node_modules/.vite/deps/react.js?v=8065114c",
-          "/node_modules/.vite/deps/react-dom_client.js?v=8065114c",
-          "/@fs~/…/node_modules/vite/dist/client/env.mjs",
-          "/node_modules/.vite/deps/react-DQ4GExnn.js?v=8065114c",
-          "/node_modules/.vite/deps/react-dom-XU5TSRjR.js?v=8065114c",
+          "/node_modules/.vite/deps/react.js?v=5777bf89",
+          "/node_modules/.vite/deps/react-dom_client.js?v=5777bf89",
+          "/@fs~/sb-2642-one-graph-3b9a5cb3a87f7058/…/node_modules/vite/dist/client/env.mjs",
+          "/node_modules/.vite/deps/react-DQ4GExnn.js?v=5777bf89",
+          "/node_modules/.vite/deps/react-dom-XU5TSRjR.js?v=5777bf89",
           "/@id/__x00__virtual:sb/story:/src/stories/Button.stories.tsx"
         ]
       }
@@ -110,115 +106,90 @@
   },
   "managerJs": {
     "storybook and addons": {
-      "raw": 36750,
-      "gzip": 14957,
-      "files": 14
+      "raw": 85346,
+      "gzip": 31263,
+      "files": 9
     },
     "react": {
-      "raw": 221467,
-      "gzip": 68507,
+      "raw": 218396,
+      "gzip": 67488,
       "files": 1
     },
     "router": {
-      "raw": 95649,
-      "gzip": 31511,
+      "raw": 97298,
+      "gzip": 31578,
       "files": 1
     },
     "ui library": {
-      "raw": 185484,
-      "gzip": 64941,
+      "raw": 139302,
+      "gzip": 49440,
       "files": 1
     },
     "total": {
-      "raw": 539350,
-      "gzip": 179916,
-      "files": 17
+      "raw": 540342,
+      "gzip": 179769,
+      "files": 12
     },
     "list": [
       {
-        "url": "/__storybook/@core/client.mjs",
-        "raw": 2796,
-        "gzip": 1443
+        "url": "/__storybook/assets/rolldown-runtime-Dl_DZoUm.js",
+        "raw": 590,
+        "gzip": 356
       },
       {
-        "url": "/__storybook/@core/chunks/react-C71yjuqe.mjs",
-        "raw": 221467,
-        "gzip": 68507
+        "url": "/__storybook/assets/react-5QawtxTM.js",
+        "raw": 218396,
+        "gzip": 67488
       },
       {
-        "url": "/__storybook/@core/chunks/rolldown-runtime-DoHqwKmD.mjs",
-        "raw": 964,
-        "gzip": 531
+        "url": "/__storybook/assets/router-BT46Qf_8.js",
+        "raw": 97298,
+        "gzip": 31578
       },
       {
-        "url": "/__storybook/@core/chunks/router-B_MnQrE4.mjs",
-        "raw": 95649,
-        "gzip": 31511
+        "url": "/__storybook/assets/root-DGi59TzO.js",
+        "raw": 4187,
+        "gzip": 2069
       },
       {
-        "url": "/__storybook/@core/chunks/context-CVYoIjVd.mjs",
-        "raw": 125,
-        "gzip": 131
+        "url": "/__storybook/assets/tooltip-DMPibPZ7.js",
+        "raw": 2041,
+        "gzip": 743
       },
       {
-        "url": "/__storybook/@core/chunks/ui-CON0O5f0.mjs",
-        "raw": 185484,
-        "gzip": 64941
+        "url": "/__storybook/assets/ui-CJTYNYoa.js",
+        "raw": 139302,
+        "gzip": 49440
       },
       {
-        "url": "/__storybook/@core/chunks/preview-store-DAdxwjEv.mjs",
-        "raw": 531,
-        "gzip": 306
+        "url": "/__storybook/assets/story-DWtCNuXG.js",
+        "raw": 57641,
+        "gzip": 19979
       },
       {
-        "url": "/__storybook/@m/@id/__x00__virtual:sb/routes",
-        "raw": 1656,
-        "gzip": 384
+        "url": "/__storybook/assets/args-DVYn4PuW.js",
+        "raw": 397,
+        "gzip": 302
       },
       {
-        "url": "/__storybook/@core/routes/root.mjs",
-        "raw": 4002,
-        "gzip": 2045
+        "url": "/__storybook/assets/button-CBgfL3GR.js",
+        "raw": 4189,
+        "gzip": 1694
       },
       {
-        "url": "/__storybook/@core/chunks/tooltip-Bt-dyTF0.mjs",
-        "raw": 1957,
-        "gzip": 712
+        "url": "/__storybook/assets/panel-BsHzS38y.js",
+        "raw": 4926,
+        "gzip": 2008
       },
       {
-        "url": "/__storybook/@core/routes/story.mjs",
-        "raw": 6232,
-        "gzip": 2567
+        "url": "/__storybook/assets/api-BAtYQXeJ.js",
+        "raw": 4622,
+        "gzip": 1371
       },
       {
-        "url": "/__storybook/@core/chunks/button-8DwPh86M.mjs",
-        "raw": 4502,
-        "gzip": 1868
-      },
-      {
-        "url": "/__storybook/@m~/packages/addon-controls/src/panel.tsx.mjs",
-        "raw": 6964,
-        "gzip": 2308
-      },
-      {
-        "url": "/__storybook/@core/react.mjs",
-        "raw": 1214,
-        "gzip": 656
-      },
-      {
-        "url": "/__storybook/@core/manager.mjs",
-        "raw": 5254,
-        "gzip": 1666
-      },
-      {
-        "url": "/__storybook/@core/jsx-runtime.mjs",
-        "raw": 84,
-        "gzip": 94
-      },
-      {
-        "url": "/__storybook/@m/@id/__x00__virtual:sb/boot/root+story+controls",
-        "raw": 469,
-        "gzip": 246
+        "url": "/__storybook/assets/client-DMjYRxab.js",
+        "raw": 6753,
+        "gzip": 2741
       }
     ]
   }

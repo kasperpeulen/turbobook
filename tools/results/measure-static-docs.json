@@ -1,10 +1,10 @@
 {
   "label": "static-docs",
-  "deep": "http://localhost:6701/docs/example-button--docs",
+  "deep": "http://localhost:6783/docs/example-button--docs",
   "noJs": {
     "htmlBytes": {
-      "raw": 14296,
-      "gzip": 3520
+      "raw": 13951,
+      "gzip": 3414
     },
     "sidebarRows": [
       "Example",
@@ -27,10 +27,10 @@
     "title": "Button - Docs ⋅ Storybook"
   },
   "load": {
-    "managerRequests": 16,
+    "managerRequests": 15,
     "managerWaves": {
       "1": 1,
-      "2": 15
+      "2": 14
     },
     "previewRequests": 24,
     "previewWaves": {
@@ -43,29 +43,28 @@
           "/docs/example-button--docs"
         ],
         "2": [
-          "/assets/style.css",
-          "/assets/nunito-sans-regular.woff2",
-          "/assets/nunito-sans-bold.woff2",
+          "/assets/style-DncaZswX.css",
+          "/assets/nunito-sans-bold-DbnbhSlc.woff2",
+          "/assets/nunito-sans-regular-DttGaath.woff2",
           "/_data/root.json",
-          "/assets/entry-BT7_3TZ1.js",
-          "/assets/react-BSSAjCrg.js",
-          "/assets/router--jK4-Orx.js",
-          "/assets/context-CVYoIjVd-DLzQ7DCa.js",
-          "/assets/ui-BDa5uqcM.js",
-          "/assets/preview-store-DAdxwjEv-CYnyTWli.js",
-          "/assets/route-root-DsVMsdRl.js",
-          "/assets/tooltip-Bt-dyTF0-D5LDexlb.js",
-          "/assets/route-docs-7jKCvubo.js",
-          "/assets/button-8DwPh86M-C5JwIEPb.js",
-          "/assets/jsx-runtime-D0oWIDhm.js"
+          "/assets/rolldown-runtime-Dl_DZoUm.js",
+          "/assets/react-5QawtxTM.js",
+          "/assets/router-BT46Qf_8.js",
+          "/assets/root-DGs5daHK.js",
+          "/assets/tooltip-DMPibPZ7.js",
+          "/assets/ui-CJTYNYoa.js",
+          "/assets/docs-BJyaYy8K.js",
+          "/assets/api-DgVgPXtL.js",
+          "/assets/button-BT9AWCQG.js",
+          "/assets/client-DwKK5Xiq.js"
         ]
       },
       "preview": {
         "2": [
-          "/preview/example-button--secondary",
-          "/preview/example-button--primary",
+          "/preview/example-button--large",
           "/preview/example-button--small",
-          "/preview/example-button--large"
+          "/preview/example-button--primary",
+          "/preview/example-button--secondary"
         ],
         "3": [
           "/assets/Button-C9QAnAgh.css",
@@ -96,85 +95,80 @@
   },
   "managerJs": {
     "storybook and addons": {
-      "raw": 24788,
-      "gzip": 10194,
-      "files": 8
+      "raw": 26142,
+      "gzip": 10309,
+      "files": 7
     },
     "react": {
-      "raw": 222059,
-      "gzip": 68731,
+      "raw": 218396,
+      "gzip": 67488,
       "files": 1
     },
     "router": {
-      "raw": 95394,
-      "gzip": 31445,
+      "raw": 97298,
+      "gzip": 31578,
       "files": 1
     },
     "ui library": {
-      "raw": 185401,
-      "gzip": 65027,
+      "raw": 139302,
+      "gzip": 49440,
       "files": 1
     },
     "total": {
-      "raw": 527642,
-      "gzip": 175397,
-      "files": 11
+      "raw": 481138,
+      "gzip": 158815,
+      "files": 10
     },
     "list": [
       {
-        "url": "/assets/entry-BT7_3TZ1.js",
-        "raw": 5740,
-        "gzip": 2446
+        "url": "/assets/rolldown-runtime-Dl_DZoUm.js",
+        "raw": 590,
+        "gzip": 356
       },
       {
-        "url": "/assets/react-BSSAjCrg.js",
-        "raw": 222059,
-        "gzip": 68731
+        "url": "/assets/react-5QawtxTM.js",
+        "raw": 218396,
+        "gzip": 67488
       },
       {
-        "url": "/assets/router--jK4-Orx.js",
-        "raw": 95394,
-        "gzip": 31445
+        "url": "/assets/router-BT46Qf_8.js",
+        "raw": 97298,
+        "gzip": 31578
       },
       {
-        "url": "/assets/context-CVYoIjVd-DLzQ7DCa.js",
-        "raw": 124,
-        "gzip": 128
+        "url": "/assets/root-DGs5daHK.js",
+        "raw": 4187,
+        "gzip": 2069
       },
       {
-        "url": "/assets/ui-BDa5uqcM.js",
-        "raw": 185401,
-        "gzip": 65027
+        "url": "/assets/tooltip-DMPibPZ7.js",
+        "raw": 2041,
+        "gzip": 743
       },
       {
-        "url": "/assets/preview-store-DAdxwjEv-CYnyTWli.js",
-        "raw": 531,
-        "gzip": 306
+        "url": "/assets/ui-CJTYNYoa.js",
+        "raw": 139302,
+        "gzip": 49440
       },
       {
-        "url": "/assets/route-root-DsVMsdRl.js",
-        "raw": 3967,
-        "gzip": 2046
+        "url": "/assets/docs-BJyaYy8K.js",
+        "raw": 3760,
+        "gzip": 1336
       },
       {
-        "url": "/assets/tooltip-Bt-dyTF0-D5LDexlb.js",
-        "raw": 1951,
-        "gzip": 713
+        "url": "/assets/api-DgVgPXtL.js",
+        "raw": 4622,
+        "gzip": 1373
       },
       {
-        "url": "/assets/route-docs-7jKCvubo.js",
-        "raw": 3390,
-        "gzip": 1314
+        "url": "/assets/button-BT9AWCQG.js",
+        "raw": 4189,
+        "gzip": 1696
       },
       {
-        "url": "/assets/button-8DwPh86M-C5JwIEPb.js",
-        "raw": 4513,
-        "gzip": 1881
-      },
-      {
-        "url": "/assets/jsx-runtime-D0oWIDhm.js",
-        "raw": 4572,
-        "gzip": 1360
+        "url": "/assets/client-DwKK5Xiq.js",
+        "raw": 6753,
+        "gzip": 2736
       }
     ]
   }

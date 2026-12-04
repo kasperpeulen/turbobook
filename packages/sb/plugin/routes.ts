@@ -1,30 +1,36 @@
 // Routes are only known on the user's machine: the core's own, plus what each addon declares.
-// This file turns them into the virtual modules that link the prebuilt core with them.
+// This file turns them into the two modules that tie the core to them: the browser's entry and the
+// server's. Those two are what the link bundles (see `link.ts`).
+import { realpathSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 
 import type { AddonDefinition, RouteDefinition } from '../src/shared/server-api.ts';
 
-export const VIRTUAL = 'virtual:sb/';
 export type Route = RouteDefinition & { pattern: string };
 
+const core = (file: string) => path.join(import.meta.dirname, '../src/manager', file);
 const CORE_ROUTES: RouteDefinition[] = [
-  { id: 'root', path: '/', component: 'sb/internal/routes/root', loader: 'sb/internal/routes/root.loader' },
-  { id: 'home', parent: 'root', index: true, loader: 'sb/internal/routes/home.loader' },
-  { id: 'story', parent: 'root', path: 'story/:storyId', component: 'sb/internal/routes/story', loader: 'sb/internal/routes/story.loader' },
-  { id: 'story-index', parent: 'story', index: true, loader: 'sb/internal/routes/story-index.loader' },
-  { id: 'about', parent: 'root', path: 'settings/about', component: 'sb/internal/routes/about' },
-  { id: 'shortcuts', parent: 'root', path: 'settings/shortcuts', component: 'sb/internal/routes/shortcuts' },
+  { id: 'root', path: '/', component: core('routes/root.tsx'), loader: core('routes/root.loader.ts') },
+  { id: 'home', parent: 'root', index: true, loader: core('routes/home.loader.ts') },
+  { id: 'story', parent: 'root', path: 'story/:storyId', component: core('routes/story.tsx'), loader: core('routes/story.loader.ts') },
+  { id: 'story-index', parent: 'story', index: true, loader: core('routes/story-index.loader.ts') },
+  { id: 'about', parent: 'root', path: 'settings/about', component: core('routes/about.tsx') },
+  { id: 'shortcuts', parent: 'root', path: 'settings/shortcuts', component: core('routes/shortcuts.tsx') },
 ];
 
+/** Where an addon's definition file really is. A package exports it as `<package>/addon`; a local addon is a path to it. */
+export const addonFile = (root: string, addon: string) =>
+  realpathSync(addon.startsWith('.') ? path.resolve(root, addon) : createRequire(path.join(root, 'package.json')).resolve(`${addon}/addon`));
+
 export async function collectRoutes(root: string, addons: string[]): Promise<Route[]> {
-  const require = createRequire(path.join(root, 'package.json'));
   const routes = [...CORE_ROUTES];
   for (const addon of addons) {
-    const file = addon.startsWith('.') ? path.resolve(root, addon) : require.resolve(`${addon}/addon`);
+    const file = addonFile(root, addon);
     const { default: definition } = (await import(pathToFileURL(file).href)) as { default: AddonDefinition };
-    const absolute = (specifier?: string) => (specifier?.startsWith('.') ? path.resolve(path.dirname(file), specifier) : specifier);
+    // A route names its two modules by their path from the addon's definition file.
+    const absolute = (specifier?: string) => specifier && path.resolve(path.dirname(file), specifier);
     routes.push(...definition.routes.map((route) => ({ ...route, component: absolute(route.component), loader: absolute(route.loader) })));
   }
   const byId = new Map(routes.map((route) => [route.id, route]));
@@ -38,10 +44,17 @@ export async function collectRoutes(root: string, addons: string[]): Promise<Rou
 export const panelsOf = (routes: Route[]) =>
   routes.filter((route) => route.parent === 'story' && route.title).map(({ id, path, title }) => ({ id, path: path!, title: title! }));
 
+/** The component modules of these routes: what a page that shows them imports lazily. */
+export const componentsOf = (routes: Route[], ids: string[]) => routes.filter((route) => route.component && ids.includes(route.id)).map((route) => route.component!);
+
 const js = JSON.stringify;
 
-/** The route table of the browser: what exists, and how to load each component. Loaders stay on the server. */
-export function clientRoutesModule(routes: Route[]) {
+/**
+ * The browser's entry: the core, the user's manager file, and the route table. A route's component
+ * is a dynamic import, so the bundler gives every page and panel a chunk of its own. Loaders stay
+ * on the server.
+ */
+export function clientEntryModule(routes: Route[], managerFile?: string) {
   const entries = routes.map(
     (route) => `{
   id: ${js(route.id)}, parent: ${js(route.parent)}, path: ${js(route.path)}, index: ${js(route.index)}, pattern: ${js(route.pattern)},
@@ -49,19 +62,10 @@ export function clientRoutesModule(routes: Route[]) {
   ${route.component ? `load: () => import(${js(route.component)}),` : ''}
 }`,
   );
-  return `export const routes = [${entries.join(',\n')}];`;
-}
-
-/**
- * The document's one script. It imports the entry and the route modules of this URL statically,
- * so the browser learns about every module from one file instead of one import at a time.
- */
-export function bootModule(routes: Route[], ids: string[]) {
-  const matched = ids.map((id) => routes.find((route) => route.id === id)!).filter((route) => route.component);
-  return `import { hydrate } from 'sb/internal/client';
-import { routes } from '${VIRTUAL}routes';
-${matched.map((route, i) => `import * as m${i} from ${js(route.component)};`).join('\n')}
-hydrate({ routes, preloaded: { ${matched.map((route, i) => `${js(route.id)}: m${i}`).join(', ')} } });`;
+  return `import { hydrate } from ${js(core('client.tsx'))};
+${managerFile ? `import ${js(managerFile)};` : ''}
+hydrate([${entries.join(',\n')}]);
+`;
 }
 
 /** The server's route table: components and loaders, as React Router route objects. */
@@ -77,7 +81,7 @@ export function serverEntryModule(routes: Route[], basename: string) {
 }`,
       )
       .join(',')}]`;
-  return `import { createHandler } from 'sb/internal/server';
+  return `import { createHandler } from ${js(core('server.tsx'))};
 ${routes
   .flatMap((route) => [
     route.component && `import ${name('C', route)} from ${js(route.component)};`,

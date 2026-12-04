@@ -7,7 +7,8 @@ export default defineConfig({
     react(),
     storybook({
       stories: ['src/**/*.stories.tsx', 'src/**/*.docs.md'],
-      addons: ['sb-addon-controls', 'sb-addon-actions', 'sb-addon-docs'],
+      // The last one is not a package: it is a folder outside the workspace, with no dependencies and no build.
+      addons: ['sb-addon-controls', 'sb-addon-actions', 'sb-addon-docs', '../outside-addon/addon.ts'],
     }),
   ],
 });

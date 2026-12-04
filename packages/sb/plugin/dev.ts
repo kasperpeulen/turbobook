@@ -1,33 +1,31 @@
 // The dev server half of the plugin: one middleware under the Storybook base path.
-import { readFile } from 'node:fs/promises';
 import type { ServerResponse } from 'node:http';
-import path from 'node:path';
-import type { DevEnvironment, RunnableDevEnvironment, ViteDevServer } from 'vite';
+import sirv from 'sirv';
+import type { ViteDevServer } from 'vite';
 
 import type { Handler } from '../src/manager/server.tsx';
 import type { ServerApi } from '../src/shared/server-api.ts';
 import type { Heights } from './heights.ts';
-import { createModuleServer } from './modules.ts';
-import { storyPage } from './story-page.ts';
-import { VIRTUAL } from './routes.ts';
+import type { Link } from './link.ts';
+import { createImportClosure } from './preload.ts';
+import { componentsOf, type Route } from './routes.ts';
+import { STORY, storyPage } from './story-page.ts';
 
 type Options = {
   /** `/__storybook`, without a trailing slash. */
   base: string;
-  clientDist: string;
   api: ServerApi;
   heights: Heights;
-  manager: DevEnvironment;
-  serverEnvironment: RunnableDevEnvironment;
+  routes: () => Promise<Route[]>;
+  /** The linked manager, and the folder the browser's files are in. */
+  manager: Promise<Link<Handler>>;
+  managerDir: string;
 };
 
-const TYPES: Record<string, string> = { '.css': 'text/css', '.woff2': 'font/woff2', '.mjs': 'text/javascript' };
-export const CORE_ASSETS = { css: 'assets/style.css', fonts: ['assets/nunito-sans-regular.woff2', 'assets/nunito-sans-bold.woff2'] };
-
-export function createDevMiddleware(server: ViteDevServer, { base, clientDist, api, heights, manager, serverEnvironment }: Options) {
-  const modules = createModuleServer(manager, { prefix: `${base}/@m`, corePrefix: `${base}/@core`, clientDist });
-  // The story page is served by Vite's own client environment. Only its import closure is read here.
-  const hostModules = createModuleServer(server.environments.client, { prefix: '', corePrefix: '', clientDist });
+export function createDevMiddleware(server: ViteDevServer, { base, api, heights, routes, manager, managerDir }: Options) {
+  // The link's files have a hash of their content in their name, so a browser never has to ask twice.
+  const files = sirv(managerDir, { dev: true, setHeaders: (res) => res.setHeader('cache-control', 'public, max-age=31536000, immutable') });
+  const storyImports = createImportClosure(server.environments.client);
   const listeners = new Set<ServerResponse>();
 
   /** Tells every open manager that something a loader reads has changed. */
@@ -35,18 +33,7 @@ export function createDevMiddleware(server: ViteDevServer, { base, clientDist, a
     for (const response of listeners) response.write(`event: ${event}\ndata: {}\n\n`);
   };
 
-  const getHandler = async () => (await serverEnvironment.runner.import(`${VIRTUAL}server`)).default as Handler;
-
-  async function assets(routeIds: string[]) {
-    const boot = `/@id/__x00__${VIRTUAL}boot/${routeIds.join('+')}`;
-    const [script, ...preload] = await modules.closure(boot);
-    return {
-      css: `${base}/@core/${CORE_ASSETS.css}`,
-      fonts: CORE_ASSETS.fonts.map((font) => `${base}/@core/${font}`),
-      preload,
-      bootstrap: `<script type="module" src="${script}"></script>`,
-    };
-  }
+  const assets = async (routeIds: string[]) => (await manager).assets(componentsOf(await routes(), routeIds));
 
   const send = (res: ServerResponse, status: number, type: string, body: string | Buffer) => {
     res.writeHead(status, { 'content-type': type, 'cache-control': 'no-cache' });
@@ -59,17 +46,9 @@ export function createDevMiddleware(server: ViteDevServer, { base, clientDist, a
     if (!url.pathname.startsWith(`${base}/`)) return next();
     const pathname = url.pathname.slice(base.length);
     try {
-      if (pathname.startsWith('/@m/')) {
-        const module = await modules.load(pathname.slice(3) + url.search);
-        if (!module) return send(res, 404, 'text/plain', 'Not found');
-        if (module.etag && req.headers['if-none-match'] === module.etag) return void res.writeHead(304).end();
-        res.writeHead(200, { 'content-type': 'text/javascript', 'cache-control': 'no-cache', ...(module.etag && { etag: module.etag }) });
-        return void res.end(module.code);
-      }
-      if (pathname.startsWith('/@core/')) {
-        const file = path.join(clientDist, pathname.slice('/@core/'.length));
-        if (!file.startsWith(clientDist)) return send(res, 403, 'text/plain', 'Forbidden');
-        return send(res, 200, TYPES[path.extname(file)] ?? 'application/octet-stream', await readFile(file));
+      if (pathname.startsWith('/assets/')) {
+        req.url = pathname;
+        return files(req, res, () => send(res, 404, 'text/plain', 'Not found'));
       }
       if (pathname === '/_events') {
         res.writeHead(200, { 'content-type': 'text/event-stream', 'cache-control': 'no-cache', connection: 'keep-alive' });
@@ -91,10 +70,11 @@ export function createDevMiddleware(server: ViteDevServer, { base, clientDist, a
         // The same list as for the manager: every module the story page will ask for, known up front,
         // so the browser fetches the user's unbundled modules in one go instead of one import at a time.
         let head = '';
-        const scriptUrl = (importPath: string) => `/@id/__x00__${VIRTUAL}story:${importPath}`;
+        const scriptUrl = (importPath: string) => `/@id/__x00__${STORY}${importPath}`;
         const story = (await api.index()).entries.get(decodeURIComponent(preview[1]));
         if (story?.type === 'story') {
-          const [, ...imports] = await hostModules.closure(scriptUrl(story.importPath));
+          // A story file that does not compile still gets its page: the page's own script then fails, and the page says so.
+          const [, ...imports] = await storyImports(scriptUrl(story.importPath)).catch(() => []);
           head = imports.map((href) => `<link rel="modulepreload" href="${href}">`).join('\n');
         }
         const page = await storyPage(api, decodeURIComponent(preview[1]), scriptUrl, head);
@@ -102,7 +82,7 @@ export function createDevMiddleware(server: ViteDevServer, { base, clientDist, a
         // The story page is the user's code, so the user's plugins add what they need: Fast Refresh, the HMR client.
         return send(res, 200, 'text/html; charset=utf-8', await server.transformIndexHtml(req.url, page));
       }
-      const handler = await getHandler();
+      const handler = await (await manager).server();
       const data = /^\/_data\/([^/]+)(\/.*)?\.json$/.exec(pathname);
       if (data) {
         const { status, body } = await handler.data(new Request(`${url.origin}${base}${data[2] ?? '/'}`), data[1], api);

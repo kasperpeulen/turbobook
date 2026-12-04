@@ -1,5 +1,3 @@
-import './styles.css';
-
 import { useEffect, type ComponentType } from 'react';
 import { hydrateRoot } from 'react-dom/client';
 import { createBrowserRouter, data, generatePath, matchRoutes, redirect, type LoaderFunction, type LoaderFunctionArgs, type RouteObject } from 'react-router';
@@ -27,12 +25,6 @@ export type ClientRoute = {
   load?: () => Promise<RouteModule>;
 };
 
-type Options = {
-  routes: ClientRoute[];
-  /** Route modules the document already imported, keyed by route id. */
-  preloaded: Record<string, RouteModule>;
-};
-
 declare global {
   interface Window {
     __sb: { basename: string; live: boolean; search: string };
@@ -40,8 +32,21 @@ declare global {
   }
 }
 
-export function hydrate({ routes, preloaded }: Options) {
+export async function hydrate(routes: ClientRoute[]) {
   const { basename, live, search } = window.__sb;
+
+  // The server rendered the routes of this URL, so their modules have to be here before hydration.
+  // The page preloads their files next to this one: these imports wait for no request of their own.
+  const skeleton = (parent?: string): RouteObject[] =>
+    routes.filter((route) => route.parent === parent).map((route) => ({ id: route.id, path: route.path, index: route.index, ...(!route.index && { children: skeleton(route.id) }) }) as RouteObject);
+  const byId = new Map(routes.map((route) => [route.id, route]));
+  const preloaded: Record<string, RouteModule> = {};
+  await Promise.all(
+    (matchRoutes(skeleton(), location, basename) ?? []).map(async ({ route }) => {
+      const module = await byId.get(route.id!)!.load?.();
+      if (module) preloaded[route.id!] = module;
+    }),
+  );
 
   /**
    * The client half of a server data function: one GET per route to a URL that is a plain file
@@ -101,7 +106,6 @@ export function hydrate({ routes, preloaded }: Options) {
   // The page already holds these answers. They are in place before the router runs its first loader.
   const routeObjects = toRouteObjects();
   const rendered = window.__staticRouterHydrationData?.loaderData ?? {};
-  const byId = new Map(routes.map((route) => [route.id, route]));
   for (const match of matchRoutes(routeObjects, location, basename) ?? []) {
     const route = byId.get(match.route.id!)!;
     if (route.hasLoader && !route.hydrate && match.route.id! in rendered) answers.set(dataUrl(route, match.params), Promise.resolve(rendered[match.route.id!]));
@@ -121,6 +125,12 @@ export function hydrate({ routes, preloaded }: Options) {
         router.revalidate();
       });
       events.addEventListener('reload', () => location.reload());
+      // A second `open` is a new connection: the server went away and came back, with what may be another manager.
+      let opened = false;
+      events.addEventListener('open', () => {
+        if (opened) location.reload();
+        opened = true;
+      });
       return () => events.close();
     }, []);
     return null;
