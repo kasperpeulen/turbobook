@@ -61,6 +61,7 @@ pnpm serve                       # serves it on http://localhost:6701/ (STATIC_P
 pnpm check                       # the type check, then the checks against the dev server
 pnpm check:static                # and against the static build
 pnpm compare                     # screens of the real Storybook next to Turbobook's
+pnpm fix                         # formats every file, with Oxfmt (oxfmt.config.ts)
 ```
 
 `pnpm node tools/dev.ts` and `pnpm node tools/static.ts` start the same two servers detached from the shell, and restart what already runs.
@@ -111,6 +112,16 @@ Nothing reaches `main` without a pull request and a green `check`. That holds fo
 * **Every pull request gets a preview** of its own build, linked on the pull request as its deployment. It is behind the product owner's Vercel login.
 * **Every push to `main` deploys** `https://turbobook.vercel.app`, the one Turbobook of the repository.
 * `deploy` is not required for a merge. When it is red (Vercel is down, the token has expired), say so to the product owner and do not wait for it.
+
+## A branch from before the format
+
+`main` is formatted by Oxfmt (`pnpm fix`, by `oxfmt.config.ts`), in a commit of its own that is exactly what `pnpm fix` wrote and nothing else. A branch that started before it follows with one command, from a clean working tree:
+
+```sh
+git fetch origin && git show origin/main:tools/follow-format.ts > /tmp/follow-format.ts && pnpm node /tmp/follow-format.ts
+```
+
+It merges what `main` was just before the format, runs `pnpm fix` on the branch, and merges the format commit keeping the branch's side, which is that same formatter run on more files. Then it merges the rest of `main` and installs. So a line that only changed its form does not conflict, and a conflict it stops on is a real one: resolve it, commit, run it again. A later format (a new version of Oxfmt formats differently) is followed by the same command: a commit on `main` whose title starts with "Format the repository with Oxfmt" is one, and it is nothing but what `pnpm fix` wrote on the commit before it: a new version of Oxfmt, or a change to its config, lands in a pull request of its own before it. When a format commit holds more, the command says so and stops before it merges it.
 
 ## A branch with scripts from before TypeScript only
 
