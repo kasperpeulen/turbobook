@@ -160,7 +160,7 @@ export const isOpaque = (json: unknown): json is Opaque =>
  * Arg overrides: only what differs from the story's own args. Decoded values. `undefined` is a
  * value like any other, so the overrides of a story are always given whole, on every crossing:
  * leaving a key out is the only way to drop it, and `{}` is "reset". A helper inside one runtime
- * may take a patch (`updateArgs`, `useArgs`): it merges with the overrides at hand and gives the whole.
+ * may take a patch (`useArgs`): it merges with the overrides at hand and gives the whole.
  */
 export type Args = Record<string, unknown>;
 /** Decoded values. A global is changed by key, and `undefined` takes the key out. */
@@ -416,24 +416,11 @@ export type Up = { turbobook: 2 } & Run &
   (
     | { type: 'report'; kind: string; scope: ReportScope; mode: ReportMode; value: Json }
     /**
-     * The page asks its host for another page state: `updateArgs`, `updateGlobals`, a link to a story.
-     *   storyId   show that story. Its args are what the session has for it.
-     *   args      all the overrides of the story that is then shown, whole (see `Args`). The page
-     *             builds them from its own state, which can be one gap behind the session's: a
-     *             proposal sent in that gap wins over a newer value of another arg.
-     *   globals   a change by key to the session-wide globals (see `Globals`), always. What the
-     *             session keeps for one story is not touched, and stays on top for that story.
-     * A host answers by navigating the page. Values are encoded, as in a URL.
+     * A link to another story (`showStory`): the one thing a page asks of its host, which answers
+     * by navigating it, with an entry in its history. Its args and globals are the session's. A
+     * page never asks for args or globals: the manager owns them, and is their one writer.
      */
-    | {
-        type: 'propose';
-        state: {
-          storyId?: StoryId;
-          args?: Record<string, Encoded>;
-          globals?: Record<string, Encoded>;
-        };
-        history: 'replace' | 'push';
-      }
+    | { type: 'show'; to: StoryId }
     /** A key press outside an input, for the host's shortcuts. */
     | { type: 'key'; key: KeyInfo }
   );
@@ -459,7 +446,7 @@ export const isUp = (data: unknown): data is Up => {
     Number.isInteger(run) &&
     typeof storyId === 'string' &&
     typeof url === 'string' &&
-    (type === 'report' || type === 'propose' || type === 'key')
+    (type === 'report' || type === 'show' || type === 'key')
   );
 };
 
@@ -1215,8 +1202,6 @@ export type PreviewChannel = {
    * `encodeValue`, and types them `Encoded`. Only the definition knows which fields those are.
    */
   report<T>(def: ReportDef<T>, value: T): void;
-  /** Decoded values in; the channel encodes them. What each part means is on `Up`. */
-  propose(state: Partial<PageState>, options?: { history?: 'replace' | 'push' }): void;
   /** The current page state, and every later one. For code that is not a decorator. */
   state(): PageState;
   onState(listener: (state: PageState) => void): () => void;
