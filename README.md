@@ -503,7 +503,7 @@ It is [decided](#where-it-stands), and not built, that the open panel moves from
 
 As of 4 December 2026.
 
-**Built, on `main`.** Everything in the ten choices above, except what they mark as not built or not solved. The runner is the server's own headless Chrome. An accessibility check runs on the story page; its panel is not built.
+**Built, on `main`.** Everything in the ten choices above, except what they mark as not built or not solved. The runner is the server's own headless Chrome. An accessibility check runs on the story page, and its panel lists what it found. The sidebar shows how each story's last run went.
 
 **Decided, not built.** The first two were decided from the start. The other four were decided on 4 December 2026, on reviews of the design, and can still be reversed.
 

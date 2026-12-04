@@ -1,5 +1,6 @@
 // The sidebar tree as a flat list in reading order. Shared by the server (which renders the open
 // part of it) and the browser (which opens and closes the rest).
+import { STATUS_ORDER, type Status, type Statuses } from './contracts.ts';
 
 /** `r`oot section, `g`roup, `c`omponent, `d`ocs page, `s`tory. */
 export type RowType = 'r' | 'g' | 'c' | 'd' | 's';
@@ -10,9 +11,15 @@ export type RowType = 'r' | 'g' | 'c' | 'd' | 's';
  */
 export type Row = [id: string, name: string, type: RowType, depth: number, tags?: string[] | null];
 
+/**
+ * What a page shows of the sidebar: the rows its filter leaves, and of those what is open, each
+ * with the status it shows (`rowStatuses`). It is what the server renders. Every row and every
+ * status are two lists of their own, which the browser fetches.
+ */
 export type Sidebar = {
   rows: Row[];
-  /** True when `rows` holds only what the current page shows: filtered and opened by the server. The full list follows. */
+  statuses: Statuses;
+  /** The server made this for a page: the browser is told to fetch the two lists next to its scripts. */
   partial: boolean;
 };
 
@@ -55,23 +62,64 @@ export const isOpenIn = (open: Open) => (row: Row) => open[row[0]] ?? open[ALL] 
 
 /** The tag filter's name for "every docs page". It is a kind of page, not a tag someone wrote. */
 export const DOCS_TAG = '_docs';
-/** The tag filter of a query, as the router has parsed it: the parameter `tags` holds a comma-separated list. */
-export const readTags = (search: { tags?: unknown }) => String(search.tags ?? '').split(',').filter(Boolean);
+
+/**
+ * What narrows the sidebar, as the URL says it: `?tags=` and `?status=`, each a comma-separated
+ * list. A page is shown when it has one of the tags and one of the statuses. An empty list asks
+ * for nothing.
+ */
+export type Filter = { tags: string[]; statuses: Status[] };
+/** The statuses that need someone's attention. The sidebar can be narrowed to them, and a row shows them at all times. */
+export const LOUD: Status[] = ['error', 'warning'];
+const list = (value: unknown) => String(value ?? '').split(',').filter(Boolean);
+/** The filter of a query, as the router has parsed it. */
+export const readFilter = (search: { tags?: unknown; status?: unknown }): Filter => ({ tags: list(search.tags), statuses: LOUD.filter((status) => list(search.status).includes(status)) });
 
 const hasTag = (row: Row, tag: string) => (tag === DOCS_TAG ? row[2] === 'd' : Boolean(row[4]?.includes(tag)));
 
-/** The pages that have one of `tags`, and the branches that lead to them. No tags: everything. */
-export function filterByTags(rows: Row[], tags: string[]): Row[] {
-  if (tags.length === 0) return rows;
+/** The pages a filter leaves, and the branches that lead to them. A filter that asks for nothing leaves everything. */
+export function filterRows(rows: Row[], { tags, statuses: wanted }: Filter, statuses: Statuses): Row[] {
+  if (tags.length === 0 && wanted.length === 0) return rows;
   const kept: Row[] = [];
   // The branches above the row at hand that are not kept yet. They are, once a page below them is.
   const pending: Row[] = [];
   for (const row of rows) {
     while (pending.length > 0 && pending.at(-1)![3] >= row[3]) pending.pop();
     if (!isLeaf(row)) pending.push(row);
-    else if (tags.some((tag) => hasTag(row, tag))) kept.push(...pending.splice(0), row);
+    else if ((tags.length === 0 || tags.some((tag) => hasTag(row, tag))) && (wanted.length === 0 || wanted.includes(statuses[row[0]]))) kept.push(...pending.splice(0), row);
   }
   return kept;
+}
+
+/**
+ * What `rows` shows of a page: the rows that are on screen when the branches that lead to `current`
+ * are open, and the status each of them shows. The server makes a page from this.
+ */
+export function shownOf(rows: Row[], statuses: Statuses, current: string | undefined): Pick<Sidebar, 'rows' | 'statuses'> {
+  const shown = visibleRows(rows, isOpenIn(leadingTo(rows, current)));
+  const marks = rowStatuses(rows, statuses);
+  return { rows: shown, statuses: Object.fromEntries(shown.flatMap(([id]) => (marks[id] ? [[id, marks[id]]] : []))) };
+}
+
+/**
+ * The status every row shows: a story its own, and a component or a group the worst among the
+ * stories below it in `rows`. So a branch says what is under it as the tree is filtered. A section
+ * says nothing: it is a heading.
+ */
+export function rowStatuses(rows: Row[], statuses: Statuses): Statuses {
+  const shown: Statuses = {};
+  const worse = (a: Status | undefined, b: Status) => (a === undefined || STATUS_ORDER.indexOf(b) < STATUS_ORDER.indexOf(a) ? b : a);
+  // The branches above the row at hand.
+  const above: Row[] = [];
+  for (const row of rows) {
+    while (above.length > 0 && above.at(-1)![3] >= row[3]) above.pop();
+    if (!isLeaf(row)) above.push(row);
+    const status = statuses[row[0]];
+    if (row[2] !== 's' || !status) continue;
+    shown[row[0]] = status;
+    for (const [id, , type] of above) if (type !== 'r') shown[id] = worse(shown[id], status);
+  }
+  return shown;
 }
 
 /** How many pages each tag is on, for the filter's menu. */

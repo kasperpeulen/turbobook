@@ -39,7 +39,9 @@ export const WithStatuses = meta.story({
   play: ({ canvas, expect }) => {
     expect(canvas.getByRole('treeitem', { name: 'Fails An Assertion' })).toHaveAttribute('aria-description', 'Status: error');
     expect(canvas.getByRole('treeitem', { name: 'Large' })).toHaveAttribute('aria-description', 'Status: warning');
-    expect(canvas.getByRole('treeitem', { name: 'Primary' })).not.toHaveAttribute('aria-description');
+    // A story that passed says so too; one that never ran says nothing.
+    expect(canvas.getByRole('treeitem', { name: 'Primary' })).toHaveAttribute('aria-description', 'Status: success');
+    expect(canvas.getByRole('treeitem', { name: 'Secondary' })).not.toHaveAttribute('aria-description');
   },
 });
 

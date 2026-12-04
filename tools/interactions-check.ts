@@ -2,9 +2,10 @@
 // a failure read, the tab, and the step debugger against the story it holds.
 // Usage: node tools/interactions-check.ts [base] [--static] [--browser chrome|webkit]      base: http://localhost:6700/__turbobook (dev) or http://localhost:6701 (static)
 // Prints JSON. `failed` and `problems` should be empty.
-import { chromium, webkit } from 'playwright-core';
+import { readFileSync } from 'node:fs';
+import { chromium, webkit, type Locator } from 'playwright-core';
 
-import { parseManagerHref, parseStoryPageUrl } from '../packages/turbobook/src/shared/contracts.ts';
+import { parseManagerHref, parseStoryPageUrl, reports } from '../packages/turbobook/src/shared/contracts.ts';
 import type { Heard } from './heard.ts';
 
 const args = process.argv.slice(2);
@@ -168,7 +169,13 @@ await expect('the tab says how the test went with another panel open', tabSays, 
 // ───────────── A failure: why, and where ─────────────
 
 const FAILS = 'fixture-subscribe--fails-an-assertion';
-const PLACE = 'src/stories/Subscribe.stories.tsx:47:39';
+// Where the assertion that fails is, read from the file, so a line added above it does not break this check.
+const PLACE = (() => {
+  const file = 'src/stories/Subscribe.stories.tsx';
+  const lines = readFileSync(new URL(`../host/${file}`, import.meta.url), 'utf8').split('\n');
+  const line = lines.findIndex((text) => text.includes("toHaveTextContent('Thanks!')"));
+  return `${file}:${line + 1}:${lines[line].indexOf('toHaveTextContent') + 1}`;
+})();
 const failedStep = () => page.locator('[data-testid=step][data-status=failed]');
 await go(FAILS);
 await expect('a failed run: the panel and the tab say so', async () => [await badge(), await tabSays()], ['FAIL', ['11', 'error']]);
@@ -264,6 +271,37 @@ await page.waitForURL(/fixture-subscribe--default/);
 await page.getByRole('treeitem', { name: 'Subscribes' }).click();
 await page.waitForURL(/fixture-subscribe--subscribes/);
 await expect('another story and back: the hold is gone, and the story plays', async () => [await sent(), await form()], [null, ['ada@example.com', 1]]);
+
+// ───────────── A press in the manager while the play function types ─────────────
+
+// A play function types into whatever has the focus in its page, and a browser has one focus. A
+// press in the manager used to take it: the rest of the keys went nowhere, and the test failed for
+// no reason of its own. A press on a button or a link takes no focus from a story that is running.
+const pressed: [where: string, find: () => Locator][] = [
+  ['a tab of the panel', () => page.getByRole('link', { name: 'Actions', exact: true })],
+  ['a button of the panel’s bar', () => page.getByRole('button', { name: 'Move addon panel to the right' })],
+];
+for (const [where, find] of pressed) {
+  await go('fixture-subscribe--default', 'controls');
+  const box = (await find().boundingBox())!;
+  const [x, y] = [box.x + box.width / 2, box.y + box.height / 2];
+  const typing = page.evaluate(
+    (steps) =>
+      new Promise<void>((resolve) => {
+        addEventListener('message', function hear({ data }: MessageEvent<Heard | null>) {
+          if (data?.turbobook !== 2 || data.kind !== steps || data.value?.name !== 'userEvent.type' || data.value.status !== 'running') return;
+          removeEventListener('message', hear);
+          resolve();
+        });
+      }),
+    reports.steps.kind,
+  );
+  await page.getByRole('treeitem', { name: 'Subscribes', exact: true }).click();
+  await typing;
+  await page.mouse.click(x, y);
+  await page.waitForFunction((id) => window.__ended.includes(id), SUBSCRIBES);
+  await expect(`a press on ${where} while the play function types: every key arrived, and the form was sent`, form, ['ada@example.com', 1]);
+}
 
 // ───────────── A server that knows nothing of a story's run ─────────────
 

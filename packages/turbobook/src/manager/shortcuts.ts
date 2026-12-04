@@ -24,6 +24,7 @@ export const shortcuts = {
   aboutPage: { label: 'Go to about page', keys: ['mod', 'Comma'] },
   collapseAll: { label: 'Collapse all', keys: ['mod', 'shift', 'ArrowUp'] },
   expandAll: { label: 'Expand all', keys: ['mod', 'shift', 'ArrowDown'] },
+  storyMenu: { label: 'Open the menu of a story', keys: ['mod', 'shift', 'U'] },
 } as const satisfies Record<string, Definition>;
 
 export type ShortcutId = keyof typeof shortcuts;

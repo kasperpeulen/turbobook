@@ -40,6 +40,9 @@ const isBlank = (page: Window) => {
   }
 };
 
+/** What is pressed and not typed in or read: a button, a link, and the toggles, which Base UI makes of a `span`. */
+const PRESSED = 'a, button, [role=checkbox], [role=radio], [role=switch]';
+
 /**
  * The one frame around a story page, for the canvas and for docs. It is created with the URL of its
  * first state and lives on: every later state (other args, other globals, another story) is a
@@ -128,6 +131,25 @@ export function StoryFrame({ storyId, title, reruns = 0, own, shownOnly, height:
     else timer = setTimeout(go, wait);
     return () => clearTimeout(timer);
   }, [url, reruns]);
+
+  // A story that is running keeps the focus it has. A play function types into whatever has the
+  // focus in its page, and a browser has one focus: when the manager's document takes it, the page
+  // in the frame has no focused element any more, the rest of the keys go nowhere, and the test
+  // fails for no reason of its own. So while a run is under way and the focus is in this frame, a
+  // press on something of the manager that is pressed (a button, a link, a toggle) takes no focus:
+  // the click still happens. A run can last (the debugger holds it, a play function waits), so
+  // every other press is left as it is: text can be selected, and someone who clicks in a field
+  // means to type there.
+  const phase = useReport(reports.render, storyId)?.phase;
+  const running = phase === 'loading' || phase === 'rendered';
+  useEffect(() => {
+    if (!running) return;
+    const keep = (event: MouseEvent) => {
+      if (document.activeElement === frame.current && (event.target as Element).closest(PRESSED)) event.preventDefault();
+    };
+    document.addEventListener('mousedown', keep, true);
+    return () => document.removeEventListener('mousedown', keep, true);
+  }, [running]);
 
   // Docs: the frame is as tall as its story.
   const reported = useReport(reports.height, storyId)?.height;

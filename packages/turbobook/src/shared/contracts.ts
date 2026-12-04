@@ -924,4 +924,6 @@ export type PreviewChannel = {
   /** The current page state, and every later one. For code that is not a decorator. */
   state(): PageState;
   onState(listener: (state: PageState) => void): () => void;
+  /** The run the page is in, as every message says it (`Run`). What an addon keeps of a run is of that run only. */
+  run(): number;
 };
