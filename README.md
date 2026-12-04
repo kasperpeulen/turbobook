@@ -105,7 +105,7 @@ What is not there answers `404` with `{ "message": "There is no story …" }`, a
 
 **A page carries the answers it shows, with one exception.** The sidebar's rows would make every page grow with the number of stories. So a page from the server has the rows it shows (what its tag filter leaves, and of that what is open), and tells the browser to fetch `sidebar.json` next to its scripts. That is the one request for data on a page load.
 
-**When something changes** in dev, the server's change signal names the answers that were computed from it, by their addresses (see [Reports](#reports-what-a-story-says-once-it-has-run)). The manager asks again for the ones it holds and for nothing else: a story file that is saved asks again for that story and its panel, a status that changes for `statuses.json`.
+**When something changes** in dev, the server's change signal names the answers that were computed from it, by their addresses (see [Reports](#reports-what-a-story-says-once-it-has-run)). The manager asks again for the ones it holds and for nothing else: a story file that is saved asks again for that story and its panel, a status that changes for `statuses.json`. The loaders of the open page run again with it, so a story that was removed becomes its page's message, and a page that had nothing to show (a story file did not parse when the server started) shows itself once the file is right, without a reload.
 
 **Not there:** a write. Nothing in the manager changes the server yet. It would be a `.post()` route of the same app, called through the same client, and a static build leaves it out.
 

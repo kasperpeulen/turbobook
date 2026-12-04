@@ -65,8 +65,9 @@ export function Document({ children }: { children: ReactNode }) {
         <link rel="expect" href={`#${PLACED}`} {...{ blocking: 'render' }} />
         <script {...inline(EARLY)} />
         <link rel="icon" href={FAVICON} />
+        {/* With a precedence React puts it above the scripts it is told to preload, so it is asked for first. */}
         {styles.map((href) => (
-          <link key={href} rel="stylesheet" href={href} />
+          <link key={href} rel="stylesheet" href={href} precedence="default" />
         ))}
         {/* Preloaded, because a font that arrives after the first paint is not swapped in. */}
         {fonts.map((href) => (
