@@ -150,14 +150,19 @@ export const Zoomed = meta.story({
   play: async ({ canvas, expect, userEvent }) => {
     const box = canvas.getAllByTestId('docs-story')[0];
     const before = box.getBoundingClientRect().height;
+    // What the server said (104), or what the story page in the frame measured since, when it was quicker.
+    const height = Number(canvas.getByTitle('Variants').getAttribute('height'));
     await userEvent.click(canvas.getByRole('button', { name: 'Zoom in' }));
-    expect(canvas.getByTitle('Variants')).toHaveAttribute('height', String(Math.round(104 * 0.8)));
+    expect(canvas.getByTitle('Variants')).toHaveAttribute(
+      'height',
+      String(Math.round(height * 0.8)),
+    );
     expect(box.getBoundingClientRect().height).toBe(before);
     await userEvent.click(canvas.getByRole('button', { name: 'Zoom out' }));
     await userEvent.click(canvas.getByRole('button', { name: 'Zoom out' }));
     expect(box.getBoundingClientRect().height).toBe(before);
     await userEvent.click(canvas.getByRole('button', { name: 'Reset zoom' }));
-    expect(canvas.getByTitle('Variants')).toHaveAttribute('height', '104');
+    expect(canvas.getByTitle('Variants')).toHaveAttribute('height', String(height));
   },
 });
 

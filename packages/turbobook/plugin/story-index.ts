@@ -314,11 +314,13 @@ export async function buildIndex(
   const patternOf = new Map<string, number>();
   for (const [index, pattern] of patterns.entries()) {
     const found: string[] = [];
-    for await (const file of glob(pattern, {
+    // Files only: Vitest keeps the picture of a story in a folder named after the story's file, which a pattern matches too.
+    for await (const entry of glob(pattern, {
       cwd: root,
-      exclude: (name) => name === 'node_modules',
+      withFileTypes: true,
+      exclude: (entry) => entry.name === 'node_modules',
     }))
-      found.push(path.join(root, file));
+      if (entry.isFile()) found.push(path.join(entry.parentPath, entry.name));
     for (const file of found.sort()) {
       if (patternOf.has(file)) continue;
       patternOf.set(file, index);

@@ -56,9 +56,12 @@ const broken = new Set<StoryId>();
 let world: Story['preview'] | undefined;
 /** The last error Vite's dev server sent, in this run. It says why a module did not load; the browser does not. */
 let compileError: ErrorInfo | undefined;
+/** Dev only: how many hot updates came. One that came while an entry loaded can fix what it failed on. */
+let updates = 0;
 
 async function load(storyId: StoryId): Promise<Entry> {
   const url = storyEntryUrl(storyPageUrl(base, { storyId, args: {}, globals: {} }));
+  const before = updates;
   try {
     // The browser remembers a module that failed. Another query makes it ask again.
     const entry: Entry =
@@ -79,6 +82,9 @@ async function load(storyId: StoryId): Promise<Entry> {
     broken.add(storyId);
     // Vite's own message arrives over its socket, next to the failed request.
     if (import.meta.hot) await new Promise((resolve) => setTimeout(resolve, 50));
+    // A hot update came while the entry loaded: what it imported can be older than the save the
+    // update is of (a new piece of a docs page that asked for its file first). Once more.
+    if (updates !== before) return load(storyId);
     throw compileError ?? error;
   }
 }
@@ -302,6 +308,7 @@ if (import.meta.hot) {
     };
   });
   // What failed may be fixed by what was just applied: a file that did not compile, a component that threw.
+  import.meta.hot.on('vite:beforeUpdate', () => void updates++);
   import.meta.hot.on('vite:afterUpdate', () => current && failed(current) && start(current.state));
   import.meta.hot.on('vite:beforeFullReload', () => void (leaving = true));
 }

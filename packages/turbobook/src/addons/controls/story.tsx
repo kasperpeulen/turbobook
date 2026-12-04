@@ -13,7 +13,7 @@ export type StoryControlsData = ReturnType<typeof controlsOf> & { props: Prop[] 
 
 export function StoryControls({ storyId, data }: { storyId: string; data: StoryControlsData }) {
   // The story page of this tab has run the story too, and what it reports is the newest: an edit
-  // that the server's browser has not run yet, or everything, on a machine where it has no browser.
+  // that nobody asked a run of yet, or everything, before any run.
   const reported = useReport(reports.prepared, storyId);
   const { rows, args: own } = useMemo(
     () => (reported ? controlsOf(data.props, reported) : data),

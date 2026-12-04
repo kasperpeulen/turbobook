@@ -13,7 +13,6 @@ const fact = (overrides: Partial<ServerReport>): ServerReport => ({
   storyId: 'a--b',
   value: { height: 10, width: 958 },
   at: 1,
-  by: 'collector',
   rev: 'one',
   ...overrides,
 });
