@@ -2,7 +2,7 @@
 // This runs that text in a context that holds only what a browser gives a page, and reads what it
 // tells the host: a message of the contract.
 import assert from 'node:assert/strict';
-import test from 'node:test';
+import { test } from 'vitest';
 import vm from 'node:vm';
 
 import { isUp, type RenderFact } from '../shared/contracts.ts';
