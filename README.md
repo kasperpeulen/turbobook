@@ -90,7 +90,7 @@ Turbobook exists to learn this. It is advice that follows from what was built an
 
 1. **Put the first page in the HTML**, so the story's iframe is requested at once and the sidebar is there at the first paint. It costs: the server has to know everything a first paint shows. → [The server renders the complete page](#3-the-server-renders-the-complete-page-for-a-url)
 2. **Build the manager as one bundle, on the user's machine**, so `__REACT__` and the other globals can go, and an addon's panel costs what it imports. It costs: that build at every start, and an answer to what an addon on npm ships, which this prototype does not have. → [The manager is one build](#2-the-manager-is-one-build-on-the-users-machine)
-3. **Declare toolbar tools and panel tabs as data**, so they are in the first HTML, before any addon code loads. It costs: a menu and the decorator that reads it are in two files, and a toolbar button can only set a global. → [The toolbar and addons are declared as data](#7-the-toolbar-and-addons-are-declared-as-data)
+3. **Declare everything with real imports**, an addon as an imported call as CSF4 and Vite do, so a wrong name fails where it is written, and link its manager entry into the one manager build, so its tabs and tools are in the first HTML. It costs: an addon names the files of its other runtimes by address, and a project's own toolbar menus must be literals. → [An addon is three halves, declared with imports](#7-an-addon-is-three-halves-declared-with-imports)
 4. **Hand a play function all of its tools in its context**, `expect` too, so no imported module has to be patched in place. It costs: a helper outside the play function cannot import `expect`. → [A play function gets its tools from its context](#8-a-play-function-gets-its-tools-from-its-context)
 5. **Let a story run itself, and let the story page and a test call that same run**: CSF4's `story.run()`, so there is one way to run a story, and every run outside the tab is a Vitest test. It costs: outside the tab a story runs in Vitest's own page and not in its story page, and the stories of one file share that page. → [Two callers of one run](#two-callers-of-one-run)
 
@@ -232,10 +232,8 @@ export default defineConfig({
         'src/**/*.stories.tsx',
         'src/**/*.mdx',
       ],
-      addons: [
-        'turbobook-addon-a11y',
-        // … and two more
-      ],
+      // Each addon is an imported call, and its preview entry is listed in the preview file too
+      addons: [a11y(), outline(), file()],
     }),
   ],
 });
@@ -263,7 +261,7 @@ The order of the `stories` patterns is the order of the sidebar's sections. A pr
 
 - The manager has no hot module replacement: after that build the page reloads.
 - The dev server's memory grows with every such build, to about 2 GB after 200 saves.
-- Only addons inside this repository were tried. Nobody decided what an addon from npm ships.
+- Only local addons are tried: packages of this workspace, and a folder outside the project. Turbobook is not on npm, and its packages export TypeScript, which Node does not run inside `node_modules`.
 
 ### 3. The server renders the complete page for a URL
 
@@ -273,7 +271,7 @@ The order of the `stories` patterns is the order of the sidebar's sections. A pr
 
 **It costs.**
 
-- **The server has to know everything a first paint shows.** That one demand is behind three other choices: toolbar and tabs are declared as data ([7](#7-the-toolbar-and-addons-are-declared-as-data)), a static site has a page per URL ([10](#10-a-static-build-is-the-server-frozen-as-files)), and stories are run outside the tab ([two callers of one run](#two-callers-of-one-run)).
+- **The server has to know everything a first paint shows.** That one demand is behind three other choices: toolbar and tabs come from the manager's own build, and a project's toolbar menus are read from source ([7](#7-an-addon-is-three-halves-declared-with-imports)), a static site has a page per URL ([10](#10-a-static-build-is-the-server-frozen-as-files)), and stories are run outside the tab ([two callers of one run](#two-callers-of-one-run)).
 - Every panel has to render on the server too, also an addon's.
 - A page is larger than a shell: the HTML of one story's page is 69 KB, 12 KB gzip.
 - On a static site, a link that carries args or globals paints the story's own values first. A file server ignores the query, so the page applies it once its JavaScript runs.
@@ -385,38 +383,44 @@ const { data } =
 - **Nothing writes yet.** How a write would work is reasoned, not shown.
 - TanStack Query and its link to the router are about 14 KB of JavaScript, and Hono's client 2 KB.
 
-### 7. The toolbar and addons are declared as data
+### 7. An addon is three halves, declared with imports
 
-**Storybook today.** A project declares toolbar menus in the preview file, as `globalTypes`. The preview file runs in the browser, so the manager learns the menus once the preview has loaded (`SET_GLOBALS`). An addon registers its panels and toolbar buttons with code that runs in the browser.
+**Storybook today.** A project lists its addons as strings in `.storybook/main.ts`, and each addon has a preset, a manager entry and a preview entry, found by convention. The manager entry registers panels and toolbar buttons with code that runs in the browser. A project declares toolbar menus in the preview file, as `globalTypes`, which the manager learns once the preview has loaded (`SET_GLOBALS`).
 
-**Turbobook.** The server renders the toolbar and the tabs, and it cannot run the preview file. So an addon is an `addon.ts` that Node reads: its tools, its tabs and the count on a tab are data. Only what is inside a panel is a React component. A **tool** is something in the toolbar that sets a global. This is everything the outline addon has in the manager:
+**Turbobook.** Everything is declared with real imports, the way CSF4 does: a wrong name fails where it is written, and go-to-definition and a rename work. An addon lives in up to three runtimes, so it has up to three halves, and none imports another runtime's code:
 
 ```ts
-// packages/addon-outline/
-//   addon.ts
-export default {
-  tools: [
-    {
-      global: 'outline',
-      title: 'Outline',
-      icon: 'outline',
-    },
-  ],
-  preview: './src/preview.ts',
-} satisfies Addon;
+// packages/addon-a11y/addon.ts: Node. A function, as a Vite plugin is. Types only.
+export default function a11y(): Addon {
+  return {
+    name: 'a11y',
+    manager: new URL('./src/manager.tsx', import.meta.url),
+    api: new URL('./src/api.ts', import.meta.url),
+    preview: new URL('./src/preview.ts', import.meta.url),
+  };
+}
+
+// packages/addon-a11y/src/manager.tsx: the manager's graph
+export default defineManagerAddon({
+  panels: [{ name: 'accessibility', title: 'Accessibility', component: Panel, loader, fact: a11yResult }],
+});
+
+// packages/addon-a11y/src/preview.ts: the story page
+export default () => definePreviewAddon<A11yTypes>({ afterEach });
 ```
 
-The two sides of an addon talk the way the architecture does: state goes down as a global, and a report comes up.
+A project lists it in two places: `turbobook({ addons: [a11y()] })` in `vite.config.ts`, and `definePreview({ addons: [a11y()] })` in its preview file, which then checks `parameters.a11y`. The plugin links every addon's manager entry into the one manager build, so the tabs and the tools are in the first HTML. The endpoints run in Node. A project's own toolbar menus stay CSF's `globalTypes` and `initialGlobals` in its preview file, which the server reads as text without running it.
 
 **It costs.**
 
-- A theme switcher is written in two files: its menu in `vite.config.ts`, its decorator in the preview file.
-- An addon is named twice: in `vite.config.ts`, and in the preview file, which imports the addon's part for the story page. Nothing is injected into a story page.
-- A tool can only set a global. A toolbar button that does something else is not possible.
+- An addon names the files of its other runtimes by address (`new URL(…, import.meta.url)`): no import can stand there, because Node must not load a panel. A file that is not there stops the server, naming the addon. Astro, Nuxt and Vitest's browser providers do the same.
+- A project's own toolbar menus are literals. One that is not is said in the toolbar and the terminal, with its line, and is not shown.
+- An addon is listed twice: in `vite.config.ts`, and in the preview file for its part on the story page. Nothing is injected into a story page.
+- A change to an addon's Node file needs the dev server to start again, as for a Vite plugin. Its manager entry and its endpoints are loaded again on save.
 
 **Not solved yet.**
 
-- A review of the design found the addon's shape mostly right, and not ready as a contract: an addon has no name and takes no options, and two panels with the same path are not caught.
+- A tool can only set a value. A toolbar button that does something else is not possible.
 
 ### 8. A play function gets its tools from its context
 
@@ -459,15 +463,15 @@ The step debugger is state, not a message: a global says after which step the pl
 
 **Storybook today.** A docs page is rendered inside the preview, with the docs blocks and the MDX runtime in the preview's bundle. By default a React story on it is rendered inline, in the same document as the page.
 
-**Turbobook.** The manager renders the article, so it is in the first HTML. Every story on the page is that story's own page in a frame, loaded when it comes near the viewport. A docs page is an MDX file, as in Storybook, split by one rule: Markdown and docs blocks go to the manager as data, and any other JSX is the author's own code, so it runs on a story page, in a frame. No docs code runs in a story page, and none of the author's code runs in the manager.
+**Turbobook.** The manager renders the article, so it is in the first HTML. Every story on the page is that story's own page in a frame, loaded when it comes near the viewport. A docs page is an MDX file, as in Storybook, split by one rule: where an element is drawn is read off its import. Markdown and Storybook's blocks go to the manager as data. A docs component that the project's manager file exports is drawn by the manager, with its props as data and what it holds as more of the page. Any other JSX is the author's app code, so it runs on a story page, in a frame. No docs code runs in a story page, and nothing of the MDX file runs in the manager. Code is coloured on the server, by Shiki.
 
 **It costs.**
 
 - A frame per story. In a project whose preview file pulls in 300 to 1,000 modules, a fresh frame costs 62 to 97 ms in dev, and twenty of them 1.1 to 2.6 s (measured once, in a review of the design).
 - A frame's height is only known once the story has run.
-- A docs block cannot stand inside the author's own JSX, nor the other way round, and a block's props are literals and imports. Storybook's MDX allows both.
+- A docs block cannot stand inside the author's app JSX, nor the other way round, and a block's props are literals and imports. A docs component's props are literals. Storybook's MDX allows all of it, because it runs the whole page in the preview.
 
-**Not built:** some of Storybook's blocks (`Subtitle`, `Markdown`, the blocks for design tokens) and a table of contents.
+**Not built:** `Unstyled` and the blocks for design tokens, and an addon's own docs components (they come with the addon contract).
 
 ### 10. A static build is the server frozen as files
 

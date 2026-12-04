@@ -392,7 +392,7 @@ export const isUp = (data: unknown): data is Up => {
 // The order of one run, which a story page must keep:
 //   1. report `core/render` { phase: 'loading' }          first message of every run
 //   2. import the entry; on failure report `core/render` { phase: 'failed', error } and stop
-//   3. report `core/prepared` (and `core/project` once per document)
+//   3. report `core/prepared`
 //   4. loaders, beforeEach, mount; report `core/render` { phase: 'rendered' }
 //      A play function that takes `mount` is called first, and the story is shown when it calls it.
 //   5. the story's test: play, then the `afterEach` hooks that take a tool of the play context.
@@ -423,6 +423,8 @@ export type ReportMode = 'fact' | 'stream';
 /** About one story, or about the project (the same whichever story ran). */
 export type ReportScope = 'story' | 'project';
 
+/** `<addon>/<name>`: a report starts with the name of the addon that makes it, and `core/` is the core's own. */
+export type ReportKind = `${string}/${string}`;
 export type ReportDef<T> = { kind: string; mode: ReportMode; scope: ReportScope; readonly value?: T };
 
 /** `kind` is `<addon id>/<name>`. An addon's manager and preview halves share the definition. */
@@ -548,24 +550,23 @@ export type Prepared = {
   tested: boolean;
 };
 
-/** What only the preview file knows, and is the same for every story. */
-export type ProjectFacts = {
-  globalTypes: Record<string, { description?: string; toolbar?: Omit<Tool, 'global'> }>;
-  initialGlobals: Record<string, Encoded>;
-  parameters: Record<string, Encoded>;
-};
+/**
+ * A global as a preview file declares it, CSF's `globalTypes`: with `toolbar` it is a tool of the
+ * project. The server reads these from the preview file's source, without running it
+ * (`plugin/project-tools.ts`), so they are literals.
+ */
+export type GlobalType = { description?: string; toolbar?: { title?: string; icon?: IconName; items?: (Json | { value: Json; title?: string; icon?: IconName })[]; dynamicTitle?: boolean } };
 
 export const reports = {
   render: defineReport<RenderFact>('core/render'),
   prepared: defineReport<Prepared>('core/prepared'),
   height: defineReport<{ height: number; width: number }>('core/height'),
-  project: defineReport<ProjectFacts>('core/project', { scope: 'project' }),
   steps: defineReport<StepEntry>('core/steps', { mode: 'stream' }),
   test: defineReport<TestFact>('core/test'),
 };
 // Kinds the built-in addons define, for orientation:
 //   actions/calls        stream   one entry per call of an action
-//   a11y/result          fact     { status, count, violations, incomplete, passes } (`turbobook-addon-a11y/report`)
+//   a11y/result          fact     { status, count, violations, incomplete, passes } (`@turbobook/addon-a11y/report`)
 
 /**
  * A fact as the server keeps it. Only a run someone asked the server for writes these (the test
@@ -635,16 +636,24 @@ export const isInline = (entry: { tags: string[] }): boolean => entry.tags.inclu
 export const isTest = (entry: { tags: string[] }): boolean => !isInline(entry) && !entry.tags.includes('!test');
 
 /**
- * What the split makes of an MDX file for the manager: its parts from top to bottom, as data.
- * Nothing of the file runs to make them, and none of it runs in the manager.
- *   prose    Markdown, as the HTML it stands for
- *   block    an element the file imports from a blocks module (`Addon.blocks`), with its props
- *   inline   the author's own JSX: inline story `n` of the page (`inlineStoryId`)
- *   problem  a piece that fits none of these, said where it stands
+ * What the split makes of an MDX file for the manager: its parts from top to bottom, as a tree of
+ * data. Where an element is drawn is read off its import, in the MDX file itself:
+ *   prose      Markdown, as the HTML it stands for
+ *   block      an element imported from `turbobook/blocks`, with its props. The server makes of it
+ *              what it shows; the blocks module itself is never run.
+ *   component  an element imported from a module the manager links (`DocsComponents`): a React
+ *              component of the manager's own graph, drawn there with its props and its children.
+ *              `module` is that module, by its path from the project's root; `name` the export, or
+ *              a path into it (`Tabs.Tab`).
+ *   inline     any other JSX, the author's app code: inline story `n` of the page (`inlineStoryId`)
+ *   problem    a piece that fits none of these, said where it stands
+ * Nothing of the MDX file runs to make them. A component runs in the manager, which is the point of
+ * it: what the author's own docs components draw is part of the manager's page, first HTML included.
  */
 export type DocsPart =
   | { type: 'prose'; html: string }
   | { type: 'block'; name: string; props: Record<string, BlockProp>; line: number }
+  | { type: 'component'; module: string; name: string; props: Record<string, Json>; children: DocsPart[]; line: number }
   | { type: 'inline'; n: number }
   | { type: 'problem'; message: string };
 /** A block's props are data: what the file writes as a literal, and a reference to something it imports. */
@@ -763,35 +772,61 @@ export type Story = StoryEntry & {
   source?: { file: string; line: number };
 };
 
+/** The names of the manager's icon set (`components/icons.ts`), for a tool that is data: a project's, read from its preview file. */
+export type IconName =
+  | 'accessibility' | 'beaker' | 'bookmark' | 'browser' | 'circle' | 'circlehollow' | 'component' | 'contrast' | 'eye' | 'flag'
+  | 'globe' | 'grid' | 'grow' | 'heart' | 'lightning' | 'mirror' | 'mobile' | 'moon' | 'outline' | 'paintbrush'
+  | 'photo' | 'ruler' | 'star' | 'sun' | 'tablet' | 'timer' | 'user' | 'zoom'; // prettier-ignore
+
 /**
- * A tool: something in the toolbar that sets a global. No `items` means on and off: the global is
- * `true` or `false`, and off unless the project says otherwise. With items it is a menu, and
- * choosing an item sets the global to that item's value.
+ * A tool: something in the toolbar that sets one value. No `items` means on and off: the value is
+ * `true` or `false`. With items it is a menu, and choosing an item sets the value to that item's.
+ *
+ * A tool says who reads its value, as every parameter has one reader:
+ *   story     the value is a global: it goes to the story page, the story's own code reads it
+ *             (`context.globals.theme`), and a change renders the story again.
+ *   manager   only the manager reads it, as the canvas reads `zoom`. It is never sent to a story
+ *             page, so changing it renders no story and it is not among a story's globals.
+ *
+ * A tool has two homes. The core's and an addon's are in their manager entry (`defineManagerAddon`
+ * of `turbobook/manager`), where its icon is an imported component. A project's own are CSF's
+ * `globalTypes` in its preview file, read from the source, and are this shape as data.
  */
-export type Tool = {
-  global: string;
+export type Tool<TIcon = IconName> = {
+  /** The name of the value. Of a tool a story reads, the name of the global. */
+  name: string;
   title: string;
-  /** A name of the manager's icon set (`components/icons.ts`). A name it does not know shows the title. */
-  icon?: string;
-  keys?: string;
-  items?: { value: Json; title: string; icon?: string }[];
+  icon?: TIcon;
+  items?: { value: Json; title: string; icon?: TIcon }[];
   /** Show the chosen item's title in the toolbar. */
   dynamicTitle?: boolean;
-};
+} & (
+  /**
+   * A global, which a story reads. What it is while the session does not hold it is the preview
+   * file's `initialGlobals`, which the story page starts with and the server reads from the same
+   * file: so the toolbar and the story start from one value, and the tool has no default of its own.
+   */
+  | { reader: 'story' }
+  /** A value only the manager reads, and what it is while the session does not hold it. The session and both URLs hold only what differs from it, as they do for args. */
+  | { reader: 'manager'; default?: Json }
+);
 
-export type Project = {
-  /** From a valid `core/project`. Absent: no story has run for this revision of the preview file. */
-  facts?: ProjectFacts;
-  /** The toolbar: tools of the addons, then those of `globalTypes`. One list, one shape. */
-  tools: Tool[];
-  rev: string;
-};
+/** Where in a file the server could not read something, and why. Shown on the page, with the line. */
+export type SourceProblem = { file: string; line: number; message: string };
+
+/**
+ * What the toolbar takes from the project's preview file, read from its source without running it:
+ * the `globalTypes` that have a `toolbar`, and the `initialGlobals`, which are where every global
+ * starts, a tool's of the core or an addon too. `problems`: what the server could not read there,
+ * because it is not a literal; it leaves that part out and reads the rest.
+ */
+export type ProjectTools = { tools: Tool[]; initialGlobals: Record<string, Json>; problems: SourceProblem[] };
 
 // ───────────────────────────── 6. The change signal ─────────────────────────────
 
 /**
  *   index              the list changed
- *   project            the preview file's revision or the project fact changed
+ *   project            the preview file changed
  *   story:<id>         that story's revision, or one of its server reports, changed
  *   docs:<id>          the file of that docs page changed: its parts may be other ones
  *   statuses           the status of some story changed (`Statuses`, `Found`)
@@ -840,7 +875,8 @@ export type Turbobook = {
   /** A docs page with its parts. `undefined`: no such page. */
   docs(id: string): Promise<DocsPage | undefined>;
   statuses(): Promise<Statuses>;
-  project(): Promise<Project>;
+  /** The project's own tools, read from its preview file. */
+  tools(): Promise<ProjectTools>;
   component(ref: ComponentRef): Promise<ComponentMeta | undefined>;
   tests(): Promise<TestRun>;
   found(): Promise<Found>;
@@ -859,104 +895,100 @@ export type Turbobook = {
   report<T>(def: ReportDef<T>, storyId: StoryId | null, value: T): void;
 };
 
-// ─────────────────────── 8. What is declared in Node ───────────────────────
+// ─────────────────────── 8. What an addon is ───────────────────────
 //
-// The rule: what the manager shows without running a story is declared in Node, as data.
-// An addon's manifest and the plugin's options are the two places.
+// Everything is declared with real imports, as CSF4 does: no string names a package, a file or an
+// export where an import can stand. An addon lives in up to three runtimes, so it has up to three
+// halves, and no half imports another runtime's code:
+//
+//   Node          what `vite.config.ts` imports: `turbobook({ addons: [perf({ top: 10 })] })`. This
+//                 type. It names the other halves by address, and imports types only, so it runs
+//                 the same from a package and from a folder outside the project.
+//   the manager   its manager entry: `defineManagerAddon({ panels, pages, tools })` of
+//                 `turbobook/manager`, with plain imports of its components. The manager is linked
+//                 on the user's machine as one graph with every addon's manager entry in it.
+//   a story page  its preview entry: `definePreviewAddon(…)`, listed in a preview file,
+//                 `definePreview({ addons: [perf()] })`, which types its parameters there.
+//
+// A project lists an addon in two places: `vite.config.ts` and its preview file.
 
-/** A module specifier, resolved from the file that declares it, as an `import` written in that file would be. */
-export type ModulePath = string;
+/**
+ * The address of a module, given by the file that declares it: `new URL('./manager.tsx', import.meta.url)`.
+ * It is not an import because Node must not load that module: it is the code of another runtime.
+ * The file has to be there when the server starts, and the message says which addon names it.
+ */
+export type ModuleUrl = URL;
 
-/** An addon's `addon.ts`, read in Node. Every part is optional: an addon can be a tool and nothing else. */
+/**
+ * An addon's Node half. It is an imported function that returns this, as a Vite plugin is, and its
+ * options are that function's arguments:
+ *
+ *     import type { Addon } from 'turbobook/vite';
+ *     export default function perf({ top = 5 } = {}): Addon {
+ *       return { name: 'perf', manager: new URL('./manager.tsx', import.meta.url), api: new URL('./api.ts', import.meta.url) };
+ *     }
+ *
+ * Every part but the name is optional. What is core (Controls, Actions, Interactions, Docs) is
+ * declared in this same shape, from inside this package (`src/addons/`), and the core lists it itself.
+ */
 export type Addon = {
   /**
-   * Its endpoints: a module whose default export is a Hono app, made with `createApi()` from
-   * `turbobook/server`. Its routes are served next to the core's, under `<base>/api/`, so an addon starts
-   * its paths with its own name: `/controls/:storyId`.
+   * Unique among the addons of a project: two addons of one name stop the server. It is the first
+   * part of what the addon calls its own: its reports (`perf/render`) and its addresses (`api/perf/…`).
+   * Lower case letters, digits and dashes.
    */
-  server?: ModulePath;
+  name: string;
+  /** Its manager entry: a module whose default export is `defineManagerAddon(…)`. */
+  manager?: ModuleUrl;
   /**
-   * Panels under a story's canvas. `path` is the last part of the URL (`<base>/story/<id>/<path>`)
-   * and `title` the tab. `route` is a module of the manager: its default export is the component,
-   * and it may export a `loader`, which runs before the panel is shown, on the server and in the browser.
-   * `fact` is the kind of a report (`core/test`): the tab shows that fact's `status` and `count`
-   * (`FactFields`) next to its title, for every story that has it, whichever panel is open.
+   * Its endpoints: a module whose default export is a Hono app made with `createApi()` of
+   * `turbobook/server`. It runs in Node, in the process of the dev server or of the build, and in
+   * dev it is loaded again when it or a file it imports changes. Every path starts with the addon's
+   * name: `/perf/:storyId`. An addon needs this only when it computes something in Node.
    */
-  panels?: { path: string; title: string; route: ModulePath; fact?: string }[];
-  /** Pages of its own, next to a story's. `path` is from the base, in the router's words: `docs/$docsId`. `route` as for a panel. */
-  pages?: { path: string; route: ModulePath }[];
-  tools?: Tool[];
-  commands?: Command[];
-  /** Vite plugins for the user's own graph (the story pages). The manager's graph takes none. */
-  vite?: unknown[];
+  api?: ModuleUrl;
   /**
-   * Its half for the story page: a module whose default export is annotations like those of a
-   * preview file (`PreviewAddon` of `turbobook/preview`): decorators, hooks, parameters. Nothing puts it
-   * on a story page but the project's preview file, which imports it and lists it in `addons`
-   * (CSF4): a story carries all it needs through the imports of its own file. The plugin warns
-   * when the preview file does not import it.
+   * Its preview entry: a module whose default export is a function that returns
+   * `definePreviewAddon(…)`. Nothing puts it on a story page but a preview file that imports it and
+   * lists it; it is named here so the plugin can say when the project's preview file does not.
    */
-  preview?: ModulePath;
-  /**
-   * Its docs blocks: the module an MDX file imports them from. An element that comes from it is not
-   * the author's own code: the split hands it to the manager as data (`DocsPart`), and takes the
-   * import out of what a story page loads. So the module is for the author's editor: it says which
-   * blocks there are and what props each takes, and it is never run.
-   */
-  blocks?: ModulePath;
+  preview?: ModuleUrl;
 };
-
-/** A menu entry or a shortcut. The label is data, so a menu renders before any addon code loads. */
-export type Command = {
-  id: string;
-  title: string;
-  icon?: string;
-  keys?: string;
-  where: ('story-menu' | 'toolbar' | 'settings-menu')[];
-  /** A module of the manager, loaded on first use. Its default export is a `CommandRun`. */
-  run: ModulePath;
-};
-/** What the place gives: the story or docs page the command was invoked on, if any. */
-export type CommandInput = { storyId?: StoryId; docsId?: string };
-export type CommandContext = {
-  input: CommandInput;
-  /** The session fills in its part: the globals, and for a story the args it has for it. */
-  go(place: Place): void;
-  /** A global of the session. `undefined` takes it out. */
-  setGlobal(key: string, value: unknown): void;
-  /** All the overrides of that story, whole (see `Args`). `{}` resets it. */
-  setArgs(storyId: StoryId, args: Args): void;
-  notify(notice: { title: string; body?: string; status?: Status }): void;
-};
-export type CommandRun = (context: CommandContext) => void | Promise<void>;
-
-export type Order = (string | Order)[] | ((a: IndexEntry, b: IndexEntry) => number);
 
 /** `turbobook(options)` in the user's `vite.config.ts`. */
 export type TurbobookOptions = {
+  /** Globs of story files and docs pages (MDX), from the project root. */
   stories?: string[];
-  addons?: string[];
+  /** The addons, each as its function gives it: `addons: [a11y(), perf({ top: 10 })]`. */
+  addons?: Addon[];
+  /** Where the dev server serves Turbobook. The static build is served from Vite's own `base`. */
   base?: string;
   outDir?: string;
-  /** Sidebar order. It was `parameters.options.storySort` in the preview file. */
-  order?: Order;
-  brand?: { title?: string; url?: string; image?: string };
-  /** Tags every story starts with. */
-  tags?: string[];
   /**
-   * The project's own tools, after the built-in ones and those of the addons. A tool for a global
-   * that already has one takes its place: that is how a project gives `background` its own colours.
+   * Runs of stories outside a tab: the ones the dev server is asked for (the test widget, watch
+   * mode, an agent) and the one of a static build. They go through Vitest, in the Chrome that is
+   * installed. On by default, and then a static build runs every story once and fails when one
+   * does not pass its run (it fails, it does not run to its end, or it reports an error, such as an
+   * accessibility finding that counts as one), or when nothing can run them. A story tagged `!test`
+   * is not a test, as in Storybook: it may do any of those. The build is written whole all the same.
+   * `false`: no such runs, and a static build is written without what only a run can tell (a
+   * story's own values, its height, its status). `concurrency` is how many story files run at once.
    */
-  tools?: Tool[];
-  /**
-   * What a global is while the session does not hold it. The toolbar reads these on the server, and
-   * the story page imports them, so a story opened alone starts with them too. The session and
-   * both URLs hold only what differs from these, as they do for args.
-   */
-  initialGlobals?: Record<string, Json>;
-  /** Runs of stories outside a tab, through Vitest. Default: on. */
   run?: boolean | { concurrency?: number };
+  /**
+   * A run from the command line (`vitest`) compares a story with the picture of it that is kept
+   * next to its file, in `__screenshots__`. Off by default: only a story tagged `screenshot` then.
+   * On: every story that is not tagged `!screenshot`. `vitest -u` writes the pictures.
+   *
+   * A picture depends on the machine that made it (its fonts, how it draws them), so pictures are
+   * made and compared on one platform: Linux, where CI runs. Elsewhere a story runs as a test and
+   * its picture is not looked at. `platforms` names others to keep pictures of too, each its own file.
+   */
+  screenshots?: boolean | { platforms: Platform[] };
 };
+
+/** Where a picture of a story is made: what Node calls the platform. */
+export type Platform = 'linux' | 'darwin' | 'win32';
 
 /** What preview code calls. `turbobook/preview` implements it over section 3. */
 export type PreviewChannel = {

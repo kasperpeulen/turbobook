@@ -2,12 +2,21 @@
 // its meta and its preview, and the steps of its lifecycle. The semantics are Storybook's own
 // (`composeStory` and `prepareStory`); what was left out is listed in docs/reference.md.
 import { meets } from '../shared/conditions.ts';
-import { isOpaque, type DeclaredArgType, type ProjectFacts } from '../shared/contracts.ts';
+import { isOpaque, type DeclaredArgType, type GlobalType } from '../shared/contracts.ts';
 import { taken } from './takes.ts';
 
 export type Args = Record<string, any>;
 export type Globals = Record<string, any>;
 export type Parameters = Record<string, any>;
+/** The parameters the core itself reads. Every other key is an addon's, typed by its preview entry, or the project's own. */
+export type CoreParameters = {
+  /** How the story sits on its page. `padded` when nothing says so. */
+  layout?: 'padded' | 'centered' | 'fullscreen';
+  /** The story shares its document with no other story: it gets a fresh page. */
+  isolate?: boolean;
+};
+/** What an addon adds to the types of a project that lists it in a preview file: the parameters it reads, by their key. */
+export type AddonTypes = { parameters?: object };
 /** `mapping` turns the value a control holds into the value the story gets. It never leaves the story page. */
 export type ArgType = DeclaredArgType & { mapping?: Record<string, unknown> };
 
@@ -68,11 +77,12 @@ const takesTools = (hook: (...args: never[]) => unknown) => {
 type Cleanup = () => unknown;
 type OneOrMore<T> = T | T[];
 
-export type Annotations<TArgs = Args> = {
+export type Annotations<TArgs = Args, TTypes extends AddonTypes = {}> = {
   args?: Partial<TArgs>;
   /** Each is an `ArgType`. Typed loosely: a panel reads keys the contract's shape does not name yet (`control.maxLength`, `table.readonly`). */
   argTypes?: Partial<Record<keyof TArgs & string, Record<string, unknown>>>;
-  parameters?: Parameters;
+  /** Any key; the core's, and those of the addons the preview file lists, are checked. */
+  parameters?: Parameters & CoreParameters & TTypes['parameters'];
   /** Globals a story sets for itself. They win over what the toolbar says. */
   globals?: Globals;
   tags?: string[];
@@ -92,12 +102,35 @@ export type Annotations<TArgs = Args> = {
 };
 type AfterEach<TArgs = Args> = (context: PlayContext<TArgs>) => unknown;
 
-export type ProjectAnnotations = Annotations & Partial<Pick<ProjectFacts, 'globalTypes'>> & { initialGlobals?: Globals };
 /**
- * The story page's half of an addon: annotations like those of a preview file, which the preview
- * file lists in `addons`. They are the outermost level: the project's own go over them.
+ * A preview file's own annotations. `globalTypes` and `initialGlobals` are the project's tools: the
+ * server reads them from the file's text (`plugin/project-tools.ts`), so they are written as literals.
  */
-export type PreviewAddon = ProjectAnnotations;
+export type ProjectAnnotations = Annotations & { globalTypes?: Record<string, GlobalType>; initialGlobals?: Globals };
+/**
+ * An addon's preview entry: annotations like those of a preview file, which a preview file lists
+ * in `addons`. They are the outermost level: the preview file's own go over them. Its tools are not
+ * here but in its manager entry, and where a global starts is the project's to say: so no
+ * `globalTypes` and no `initialGlobals`. `TTypes` is what the addon adds to the project's types; it
+ * is for the type checker only, and nothing sets `types`.
+ */
+export type PreviewAddon<TTypes extends AddonTypes = AddonTypes> = Annotations & { readonly types?: TTypes };
+
+/**
+ * How an addon makes its preview entry, with the types it brings. The name and the shape are
+ * Storybook's CSF4:
+ *
+ *     export default () => definePreviewAddon<{ parameters: { a11y?: A11yParameters } }>({ afterEach });
+ *
+ * A preview file lists it, `definePreview({ addons: [a11y()] })`, and from then on `parameters.a11y`
+ * is checked there, in every `preview.meta()` and in every `meta.story()`. This one needs no
+ * renderer; a preview entry with a decorator uses the one of the renderer, `turbobook/react`.
+ */
+export const definePreviewAddon = <TTypes extends AddonTypes = {}>(annotations: Annotations): PreviewAddon<TTypes> => annotations;
+
+type Intersect<U> = (U extends unknown ? (value: U) => void : never) extends (value: infer I) => void ? I : never;
+/** The types the addons of a list add, as one. */
+export type TypesOf<TAddons extends readonly PreviewAddon<any>[]> = Intersect<TAddons[number] extends PreviewAddon<infer TTypes> ? TTypes : never> extends infer TTypes extends AddonTypes ? TTypes : {};
 
 const isPlain = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && Object.getPrototypeOf(value) === Object.prototype;
 
@@ -154,12 +187,6 @@ export function compose(levels: ProjectAnnotations[], projectLevels = 1) {
     composed,
     /** What the preview file itself said: the same object for every story that was made with that file. */
     preview: levels[projectLevels - 1],
-    /** What only the project knows: its addons and its preview file. It is the same for every story. */
-    project: {
-      globalTypes: Object.assign({}, ...project.map((level) => level.globalTypes)) as ProjectFacts['globalTypes'],
-      initialGlobals,
-      parameters: project.reduce((merged, level) => deepMerge(merged, level.parameters), {}) as Parameters,
-    },
     play,
     /** The play function shows the story itself, so it is called before the story is on the page. */
     mountsItself: Boolean(play && taken(play)?.has('mount')),

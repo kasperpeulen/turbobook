@@ -5,7 +5,7 @@ import { test } from 'vitest';
 
 import { createApi, type DocsEntry, type DocsPart, type ServerApi, type StoryEntry } from 'turbobook/server';
 
-import docs, { type ArticlePart } from './api.ts';
+import docs, { type ArticlePart, type TocEntry } from './api.ts';
 
 const story = (exportName: string, more: Partial<StoryEntry> = {}): StoryEntry => ({
   type: 'story',
@@ -21,12 +21,15 @@ const story = (exportName: string, more: Partial<StoryEntry> = {}): StoryEntry =
   component: { file: '/project/src/Button.tsx', exportName: 'Button', name: 'Button' },
   ...more,
 });
-const stories = [story('Primary'), story('Large', { description: 'For a **big** moment.' })];
+const stories = [story('Primary', { argsOnly: true, subtitle: 'Something to click' }), story('Large', { description: 'For a **big** moment.' })];
 const inline = story('Inline1', { id: 'example-button--docs-inline-1', name: 'Docs inline 1', importPath: '/src/Button.mdx', tags: ['inline'], code: undefined, component: undefined });
 const block = (name: string, props: Record<string, unknown> = {}, line = 1) => ({ type: 'block', name, props, line }) as DocsPart;
+/** A story's code, as the stand-in below colours it. */
+const code = (text: string) => ({ text, html: `<pre>${text}</pre>` });
+const FILES: Record<string, string> = { '/project/src/README.md': '# Read me' };
 
 /** The parts the endpoint answers with, for a page with these parts of its own (none: a generated page). */
-async function article(parts?: DocsPart[], page: Partial<DocsEntry> = {}): Promise<ArticlePart[]> {
+async function answer(parts?: DocsPart[], page: Partial<DocsEntry> = {}): Promise<{ parts: ArticlePart[]; toc: TocEntry[] }> {
   const entry: DocsEntry = { type: 'docs', id: 'example-button--docs', title: 'Example/Button', name: 'Docs', importPath: '/src/Button.mdx', tags: [], of: 'example-button', parts, ...page };
   const asked: string[] = [];
   const turbobook = {
@@ -39,27 +42,84 @@ async function article(parts?: DocsPart[], page: Partial<DocsEntry> = {}): Promi
     },
     component: async () => ({ description: 'A `button`.', props: [{ name: 'label', type: 'string', kind: ['string'], required: true }] }),
     markdown: async (text: string) => `<p>${text}</p>`,
+    highlight: async (text: string) => `<pre>${text}</pre>`,
+    text: async (file: string) => FILES[file] ?? Promise.reject(new Error('no such file')),
   } as unknown as ServerApi;
   const app = createApi()
     .use(async (c, next) => (c.set('turbobook', turbobook), next()))
     .route('/', docs);
   const response = await app.request('/docs/example-button--docs');
   assert.equal(response.status, 200);
-  return ((await response.json()) as { parts: ArticlePart[] }).parts;
+  return (await response.json()) as { parts: ArticlePart[]; toc: TocEntry[] };
 }
+const article = async (parts?: DocsPart[], page: Partial<DocsEntry> = {}) => (await answer(parts, page)).parts;
 
-test('a generated page is the same blocks: title, description, the first story, its controls, the other stories', async () => {
-  const parts = await article();
-  assert.deepEqual(parts.map((part) => part.type), ['heading', 'prose', 'canvas', 'controls', 'heading', 'heading', 'prose', 'canvas']);
+test('a generated page is the same blocks: title, subtitle, description, the first story, its controls, the other stories', async () => {
+  const { parts, toc } = await answer();
+  assert.deepEqual(parts.map((part) => part.type), ['heading', 'subtitle', 'prose', 'canvas', 'controls', 'heading', 'heading', 'prose', 'canvas']);
   assert.deepEqual(parts[0], { type: 'heading', level: 1, text: 'Button' });
-  assert.deepEqual(parts[1], { type: 'prose', html: '<p>A `button`.</p>' });
-  // The first story has no name above it, and its height is what the server's browser measured.
-  assert.deepEqual(parts[2], { type: 'canvas', story: { id: 'example-button--primary', name: '', height: 68 }, code: 'export const Primary = meta.story();' });
-  assert.equal(parts[3].type === 'controls' && parts[3].storyId, 'example-button--primary');
-  assert.deepEqual(parts[4], { type: 'heading', level: 2, text: 'Stories' });
-  // A story's name is a heading that a link can point at, and its doc comment is Markdown.
-  assert.deepEqual(parts[5], { type: 'heading', level: 3, text: 'Large', id: 'example-button--large' });
-  assert.deepEqual(parts[6], { type: 'prose', html: '<p>For a **big** moment.</p>' });
+  assert.deepEqual(parts[1], { type: 'subtitle', text: 'Something to click' });
+  assert.deepEqual(parts[2], { type: 'prose', html: '<p>A `button`.</p>' });
+  // The first story has no name above it, its height is what the run through Vitest measured, and it has its toolbar.
+  // It is its component and its args, so its code can be written from them.
+  assert.deepEqual(parts[3], { type: 'canvas', story: { id: 'example-button--primary', name: '', height: 68 }, code: { text: 'export const Primary = meta.story();', jsx: { component: 'Button', args: { label: 'Button' } } }, toolbar: true });
+  assert.equal(parts[4].type === 'controls' && parts[4].storyId, 'example-button--primary');
+  assert.deepEqual(parts[5], { type: 'heading', level: 2, text: 'Stories', id: 'stories' });
+  // A story's name is a heading that a link can point at, Storybook's anchor, and its doc comment is Markdown.
+  assert.deepEqual(parts[6], { type: 'heading', level: 3, text: 'Large', id: 'anchor--example-button--large' });
+  assert.deepEqual(parts[7], { type: 'prose', html: '<p>For a **big** moment.</p>' });
+  // The table of contents is the page's headings below its title.
+  assert.deepEqual(toc, [
+    { id: 'stories', text: 'Stories', level: 2 },
+    { id: 'anchor--example-button--large', text: 'Large', level: 3 },
+  ]);
+});
+
+test('a docs component of the manager gets what is inside it made as the page is, and its headings are in the table of contents', async () => {
+  const { parts, toc } = await answer([
+    // As the split writes it: an anchor in the heading, and `&` as a reference by number.
+    { type: 'prose', html: '<h2 id="usage"><a class="turbobook-anchor" aria-hidden="true" tabindex="-1" href="#usage"></a>Usage &#x26; <code>rules</code></h2>' },
+    { type: 'component', module: '.turbobook/manager.tsx', name: 'Callout', props: { tone: 'tip' }, line: 9, children: [{ type: 'prose', html: '<h3 id="inside">Inside</h3>' }, block('Canvas', { of: { $story: 'example-button--large' } })] },
+  ]);
+  assert.deepEqual(parts[1], {
+    type: 'component',
+    module: '.turbobook/manager.tsx',
+    name: 'Callout',
+    props: { tone: 'tip' },
+    line: 9,
+    children: [{ type: 'prose', html: '<h3 id="inside">Inside</h3>' }, { type: 'canvas', story: { id: 'example-button--large', name: 'Large', height: 68 }, code: code('export const Large = meta.story();') }],
+  });
+  assert.deepEqual(toc, [
+    { id: 'usage', text: 'Usage & rules', level: 2 },
+    { id: 'inside', text: 'Inside', level: 3 },
+  ]);
+});
+
+test('a heading’s id is the page’s once: the Markdown of a block and a block’s heading get one of their own', async () => {
+  const usage = (level: number) => `<h${level} id="usage"><a class="turbobook-anchor" aria-hidden="true" tabindex="-1" href="#usage"></a>Usage</h${level}>`;
+  const { parts, toc } = await answer([
+    { type: 'prose', html: `${usage(2)}<h2 id="stories"><a class="turbobook-anchor" aria-hidden="true" tabindex="-1" href="#stories"></a>Stories</h2>` },
+    { type: 'component', module: '.turbobook/manager.tsx', name: 'Callout', props: {}, line: 3, children: [{ type: 'prose', html: usage(3) }] },
+    block('Stories', { includePrimary: false }),
+  ]);
+  assert.deepEqual(toc.map((entry) => entry.id), ['usage', 'stories', 'usage-1', 'stories-1', 'anchor--example-button--large']);
+  // The anchor goes with its heading.
+  assert.match(parts[1].type === 'component' && parts[1].children[0].type === 'prose' ? parts[1].children[0].html : '', /<h3 id="usage-1"><a class="turbobook-anchor"[^>]* href="#usage-1">/);
+});
+
+test('Subtitle and Markdown: what they hold, the meta, and a file the page imports', async () => {
+  assert.deepEqual(await article([block('Subtitle', { children: 'Mine' }), block('Subtitle'), block('Markdown', { children: '\n    # Hi\n      indented\n' }), block('Markdown', { children: { $import: { file: '/project/src/README.md', name: 'default' } } })]), [
+    { type: 'subtitle', text: 'Mine' },
+    { type: 'subtitle', text: 'Something to click' },
+    { type: 'prose', html: '<p># Hi\n  indented</p>' },
+    { type: 'prose', html: '<p># Read me</p>' },
+  ]);
+  const messages = (await article([block('Markdown'), block('Markdown', { children: { $import: { file: '/project/src/Gone.md', name: 'default' } } }), block('Markdown', { children: { $import: { file: '/project/src/copy.ts', name: 'intro' } } })])).map((part) => part.type === 'problem' && part.message);
+  assert.deepEqual(messages, [
+    '<Markdown> holds Markdown: a string, or a file the page imports.',
+    '<Markdown> could not read /project/src/Gone.md.',
+    "<Markdown> holds a file imported as text (`import readme from './README.md?raw'`), and `intro` of copy.ts is not one.",
+  ]);
 });
 
 test('prose passes as it is, and a piece of the author’s JSX is its inline story in a frame', async () => {
@@ -73,11 +133,11 @@ test('a story that `of` names: in a canvas with its code open or left out, with 
   const of = { $story: 'example-button--large' };
   const large = { id: 'example-button--large', name: 'Large', height: 68 };
   assert.deepEqual(await article([block('Canvas', { of, sourceState: 'shown' }), block('Canvas', { of, sourceState: 'none' }), block('Story', { of }), block('Source', { of }), block('Source', { code: 'npm install' })]), [
-    { type: 'canvas', story: large, code: 'export const Large = meta.story();', open: true },
+    { type: 'canvas', story: large, code: code('export const Large = meta.story();'), open: true },
     { type: 'canvas', story: large },
     { type: 'frame', story: large },
-    { type: 'source', code: 'export const Large = meta.story();' },
-    { type: 'source', code: 'npm install' },
+    { type: 'source', code: code('export const Large = meta.story();'), storyId: 'example-button--large' },
+    { type: 'source', code: code('npm install') },
   ]);
 });
 
@@ -92,10 +152,10 @@ test('every story of the page’s component, the first one too unless it is left
 test('a name is text and never HTML, and the inline stories of a page are not among its stories', async () => {
   assert.deepEqual(await article([block('Title'), block('Stories', { includePrimary: false })], { title: 'Example/<Button>' }), [
     { type: 'heading', level: 1, text: '<Button>' },
-    { type: 'heading', level: 2, text: 'Stories' },
-    { type: 'heading', level: 3, text: 'Large', id: 'example-button--large' },
+    { type: 'heading', level: 2, text: 'Stories', id: 'stories' },
+    { type: 'heading', level: 3, text: 'Large', id: 'anchor--example-button--large' },
     { type: 'prose', html: '<p>For a **big** moment.</p>' },
-    { type: 'canvas', story: { id: 'example-button--large', name: 'Large', height: 68 }, code: 'export const Large = meta.story();' },
+    { type: 'canvas', story: { id: 'example-button--large', name: 'Large', height: 68 }, code: code('export const Large = meta.story();') },
   ]);
 });
 

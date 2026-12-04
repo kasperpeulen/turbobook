@@ -6,10 +6,10 @@
 // What a run changes in its document is what makes a story look as it does: the layout class and
 // the painted globals on `body`, and the story itself in its canvas. Everything else of a document
 // (which story it holds, how it gets another one, where an error is written) is its caller's.
-import { encodeValue, reports, SHOWN_ONLY, type ErrorInfo, type PageState, type Prepared, type ProjectFacts } from '../shared/contracts.ts';
+import { reports, SHOWN_ONLY, type ErrorInfo, type PageState, type Prepared } from '../shared/contracts.ts';
 import { encodeEach, report, storyShown } from './channel.ts';
 import { runAfterEach, type Story, type StoryContext } from './csf.ts';
-import { paint, withInitialGlobals } from './globals.ts';
+import { paint } from './globals.ts';
 
 export type RunOptions = {
   /** Where the story is shown. */
@@ -49,8 +49,6 @@ export type Running = {
 
 /** What the `beforeEach` hooks of the last story of this document left to undo. The next run undoes it first. */
 const cleanups: (() => unknown)[] = [];
-/** The project's facts are said once per document: they are the same for every story. */
-let reportedProject = '';
 /** The layout class on `body`. */
 let layout = '';
 /**
@@ -156,16 +154,11 @@ export function runStory(story: Story, { canvas, state, name, signal: told, sinc
     playing?.catch(() => {});
 
     report(reports.prepared, prepare(story, name));
-    const facts = encodeValue(story.project) as ProjectFacts;
-    if (reportedProject !== JSON.stringify(facts)) {
-      reportedProject = JSON.stringify(facts);
-      report(reports.project, facts);
-    }
 
     for (const cleanup of cleanups.splice(0).reverse()) await cleanup();
     if (signal.aborted) return;
 
-    const globals = story.globals(withInitialGlobals(current.globals));
+    const globals = story.globals(current.globals);
     context = {
       storyId: current.storyId,
       args: story.args(current.args, globals),
@@ -250,7 +243,7 @@ export function runStory(story: Story, { canvas, state, name, signal: told, sinc
       // A run that is still loading starts with these.
       current = { ...current, args: next.args, globals: next.globals };
       if (!context) return;
-      context.globals = story.globals(withInitialGlobals(current.globals));
+      context.globals = story.globals(current.globals);
       context.args = story.args(current.args, context.globals);
       if (mounted) show();
     },

@@ -166,18 +166,31 @@ export async function link<Exported, Server>({ pkgDir, workDir, outDir, client, 
         if (event.code !== 'END') return;
         building.delete(watcher);
         if (building.size > 0) return;
-        if (failure === undefined) {
-          pending.resolve((latest = load()));
-          onRelink();
-        } else if (latest) {
-          // A link that fails changes nothing: Vite has printed why, and the last link that worked stays.
-          pending.resolve(latest);
-        } else {
-          // There is no link yet. The page that asks for one shows the error.
-          pending.promise.catch(() => {});
-          pending.reject(failure);
-        }
+        const failed = failure;
         failure = undefined;
+        // A link is loaded before it counts. Loading its server module can fail where bundling did
+        // not: two addons that want the same panel, page or tool (`linkAddons`).
+        const next = failed === undefined ? load() : Promise.reject(failed);
+        const settled = pending;
+        next.then(
+          () => {
+            latest = next;
+            settled.resolve(next);
+            onRelink();
+          },
+          (error) => {
+            if (latest) {
+              // A link that fails changes nothing: the last link that worked stays. Vite has printed
+              // why a bundle failed; a module that failed to load says it here.
+              if (failed === undefined) console.error(`Turbobook: the manager was linked again, and that link cannot be used. The one before stays.\n${error?.stack ?? error}`);
+              settled.resolve(latest);
+            } else {
+              // There is no link yet. The page that asks for one shows the error.
+              settled.promise.catch(() => {});
+              settled.reject(error);
+            }
+          },
+        );
       });
     }
     close = async () => void (await Promise.all(watchers.map((watcher) => watcher.close())));

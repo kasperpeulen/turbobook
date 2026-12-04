@@ -13,7 +13,9 @@ import { useMemo, useSyncExternalStore } from 'react';
 
 import { sameArg } from '../shared/conditions.ts';
 import { decodeValue, encodeValue, MANAGER_GAP_MS, pageStateFor, type Args, type Encoded, type Globals, type PageState, type SessionState, type StoryId } from '../shared/contracts.ts';
-import { declared } from './read.ts';
+import type { ManagerTool } from './addon.ts';
+import { useManager } from './context.tsx';
+import { projectTools } from './read.ts';
 
 /**
  * A query as the router has it: every value that is JSON is parsed, the rest is text. That is the
@@ -160,14 +162,16 @@ export function useSession(): SessionState {
 }
 
 /**
- * What a page of this story is given: the globals and the story's args. `own` adds the story's
- * own globals. Those are not for sharing, so only the canvas asks for them, which shows the story
- * that is open. A link to the story's page and a frame on a docs page do not.
+ * What a page of this story is given: the globals and the story's args. Not the values of the tools
+ * only the manager reads: those are never sent to a story page. `own` adds the story's own
+ * globals. Those are not for sharing, so only the canvas asks for them, which shows the story that
+ * is open. A link to the story's page and a frame on a docs page do not.
  */
 export function usePageState(storyId: StoryId, { own = false } = {}): PageState {
   const session = useSession();
+  const { mine } = useTools();
   const state = pageStateFor(session, storyId);
-  return own ? state : { ...state, globals: session.globals };
+  return { ...state, globals: withoutKeys(own ? state.globals : session.globals, mine) };
 }
 
 /** The args that replace a story's own, a way to set some, and a way to take some of them, or all, out again. */
@@ -178,11 +182,36 @@ export function useArgs(storyId: StoryId): [args: Args, setArgs: (patch: Args) =
   return [args, (patch) => replace((args) => ({ ...args, ...patch })), (names) => replace((args) => (names ? Object.fromEntries(Object.entries(args).filter(([name]) => !names.includes(name))) : {}))];
 }
 
+const withoutKeys = (record: Globals, keys: string[]): Globals => (keys.some((key) => key in record) ? Object.fromEntries(Object.entries(record).filter(([key]) => !keys.includes(key))) : record);
+
 /**
- * What a global is while the session does not hold it: the project's own value. The root's loader
- * has asked for them, and everything that reads a global is drawn under the root.
+ * The toolbar's tools, as one list: those of the core and the addons, from their manager entries,
+ * then the project's own, read from its preview file. A tool of the project takes the place of the
+ * one it names, where that stood: that is how a project gives `background` its own colours.
+ * With them what each value is while the session does not hold it (`defaults`: the preview file's
+ * `initialGlobals`, which a story page starts with too, and the defaults of what only the manager
+ * reads), which of them only the manager reads (`mine`), and what of the preview file could not be
+ * read (`problems`). The
+ * root's loader has asked for the project's, and everything that reads a value is drawn under the root.
  */
-const useInitialGlobals = (): Globals => useSuspenseQuery(declared).data.initialGlobals;
+export function useTools() {
+  const { tools } = useManager();
+  const { data } = useSuspenseQuery(projectTools);
+  return useMemo(() => {
+    const byName = new Map<string, ManagerTool>();
+    for (const tool of [...tools, ...(data.tools as ManagerTool[])]) byName.set(tool.name, tool);
+    const all = [...byName.values()];
+    return {
+      tools: all,
+      problems: data.problems,
+      defaults: { ...data.initialGlobals, ...Object.fromEntries(all.flatMap((tool) => (tool.reader === 'manager' && tool.default !== undefined ? [[tool.name, tool.default]] : []))) } as Globals,
+      mine: all.filter((tool) => tool.reader === 'manager').map((tool) => tool.name),
+    };
+  }, [tools, data]);
+}
+
+/** What a value is while the session does not hold it. */
+const useInitialGlobals = (): Globals => useTools().defaults;
 
 /**
  * The globals the session holds. Whoever reads only these does not render when an arg changes,
@@ -193,16 +222,17 @@ function useHeldGlobals(): Globals {
   return useSyncExternalStore(tab.subscribe, () => tab.session.globals, () => tab.rendered.globals);
 }
 
-/** Every global as a story sees it: the project's own, with the session's on top. */
+/** Every global as a story sees it: the tools' defaults, with the session's on top, and none of what only the manager reads. */
 export function useGlobals(): Globals {
-  const initial = useInitialGlobals();
+  const { defaults, mine } = useTools();
   const globals = useHeldGlobals();
-  return useMemo(() => ({ ...initial, ...globals }), [initial, globals]);
+  return useMemo(() => withoutKeys({ ...defaults, ...globals }, mine), [defaults, mine, globals]);
 }
 
 /**
- * One global: its value, which is the project's own while the session does not hold it, and a way
- * to set it. (A link can name a value that is the project's own. It is held until a global is set.)
+ * One value of the session, by its name: a global, or the value of a tool only the manager reads,
+ * as the canvas reads `zoom`. It is its tool's default while the session does not hold it, and
+ * there is a way to set it. (A link can name a value that is the default. It is held until one is set.)
  */
 export function useGlobal<T>(key: string): [value: T | undefined, setGlobal: (value: T | undefined) => void] {
   const initial = useInitialGlobals();

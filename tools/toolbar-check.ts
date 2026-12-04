@@ -235,14 +235,15 @@ await page.goto(at(`/story/${button}/controls?globals=${encodeURIComponent(JSON.
 await story().getByRole('button').waitFor();
 await expect('a link that names the project’s own values lights no button', async () => [await lit('Theme'), await lit('Zoom')], [false, false]);
 
-// A switch that the project starts as on. No project here does, so what is declared is changed on
-// its way to the browser: it is in the page, among the answers the page was rendered from, written
-// as a script. The server drew the switch as off, and hydration leaves an attribute as it is, so
-// what the switch says counts from the first click on.
+// A switch that the project starts as on. No project here does, so what the server read from the
+// preview file is changed on its way to the browser: it is in the page, among the answers the page
+// was rendered from, written as a script, and its `initialGlobals` are where every global starts.
+// The server drew the switch as off, and hydration leaves an attribute as it is, so what the switch
+// says counts from the first click on.
 const started = await open();
 await started.route(new RegExp(`/story/${button}/controls$`), async (route) => {
   const response = await route.fetch();
-  const body = (await response.text()).replace(/(initialGlobals:[^{]*\{)zoom:1,/, '$1zoom:1,grid:!0,');
+  const body = (await response.text()).replace(/initialGlobals:\{/, 'initialGlobals:{grid:!0,');
   await route.fulfill({ response, body });
 });
 await started.goto(at(`/story/${button}/controls`), { waitUntil: 'networkidle' });

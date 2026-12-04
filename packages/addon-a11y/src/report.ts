@@ -50,7 +50,7 @@ export type A11yResult = FactFields &
     /**
      * The page has shown the story with other args or globals since this check, and has not checked
      * it again: this is what was found in the story as it was before. Only a page that lives on
-     * says it; the server's browser runs every story in a page of its own.
+     * says it; a run through Vitest shows each story once, with its own args.
      */
     changed?: boolean;
   };
@@ -80,4 +80,7 @@ export type A11yParameters = {
  * element inside a shadow tree or a frame gets no line.
  */
 export const HIGHLIGHT = 'a11yHighlight';
+
+/** What the addon adds to the types of a project whose preview file lists it. */
+export type A11yTypes = { parameters: { a11y?: A11yParameters } };
 export type A11yHighlight = { list: A11yList; rule?: string };

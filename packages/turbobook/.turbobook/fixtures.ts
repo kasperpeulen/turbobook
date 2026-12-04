@@ -1,6 +1,8 @@
 // A small project, as the server would describe it: what the stories of the manager's parts are given.
-import { declare } from '../plugin/declared.ts';
-import type { Found, Statuses } from '../src/shared/contracts.ts';
+import outline from '../../addon-outline/src/manager.tsx';
+import type { ManagerTool } from '../src/manager/addon.ts';
+import core from '../src/manager/core.tsx';
+import type { Found, ProjectTools, Statuses } from '../src/shared/contracts.ts';
 import type { Row } from '../src/shared/tree.ts';
 
 /** The sidebar of a project: a page of its own, a section with two components and a group, and a second section. */
@@ -31,11 +33,13 @@ export const STATUSES: Statuses = {
   'example-forms-subscribe--fails-an-assertion': 'error',
 };
 
-/** The toolbar as a project has it: the built-in tools, and a theme menu of the project's own. */
-export const DECLARED = declare([{ global: 'outline', title: 'Outline', icon: 'outline' }], {
+/** The toolbar as a project has it: the core's tools, an addon's switch, and a theme menu of the project's own, read from its preview file. */
+export const TOOLS: ManagerTool[] = [...(core.tools ?? []), ...(outline.tools ?? [])];
+export const PROJECT_TOOLS: ProjectTools = {
   tools: [
     {
-      global: 'theme',
+      name: 'theme',
+      reader: 'story',
       title: 'Theme',
       icon: 'paintbrush',
       dynamicTitle: true,
@@ -46,13 +50,14 @@ export const DECLARED = declare([{ global: 'outline', title: 'Outline', icon: 'o
     },
   ],
   initialGlobals: { theme: 'light' },
-});
+  problems: [],
+};
 
 /** The panels under a story: one of them has a fact to show in its tab. */
 export const PANELS = [
-  { path: 'controls', title: 'Controls' },
-  { path: 'actions', title: 'Actions' },
-  { path: 'interactions', title: 'Interactions', fact: 'core/test' },
+  { name: 'controls', title: 'Controls' },
+  { name: 'actions', title: 'Actions' },
+  { name: 'interactions', title: 'Interactions', fact: 'core/test' },
 ];
 
 /** What the runs of the project above found: a test that failed, and a finding of the accessibility check. */

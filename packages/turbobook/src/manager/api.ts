@@ -6,13 +6,15 @@ export { useSuspenseQuery } from '@tanstack/react-query';
 
 export { api, read } from './read.ts';
 export { useParams } from './router.tsx';
-export type { LoaderArgs, RouteModule } from './router.tsx';
+export type { LoaderArgs } from './router.tsx';
+export { defineManagerAddon } from './addon.ts';
+export type { Loader, ManagerAddon, ManagerPage, ManagerPanel, ManagerTool, ToolIcon } from './addon.ts';
 
 export { useArgs, useGlobal, useGlobals, useLinkSearch, usePageState, useSession, useStoryGlobal } from './session.ts';
 export { meets, sameArg } from '../shared/conditions.ts';
 export { decodeValue, isOpaque, storyPageUrl } from '../shared/contracts.ts';
 export type { Args, Condition, Globals, Opaque, PageState, SessionState } from '../shared/contracts.ts';
-export { useManager } from './context.tsx';
+export { useDocsComponents, useManager } from './context.tsx';
 export { useOpenInEditor } from './editor.ts';
 export { rerun } from './rerun.ts';
 export { StoryFrame } from './components/story-frame.tsx';
@@ -34,4 +36,4 @@ export { ToggleGroup, ToggleGroupItem } from './components/ui/toggle-group.tsx';
 export { Tooltip, TooltipContent, TooltipTrigger } from './components/ui/tooltip.tsx';
 
 // Storybook's icons, for an addon that does not bring its own. Only these are in the core: the whole set is 250 KB.
-export { ChevronSmallDownIcon, ChevronSmallRightIcon, CopyIcon, DocumentIcon, MarkupIcon, ShareAltIcon, UndoIcon } from '@storybook/icons';
+export { ChevronSmallDownIcon, ChevronSmallRightIcon, CopyIcon, DocumentIcon, MarkupIcon, ShareAltIcon, SyncIcon, UndoIcon, ZoomIcon, ZoomOutIcon, ZoomResetIcon } from '@storybook/icons';

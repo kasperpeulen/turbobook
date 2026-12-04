@@ -1,10 +1,24 @@
 {
-  "name": "turbobook-addon-a11y",
+  "name": "@turbobook/addon-a11y",
   "version": "0.0.0",
   "private": true,
   "type": "module",
-  "exports": { "./addon": "./addon.ts", "./preview": "./src/preview.ts", "./report": "./src/report.ts", "./package.json": "./package.json" },
-  "dependencies": { "@storybook/icons": "^2.2.0", "axe-core": "^4.14.1" },
-  "peerDependencies": { "turbobook": "workspace:*" },
-  "devDependencies": { "turbobook": "workspace:*", "@types/react": "^19.3.3" }
+  "exports": {
+    ".": "./addon.ts",
+    "./preview": "./src/preview.ts",
+    "./manager": "./src/manager.tsx",
+    "./report": "./src/report.ts",
+    "./package.json": "./package.json"
+  },
+  "dependencies": {
+    "@storybook/icons": "^2.2.0",
+    "axe-core": "^4.14.1"
+  },
+  "peerDependencies": {
+    "turbobook": "workspace:*"
+  },
+  "devDependencies": {
+    "turbobook": "workspace:*",
+    "@types/react": "^19.3.3"
+  }
 }

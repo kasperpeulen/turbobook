@@ -5,6 +5,7 @@ import sirv from 'sirv';
 import type { ViteDevServer } from 'vite';
 
 import type { Server } from '../src/manager/server.tsx';
+import type { App } from '../src/server/app.ts';
 import { eventsUrl } from '../src/shared/contracts.ts';
 import type { ServerApi } from '../src/shared/server-api.ts';
 import type { Link } from './link.ts';
@@ -16,13 +17,15 @@ type Options = {
   base: string;
   /** The server's data, for the modules of the story pages. */
   api: ServerApi;
+  /** The API: the core's endpoints and the addons', in this process. The latest, as an addon's are loaded again when they change. */
+  app: () => App;
   signal: Signal;
   /** The linked manager, and the folder the browser's files are in. */
   manager: Promise<Link<Server>>;
   managerDir: string;
 };
 
-export function createDevMiddleware(server: ViteDevServer, { base, api, signal, manager, managerDir }: Options) {
+export function createDevMiddleware(server: ViteDevServer, { base, api, app, signal, manager, managerDir }: Options) {
   // The link's files have a hash of their content in their name, so a browser never has to ask twice.
   const files = sirv(managerDir, { dev: true, setHeaders: (res) => res.setHeader('cache-control', 'public, max-age=31536000, immutable') });
   const storyPages = createStoryPages(server, base, api);
@@ -39,12 +42,12 @@ export function createDevMiddleware(server: ViteDevServer, { base, api, signal, 
       }
       if (url.pathname === eventsUrl(base)) return signal.connect(req, res);
       if (pathname.startsWith('/preview/')) return await storyPages(pathname, req, res, next);
-      // Everything else is the manager's own: an answer of its API, or the page for a URL. Its
-      // server is a function from a request to a response, from the latest link.
-      const { fetch } = await (await manager).server();
+      // An answer of the API comes from this process, as the modules it is made of. Everything else
+      // is a page of the manager: its server is a function from a request to a response, from the latest link.
+      const answer = pathname.startsWith('/api/') ? (request: Request) => app().fetch(new Request(new URL(pathname + url.search, request.url), request)) : (await (await manager).server()).fetch;
       await getRequestListener(
         async (request) => {
-          const response = await fetch(request);
+          const response = await answer(request);
           response.headers.set('cache-control', 'no-cache');
           return response;
         },

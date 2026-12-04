@@ -55,7 +55,7 @@ export default function StoryRoute() {
           <div className="border-border flex h-10 shrink-0 border-b">
             <nav className="flex min-w-0 flex-1 overflow-x-auto" aria-label="Addon panels">
               {panels.map((panel) => (
-                <Link key={panel.path} to={`/story/$storyId/${panel.path}`} params={{ storyId }} search className="turbobook-tab" replace resetScroll={false}>
+                <Link key={panel.name} to={`/story/$storyId/${panel.name}`} params={{ storyId }} search className="turbobook-tab" replace resetScroll={false}>
                   {panel.title}
                   {panel.fact && <Fact kind={panel.fact} storyId={storyId} known={story.facts[panel.fact]} />}
                 </Link>

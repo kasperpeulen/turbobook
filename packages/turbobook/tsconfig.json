@@ -17,6 +17,9 @@
       "turbobook/contracts": ["./src/shared/contracts.ts"],
       "turbobook/manager": ["./src/manager/api.ts"],
       "turbobook/server": ["./src/server/api.ts"],
+      "turbobook/vite": ["./plugin/index.ts"],
+      "turbobook/preview": ["./src/preview/api.ts"],
+      "turbobook/react": ["./src/preview/react.tsx"],
       "react": ["./node_modules/@types/react"],
       "react/*": ["./node_modules/@types/react/*"]
     }

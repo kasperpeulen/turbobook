@@ -1,12 +1,18 @@
-import type { Addon } from 'turbobook/contracts';
+import type { Addon } from 'turbobook/vite';
 
 /**
- * An addon from outside the workspace: this folder has no package.json, no dependencies and no
- * build. It works because the manager is linked as one graph: `react`, `turbobook/manager` and `turbobook/server`
- * are plain imports that the link resolves to the manager's own copies, and its styles are
- * compiled with the manager's.
+ * An addon from outside the workspace: this folder has no package.json, no dependencies, no build,
+ * and no `node_modules` anywhere above it. This file is what Node runs, so it imports types only,
+ * which leave nothing behind. Its other files are plain imports of `react` and `turbobook/*`:
+ *   the manager entry   linked with the manager as one graph, which has those copies
+ *   the endpoints       loaded through Vite's module runner, which finds every package from the project
+ *   the preview entry   in the project's own Vite graph, which finds them from the project too
  */
-export default {
-  server: './src/api.ts',
-  panels: [{ path: 'file', title: 'File', route: './src/panel.tsx' }],
-} satisfies Addon;
+export default function file(): Addon {
+  return {
+    name: 'file',
+    manager: new URL('./src/manager.tsx', import.meta.url),
+    api: new URL('./src/api.ts', import.meta.url),
+    preview: new URL('./src/preview.ts', import.meta.url),
+  };
+}

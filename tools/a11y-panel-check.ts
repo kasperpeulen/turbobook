@@ -128,7 +128,7 @@ const of = (result: A11yResult, list: A11yList) => result[list].map(({ id, impac
   await expect('the first HTML has the three lists with their counts, and the rules that failed', () => [first.counts, first.rules], [[['Violations', String(result.violations.length), true], ['Passes', String(result.passes.length), false], ['Inconclusive', String(result.incomplete.length), false]], of(result, 'violations')]);
   await expect('and its tab says how many rules failed, as a warning', () => first.tab, ['1', 'warning']);
   await go(HARD);
-  // The same engine finds the same. Another engine can decide a rule the server's browser could not, so only the rules that failed are compared there.
+  // The same engine finds the same. Another engine can decide a rule that Chrome, which runs Vitest's runs, could not, so only the rules that failed are compared there.
   if (browserName === 'chrome') await expect('alive, the tab’s own check says the same', async () => [await counts(), await rules(), await tabSays()], [first.counts, first.rules, first.tab]);
   else await expect('alive, the tab’s own check finds the same rule', async () => [(await rules()).map(([id]) => id), await tabSays()], [['color-contrast'], first.tab]);
   await expect('and nothing moved: no tab, no list, no rule', boxes, first.boxes);

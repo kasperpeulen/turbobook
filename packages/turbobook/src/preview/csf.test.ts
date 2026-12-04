@@ -33,7 +33,6 @@ test('globals: the initial ones, then the page, then the story own', () => {
   const story = compose([{ initialGlobals: { theme: 'light', locale: 'en' }, globals: { ignored: true } }, { globals: { theme: 'dark' } }, {}]);
   assert.deepEqual(story.globals({ theme: 'blue', locale: 'nl' }), { theme: 'dark', locale: 'nl' });
   assert.deepEqual(story.composed.globals, { theme: 'dark' });
-  assert.deepEqual(story.project.initialGlobals, { theme: 'light', locale: 'en' });
 });
 
 test('overrides go on top of the story own args; a marker is not a value; a mapping is applied last', () => {
@@ -140,7 +139,6 @@ test('addons are the outermost levels: the preview file goes over them, and both
     2,
   );
   assert.deepEqual(story.composed.parameters, { a11y: { test: 'error' }, addon: true });
-  assert.deepEqual(story.project, { globalTypes: { theme: { description: 'Theme' } }, initialGlobals: { outline: false, theme: 'light' }, parameters: { a11y: { test: 'error' }, addon: true } });
   assert.deepEqual(story.globals({ outline: true }), { outline: true, theme: 'dark' });
   assert.deepEqual(story.composed.globals, { theme: 'dark' });
   assert.deepEqual(story.composed.tags, ['addon']);
@@ -163,8 +161,8 @@ test('a spy among the args is named after its arg, and a run starts with it neve
 
 test('a story names its preview file: the same object for every story made with it, with or without addons', () => {
   const addon = { parameters: { a11y: {} } };
-  const preview = { parameters: { layout: 'padded' } };
-  const other = { parameters: { layout: 'padded' } };
+  const preview = { parameters: { layout: 'padded' as const } };
+  const other = { parameters: { layout: 'padded' as const } };
   assert.equal(compose([addon, preview, { args: { a: 1 } }, {}], 2).preview, preview);
   assert.equal(compose([addon, preview, {}], 2).preview, compose([addon, preview, { args: { b: 2 } }], 2).preview);
   assert.notEqual(compose([preview, {}]).preview, compose([other, {}]).preview);

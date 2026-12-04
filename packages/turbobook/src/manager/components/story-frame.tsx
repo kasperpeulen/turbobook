@@ -21,6 +21,12 @@ type Props = {
    * Without this prop the frame fills its container (canvas).
    */
   height?: number | 'unknown';
+  /**
+   * How far the story is zoomed out, as Storybook's docs have it: 0.8 shows it larger, 1.25
+   * smaller. Only for a frame as tall as its story, and the frame stays that tall: what is shown is
+   * scaled, and nothing around the frame moves.
+   */
+  scale?: number;
   className?: string;
 };
 
@@ -50,7 +56,7 @@ const PRESSED = 'a, button, [role=checkbox], [role=radio], [role=switch]';
  * So a frame is not tied to a story. Give it another `storyId` and it shows that story: a list of
  * frames that keeps its keys while its stories change is a pool.
  */
-export function StoryFrame({ storyId, title, reruns = 0, own, shownOnly, height: known, className }: Props) {
+export function StoryFrame({ storyId, title, reruns = 0, own, shownOnly, height: known, scale = 1, className }: Props) {
   const { basename } = useManager();
   const frame = useRef<HTMLIFrameElement>(null);
   // The story page's URL is its whole input: the session's globals, and the args it holds for this story.
@@ -159,13 +165,18 @@ export function StoryFrame({ storyId, title, reruns = 0, own, shownOnly, height:
   if (sized.storyId !== storyId) setSized((sized = { storyId, height: start() }));
   const { height } = sized;
   useEffect(() => {
-    if (known === undefined || reported === undefined) return;
+    // A zoomed story is laid out at another width, so the height it reports is not its own: it is not kept.
+    if (known === undefined || reported === undefined || scale !== 1) return;
     measured.set(storyId, reported);
     // What is on screen does not move. A frame that was never seen (it is below the viewport) can still become right.
     if (frame.current!.getBoundingClientRect().top >= window.innerHeight) setSized({ storyId, height: reported });
-  }, [storyId, reported]);
+  }, [storyId, reported, scale]);
 
-  return <iframe ref={frame} title={title} src={src} className={className} data-story-frame={storyId} {...(height !== undefined && { loading: 'lazy' as const, height })} />;
+  // Zoomed: the page inside is `scale` times the frame's size, drawn at `1 / scale`. A margin gives back the height the scaling took, or takes what it added.
+  // In whole pixels, as a frame's height is: the margin is then exactly what the frame is short of, or over.
+  const inner = height === undefined ? undefined : Math.round(height * scale);
+  const zoomed = height !== undefined && inner !== undefined && scale !== 1 ? { width: `${scale * 100}%`, transform: `scale(${1 / scale})`, transformOrigin: '0 0', marginBottom: height - inner } : undefined;
+  return <iframe ref={frame} title={title} src={src} className={className} style={zoomed} data-story-frame={storyId} {...(height !== undefined && { loading: 'lazy' as const, height: inner })} />;
 }
 
 /**

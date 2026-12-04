@@ -1,31 +1,46 @@
-// Runs on the server: a docs page as data, complete. A page is a list of parts (`DocsPart`): the
+// Runs on the server: a docs page as data, complete. A page is a tree of parts (`DocsPart`): the
 // split made them from an MDX file, and a generated page is the list below. Here every block
-// becomes what it shows. Nothing the author wrote is executed for it, and no story runs: a story's
-// height is what the server's browser measured, when it has.
+// becomes what it shows, and a docs component of the manager gets what is inside it the same way.
+// Nothing the author wrote is executed for it, and no story runs: a story's height is what the
+// run through Vitest measured, when it has.
 import { controlsOf } from '../controls/rows.ts';
 import { inlineStoryId, isInline } from 'turbobook/contracts';
 import { createApi, everyDocsPage, missing, type BlockProp, type DocsEntry, type DocsPart, type ImportRef, type Prop, type ServerApi, type StoryEntry } from 'turbobook/server';
+import { slug } from 'github-slugger';
+import type { Encoded, Json } from 'turbobook/contracts';
 
-/** A story in a frame. `height` is how tall it is, if the server's browser has run it. */
+/** A story in a frame. `height` is how tall it is, if a run through Vitest has run it. */
 export type DocsStory = { id: string; name: string; height?: number };
+/**
+ * How a story is written, to show under it. `text` is its code as it stands in its file, and `html`
+ * that coloured. `jsx` is there instead of `html` when the story is its component and its args and
+ * nothing else: the page then writes `<Button primary label="Go" />` itself, from the args as they
+ * are now, so the code follows the controls. `args` are the story's own, as its run reported them.
+ */
+export type StoryCode = { text: string; html?: string; jsx?: { component: string; args: Record<string, Encoded> } };
 /** What the page draws. A block is one of these, or several: every story of `<Stories>` is a heading and a canvas. */
 export type ArticlePart =
   /** What Markdown stands for, as the split made it: the one HTML the page takes as it is. */
   | { type: 'prose'; html: string }
   /** A heading a block makes of a name: text, which the page draws. */
   | { type: 'heading'; level: 1 | 2 | 3; text: string; id?: string }
+  | { type: 'subtitle'; text: string }
   /** A story in its frame and nothing around it: `<Story>`, and a piece of the author's own JSX. */
   | { type: 'frame'; story: DocsStory }
-  /** A story in its frame, with a link to its own page and, under it, the story as it is written (`code`), open or not. */
-  | { type: 'canvas'; story: DocsStory; code?: string; open?: boolean }
-  | { type: 'source'; code: string }
+  /** A story in its frame, and under it the story's code, open or not. `toolbar`: reload, zoom, and a link to its own page above it. */
+  | { type: 'canvas'; story: DocsStory; code?: StoryCode; open?: boolean; toolbar?: boolean }
+  | { type: 'source'; code: StoryCode; storyId?: string }
   | { type: 'controls'; storyId: string; controls: ReturnType<typeof controlsOf> & { props: Prop[] } }
   | { type: 'props'; props: Prop[] }
+  /** A docs component of the manager: an export of a module it links, drawn with its props and what is inside it. */
+  | { type: 'component'; module: string; name: string; props: Record<string, Json>; children: ArticlePart[]; line: number }
   | { type: 'problem'; message: string };
+/** An entry of the table of contents: a heading of the page, with the id its anchor links to. */
+export type TocEntry = { id: string; text: string; level: 2 | 3 };
 
 /** The page a component gets when nobody wrote one: the same blocks, as an MDX file would list them. */
 const GENERATED: DocsPart[] = [
-  ...['Title', 'Description', 'Primary', 'Controls'].map((name): DocsPart => ({ type: 'block', name, props: {}, line: 0 })),
+  ...['Title', 'Subtitle', 'Description', 'Primary', 'Controls'].map((name): DocsPart => ({ type: 'block', name, props: {}, line: 0 })),
   { type: 'block', name: 'Stories', props: { includePrimary: false }, line: 0 },
 ];
 
@@ -43,14 +58,19 @@ const problem = (message: string): ArticlePart[] => [{ type: 'problem', message 
  * JSX. The story is asked for, and not read off the list: the page is then asked again when the
  * story changes, for its height and for how it is written.
  */
-const frame = async ({ turbobook }: Context, entry: StoryEntry) => {
+const frame = async ({ turbobook }: Context, entry: StoryEntry, { withCode = true } = {}) => {
   const story = await turbobook.story(entry.id);
   const height = story?.reports['core/height']?.value as { height: number } | undefined;
-  return { story: { id: entry.id, name: entry.name, height: height?.height } satisfies DocsStory, code: (story ?? entry).code };
+  const text = (story ?? entry).code;
+  const args = story?.prepared?.args;
+  // A story that is its component and its args: its code is written from the args, by the page. Any other is coloured here.
+  const code: StoryCode | undefined =
+    !withCode || text === undefined ? undefined : entry.argsOnly && entry.component && args ? { text, jsx: { component: entry.component.name, args } } : { text, html: await turbobook.highlight(text) };
+  return { story: { id: entry.id, name: entry.name, height: height?.height } satisfies DocsStory, code };
 };
-const canvas = async (context: Context, entry: StoryEntry, more: { name?: string; open?: boolean; code?: boolean } = {}): Promise<ArticlePart> => {
-  const { story, code } = await frame(context, entry);
-  return { type: 'canvas', story: { ...story, ...(more.name !== undefined && { name: more.name }) }, ...(more.code !== false && { code }), ...(more.open && { open: true }) };
+const canvas = async (context: Context, entry: StoryEntry, more: { name?: string; open?: boolean; code?: boolean; toolbar?: boolean } = {}): Promise<ArticlePart> => {
+  const { story, code } = await frame(context, entry, { withCode: more.code !== false });
+  return { type: 'canvas', story: { ...story, ...(more.name !== undefined && { name: more.name }) }, ...(more.code !== false && code && { code }), ...(more.open && { open: true }), ...(more.toolbar && { toolbar: true }) };
 };
 
 const storiesOf = ({ stories, page }: Context, componentId = page.of) => stories.filter((story) => story.componentId === componentId);
@@ -66,33 +86,58 @@ const componentOf = (context: Context, { of }: Props) => {
 const pageless = (name: string, shows: string) => problem(`<${name}> shows ${shows} of the page's component, and this page is not a component's. Give it \`of\`, or the page a \`<Meta of>\`.`);
 const noStory = (name: string, { of }: Props) => (of === undefined ? pageless(name, 'a story') : problem(`<${name} of> does not name a story of the project.`));
 
+/** Text written with the indentation of the file it stands in, as `<Markdown>` gets it, without that indentation. */
+const dedent = (text: string) => {
+  const lines = text.replace(/^\n+|\s+$/g, '').split('\n');
+  const indent = Math.min(...lines.filter((line) => line.trim()).map((line) => /^\s*/.exec(line)![0].length));
+  return lines.map((line) => line.slice(indent)).join('\n');
+};
+
 /** What each block shows. The names are those of `blocks.ts`, which an MDX file imports them from: one that is missing here does not compile. */
 const BLOCKS = {
   Meta: () => [],
-  Title: ({ page }) => [{ type: 'heading', level: 1, text: page.title.split('/').at(-1)! }],
+  Title: ({ page }, { children }) => [{ type: 'heading', level: 1, text: typeof children === 'string' ? children : page.title.split('/').at(-1)! }],
+  /** What it holds, or the meta's `parameters.docs.subtitle`: of the page's component, or of the story file `of` names. */
+  Subtitle(context, props) {
+    if (typeof props.children === 'string') return [{ type: 'subtitle', text: props.children }];
+    const { $stories } = (props.of ?? {}) as { $stories?: string };
+    if (props.of !== undefined && $stories === undefined) return problem('<Subtitle of> takes a story file that the page imports whole.');
+    const subtitle = storiesOf(context, $stories ?? context.page.of).find((story) => story.subtitle)?.subtitle;
+    return subtitle ? [{ type: 'subtitle', text: subtitle }] : [];
+  },
   async Description(context, props) {
     const story = (props.of as { $story?: string } | undefined)?.$story !== undefined ? storyOf(context, props) : undefined;
     const component = story ? undefined : componentOf(context, props);
     const text = story?.description ?? (component && (await context.turbobook.component(component))?.description);
     return text ? [{ type: 'prose', html: await context.turbobook.markdown(text) }] : [];
   },
+  /** Markdown it holds as a string, or that of a file the page imports (`import readme from './README.md?raw'`). */
+  async Markdown({ turbobook }, { children }) {
+    const imported = (children as Partial<ImportRef> | undefined)?.$import;
+    // A file imported whole, as text: not an export of a module of code, which would be read as its source.
+    if (imported && (imported.name !== 'default' || /\.[cm]?[jt]sx?$/.test(imported.file))) return problem(`<Markdown> holds a file imported as text (\`import readme from './README.md?raw'\`), and \`${imported.name}\` of ${imported.file.split('/').at(-1)} is not one.`);
+    const file = imported?.file;
+    const text = typeof children === 'string' ? children : file && (await turbobook.text(file).catch(() => undefined));
+    if (text === undefined) return problem(file ? `<Markdown> could not read ${file}.` : '<Markdown> holds Markdown: a string, or a file the page imports.');
+    return [{ type: 'prose', html: await turbobook.markdown(dedent(text)) }];
+  },
   async Primary(context) {
     const [story] = storiesOf(context);
-    return story ? [await canvas(context, story, { name: '' })] : noStory('Primary', {});
+    return story ? [await canvas(context, story, { name: '', toolbar: true })] : noStory('Primary', {});
   },
   async Canvas(context, props) {
     const story = storyOf(context, props);
-    return story ? [await canvas(context, story, { open: props.sourceState === 'shown', code: props.sourceState !== 'none' })] : noStory('Canvas', props);
+    return story ? [await canvas(context, story, { open: props.sourceState === 'shown', code: props.sourceState !== 'none', toolbar: props.withToolbar === true })] : noStory('Canvas', props);
   },
   async Story(context, props) {
     const story = storyOf(context, props);
-    return story ? [{ type: 'frame', story: (await frame(context, story)).story }] : noStory('Story', props);
+    return story ? [{ type: 'frame', story: (await frame(context, story, { withCode: false })).story }] : noStory('Story', props);
   },
   async Source(context, props) {
-    if (typeof props.code === 'string') return [{ type: 'source', code: props.code }];
+    if (typeof props.code === 'string') return [{ type: 'source', code: { text: props.code, html: await context.turbobook.highlight(props.code, typeof props.language === 'string' ? props.language : undefined) } }];
     const story = storyOf(context, props);
     const code = story && (await frame(context, story)).code;
-    return code ? [{ type: 'source', code }] : noStory('Source', props);
+    return code ? [{ type: 'source', code, storyId: story.id }] : noStory('Source', props);
   },
   async Controls(context, props) {
     const entry = storyOf(context, props);
@@ -112,14 +157,82 @@ const BLOCKS = {
     if (stories.length === 0) return [];
     const each = await Promise.all(
       stories.map(async (story): Promise<ArticlePart[]> => [
-        { type: 'heading', level: 3, text: story.name, id: story.id },
+        // Storybook's anchor for a story on a docs page.
+        { type: 'heading', level: 3, text: story.name, id: `anchor--${story.id}` },
         ...(story.description ? [{ type: 'prose' as const, html: await context.turbobook.markdown(story.description) }] : []),
         await canvas(context, story),
       ]),
     );
-    return [{ type: 'heading', level: 2, text: typeof title === 'string' ? title : 'Stories' }, ...each.flat()];
+    const text = typeof title === 'string' ? title : 'Stories';
+    // Its id is made as a heading of Markdown gets one: of its text.
+    return [{ type: 'heading', level: 2, text, id: slug(text) }, ...each.flat()];
   },
 } satisfies Record<keyof typeof import('./blocks.ts'), (context: Context, props: Props) => ArticlePart[] | Promise<ArticlePart[]>>;
+
+/** The parts of a list, each made what it shows: a block by its server half, a component with what is inside it. */
+const article = (context: Context, all: StoryEntry[], parts: DocsPart[]): Promise<ArticlePart[]> =>
+  Promise.all(
+    parts.map(async (part): Promise<ArticlePart[]> => {
+      switch (part.type) {
+        case 'prose':
+        case 'problem':
+          return [part];
+        case 'inline': {
+          const story = all.find((story) => story.id === inlineStoryId(context.page.id, part.n));
+          return story ? [{ type: 'frame', story: (await frame(context, story, { withCode: false })).story }] : [];
+        }
+        case 'component':
+          return [{ ...part, children: await article(context, all, part.children) }];
+        case 'block':
+          // A name is the author's: only a block's own name is one (`<Blocks.constructor />` is not).
+          return Object.hasOwn(BLOCKS, part.name) ? BLOCKS[part.name as keyof typeof BLOCKS](context, part.props) : problem(`<${part.name}> on line ${part.line}: there is no such block.`);
+      }
+    }),
+  ).then((parts) => parts.flat());
+
+/**
+ * Every heading's id once on the page. Markdown's are unique within its file (`rehype-slug`), but a
+ * page also has the Markdown of its blocks and the headings blocks make: a later heading with an id
+ * that is taken gets `-1`, `-2`, as `rehype-slug` does within a file. Its anchor follows it.
+ */
+function uniqueIds(parts: ArticlePart[], taken = new Set<string>()): ArticlePart[] {
+  const fresh = (id: string) => {
+    let next = id;
+    for (let n = 1; taken.has(next); n++) next = `${id}-${n}`;
+    taken.add(next);
+    return next;
+  };
+  return parts.map((part) => {
+    if (part.type === 'heading' && part.id) return { ...part, id: fresh(part.id) };
+    if (part.type === 'component') return { ...part, children: uniqueIds(part.children, taken) };
+    if (part.type !== 'prose') return part;
+    return { ...part, html: part.html.replace(/<h([1-6]) id="([^"]+)"><a class="turbobook-anchor"([^>]*) href="#\2">/g, (_, level: string, id: string, rest: string) => {
+      const next = fresh(id);
+      return `<h${level} id="${next}"><a class="turbobook-anchor"${rest} href="#${next}">`;
+    }) };
+  });
+}
+
+/** The text of a heading's HTML, as `hast-util-to-html` writes it: references by name and by number. */
+const NAMED: Record<string, string> = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'" };
+const textOfHtml = (html: string) =>
+  html
+    .replace(/<[^>]*>/g, '')
+    .replace(/&(?:#x([0-9a-f]+)|#(\d+)|([a-z]+));/gi, (whole, hex?: string, decimal?: string, name?: string) =>
+      hex ? String.fromCodePoint(parseInt(hex, 16)) : decimal ? String.fromCodePoint(Number(decimal)) : (NAMED[name!] ?? whole),
+    );
+/**
+ * The table of contents: every heading of the second and third level, in the order of the page,
+ * those of docs components included. A heading in prose is read off the HTML the split made, which
+ * gives each one its id; one a block makes has its id from the block.
+ */
+const contentsOf = (parts: ArticlePart[]): TocEntry[] =>
+  parts.flatMap((part): TocEntry[] => {
+    if (part.type === 'heading') return part.id && part.level > 1 ? [{ id: part.id, text: part.text, level: part.level as 2 | 3 }] : [];
+    if (part.type === 'component') return contentsOf(part.children);
+    if (part.type !== 'prose') return [];
+    return [...part.html.matchAll(/<h([23]) id="([^"]+)">([\s\S]*?)<\/h\1>/g)].map(([, level, id, inner]) => ({ id, level: Number(level) as 2 | 3, text: textOfHtml(inner) }));
+  });
 
 export default createApi().get('/docs/:docsId', everyDocsPage, async (c) => {
   const turbobook = c.var.turbobook;
@@ -128,17 +241,6 @@ export default createApi().get('/docs/:docsId', everyDocsPage, async (c) => {
   const { entries } = await turbobook.index();
   const all = [...entries.values()].filter((entry) => entry.type === 'story');
   const context: Context = { turbobook, page, stories: all.filter((story) => !isInline(story)) };
-
-  const parts = await Promise.all(
-    (page.parts ?? GENERATED).map(async (part): Promise<ArticlePart[]> => {
-      if (part.type === 'prose' || part.type === 'problem') return [part];
-      if (part.type === 'inline') {
-        const story = all.find((story) => story.id === inlineStoryId(page.id, part.n));
-        return story ? [{ type: 'frame', story: (await frame(context, story)).story }] : [];
-      }
-      // A name is the author's: only a block's own name is one (`<Blocks.constructor />` is not).
-      return Object.hasOwn(BLOCKS, part.name) ? BLOCKS[part.name as keyof typeof BLOCKS](context, part.props) : problem(`<${part.name}> on line ${part.line}: there is no such block.`);
-    }),
-  );
-  return c.json({ title: page.title, parts: parts.flat() });
+  const parts = uniqueIds(await article(context, all, page.parts ?? GENERATED));
+  return c.json({ title: page.title, parts, toc: contentsOf(parts) });
 });

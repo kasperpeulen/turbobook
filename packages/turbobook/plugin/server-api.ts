@@ -1,6 +1,7 @@
 // What an endpoint of the API gets as `c.var.turbobook`: the list of stories, component meta, and each story with the
 // facts of its last run. It is the same in dev and in a static build; what differs is handed in:
 // how a revision is found, and what runs a story when someone asks for a run.
+import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 import { getDescription, getProps } from 'component-meta';
 
@@ -15,16 +16,17 @@ import {
   type FactFields,
   type Found,
   type Prepared,
-  type ProjectFacts,
+  type RenderFact,
   type ServerReport,
   type Status,
+  type ProjectTools,
+  type SourceProblem,
   type Statuses,
   type StoryId,
-  type Tool,
 } from '../src/shared/contracts.ts';
 import type { ServerApi } from '../src/shared/server-api.ts';
-import type { Declared } from './declared.ts';
-import { markdown } from './mdx.ts';
+import { highlight, markdown } from './mdx.ts';
+import { readProjectTools } from './project-tools.ts';
 import { createReports } from './reports.ts';
 import type { Signal } from './signal.ts';
 import { createTests, type Fact, type Runner } from './tests.ts';
@@ -35,9 +37,10 @@ type Options = {
   /** Where Turbobook is served, without a trailing slash. */
   base: string;
   stories: string[];
-  /** The blocks modules of the addons, as files: what an MDX file imports its blocks from. */
-  blocks: () => Promise<string[]>;
-  declared: () => Promise<Declared>;
+  /** The project's preview file, where its own tools are declared. */
+  previewFile?: string;
+  /** Told once per text of the preview file, when the server could not read a tool in it. */
+  onProblems?: (problems: SourceProblem[]) => void;
   resolve: (source: string, importer: string) => Promise<string | undefined>;
   /** The revision of what a story's page loads. `null` asks for that of the preview file. */
   rev: (story: StoryEntry | null) => Promise<string>;
@@ -57,11 +60,9 @@ const STATUSES_MS = 1_000;
 const statusOf = (fact: ServerReport | undefined) => (fact?.value as FactFields | null | undefined)?.status;
 const worst = (facts: ServerReport[]): Status | undefined => STATUS_ORDER.find((status) => facts.some((fact) => statusOf(fact) === status));
 
-/** The toolbar as the preview file declares it: every global type that asks for a place in it. */
-const toolsOf = (facts: ProjectFacts | undefined): Tool[] =>
-  Object.entries(facts?.globalTypes ?? {}).flatMap(([global, type]) => (type.toolbar ? [{ ...type.toolbar, title: type.toolbar.title ?? type.description ?? global, global }] : []));
-
-export function createServerApi({ root, base, stories, blocks, declared, resolve, rev, signal, run, reportsFile, live }: Options) {
+export function createServerApi({ root, base, stories, previewFile, onProblems, resolve, rev, signal, run, reportsFile, live }: Options) {
+  /** The project's tools, kept for the text of the preview file they were read from. */
+  let tools: { code: string; read: ProjectTools } | undefined;
   const store = createReports(reportsFile);
   const parsed: Parameters<typeof buildIndex>[3] = new Map();
   const meta = new Map<string, Promise<ComponentMeta | undefined>>();
@@ -71,9 +72,7 @@ export function createServerApi({ root, base, stories, blocks, declared, resolve
   // wrong. With no earlier index there is nothing to keep, and the error is the answer.
   let lastIndex: StoryIndex | undefined;
   const readIndex = () =>
-    blocks()
-      .then((blocks) => buildIndex(root, stories, resolve, parsed, blocks))
-      .then(
+    buildIndex(root, stories, resolve, parsed).then(
       (read) => (lastIndex = read),
       (error) => {
         if (!lastIndex) throw error;
@@ -199,6 +198,12 @@ export function createServerApi({ root, base, stories, blocks, declared, resolve
         return entry?.type === 'docs' ? entry : undefined;
       },
       markdown,
+      highlight,
+      // A Markdown file a docs page imports (`<Markdown>{readme}</Markdown>`). Only one of the project's own.
+      async text(file) {
+        if (path.relative(root, file).startsWith('..')) throw new Error(`${file} is not a file of the project.`);
+        return readFile(file, 'utf8');
+      },
       async statuses() {
         touch('statuses');
         return (await know((await api.index()).entries)).statuses;
@@ -214,12 +219,16 @@ export function createServerApi({ root, base, stories, blocks, declared, resolve
       run: async (storyIds) => tests.ask(storyIds ?? (await everyTest())),
       stop: tests.stop,
       watch: tests.watch,
-      declared,
-      async project() {
+      async tools() {
+        // A change to the preview file is a change of the key `project`: its revision is asked for, so the server watches it.
         touch('project');
-        const projectRev = await rev(null);
-        const read = () => store.valid(null, projectRev)[defs.project.kind]?.value as ProjectFacts | undefined;
-        return { facts: read(), tools: toolsOf(read()), rev: projectRev };
+        await rev(null);
+        const code = previewFile ? await readFile(previewFile, 'utf8').catch(() => '') : '';
+        if (tools?.code !== code) {
+          tools = { code, read: previewFile && code ? readProjectTools(previewFile, code, root) : { tools: [], initialGlobals: {}, problems: [] } };
+          if (tools.read.problems.length > 0) onProblems?.(tools.read.problems);
+        }
+        return tools.read;
       },
       component(ref) {
         touch(`component:${ref.file}`);
