@@ -201,7 +201,7 @@ test('a story that is no test keeps the facts of its run and has no status, as i
     `const meta = preview.meta({ title: 'Fixture' });\nexport const Fails = meta.story({ tags: ['!test'] });\n`,
   );
   now.fails.push('fixture--fails', 'thing--two');
-  await state.api.run(['fixture--fails', 'thing--two']);
+  await state.api.run({ storyIds: ['fixture--fails', 'thing--two'] });
   await state.idle();
   const story = (await state.api.story('fixture--fails'))!;
   assert.deepEqual(
