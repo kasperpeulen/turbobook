@@ -354,11 +354,19 @@ export function createServerApi({
         touch(`component:${ref.file}`);
         const key = `${ref.file}#${ref.exportName}`;
         if (!meta.has(key)) {
-          // The renderer reads them: what a component's props are depends on its framework.
-          const found = renderer().then(
-            async (found) =>
-              found && { ref, ...(await found.node.component(ref.file, ref.exportName, root)) },
-          );
+          // The renderer reads them: what a component's props are depends on its framework. What it
+          // cannot read has no props: a page that shows them is shown without, and the reason is said here.
+          const found = renderer()
+            .then(
+              async (found) =>
+                found && { ref, ...(await found.node.component(ref.file, ref.exportName, root)) },
+            )
+            .catch(
+              (error) =>
+                void console.warn(
+                  `Turbobook: the props of ${ref.name} (${path.relative(root, ref.file)}) could not be read. ${error?.message ?? error}`,
+                ),
+            );
           meta.set(key, found);
         }
         return meta.get(key)!;

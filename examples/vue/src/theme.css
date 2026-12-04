@@ -1,0 +1,23 @@
+/* The app's themes. An element around the content names the theme; in Turbobook a decorator renders it. */
+.theme {
+  display: contents;
+}
+body:has(.theme-dark) {
+  background: #1b1c1d;
+  color-scheme: dark;
+}
+.theme-dark
+  :is(
+    .storybook-button--secondary,
+    .storybook-header,
+    .storybook-header .welcome,
+    .storybook-page
+  ) {
+  color: #e8eaed;
+}
+.theme-dark .storybook-button--secondary {
+  box-shadow: rgb(255 255 255 / 0.3) 0 0 0 1px inset;
+}
+.theme-dark .storybook-header {
+  border-bottom-color: rgb(255 255 255 / 0.15);
+}

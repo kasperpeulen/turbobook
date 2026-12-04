@@ -19,6 +19,7 @@ import {
   type TestRun,
 } from '../packages/turbobook/src/shared/contracts.ts';
 import { valuesOf, type CoreFact, type Heard, type Notes } from './heard.ts';
+import { project } from './project.ts';
 
 /** A message of the story page, with the time it was heard. */
 type Said = Heard<CoreFact | A11yResult> & { at: number };
@@ -513,10 +514,7 @@ if (!isStatic) {
   // The server writes what it keeps at most once a second.
   await new Promise((resolve) => setTimeout(resolve, 1500));
   const store: ServerReport[] = JSON.parse(
-    readFileSync(
-      path.join(import.meta.dirname, '../host/node_modules/.cache/turbobook/reports.json'),
-      'utf8',
-    ),
+    readFileSync(path.join(project, 'node_modules/.cache/turbobook/reports.json'), 'utf8'),
   );
   const [heardByRun, off] = RUN.map((storyId) =>
     store.filter((report) => report.storyId === storyId),
