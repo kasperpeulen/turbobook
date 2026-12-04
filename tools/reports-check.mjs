@@ -10,12 +10,10 @@ const problems = [];
 const out = { problems };
 const check = (name, ok, detail) => void (ok || problems.push(detail === undefined ? name : `${name}: ${JSON.stringify(detail)}`));
 const text = async (pathname) => (await fetch(origin + pathname)).text();
-const json = async (pathname) => {
-  const response = await fetch(origin + pathname);
-  return { keys: JSON.parse(decodeURIComponent(response.headers.get('x-sb-live') ?? '%7B%7D')).keys ?? {}, body: await response.json() };
-};
-const controls = (id) => json(`/_data/controls/story/${id}/controls.json`);
-const valueOf = ({ body }, name) => body.rows.find((row) => row.name === name)?.value;
+/** An answer of the API, by its address. */
+const json = async (address) => (await fetch(`${origin}/api/${address}.json`)).json();
+const controls = (id) => json(`controls/${id}`);
+const valueOf = (body, name) => body.rows.find((row) => row.name === name)?.value;
 
 /** The change signal, as a manager hears it. `since(mark)` is what arrived after a point in time. */
 async function listen(lastEventId) {
@@ -53,12 +51,12 @@ const OTHER = 'example-header--logged-in';
   const html = await text(`/story/${FIXTURE}/controls`);
   check('a value from an imported fixture is in the first HTML', html.includes('Save changes'));
   check('options computed from the fixture are in the first HTML', html.includes('Discard') && html.includes('Publish'));
-  const story = await json(`/_data/story/story/${FIXTURE}.json`);
-  out.tools = story.body.tools;
-  check('the toolbar menu of the preview file is known to the server', story.body.tools?.[0]?.global === 'theme' && story.body.tools[0].items.length === 2, story.body.tools);
-  check('the layout a story composes is known', story.body.story.layout === 'centered', story.body.story);
-  out.keys = Object.keys(story.keys).map((key) => key.replace(/:\/.*\//, ':…/'));
-  check('an answer says what it was computed from', `story:${FIXTURE}` in story.keys && 'project' in story.keys && Object.keys((await controls(FIXTURE)).keys).some((key) => key.startsWith('component:')), story.keys);
+  const story = await json(`story/${FIXTURE}`);
+  check('the layout a story composes is known', story.prepared?.parameters.layout === 'centered', story.prepared?.parameters);
+  check('args that a story spreads from a fixture are known', story.prepared?.args.label === 'Save changes', story.prepared?.args);
+  const theme = (await json('declared')).tools.find((tool) => tool.global === 'theme');
+  check('the toolbar menu the project declares is known to the server', theme?.items.length === 2, theme);
+  await controls(FIXTURE);
   const docs = await text('/docs/example-swatch--docs');
   const heights = [...docs.matchAll(/<iframe[^>]*data-story-frame="[^"]+"[^>]*height="(\d+)"/g)].map((match) => Number(match[1]));
   out.docsFrameHeights = [...new Set(heights)];
@@ -85,7 +83,11 @@ const OTHER = 'example-header--logged-in';
     const keys = signal.events.slice(mark).map((event) => event.key);
     out.signalledByFixtureEdit = [...new Set(keys)];
     check('only the stories of the file that imports the fixture are signalled', keys.every((key) => key.startsWith('story:example-button--') || key.startsWith('component:')), keys);
-    check('the versions of a key count up', signal.events.filter((event) => event.key === `story:${FIXTURE}`).every((event, i, all) => i === 0 || event.version > all[i - 1].version));
+    const named = (key) => signal.events.slice(mark).find((event) => event.key.startsWith(key))?.paths ?? [];
+    out.answersOfTheStory = named(`story:${FIXTURE}`);
+    check('the signal names the answers that were computed from the story', [`story/${FIXTURE}`, `controls/${FIXTURE}`].every((address) => named(`story:${FIXTURE}`).includes(address)), named(`story:${FIXTURE}`));
+    check('and the one that was computed from the component, under its own key', named('component:').includes(`controls/${FIXTURE}`) && !named('component:').includes(`story/${FIXTURE}`), named('component:'));
+    check('the place of a signal counts up', signal.events.every((event, i, all) => i === 0 || Number(event.id.split(':')[1]) > Number(all[i - 1].id.split(':')[1])));
     check('every signal carries the epoch', signal.events.every((event) => event.epoch === epoch));
   } finally {
     mark = signal.events.length;

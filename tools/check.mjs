@@ -6,5 +6,5 @@ page.on('console', (m) => console.log(m.type(), m.text().slice(0, 300)));
 page.on('pageerror', (e) => console.log('pageerror', e.message));
 await page.goto(process.argv[2], { waitUntil: 'networkidle' });
 console.log('recoverable', await page.evaluate(() => window.__sbRecoverable));
-console.log('rows', await page.evaluate(() => window.__sbRouter?.state.loaderData.root.rows.length + ' partial=' + window.__sbRouter?.state.loaderData.root.partial));
+console.log('rows', await page.evaluate(() => window.__sbQueries.getQueryData(['sidebar'])?.length));
 await browser.close();

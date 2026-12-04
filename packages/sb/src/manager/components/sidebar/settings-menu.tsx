@@ -1,7 +1,8 @@
 import { CogIcon, CommandIcon, DocumentIcon, InfoIcon, ShareAltIcon } from '@storybook/icons';
-import { Link, type To } from 'react-router';
+import { Link } from '@tanstack/react-router';
 
 import { keyCaps, run, shortcuts, type ShortcutId } from '../../shortcuts.ts';
+import type { To } from '../sidebar.tsx';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuShortcut, DropdownMenuTrigger } from '../ui/dropdown-menu.tsx';
 
 export const Keys = ({ id }: { id: ShortcutId }) => <kbd className="sb-keys">{keyCaps(id)}</kbd>;
@@ -23,11 +24,11 @@ export function SettingsMenu({ settings, from }: Props) {
         <CogIcon />
       </DropdownMenuTrigger>
       <DropdownMenuContent className="w-auto" align="start">
-        <DropdownMenuItem render={<Link to={settings('about')} state={{ from }} />}>
+        <DropdownMenuItem render={<Link {...settings('about')} state={{ from }} />}>
           <InfoIcon />
           About your Storybook
         </DropdownMenuItem>
-        <DropdownMenuItem render={<Link to={settings('shortcuts')} state={{ from }} />}>
+        <DropdownMenuItem render={<Link {...settings('shortcuts')} state={{ from }} />}>
           <CommandIcon />
           Keyboard shortcuts
           <DropdownMenuShortcut>

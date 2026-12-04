@@ -1,20 +1,28 @@
-import { ShareAltIcon, StoryFrame, storyPageUrl, useLoaderData, useManager, usePageState, type Inline, type Prop } from 'sb/manager';
+import { api, read, ShareAltIcon, StoryFrame, storyPageUrl, useManager, usePageState, useParams, useSuspenseQuery, type Inline, type LoaderArgs, type Prop } from 'sb/manager';
 
-import type { DocsBlock, DocsData, DocsStory } from './docs.loader.ts';
+import type server from './api.ts';
+import type { DocsBlock, DocsStory } from './api.ts';
+
+/** The article of a docs page, as data. */
+const article = (docsId: string) => read(api<typeof server>().docs[':docsId'], { param: { docsId } });
+
+export const loader = ({ params, context }: LoaderArgs) => context.queryClient.fetchQuery(article(params.docsId));
 
 const Code = ({ children }: { children: string }) => <code className="border-border bg-muted text-muted-foreground rounded-sm border px-1 py-0.5 font-mono text-[12px]">{children}</code>;
 
 function Text({ content }: { content: Inline[] }) {
   return content.map((part, i) => {
     if (typeof part === 'string') return part;
+    if (part.type === 'link') {
+      return (
+        <a key={i} href={part.href}>
+          {part.text}
+        </a>
+      );
+    }
     if (part.type === 'code') return <code key={i}>{part.text}</code>;
     if (part.type === 'strong') return <strong key={i}>{part.text}</strong>;
-    if (part.type === 'em') return <em key={i}>{part.text}</em>;
-    return (
-      <a key={i} href={part.href}>
-        {part.text}
-      </a>
-    );
+    return <em key={i}>{part.text}</em>;
   });
 }
 
@@ -121,7 +129,8 @@ function BlockView({ block }: { block: DocsBlock }) {
 }
 
 export default function DocsPage() {
-  const { title, blocks } = useLoaderData() as DocsData;
+  const { docsId } = useParams();
+  const { title, blocks } = useSuspenseQuery(article(docsId)).data;
   // The frames are a pool. The nth frame of this page is the nth frame of the next: it stays, and
   // is shown another story, which a story page that is alive does without loading again. Everything
   // else is new on every page, so React never has a reason to move a frame (which would reload it).

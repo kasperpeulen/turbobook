@@ -1,6 +1,12 @@
 // What an addon imports as `sb/manager`. The addon and the core are linked as one graph, so this is
 // a plain import: both get the same React and the same router, and never the host app's copies.
-export { data, redirect, Link, NavLink, Outlet, useLoaderData, useLocation, useNavigation, useParams, useRouteLoaderData, useSearchParams } from 'react-router';
+// It is also all an addon without a package of its own can import, so what an addon's route needs of
+// the cache is passed on here.
+export { useSuspenseQuery } from '@tanstack/react-query';
+
+export { api, read } from './read.ts';
+export { useParams } from './router.tsx';
+export type { LoaderArgs, RouteModule } from './router.tsx';
 
 export { useArgs, useGlobal, useGlobals, useLinkSearch, usePageState, useSession } from './session.ts';
 export { meets, sameArg } from '../shared/conditions.ts';
@@ -11,8 +17,7 @@ export { StoryFrame } from './components/story-frame.tsx';
 export { Tool } from './components/tool.tsx';
 export { clearStream, useReport, useStream } from './reports.ts';
 export { actionCalls } from '../shared/actions.ts';
-export type { ClientLoaderArgs } from './client.tsx';
-export type { AddonDefinition, Block, Inline, LoaderArgs, Prop, RouteDefinition, ServerApi, StoryEntry } from '../shared/server-api.ts';
+export type { Block, Inline, Prop, StoryEntry } from '../shared/server-api.ts';
 
 export { cn } from './lib/utils.ts';
 export { Button } from './components/ui/button.tsx';

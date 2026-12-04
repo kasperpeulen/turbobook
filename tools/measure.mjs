@@ -64,7 +64,7 @@ page.on('console', (message) => ['error', 'warning'].includes(message.type()) &&
 page.on('pageerror', (error) => problems.push(`pageerror: ${error.message}`));
 
 await page.goto(deep);
-await page.waitForFunction(() => window.__sbRouter?.state.initialized);
+await page.waitForFunction(() => window.__sbHydrated);
 await page.frameLocator('iframe[data-story-frame]').first().locator('#storybook-root > *').first().waitFor();
 await page.waitForLoadState('networkidle');
 

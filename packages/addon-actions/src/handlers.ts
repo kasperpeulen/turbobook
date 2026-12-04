@@ -1,5 +1,5 @@
-// Which args of a story are functions, from what a run of the story reported. The server asks it
-// of its own browser's run, the panel of the run in this tab.
+// Which args of a story are functions, from what a run of the story reported: the run of the
+// server's own browser, or the run in this tab.
 import type { Prepared } from 'sb/contracts';
 
 export const handlersOf = (prepared?: Pick<Prepared, 'args'>) =>

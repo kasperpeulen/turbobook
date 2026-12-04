@@ -1,6 +1,6 @@
-import type { AddonDefinition } from 'sb/manager';
+import type { Addon } from 'sb/contracts';
 
-/** The Actions panel: a log of the calls the story made to its action args. */
+/** The Actions panel: a log of the calls the story made to its action args. It has no endpoint of its own. */
 export default {
-  routes: [{ id: 'actions', parent: 'story', path: 'actions', title: 'Actions', component: './src/panel.tsx', loader: './src/panel.loader.ts' }],
-} satisfies AddonDefinition;
+  panels: [{ path: 'actions', title: 'Actions', route: './src/panel.tsx' }],
+} satisfies Addon;

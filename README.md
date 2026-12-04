@@ -2,14 +2,14 @@
 
 A prototype of what Storybook could look like if it were designed today. It is a design exploration, not planned work: its value is what it proves and what it costs. The findings are in [REPORT.md](REPORT.md).
 
-The design in one paragraph: Storybook is a Vite plugin in the user's own `vite.config.ts`. The manager is served by their dev server under `/__storybook/`, with its own React and its own router. It is linked on the user's machine as one graph: the core, the addons and the user's manager file go through one Vite build with a config of the plugin's own, so an addon is plain imports. The server answers every URL with the complete page for that URL. A story is a page of its own, shown in a frame. Addons contribute routes: a server data function and a component, in two modules.
+The design in one paragraph: Storybook is a Vite plugin in the user's own `vite.config.ts`. The manager is served by their dev server under `/__storybook/`, with its own React and its own router. It is linked on the user's machine as one graph: the core, the addons and the user's manager file go through one Vite build with a config of the plugin's own, so an addon is plain imports. The server answers every URL with the complete page for that URL. A story is a page of its own, shown in a frame. The manager's data is a JSON API: its endpoints are routes of a Hono app, its pages are routes of TanStack Router whose loaders ask that API, and TanStack Query keeps the answers. An addon brings a server file with endpoints, and one file per panel or page.
 
 ## Where it is going
 
 The prototype is being moved to version 2 of its architecture. Read these two before you build anything:
 
 - [ARCHITECTURE.md](ARCHITECTURE.md): the runtimes, what crosses between them and why, and who owns which files.
-- [packages/sb/src/shared/contracts.ts](packages/sb/src/shared/contracts.ts): the same as code. Everything that crosses a runtime boundary is typed there: page state and both URL formats, the story page protocol, reports, the index and a prepared story, the change signal, the server's reads and writes, and what an addon declares. Sections 1 to 8 are settled, except how a read is answered and a write is called, which is provisional together with section 9 (what a view is and how it reads). The file was corrected after two reviews; section 9 of the architecture lists every decision.
+- [packages/sb/src/shared/contracts.ts](packages/sb/src/shared/contracts.ts): the same as code. Everything that crosses a runtime boundary is typed there: page state and both URL formats, the story page protocol, reports, the index and a prepared story, the change signal, what an endpoint is handed, and what an addon declares. How the manager reads the server is not a shape of our own, so it is not in that file: see [The manager's data](#the-managers-data). The file was corrected after two reviews; section 9 of the architecture lists every decision.
 
 Import the contracts as `sb/contracts`, in the plugin, the manager, the story page and an addon alike. The file has no imports, so it pulls no runtime's code into another. `pnpm test` runs its checks. The code on `main` does not use these shapes everywhere yet: each piece adopts them as it is rebuilt.
 
@@ -44,17 +44,124 @@ Things that will bite you otherwise:
 | -- | -- |
 | `host/` | The user's app: Vite 8, React 18.3.1, `@vitejs/plugin-react`. `storybook()` is one line in its `vite.config.ts`. Stories are CSF4. |
 | `packages/sb/plugin/` | The Vite plugin: the link of the manager (`link.ts`), dev middleware, story index, static build, and the reports (`collector.ts`, `revisions.ts`, `reports.ts`, `signal.ts`). Runs on the user's machine. |
-| `packages/sb/src/manager/` | The manager core: React 19, React Router 8.5 as a library, shadcn/ui on Base UI. Plain source with normal dependencies; linked by `plugin/link.ts`. |
+| `packages/sb/src/manager/` | The manager core: React 19, TanStack Router and TanStack Query as libraries, shadcn/ui on Base UI. Plain source with normal dependencies; linked by `plugin/link.ts`. `router.tsx` is the route table, `read.ts` the typed client, `server.tsx` and `client.tsx` the two sides. |
+| `packages/sb/src/server/api.ts` | The JSON API: the core's endpoints, and what an addon's server file imports as `sb/server`. A Hono app. See [The manager's data](#the-managers-data). |
 | `packages/sb/src/manager/components/sidebar/` | The sidebar's parts: the tree, the search, the tag filter, the settings menu. `shared/tree.ts` holds what the server and the browser both do with the rows. |
 | `packages/sb/src/manager/shortcuts.ts` | The keyboard shortcuts: one table, one key listener. A component supplies what its shortcuts do. |
 | `packages/sb/src/manager/layout.ts` | The layout a browser remembers. See "The shell" below. |
 | `packages/sb/src/preview/` | The story page: its script and what it says to its host, CSF4 and its lifecycle, how React shows a story, and what a play function tests with. See [The story page](#the-story-page) and [A play function is a test](#a-play-function-is-a-test). |
-| `packages/addon-controls`, `addon-actions`, `addon-docs` | Addons. Each is an `addon.ts` that declares routes, a server loader and a component. They import `react` and `sb/manager` and are linked with the core. |
+| `packages/addon-controls`, `addon-actions`, `addon-docs` | Addons. Each is an `addon.ts` (a manifest, read in Node), a server file with its endpoints where it has any, and one file per panel or page with its loader and its component. They import `react`, `sb/manager` and `sb/server`, and are linked with the core. |
 | `packages/addon-outline` | An addon that is a tool: one declaration for the toolbar, and a decorator for the story page. |
 | `outside-addon/` | An addon that is not a workspace package: no `package.json`, no dependencies, no build, its own CSS file. It proves the addon contract. |
 | `packages/component-meta/` | The seam around Storybook's own React component meta extractor. |
 | `real/` | The real Storybook over the host's story files: the other side of `pnpm compare`. |
 | `tools/` | Measurements: `measure.mjs`, `profile.mjs`, `shift.mjs`, `docs-measure.mjs`, `e2e.mjs`, `state-checks.mjs`, `sidebar-checks.mjs`, `shell-checks.mjs`, `sidebar-scale.mjs`, `outside-addon.mjs`, `link-time.mjs`, `save-to-seen.mjs`, `generate.mjs`. The UI comparison: `compare.mjs`, `screens.mjs`. |
+
+## The manager's data
+
+The manager reads the server through a JSON API. Three libraries do the work, each as it comes:
+
+- **Hono for the endpoints.** An endpoint is a route of a Hono app, and its path is its address: `<base>/api/story/<id>.json`. The dev server answers it, and a static build writes every `GET` as a file at the same address. So the manager, `curl` and an agent read the same thing in the same way, with a server or without one. An address is a path and never a query: a file server ignores a query.
+- **TanStack Router for the pages.** The server and the browser make the same router from the same route table (`src/manager/router.tsx`). A route's loader is ordinary code that runs on both sides: on the server it asks the API inside the same process, in the browser it fetches.
+- **TanStack Query for the answers.** A loader makes sure an answer is there (`queryClient.fetchQuery(…)`) and a component reads it (`useSuspenseQuery(…)`), both with the same words, so it is fetched once however many ask. The answers a page was rendered from travel inside the page: the browser starts with them and fetches nothing again. An answer is kept until the server says it changed.
+
+One function ties them together, `read(endpoint, args)` in `src/manager/read.ts`: a call of the typed client, as query options. The key of a read is its address.
+
+```ts
+const story = (storyId: string) => read(api().story[':storyId'], { param: { storyId } });
+
+export const loader = ({ params, context }: LoaderArgs) => context.queryClient.fetchQuery(story(params.storyId));
+
+export default function StoryRoute() {
+  const { storyId } = useParams();
+  const { data } = useSuspenseQuery(story(storyId)); // typed by the endpoint
+}
+```
+
+**It is typed from the endpoint to the component.** `api<typeof app>()` is Hono's own client, typed by the routes of an app, so nothing is asserted between the two. A wrong address, a wrong parameter and a wrong field of an answer do not compile, in the core and in an addon:
+
+```
+read(api<typeof server>().controlz[':storyId'], …)
+  Property 'controlz' does not exist on type '{ controls: { ":storyId": ClientRequest<…> } }'. Did you mean 'controls'?
+read(api<typeof server>().controls[':storyId'], { param: { storyID } })
+  'storyID' does not exist in type '{ storyId: string; }'. Did you mean to write 'storyId'?
+useSuspenseQuery(controls(storyId)).data.rowz
+  Property 'rowz' does not exist on type '{ props: …; rows: …; args: … }'.
+```
+
+**The addresses.** Each is a `GET` under `<base>/api/`, served by the dev server and written as a file by a static build:
+
+| Address | Answer | Changes with |
+| -- | -- | -- |
+| `sidebar.json` | Every row of the sidebar, in reading order: `[id, name, type, depth, tags?]` | `index` |
+| `statuses.json` | The status of every story that has one | `statuses`, `index` |
+| `declared.json` | What is declared in Node: the toolbar's tools and the initial globals | nothing, until the server starts again |
+| `story/<story id>.json` | A story: its entry in the index, its revision, and what its last run reported about it (`prepared`, `status`) | `story:<id>`, `index` |
+| `controls/<story id>.json` | The Controls addon: the rows of the table, the story's own args, the component's props | `story:<id>`, `component:<file>`, `index` |
+| `docs/<docs id>.json` | The Docs addon: the article of a docs page, as data | `index`, every story on the page, `component:<file>` |
+| `file/<story id>.json` | The addon outside the workspace: where a story comes from | `index` |
+
+What is not there answers `404` with `{ "message": "There is no story …" }`, and the route that asked shows the message where its page would be. A file server has no such words: there the route says which address has no answer.
+
+**A page carries the answers it shows, with one exception.** The sidebar's rows would make every page grow with the number of stories. So a page from the server has the rows it shows (what its tag filter leaves, and of that what is open), and tells the browser to fetch `sidebar.json` next to its scripts. That is the one request for data on a page load.
+
+**When something changes** in dev, the server's change signal names the answers that were computed from it, by their addresses (see [Reports](#reports-what-a-story-says-once-it-has-run)). The manager asks again for the ones it holds and for nothing else: a story file that is saved asks again for that story and its panel, a status that changes for `statuses.json`.
+
+**Not there:** a write. Nothing in the manager changes the server yet. It would be a `.post()` route of the same app, called through the same client, and a static build leaves it out.
+
+### What an addon author writes
+
+A manifest that Node reads, one server file with the addon's endpoints, and one file per panel or page:
+
+```ts
+// addon.ts
+export default {
+  server: './src/api.ts',
+  panels: [{ path: 'controls', title: 'Controls', route: './src/panel.tsx' }],
+} satisfies Addon;
+```
+
+```ts
+// src/api.ts: Node. The path is the address: <base>/api/controls/<story id>.json
+import { createApi, everyStory, missing } from 'sb/server';
+
+export default createApi().get('/controls/:storyId', everyStory, async (c) => {
+  const story = await c.var.sb.story(c.req.param('storyId'));
+  if (!story) return c.json(missing(`There is no story "${c.req.param('storyId')}".`), 404);
+  const component = story.component && (await c.var.sb.component(story.component));
+  return c.json({ ...controlsOf(component?.props ?? [], story.prepared), props: component?.props ?? [] });
+});
+```
+
+```tsx
+// src/panel.tsx: the manager, on the server and in the browser
+import { api, read, useParams, useSuspenseQuery, type LoaderArgs } from 'sb/manager';
+import type server from './api.ts';
+
+const controls = (storyId: string) => read(api<typeof server>().controls[':storyId'], { param: { storyId } });
+
+export const loader = ({ params, context }: LoaderArgs) => context.queryClient.fetchQuery(controls(params.storyId));
+
+export default function ControlsPanel() {
+  const { storyId } = useParams();
+  const { data } = useSuspenseQuery(controls(storyId));
+  return <ControlsTable rows={data.rows} … />;
+}
+```
+
+- **`c.var.sb`** is Storybook's own data: the index, a story with what its last run reported, a component's meta.
+- **Chain the routes** (`createApi().get(…).get(…)`): the type of the chain is what the client reads.
+- **A route with a parameter says which ids there are**, so a static build can write its answers: `everyStory` for `:storyId`, `everyDocsPage` for `:docsId`, Hono's `ssgParams` for anything else. A build stops when a page asked for an answer that no file was written for.
+- **An addon starts its paths with its own name.** Its routes are served next to the core's and those of every other addon, and the server does not start when two answer at the same address.
+- **A page** is the same with `pages: [{ path: 'docs/$docsId', route: './src/docs.tsx' }]`.
+- **A panel can read the core's answers** with `api()`: the Actions panel reads `story/<id>.json`, which the story's page has asked for already, so it costs no request and has no server file.
+- **A loader's return value is not kept.** A component reads the same answers from the cache. An answer a component reads and no loader asked for is fetched after the page has come to life: the dev server warns about such a page, and a static build stops on it.
+- **The parameters of a path are text**: `params.storyId` in a loader, `useParams().storyId` in a component. The router learns an addon's routes when it runs, so it cannot check their names.
+- An addon needs none of this: `packages/addon-outline` is a tool in its manifest and nothing else.
+
+### What is still ours
+
+The story page and its protocol, the session, the reports and the server's browser, and the link that builds the manager are Storybook's own, as before. Of the manager's data, this is what is not a library: `read()` and the client's base (`src/manager/read.ts`), the route table from the addons (`src/manager/router.tsx`, `plugin/routes.ts`), the two entries (`client.tsx`, `server.tsx`), and the change signal (`plugin/signal.ts`).
 
 ## The shell
 
@@ -62,7 +169,7 @@ Sidebar, toolbar, canvas and addon panel. The toolbar is above every page: a sto
 
 - **What a browser remembers is on `<html>`**, as `data-` attributes and CSS variables, and the stylesheet does the rest. A script in the head puts it there from local storage (`sb:layout`) before the first paint. React never renders it: the server's HTML is the same for everyone, and a button that depends on the layout exists once per state, with the stylesheet showing the one that fits (the `nav-hidden:`, `panel-right:` and `full:` variants, and `panel-away:` and `on-canvas:` for a button that depends on what the page has).
 - **Below 600 px the sidebar and the panel are drawers.** They are the same two elements, laid out by the stylesheet as sheets that slide up over a dimmed page; from 600 px up (`wide:`) as part of the page. Which drawer is open is one more attribute on `<html>` (`data-drawer`), not remembered. They are deliberately not native popovers: the UI library's menus and tooltips are portaled to `<body>`, and would open underneath an element in the top layer.
-- **Every route has an error boundary** (`components/error-page.tsx`). A story that does not exist, a panel that throws, a loader that fails: the error takes the place of the part that failed. A static build stops on any of them, and names the page, instead of writing the error into it.
+- **Every route shows its own problem** (`components/error-page.tsx`). A story that does not exist, a panel that throws, a loader that fails: the problem takes the place of the part that has it. What the server says is not there (a 404 of the API) is a headline in its own words; a failure is the error under one. A part that throws while the server renders it is left to the browser, which shows the error in its place once the page has come to life. A static build stops on any of them, and names the page, instead of writing the error into it.
 - **A story file that is broken** shows its error on the story's own page, in the canvas. The index stays as it last was until every story file can be read again, so the sidebar keeps working while a file is being edited.
 - **Shortcuts** are a list of plain data in `shortcuts.ts`. The component that owns the state supplies the action with `useShortcuts`; the root route has the one key listener.
 
@@ -76,7 +183,7 @@ Sidebar, toolbar, canvas and addon panel. The toolbar is above every page: a sto
 
 ## The toolbar
 
-One strip, drawn once by the root route, from one list that the server has: `declared.tools` in the root’s loader data. So it is in the HTML of every page, in dev and in a static build, and nothing is added to it after the first paint.
+One strip, drawn once by the root route, from one list that the server has: the answer at `api/declared.json`, which the root's loader asks for. So it is in the HTML of every page, in dev and in a static build, and nothing is added to it after the first paint.
 
 **A tool is something in the toolbar that sets a global** (the contract's `Tool`). Without `items` it is a switch: the global is on or off, and off unless the project's `initialGlobals` say otherwise. With `items` it is a menu, and choosing an item sets the global to that item's value. The toolbar draws both from the declaration alone, so a tool has no code in the manager. The story reads the global.
 
@@ -130,7 +237,7 @@ An addon's tool is the same shape, in its manifest. Its other half is a decorato
 // addon.ts
 export default {
   tools: [{ global: 'outline', title: 'Outline', icon: 'outline' }],
-} satisfies AddonDefinition;
+} satisfies Addon;
 ```
 
 How it fits together:
@@ -150,6 +257,7 @@ Not there: a tool's shortcut (`keys`), a tool that is locked because the story s
 pnpm typecheck
 pnpm test                                            # the contracts, revisions, the report store, the change signal, argTypes, the rules of the sidebar tree: no browser needed
 pnpm check                                           # against the dev server: the three ways state changes, the state checks, the sidebar checks, the shell checks, the addon from outside, the story page
+pnpm check:static                                    # the same against the static build that `pnpm serve` serves, as far as it needs no server
 node tools/reports-check.mjs http://localhost:6700/__storybook   # values in the first HTML, a save reaches exactly its stories, a dropped connection
 node tools/e2e.mjs http://localhost:6701 --static    # the same without a server
 node tools/state-checks.mjs http://localhost:6701 --static
@@ -168,7 +276,7 @@ node tools/toolbar-check.mjs http://localhost:6701 --static   # the toolbar on e
 
 The sidebar checks work out what the tree should show from the story index, so adding a story to `host/` does not break them. They run in system Chrome, or with `--browser` in Playwright's WebKit or Firefox (`pnpm exec playwright-core install webkit firefox`).
 
-`pnpm typecheck` covers the core and the addons. `pnpm check` takes `PORT` and runs the controls, session and toolbar checks too. The scripts print JSON; `problems` and `failed` should be empty, `jumpedBack` false, and `shift.mjs` should report no layout shifts and no blank periods.
+`pnpm typecheck` covers the core and the addons, the one outside the workspace too: the paths in `packages/sb/tsconfig.json` are how that folder finds `sb` and `react`. `pnpm check` takes `PORT` and runs the controls, session and toolbar checks too. The scripts print JSON; `problems` and `failed` should be empty, `jumpedBack` false, and `shift.mjs` should report no layout shifts and no blank periods.
 
 ## Controls
 
@@ -179,7 +287,8 @@ The sidebar checks work out what the tree should show from the story index, so a
 | `src/rows.ts` | Props, argTypes and args in, rows out. Runs on the server; plain data. |
 | `src/controls.tsx` | One component per control type: a value in, the next value out. |
 | `src/table.tsx` | The table: sections, conditional rows, the three widths. Knows nothing of the router. |
-| `src/panel.tsx`, `panel.loader.ts` | The wiring: the loader's rows, and the args and globals of the session. |
+| `src/api.ts` | The endpoint: `controls/<story id>.json` answers with the rows. |
+| `src/panel.tsx` | The wiring: the rows the endpoint answered with, and the args and globals of the session. |
 
 `host/src/stories/EventCard.stories.tsx` has a prop for every control type and every way to arrange a row.
 
@@ -397,26 +506,28 @@ The server reads the list of stories from their source text: ids, titles, names,
 - **A report** is a fact a run of a story states: `core/prepared` (its args, argTypes and parameters as its code composed them), `core/height`, `core/render` (how the run ended, and whether it was the play function that failed), `core/project` (what the preview file declares). The shapes are in the contracts. What a play function did step by step is a stream, `core/steps`, and stays in the tab.
 - **The collector** (`plugin/collector.ts`) runs each story once, in the Chrome that is installed, as a page of its own, and hears what the page posts. The dev server starts it after it is up. The static build uses the same one over the files it just wrote. Without Chrome, both go on without reports: pages are then served without a story's values, its height and the toolbar menus.
 - **Only runs the server started write these.** A tab's own reports stay in the tab.
-- **A report is valid for one revision** (`plugin/revisions.ts`). The revision of a story is a hash over everything its story file loads, read from Vite's module graph without running any of it. Every module counts by what Vite compiled it to, which is the code a browser is served at that moment; nothing below a stylesheet is looked at. A report of another revision is never served. A read that needs one asks the collector, waits at most 400 ms, and answers without it after that.
+- **A report is valid for one revision** (`plugin/revisions.ts`). The revision of a story is a hash over everything its story file loads, read from Vite's module graph without running any of it. Every module counts by what Vite compiled it to, which is the code a browser is served at that moment; nothing below a stylesheet is looked at. A report of another revision is never served. A read that needs one asks the collector, waits at most 400 ms, and answers without it after that. The 400 ms start when the collector's browser is up and has run its first story, so the first page after a cold start waits for that (about a second, once) and is as complete as every later one.
 - **The reports are kept** in `node_modules/.cache/storybook/reports.json`. After a restart the server computes the revisions again, and every report that still matches is used as it is.
-- **The change signal** (`plugin/signal.ts`, server-sent events on `/_events`) tells an open manager what changed: `{ epoch, key, version }`. The keys are `index`, `project`, `statuses`, `story:<id>`, `component:<file>` and `link`. Every answer of a loader says which server made it and which keys it was computed from (the `x-sb-live` header, and `window.__sb.live` in a page), and the manager asks again only for answers a signal overtook. A connection that dropped gets what it missed when it connects again.
+- **The change signal** (`plugin/signal.ts`, server-sent events on `/_events`) tells an open manager what changed: `{ epoch, key, paths }`. The keys are `index`, `project`, `statuses`, `story:<id>`, `component:<file>` and `link`. The server learns which keys an answer is computed from while it makes the answer, so a signal names the answers to ask again, by their addresses (`paths`), and a manager keeps no record. It asks again for the ones it holds: at once when they are on screen, and otherwise when they are next shown. A page says where the signal was when it was made (`?after=`), so it hears what changed since and nothing of before; a connection that dropped gets what it missed when it connects again.
 
-What the server answers with, and what each answer depends on (in `plugin/server-api.ts`, apart from how it is served):
+What the server can say, and which keys each depends on (in `plugin/server-api.ts`, apart from how it is served). An endpoint is handed these as `c.var.sb`; the addresses the manager reads are in [The manager's data](#the-managers-data).
 
-| Answer | Depends on |
+| | Depends on |
 |---|---|
 | `index()`: the list of stories and docs pages | `index` |
 | `story(id)`: the entry, its revision and the valid reports of its last run | `story:<id>`, `index` |
 | `statuses()`: the status of every story that has one | `statuses`, `index` |
 | `project()`: what the preview file declares, and the toolbar made of it | `project`, `index` |
 | `component(ref)`: a component's props and description | `component:<file>` |
+| `declared()`: the toolbar's tools and the initial globals, declared in Node | nothing: it changes when the server starts again |
 
 `storybook({ collector: false })` turns the background browser off; `collector: { concurrency: 2 }` runs fewer stories at a time (4 by default, 8 in a build).
 
 What is not there yet:
 
 - Without Chrome the first HTML has none of what a story reports. The tab fills in what its own story page says: the Controls and Actions panels get their values a moment after the story has run, and a docs frame that is out of sight gets its height.
-- Nothing shows the toolbar menus or the statuses yet. The menus are in the story route's data as `tools`.
+- The sidebar marks a story whose status is `error` or `warning`. Nothing else shows a status yet, and a branch does not show the statuses under it.
+- Nothing reads `project()`: the toolbar is declared in Node. It has no address in the API.
 - All stories of one file share a revision, so an edit to one of them runs its siblings again.
 - A stylesheet that changes for every story (one new Tailwind class in a shared sheet) changes every story's revision.
 - A file a story reads without importing it (a `fetch('/data.json')`, an asset named in CSS) is not part of its revision.

@@ -7,7 +7,9 @@ import path from 'node:path';
 import { test } from 'node:test';
 import { setTimeout as delay } from 'node:timers/promises';
 
-import type { Json } from '../src/shared/contracts.ts';
+import type { IncomingMessage, ServerResponse } from 'node:http';
+
+import type { ChangeKey, ChangeSignal, Json } from '../src/shared/contracts.ts';
 import type { Collector, Fact } from './collector.ts';
 import { createServerApi } from './server-api.ts';
 import { createSignal } from './signal.ts';
@@ -30,21 +32,29 @@ function start() {
     { kind: 'core/project', scope: 'project', value: { globalTypes: { theme: { toolbar: { title: 'Theme' } } }, initialGlobals: {}, parameters: {} } },
     { kind: 'core/render', scope: 'story', value: now.fails.includes(id) ? { phase: 'failed', status: 'error', error: { message: 'It broke.' } } : { phase: 'played' } },
   ];
-  const collector = { concurrency: 2, close: async () => {}, run: async (id: string) => (ran.push(id), now.silent.includes(id) ? [] : facts(id)) } satisfies Collector;
+  const collector = { concurrency: 2, ready: async () => {}, close: async () => {}, run: async (id: string) => (ran.push(id), now.silent.includes(id) ? [] : facts(id)) } satisfies Collector;
   const signal = createSignal();
   const bumped: string[] = [];
   const bump = signal.bump;
   signal.bump = (key) => (bumped.push(key), bump(key));
-  const state = createServerApi({ root, base: '/sb', stories: ['src/**/*.stories.tsx'], routes: async () => [], declared, resolve: async () => undefined, rev: async () => now.rev, signal, collector, live: true });
+  const state = createServerApi({ root, base: '/sb', stories: ['src/**/*.stories.tsx'], declared, resolve: async () => undefined, rev: async () => now.rev, signal, collector, live: true });
   const label = async (id: string) => ((await state.api.story(id))?.prepared?.args as Record<string, Json> | undefined)?.label;
   return { root, state: { ...state, collector }, now, ran, bumped, label, signal };
 }
 
+/** The addresses the change signal names for a key: what a manager that connects now hears after the key changed. */
+function named(signal: ReturnType<typeof createSignal>, key: ChangeKey) {
+  signal.bump(key);
+  let sent = '';
+  signal.connect({ headers: {}, url: `/_events?after=${signal.epoch}:${signal.at() - 1}`, on() {} } as unknown as IncomingMessage, { writeHead() {}, write: (chunk: string) => void (sent += chunk) } as unknown as ServerResponse);
+  return (JSON.parse(/data: (.*)/.exec(sent)![1]) as ChangeSignal).paths;
+}
+
 test('what is declared in Node is served without a run, and without a key to ask again for', async () => {
-  const { state, ran } = start();
-  const { api, keys } = state.track();
-  assert.deepEqual((await api.declared()).tools, [{ global: 'outline', title: 'Outline' }]);
-  assert.deepEqual([ran, keys], [[], {}]);
+  const { state, ran, signal, bumped } = start();
+  assert.deepEqual((await state.answering('declared').declared()).tools, [{ global: 'outline', title: 'Outline' }]);
+  assert.deepEqual([ran, bumped], [[], []]);
+  for (const key of ['index', 'project', 'statuses'] as const) assert.deepEqual(named(signal, key), []);
 });
 
 test('a story is served with what its run reported, and the run happens once', async () => {
@@ -69,7 +79,7 @@ test('a report of another revision is not served: the story runs again', async (
 
 test('without a browser a story is served without what it would report', async () => {
   const { root } = start();
-  const bare = createServerApi({ root, base: '', stories: ['src/**/*.stories.tsx'], routes: async () => [], declared, resolve: async () => undefined, rev: async () => 'first', signal: createSignal(), live: true });
+  const bare = createServerApi({ root, base: '', stories: ['src/**/*.stories.tsx'], declared, resolve: async () => undefined, rev: async () => 'first', signal: createSignal(), live: true });
   const story = (await bare.api.story('thing--one'))!;
   assert.equal(story.prepared, undefined);
   assert.deepEqual(story.reports, {});
@@ -109,17 +119,16 @@ test('every key that something changed behind is bumped, and no other', async ()
   assert.deepEqual(bumped, ['story:thing--two', 'statuses']);
 });
 
-test('an answer carries the keys it was computed from, at the versions they had', async () => {
+test('the signal names the answers that were computed from a key, by their addresses', async () => {
   const { state, signal } = start();
   await state.fill();
-  const tracked = state.track('link');
-  await tracked.api.story('thing--one');
-  assert.deepEqual(tracked.keys, { link: 0, 'story:thing--one': 1, index: 0 });
-  signal.bump('story:thing--one');
-  const later = state.track();
-  await later.api.index();
-  assert.deepEqual(later.keys, { index: 0 });
-  assert.equal(signal.version('story:thing--one'), 2);
+  await state.answering('story/thing--one').story('thing--one');
+  await state.answering('controls/thing--one').story('thing--one');
+  await state.answering('sidebar').index();
+  assert.deepEqual(named(signal, 'story:thing--one'), ['story/thing--one', 'controls/thing--one']);
+  // A story is read from the list, so a change of the list names it too.
+  assert.deepEqual(named(signal, 'index'), ['story/thing--one', 'controls/thing--one', 'sidebar']);
+  assert.deepEqual(named(signal, 'story:thing--two'), []);
 });
 
 test('a story the browser gave up on is not kept, not asked for twice by a page, and tried again by the fill', async () => {

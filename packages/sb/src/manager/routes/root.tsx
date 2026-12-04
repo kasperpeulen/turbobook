@@ -1,16 +1,93 @@
 import { BottomBarToggleIcon, MenuIcon } from '@storybook/icons';
-import { useEffect } from 'react';
-import { Outlet, useLoaderData, useLocation, useMatches, useParams } from 'react-router';
+import { useQuery, useSuspenseQuery } from '@tanstack/react-query';
+import { Outlet, rootRouteId, Scripts, useLoaderData, useLocation, useMatch } from '@tanstack/react-router';
+import { useEffect, type ReactNode } from 'react';
 
-import { ancestors } from '../../shared/tree.ts';
+import { ancestors, filterByTags, isOpenIn, leadingTo, readTags, visibleRows, type Sidebar as SidebarData } from '../../shared/tree.ts';
 import { Resizer } from '../components/resizer.tsx';
 import { Sidebar } from '../components/sidebar.tsx';
+import { PLACED } from '../components/sidebar/tree.tsx';
 import { Toolbar } from '../components/toolbar.tsx';
 import { TooltipProvider } from '../components/ui/tooltip.tsx';
-import { useManager } from '../context.tsx';
-import { closeDrawer, movePanel, openDrawer, toggle, toggleFullScreen } from '../layout.ts';
+import { useManager, usePage } from '../context.tsx';
+import { closeDrawer, movePanel, openDrawer, RESTORE, toggle, toggleFullScreen } from '../layout.ts';
+import { api, ask, declared, sidebarRows, statuses } from '../read.ts';
+import { useParams, type LoaderArgs } from '../router.tsx';
 import { onKeyDown, useShortcuts } from '../shortcuts.ts';
-import type { RootData } from './root.loader.ts';
+
+/**
+ * What every page shows: the sidebar, with the status of every story that has one, and the
+ * toolbar, which is declared in Node.
+ *
+ * The sidebar's rows are the one answer a page does not carry whole. A page from the server has
+ * the rows it shows: what its tag filter leaves, and of that what is open. So a page does not grow
+ * with the number of stories. The browser asks for every row, once: the page tells it to before
+ * its scripts run, and the list replaces what the page came with without a visible change.
+ */
+export async function loader({ context: { queryClient }, location }: LoaderArgs): Promise<SidebarData> {
+  const rest = Promise.all([queryClient.fetchQuery(statuses), queryClient.fetchQuery(declared)]);
+  if (!import.meta.env.SSR) {
+    const [rows] = await Promise.all([queryClient.fetchQuery(sidebarRows), rest]);
+    return { rows, partial: false };
+  }
+  // Asked without the cache: what is in the cache is in the page.
+  const [rows] = await Promise.all([ask(api().sidebar), rest]);
+  const filtered = filterByTags(rows, readTags(location.search));
+  // A page is named by the second part of its path: `/story/<id>/…`, `/docs/<id>`.
+  return { rows: visibleRows(filtered, isOpenIn(leadingTo(filtered, location.pathname.split('/')[2]))), partial: true };
+}
+
+const FAVICON = `data:image/svg+xml,${encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><rect width="24" height="24" rx="5" fill="#FF4785"/><path fill="#fff" d="M13.6 9.6c0 .4 2.6.2 3-.1 0-2.6-1.4-4-4-4s-4.1 1.400-4.100 3.500c0 3.700 5 3.700 5 5.700 0 .6-.3.9-.9.9-.8 0-1.100-.4-1.100-1.800 0-.3-3-.4-3.100 0-.2 3.300 1.800 4.300 4.200 4.300 2.300 0 4.100-1.200 4.100-3.400 0-3.900-5-3.800-5-5.800 0-.8.600-.9.900-.9.400 0 1 .1 1 1.500z"/></svg>')}`;
+/** A story page in a frame can report before this page's own script runs. Nothing it says is lost (`reports.ts`). */
+const EARLY = `__sbEarly=[];addEventListener('message',__sbEarly.hear=function(event){__sbEarly.push(event)})`;
+const inline = (code: string) => ({ dangerouslySetInnerHTML: { __html: code } });
+
+/**
+ * The document: the root's shell, around whatever the root shows. Everything the first paint needs
+ * is named in its head, so the browser asks for all of it at once.
+ */
+export function Document({ children }: { children: ReactNode }) {
+  const page = usePage();
+  const { entry, modules, styles, fonts } = page.assets;
+  // Nothing, when the root had nothing to show.
+  const partial = useMatch({ from: rootRouteId, select: (match): boolean => match.loaderData?.partial === true });
+  return (
+    // The layout a browser remembers is put on this element before React is there, and React leaves it alone.
+    <html lang="en" suppressHydrationWarning>
+      <head>
+        <meta charSet="utf-8" />
+        <meta name="viewport" content="width=device-width, initial-scale=1" />
+        {/* Before the stylesheet, so the first paint already has the layout this browser remembers. */}
+        <script {...inline(RESTORE)} />
+        {/* No paint before the sidebar tree is there and is scrolled to its selected row: a page that
+            arrives in pieces would show the tree at its top first. A browser that does not know this
+            link paints as it likes. */}
+        <link rel="expect" href={`#${PLACED}`} {...{ blocking: 'render' }} />
+        <script {...inline(EARLY)} />
+        <link rel="icon" href={FAVICON} />
+        {styles.map((href) => (
+          <link key={href} rel="stylesheet" href={href} />
+        ))}
+        {/* Preloaded, because a font that arrives after the first paint is not swapped in. */}
+        {fonts.map((href) => (
+          <link key={href} rel="preload" as="font" type="font/woff2" crossOrigin="" href={href} />
+        ))}
+        {/* Every row of the sidebar is not in this page. It is fetched next to the scripts, not after them. */}
+        {partial && <link rel="preload" as="fetch" crossOrigin="" href={`${page.basename}/api/sidebar.json`} />}
+        {modules.map((href) => (
+          <link key={href} rel="modulepreload" href={href} />
+        ))}
+      </head>
+      <body>
+        {children}
+        <script {...inline(`window.__sb=${JSON.stringify(page).replace(/</g, '\\u003c')}`)} />
+        <script type="module" src={entry} />
+        {/* The router's own: the answers this page was rendered from, for the browser to start with. */}
+        <Scripts />
+      </body>
+    </html>
+  );
+}
 
 /**
  * The shell: the sidebar next to the page, and the toolbar above it, on every page. On a narrow
@@ -19,14 +96,18 @@ import type { RootData } from './root.loader.ts';
  * is the same.
  */
 export default function Root() {
-  const data = useLoaderData<RootData>();
-  const params = useParams();
+  const rendered: SidebarData = useLoaderData({ from: rootRouteId });
+  // Every row, once it is there. It is also what hears that the list changed.
+  const { data: all } = useQuery(sidebarRows);
+  const data = all ? { rows: all, partial: false } : rendered;
   const { panels } = useManager();
-  const matches = useMatches();
-  const { pathname } = useLocation();
+  const params = useParams();
+  const status = useSuspenseQuery(statuses).data;
+  const tools = useSuspenseQuery(declared).data;
+  const pathname = useLocation({ select: (location) => location.pathname });
   // Links to a story keep the panel that is open.
-  const panel = panels.find((candidate) => matches.some((match) => match.id === candidate.id)) ?? panels[0];
-  const current = params.storyId ?? params.docsId;
+  const panel = panels.find((candidate) => candidate.path === pathname.split('/')[3]) ?? panels[0];
+  const current: string | undefined = params.storyId ?? params.docsId;
   const names = new Map(data.rows.map((row) => [row[0], row[1]]));
   const trail = current && names.has(current) ? [...ancestors(data.rows, current).reverse(), current].map((id) => names.get(id)) : [];
 
@@ -47,11 +128,11 @@ export default function Root() {
     <TooltipProvider delay={400}>
       <div className="sb-shell">
         <div className="sb-nav">
-          <Sidebar data={data} current={current} panel={panel?.path ?? ''} />
+          <Sidebar data={data} statuses={status} current={current} panel={panel?.path} />
           <Resizer size="--nav-width" edge="right" min={240} label="Resize the sidebar" />
         </div>
         <main className="sb-main">
-          <Toolbar declared={data.declared} storyId={params.storyId} />
+          <Toolbar declared={tools} storyId={params.storyId} />
           <div className="sb-page">
             <Outlet />
           </div>

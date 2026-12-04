@@ -14,9 +14,9 @@ import { pathToFileURL } from 'node:url';
 import tailwindcss from '@tailwindcss/vite';
 import { createBuilder, normalizePath, type Manifest, type ManifestChunk, type Rolldown, type ViteBuilder } from 'vite';
 
-import type { Assets } from '../src/manager/server.tsx';
+import type { Assets } from '../src/manager/context.tsx';
 
-type Options = {
+type Options<Exported, Server> = {
   /** The Storybook package: the root of the link, and where its React is resolved from. */
   pkgDir: string;
   /** Where the generated entries and the server's module go. */
@@ -30,6 +30,8 @@ type Options = {
   sources: string[];
   /** The URL the browser's files are served at, without a trailing slash. */
   base: string;
+  /** Makes the server of a link from what its server module exports. It is called once per link. */
+  start: (exported: Exported) => Server;
   /** Dev: link again when a file of the graph changes, and call this after each of those links. */
   onRelink?: () => void;
 };
@@ -43,7 +45,7 @@ const writeIfChanged = async (file: string, content: string) => {
   if ((await readFile(file, 'utf8').catch(() => null)) !== content) await writeFile(file, content);
 };
 
-export async function link<Server>({ pkgDir, workDir, outDir, client, server, sources, base, onRelink }: Options) {
+export async function link<Exported, Server>({ pkgDir, workDir, outDir, client, server, sources, base, start, onRelink }: Options<Exported, Server>) {
   const styles = path.join(pkgDir, 'src/manager/styles.css');
   await mkdir(workDir, { recursive: true });
   await writeIfChanged(path.join(workDir, 'client.css'), [`@import ${JSON.stringify(styles)};`, ...sources.map((dir) => `@source ${JSON.stringify(dir)};`)].join('\n'));
@@ -64,7 +66,7 @@ export async function link<Server>({ pkgDir, workDir, outDir, client, server, so
   const generated = normalizePath(await realpath(workDir));
   const packages = { name: 'packages', test: (id: string) => id.includes('/node_modules/') && !id.startsWith(generated) };
   const react = { name: 'react', test: /\/node_modules\/(react|react-dom|scheduler)\//, priority: 2 };
-  const router = { name: 'router', test: /\/node_modules\/(react-router|cookie|set-cookie-parser)\//, priority: 1 };
+  const router = { name: 'router', test: /\/node_modules\/(@tanstack|seroval|seroval-plugins|tiny-invariant|tiny-warning|isbot|cookie-es|use-sync-external-store)\//, priority: 1 };
 
   // Vite reads NODE_ENV when it resolves a config, to decide whether this is a production build.
   // A dev server has set it to "development" for the whole process, and the manager is a finished
@@ -134,7 +136,7 @@ export async function link<Server>({ pkgDir, workDir, outDir, client, server, so
   type Linked = { manifest: Manifest; server: Server };
   const load = async (): Promise<Linked> => ({
     manifest: JSON.parse(await readFile(path.join(outDir, '.vite/manifest.json'), 'utf8')),
-    server: (await import(`${pathToFileURL(path.join(serverDir, 'server.mjs')).href}?link=${imports++}`)).default,
+    server: start((await import(`${pathToFileURL(path.join(serverDir, 'server.mjs')).href}?link=${imports++}`)).default),
   });
 
   const built: unknown[] = [];
@@ -181,11 +183,11 @@ export async function link<Server>({ pkgDir, workDir, outDir, client, server, so
   }
 
   /**
-   * What a page needs before it can run, known before the browser asks: the entry, and the chunks
-   * of the modules this page imports lazily, with everything those import. Reading them from the
-   * build's manifest is Vite's documented way to link a built client from a server-rendered page.
+   * What a page needs before it can run, known before the browser asks: the entry with everything
+   * it imports, the stylesheet and the fonts. Reading them from the build's manifest is Vite's
+   * documented way to link a built client from a server-rendered page.
    */
-  async function assets(modules: string[]): Promise<Assets> {
+  async function assets(): Promise<Assets> {
     const { manifest } = await linked;
     const chunks = Object.values(manifest);
     const url = (file: string) => `${base}/${file}`;
@@ -197,7 +199,6 @@ export async function link<Server>({ pkgDir, workDir, outDir, client, server, so
       chunk.imports?.forEach((key) => visit(manifest[key]));
     };
     visit(entry);
-    modules.forEach((file) => visit(manifest[normalizePath(path.relative(pkgDir, file))]));
     seen.delete(entry);
     return {
       entry: url(entry.file),
@@ -210,10 +211,10 @@ export async function link<Server>({ pkgDir, workDir, outDir, client, server, so
 
   return {
     assets,
-    /** The default export of the server's entry, from the latest link. Waits for a link that is running. */
+    /** The server of the latest link. Waits for a link that is running. */
     server: async () => (await linked).server,
     close: () => close(),
   };
 }
 
-export type Link<Server> = Awaited<ReturnType<typeof link<Server>>>;
+export type Link<Server> = Awaited<ReturnType<typeof link<unknown, Server>>>;

@@ -6,6 +6,8 @@ This replaces the final advice and its addendum. The contracts are in [`packages
 >
 > **Corrected on 4 December 2026, after two reviews.** One review ran the navigation rule in Chrome 158 and WebKit 27.2, the other read the contracts as code. Where they found the rule wrong or the file silent, the text below now says what the contracts say. [Section 9](#9-corrected-after-two-reviews) lists every decision. **[review ran]** marks what those reviews measured, **[ran, 4 December]** what was measured while correcting.
 
+> **Changed on 4 December 2026 (SB-2653): how the manager reads the server.** It is decided and built, so what was provisional is gone: views, named reads and writes, an answer that lists its keys. [Section 2.7](#27-how-the-manager-reads-the-server) says what there is instead, and the places that named the old shapes now name the new ones.
+
 Evidence tags: **[ran]** I ran it this round, **[reviewer ran]** the reviewer's number, **[docs]** current docs, **[reasoned]**.
 
 ## What matters most
@@ -15,7 +17,8 @@ Evidence tags: **[ran]** I ran it this round, **[reviewer ran]** the reviewer's 
 - **The manager is an app of its own.** One clean build links its browser side and its server render, in about 0.2 s. No manager code passes through the user's Vite config. [ran]
 - **Docs are MDX. Blocks render in the manager; the author's own JSX is an inline story in a story frame.** The default `Configure.mdx` becomes one frame. [ran]
 - **One rule decides where a declaration goes:** what the manager shows without running a story is declared in Node.
-- **The contracts file compiles and its checks pass.** Sections 1 to 8 are settled, except how a read is answered and a write is called. That, and section 9 (views and how they read), waits for the spikes.
+- **The manager reads a JSON API through loaders that run on both sides.** Hono for the endpoints, TanStack Router for the pages, TanStack Query for the answers. It is typed from the endpoint to the component. (2.7)
+- **The contracts file compiles and its checks pass.** Sections 1 to 8 are settled.
 
 ## 1. The whole
 
@@ -33,15 +36,15 @@ A static build is the server frozen as files. The collector, a test run and a vi
 
 1. **Page state is a URL.** Story, args and globals. Changing it is a navigation.
 2. **A report** is what a run of a story says: a fact (the latest counts) or a stream (a log, in the tab only).
-3. **A read and a write** are named server functions with JSON in and out.
-4. **An addon declares** tools, commands and views in Node, and brings preview annotations (CSF4) for the story page.
+3. **An endpoint** is a route of the server's JSON API: a path, with JSON out. The manager calls it through a client that is typed by the route.
+4. **An addon declares** tools, commands, panels and pages in Node, brings its own endpoints in a server file, and preview annotations (CSF4) for the story page.
 
 ### What crosses
 
 | From → to | What | How |
 |---|---|---|
-| Server → manager | Answers of reads | HTML and data files. Each answer lists the keys it was computed from. A change signal `{epoch, key, version}` says when to ask again. |
-| Manager → server | Writes | `POST`, dev only. The result is `{ok, value}` or `{ok, error}`. |
+| Server → manager | Answers of the API | HTML, and JSON at `<base>/api/<path>.json`. A change signal `{epoch, key, paths}` names the answers to ask again. |
+| Manager → server | Writes | `POST` to an endpoint, dev only. None exists yet. |
 | Manager → story page | Page state | `frame.contentWindow.navigation.navigate(url, { history: 'replace', info: { sb: 2 } })`, at most 15 a second |
 | Story page → its host | Reports, proposals, key presses | `window.parent.postMessage` |
 
@@ -104,7 +107,7 @@ What was measured while correcting, for the top page's own URL, which the sessio
 | The same at 15 a second | Chrome: all applied. WebKit: throws from the 101st, because its limit is 10 a second. |
 | Two writers that each keep 8 a second | WebKit throws at the 101st write, after 6.4 s. The limit is the window's, not the writer's. |
 
-So the manager's own URL has a slower gap than a frame: 8 writes a second (`MANAGER_GAP_MS`), through one place, the session. A control writes through it, and so does a shortcut that repeats while its key is held. React Router turns a push that throws into a full page load, and does not catch a replace that throws [read]. What has to move faster than a gap, such as the text in a control while it is typed, is the session's state in the tab. Controls and frames read that state, and both URLs follow it.
+So the manager's own URL has a slower gap than a frame: 8 writes a second (`MANAGER_GAP_MS`), through one place, the session. A control writes through it, and so does a shortcut that repeats while its key is held. React Router, the manager's router at the time, turns a push that throws into a full page load, and does not catch a replace that throws [read]. What has to move faster than a gap, such as the text in a control while it is typed, is the session's state in the tab. Controls and frames read that state, and both URLs follow it.
 
 The Navigation API has been Baseline since January 2026 [docs]. Chrome and WebKit ran; Firefox did not. Where a browser does not fire the event for a navigation started by the parent, the result is a fresh page each time: slower, not broken.
 
@@ -129,7 +132,7 @@ The Navigation API has been Baseline since January 2026 [docs]. Chrome and WebKi
 - A stylesheet counts by what it compiles to, not by the files it was compiled from. With `@tailwindcss/vite` every file Tailwind scans is a dependency of the stylesheet, so every save, even of a Markdown note, reached every story and ended every report. [review ran]
 - I ran it on the other architect's project. The graph filled in 20 ms by transform only. A change to the fixture, the component, its CSS, the preview file, the global CSS or the SVG each reached the story. An unrelated file reached none.
 - A report is valid while its revision equals the story's. An invalid report is never served.
-- A read that needs a report asks the collector and waits up to 400 ms. Past that it answers without, and the tab fills the value in.
+- A read that needs a report asks the collector and waits up to 400 ms. Past that it answers without, and the tab fills the value in. The 400 ms start once the collector's browser is up and has run its first story: the first page after a cold start waits for that, about a second, so its first paint is as final as any other [ran, SB-2653].
 - The collector costs 188 ms to launch once and 22 ms per story in dev, on light stories [reviewer ran].
 - After a restart, revisions are rebuilt from stored file hashes. [reasoned]
 
@@ -200,20 +203,35 @@ So "the docs components" can include ones users write, as addon blocks. The app'
 - React is bundled into the server bundle, so the server render has one React whatever the host app installed.
 - I ran it: both bundles in 197 to 287 ms. The server bundle imports in plain Node in 4 ms and holds one copy of React. I did not render a page with it.
 - The delete list then holds: the module server, `sbcore://`, the React facades, the `sb:node:` modules, the `.mjs` naming trick and the patching of the host's plugins.
-- Server parts of addons (reads and writes) are in the same server bundle.
+- Server parts of addons (their endpoints) are in the same server bundle.
 - A change to addon source links again and reloads the manager. The change key is `link`.
-- If the server components spike succeeds, this becomes three environments and the timing must be measured again.
+- It stays two environments: the manager reads through loaders that run on both sides (2.7), not through server components.
 
 ### 2.6 Overlaps removed
 
 | The reviewer's overlap | Now |
 |---|---|
 | `Command{global}` against a `globalTypes` toolbar entry | One `Tool` shape |
-| Three read paths | Two sources: server answers and the live frame. `badge` is gone; a tab shows the `count` of a fact. Which fact, is decided with the view shape. |
+| Three read paths | Two sources: server answers and the live frame. `badge` is gone; a tab shows the `count` of a fact. Which fact is not decided: nothing shows a count yet. |
 | `styles` still in the shape | Removed. CSS is part of the manager's graph. |
 | `useWrite().pending` | Removed. A write returns a promise; pending is the caller's React transition [docs]. |
 | `perStory` meaning two things | Two hooks: a session global is in the URL, a story global is not |
 | A command cannot run manager code | A command's label is data. Its `run` is a small module loaded on first use. |
+
+### 2.7 How the manager reads the server
+
+- **The server's data is a JSON API.** An endpoint is a route of a Hono app, and its path is its address: `<base>/api/<path>.json`. It is the same for the manager, for a command line and for an agent, from the dev server and as a file of a static build. A path and never a query, because a file server ignores a query.
+- **A page is a route of TanStack Router**, used as a library. The server and the browser make the same router from the same route table. A route's loader is ordinary code that runs on both sides and asks the API: inside the same process on the server, with a fetch in the browser. Loader and component are one module, nothing is taken out of the browser's build, and there is no transform.
+- **TanStack Query keeps the answers.** A loader and a component ask with the same words, so an answer is fetched once. The answers a page was rendered from travel inside the page: nothing is fetched again on load. An answer is kept until the server says it changed.
+- **The types run from the endpoint to the component**, through Hono's client, which is typed by the routes of the app. Nothing is asserted in between. [ran]
+- **An addon** exports a Hono app from one server file, and a route module per panel or page. The core mounts the first and adds the second to the route table.
+- **The change signal names addresses.** The server learns which keys an answer is computed from while it makes the answer. So a signal says which answers to ask again, and a manager keeps no record of what an answer depends on.
+- **A static build** asks the same server for every `GET` of the API and for the page of every URL, and writes them as files.
+- **The sidebar's rows are the one answer a page does not carry whole.** A page has the rows it shows, and the browser fetches all of them once, next to its scripts.
+
+What it replaced: views, named reads and writes, an answer that lists its keys, and a loader in a module of its own that only the server ran. Not chosen: TanStack Start (its static build stands on a part its docs call experimental, and that part failed without a message in a spike), React Router (as a library its loaders rerun on every change of the query, and it has no preload), and a table of endpoints of our own.
+
+What is still ours here: the call of the typed client as query options (`read`), the route table made from the addons, and the two entries.
 
 ## 3. The review, change by change
 
@@ -229,7 +247,7 @@ So "the docs components" can include ones users write, as addon blocks. The app'
 | Give `Down` a `type` field | Went further: no message down. A reserved shape is in the contract. |
 | An id per tab and per document | In every message up (`doc`), and in the session (`tab`). |
 | The Navigation API "worth a spike" | Run, and adopted. |
-| Server components are not stable enough | Agreed [docs: "experimental and subject to breaking changes in minor/patch releases"]. Section 9 stays provisional until the spike reports. |
+| Server components are not stable enough | Agreed [docs: "experimental and subject to breaking changes in minor/patch releases"]. Not used: see 2.7. |
 | Keep the `MessagePort` (listed as already modern) | **Not taken.** See 2.1. |
 
 ## 4. The contract holes
@@ -241,10 +259,10 @@ So "the docs components" can include ones users write, as addon blocks. The app'
 | The `prepared` type | `Prepared` |
 | `Index`, `Story`, `ComponentMeta` | Section 5 |
 | Who merges argTypes with component meta | The server, once, inside `Sb.story()`: `MergeArgTypes` |
-| Key scheme of the change signal, and which reads a key hits | `ChangeKey`, `ChangeSignal`, `Answer` |
-| The input a view's read receives | `ViewInput` (provisional with views) |
+| Key scheme of the change signal, and which answers a key hits | `ChangeKey`, `ChangeSignal`: a signal names the addresses |
+| The input a view's read receives | Gone with views. A route's loader gets the parameters of its path, and asks an endpoint with them. |
 | Both URL formats, as code | `storyPageUrl`, `parseStoryPageUrl`, `storyEntryUrl`, `managerHref`, `parseManagerHref` |
-| A command's input, a write's result | `CommandInput`, `CommandContext`, `WriteResult` |
+| A command's input, a write's result | `CommandInput`, `CommandContext`. A write is an endpoint: its result is that endpoint's answer. |
 | A host that is not the manager | Section 3 of the file |
 | The user's manager file | Needs none. The brand is a plugin option. |
 | Project tags | Plugin option `tags` |
@@ -262,7 +280,7 @@ So "the docs components" can include ones users write, as addon blocks. The app'
 |---|---|---|
 | One graph | `plugin/index.ts`, `modules.ts`, `routes.ts`, `scripts/prebuild.ts`, `src/manager/client.tsx`, `server.tsx`, and the manager parts of `plugin/dev.ts` and `build.ts` | Scope grows by the server render bundle (2.5). Until it merges, nobody else edits `index.ts`, `dev.ts` or `build.ts`. |
 | Shell | `routes/root.tsx`, `routes/story.tsx`, `components/toolbar.tsx`, layout, `styles.css`, `components/ui/*` | Gives the sidebar one mount point. Does not touch `routes.ts`. |
-| Sidebar | `components/sidebar.tsx`, `shared/tree.ts`, `routes/root.loader.ts` | Exports a component. Does not edit `root.tsx`. |
+| Sidebar | `components/sidebar.tsx`, `shared/tree.ts`, the root's loader | Exports a component. Does not edit `root.tsx`. |
 | Controls | `packages/addon-controls`, and the session: `src/manager/session.ts` (replaces `args.ts`) | The session is args per story, globals and the URL, using the contract's functions. |
 | UI comparison tool | `tools/` | A tool for the others, not a gate. |
 
@@ -282,7 +300,7 @@ So "the docs components" can include ones users write, as addon blocks. The app'
 | Statuses, tests, accessibility | New addons; status icons together with Sidebar | |
 | Docs | `packages/addon-docs`, `plugin/markdown.ts` becomes the MDX split, and the pool policy | Session |
 
-**Waits for the two spikes:** the view shape and the read hooks (`src/manager/api.ts`, the addon manifests, the generator in `routes.ts`). Until then every piece keeps today's loader modules. The move is mechanical.
+**Done (SB-2653):** how the manager reads (2.7): `src/server/api.ts`, `src/manager/read.ts` and `router.tsx`, the addon manifests, the generator in `routes.ts`. The loader modules are gone.
 
 **Collisions resolved**
 
@@ -321,7 +339,6 @@ So "the docs components" can include ones users write, as addon blocks. The app'
 | Revisions after a restart | Edit a fixture while the server is down; the story's reports must be invalid at start. |
 | The first load of a docs page with many visible frames | Measure at 300 and 1,000 modules, with heights from the cache. |
 | The step debugger on state alone | Build it on a story global. If it needs an event, the reserved `Down` shape is there. **The page's side is built that way (SB-2654):** the global `pauseAfter` holds a play function after step n, moves the hold and lets go, and going back is a rerun. No event was needed. Open: the controls, and that a step which cannot wait (`getBy`, a plain `expect`) runs on to the next one that can. |
-| Views and reads | The two spikes. |
 
 ## 8. Files
 
@@ -386,7 +403,7 @@ The contracts were corrected on 4 December 2026. The first review ran the naviga
 
 | Point | Why |
 |---|---|
-| How a view reads: `View`, `Read`, `Write`, `ServerPart`, `WriteResult`, `Answer`, `ManagerHooks`, the `read:` key, the address of a read's answer and of a write | A spike checks whether plain React Router loaders and actions replace them. The file now marks them provisional. |
+| How a view reads: `View`, `Read`, `Write`, `ServerPart`, `WriteResult`, `Answer`, `ManagerHooks`, the `read:` key, the address of a read's answer and of a write | No longer left: all of them are gone from the file since SB-2653. Section 2.7 says what there is instead. |
 | Toolbar menus: `scope: 'project'`, `ProjectFacts`, `Project.facts`, `storyId: null` | Question 1 of section 6 is the product owner's. If the menus move to the plugin options, all four go. |
 | A proposal cannot link to a docs page | Nothing needs it yet |
 | The type of the docs article the server sends the manager | The docs piece has not started, and it would be the only writer and the only reader |

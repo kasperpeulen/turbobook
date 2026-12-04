@@ -2,10 +2,11 @@ import { Autocomplete } from '@base-ui/react/autocomplete';
 import { CloseIcon, SearchIcon, TrashIcon } from '@storybook/icons';
 import Fuse, { type FuseResultMatch } from 'fuse.js/basic';
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { Link } from 'react-router';
+import { Link } from '@tanstack/react-router';
 
 import { isLeaf, type Row } from '../../../shared/tree.ts';
 import { keyCaps, useShortcuts } from '../../shortcuts.ts';
+import type { To } from '../sidebar.tsx';
 import { addRecent, clearRecent, useRecent } from './recent.ts';
 
 /** A row that can be found, where it is in the tree, and the page it leads to. */
@@ -82,7 +83,7 @@ type Props = {
   /** Every row the tag filter leaves, open or not. */
   rows: Row[];
   current?: string;
-  href: (row: Row) => string;
+  link: (row: Row) => To;
   /** What stands at the end of the field: the tag filter. */
   tools: ReactNode;
   /** The tree, shown while nothing is searched for. */
@@ -90,7 +91,7 @@ type Props = {
 };
 
 /** The search field, and under it either what was found or the tree. */
-export function Search({ rows, current, href, tools, children }: Props) {
+export function Search({ rows, current, link, tools, children }: Props) {
   const [query, setQuery] = useState('');
   const [focused, setFocused] = useState(false);
   const input = useRef<HTMLInputElement>(null);
@@ -186,7 +187,7 @@ export function Search({ rows, current, href, tools, children }: Props) {
           <Autocomplete.List aria-label={searching ? 'Search results' : 'Recently opened'}>
             {(item: Item) => (
               // The arrow keys choose a result, from the field. So a result is not a stop for the Tab key.
-              <Autocomplete.Item key={item.row[0]} value={item} className="sb-result" data-type={item.row[2]} render={<Link to={href(item.target)} discover="none" tabIndex={-1} />} onClick={leave}>
+              <Autocomplete.Item key={item.row[0]} value={item} className="sb-result" data-type={item.row[2]} render={<Link {...link(item.target)} tabIndex={-1} />} onClick={leave}>
                 <span className="truncate">
                   <Marked text={item.name} ranges={item.ranges?.name} />
                 </span>

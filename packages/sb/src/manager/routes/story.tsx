@@ -1,6 +1,7 @@
 import { BottomBarIcon, CloseIcon, SidebarAltIcon } from '@storybook/icons';
+import { useSuspenseQuery } from '@tanstack/react-query';
+import { Link, Outlet } from '@tanstack/react-router';
 import type { CSSProperties } from 'react';
-import { NavLink, Outlet, useLoaderData, useLocation } from 'react-router';
 
 import { reports } from '../../shared/contracts.ts';
 import { Resizer } from '../components/resizer.tsx';
@@ -8,15 +9,19 @@ import { StoryFrame } from '../components/story-frame.tsx';
 import { Tool } from '../components/tool.tsx';
 import { useManager } from '../context.tsx';
 import { closeDrawer, movePanel, toggle } from '../layout.ts';
+import { story as storyOf } from '../read.ts';
 import { useReport } from '../reports.ts';
+import { useParams, type LoaderArgs } from '../router.tsx';
 import { useReruns } from '../rerun.ts';
 import { useGlobal } from '../session.ts';
-import type { StoryData } from './story.loader.ts';
+
+/** A story's page asks for the story. A panel under it that reads the same answer finds it there. */
+export const loader = ({ params, context }: LoaderArgs) => context.queryClient.fetchQuery(storyOf(params.storyId));
 
 export default function StoryRoute() {
-  const { story } = useLoaderData<StoryData>();
+  const { storyId } = useParams();
+  const { data: story } = useSuspenseQuery(storyOf(storyId));
   const { panels } = useManager();
-  const { search } = useLocation();
   const reruns = useReruns();
   const render = useReport(reports.render, story.id);
   // Two globals are about the frame and not about what is in it, so the canvas reads them: the size
@@ -47,9 +52,9 @@ export default function StoryRoute() {
           <div className="border-border flex h-10 shrink-0 border-b">
             <nav className="flex min-w-0 flex-1 overflow-x-auto" aria-label="Addon panels">
               {panels.map((panel) => (
-                <NavLink key={panel.id} to={{ pathname: panel.path, search }} className="sb-tab" replace preventScrollReset>
+                <Link key={panel.path} to={`/story/$storyId/${panel.path}`} params={{ storyId }} search className="sb-tab" replace resetScroll={false}>
                   {panel.title}
-                </NavLink>
+                </Link>
               ))}
             </nav>
             <div className="flex items-center gap-1 px-2">

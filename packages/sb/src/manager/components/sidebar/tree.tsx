@@ -1,17 +1,21 @@
 import { memo, useEffect, useMemo, useRef, type CSSProperties, type KeyboardEvent } from 'react';
-import { Link } from 'react-router';
+import { Link } from '@tanstack/react-router';
 
+import type { Status, Statuses } from '../../../shared/contracts.ts';
 import { isLeaf, type Row } from '../../../shared/tree.ts';
+import type { Search } from '../../session.ts';
+import type { To } from '../sidebar.tsx';
 
-type RowProps = { row: Row; to?: string; open?: boolean; current: boolean; place: number; of: number; line: boolean; tabbable: boolean; onToggle: (row: Row) => void };
+type RowProps = { row: Row; to?: string; search?: Search; status?: Status; open?: boolean; current: boolean; place: number; of: number; line: boolean; tabbable: boolean; onToggle: (row: Row) => void };
 
 /**
  * One element per row. Its icon, its chevron and its guide lines are CSS (see `.sb-row`). To a
  * screen reader it is an item of a tree: it has a level and a place among the rows under the same
  * branch ("2 of 5"), and it is open or closed (a branch) or selected or not (a page). It stays a
- * link or a button underneath, so a page opens in a new tab like any link.
+ * link or a button underneath, so a page opens in a new tab like any link. A story that failed, or
+ * that something warns about, says so: an attribute the stylesheet draws a mark for.
  */
-const TreeRow = memo(function TreeRow({ row, to, open, current, place, of, line, tabbable, onToggle }: RowProps) {
+const TreeRow = memo(function TreeRow({ row, to, search, status, open, current, place, of, line, tabbable, onToggle }: RowProps) {
   const [, name, type, depth] = row;
   const said = { role: 'treeitem', 'aria-level': depth + 1, 'aria-posinset': place, 'aria-setsize': of };
   const shared = { ...said, className: 'sb-row', style: { '--depth': depth } as CSSProperties, 'data-type': type, 'data-line': line || undefined, tabIndex: tabbable ? 0 : -1 };
@@ -23,7 +27,7 @@ const TreeRow = memo(function TreeRow({ row, to, open, current, place, of, line,
     );
   }
   return (
-    <Link to={to} discover="none" aria-selected={current} {...shared}>
+    <Link to={to} search={search} aria-selected={current} data-story-status={status} aria-description={status && `Status: ${status}`} {...shared}>
       {name}
     </Link>
   );
@@ -49,7 +53,7 @@ function places(rows: Row[]): [place: number, of: number][] {
 }
 
 const SELECTED = '[aria-selected=true]';
-/** The id of the script below. The head of the page asks the browser not to paint before it (see `server.tsx`). */
+/** The id of the script below. The head of the page asks the browser not to paint before it (see `routes/root.tsx`). */
 export const PLACED = 'sb-tree-placed';
 /**
  * A page arrives with its selected row in the middle of the tree, in every browser, and nothing
@@ -90,10 +94,15 @@ type Props = {
   current?: string;
   isOpen: (row: Row) => boolean;
   onToggle: (row: Row) => void;
-  href: (row: Row) => string;
+  link: (row: Row) => To;
+  /** The status of every story that has one. */
+  statuses: Statuses;
 };
 
-export function Tree({ rows, current, isOpen, onToggle, href }: Props) {
+/** The statuses a row shows. A story that passed has nothing to say here. */
+const SHOWN: Status[] = ['error', 'warning'];
+
+export function Tree({ rows, statuses, current, isOpen, onToggle, link }: Props) {
   const tree = useRef<HTMLDivElement>(null);
 
   // A selection that moves out of sight (a shortcut, a search result) is brought back in.
@@ -119,7 +128,8 @@ export function Tree({ rows, current, isOpen, onToggle, href }: Props) {
           <TreeRow
             key={row[0]}
             row={row}
-            to={isLeaf(row) ? href(row) : undefined}
+            {...(isLeaf(row) && link(row))}
+            status={SHOWN.find((status) => status === statuses[row[0]])}
             open={isLeaf(row) ? undefined : isOpen(row)}
             current={index === at}
             place={sets[index][0]}

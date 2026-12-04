@@ -2,7 +2,7 @@
 // reader, its keys, shortcuts (also from inside the story), search, the tag filter, the settings
 // pages, and that typing in a control leaves it alone.
 //
-// What the tree should show is worked out from the story index (`_data/root.json`) with the rules
+// What the tree should show is worked out from the story index (`api/sidebar.json`) with the rules
 // of `shared/tree.ts`, which have their own tests. Nothing here writes the rows out by hand, so a
 // story more or less in `host/` changes nothing.
 //
@@ -49,14 +49,14 @@ const frame = () => page.frameLocator('[data-testid="canvas"] iframe');
 /** Where the page is, from the manager's root on: `/story/<id>/<panel>`. */
 const pathname = () => new URL(page.url()).pathname.slice(new URL(origin).pathname.replace(/\/$/, '').length);
 const currentId = () => pathname().split('/')[2];
-const ready = (page) => page.waitForFunction(() => window.__sbRouter?.state.initialized);
+const ready = (page) => page.waitForFunction(() => window.__sbHydrated);
 const open = async (url) => {
   await page.goto(`${origin}${url}`);
   await ready(page);
 };
 
 /** Every row of the project: [id, name, type, depth, tags]. */
-const { rows: all } = await (await fetch(`${origin}/_data/root.json`)).json();
+const all = await (await fetch(`${origin}/api/sidebar.json`)).json();
 const named = (id) => all.find((row) => row[0] === id);
 /** The place of a row among the rows under the same branch, found the slow way: "2 of 5". */
 const placeOf = (rows, index) => {
@@ -144,7 +144,7 @@ const start = 'example-button--primary';
   const after = await whole.newPage();
   watch(after);
   await after.goto(url);
-  await after.waitForFunction(() => window.__sbRouter?.state.initialized && !window.__sbRouter.state.loaderData.root.partial);
+  await after.waitForFunction(() => window.__sbHydrated && window.__sbQueries.getQueryData(['sidebar']));
   const hydrated = (out.firstPaint.hydrated = await read(after));
   await expect('nothing moves the tree until after hydration', () => hydrated.painted, [asSent.scrollTop]);
   await expect('the selected row is still in view after hydration', () => hydrated.inView, true);

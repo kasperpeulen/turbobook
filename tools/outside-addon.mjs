@@ -45,7 +45,7 @@ const page = await (await browser.newContext({ viewport: { width: 1440, height: 
 page.on('pageerror', (error) => problems.push(`pageerror: ${error.message}`));
 page.on('console', (message) => message.type() === 'error' && problems.push(`console: ${message.text()}`));
 await page.goto(url);
-await page.waitForFunction(() => window.__sbRouter?.state.initialized);
+await page.waitForFunction(() => window.__sbHydrated);
 await page.getByRole('button', { name: 'Copy path' }).click();
 await page.getByRole('button', { name: 'Copied' }).waitFor();
 out.hydrationErrors = await page.evaluate(() => window.__sbRecoverable);

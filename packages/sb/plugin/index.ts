@@ -11,9 +11,9 @@ import { createCollector } from './collector.ts';
 import { declare, GLOBALS, globalsModule, type Declared } from './declared.ts';
 import { createDevMiddleware } from './dev.ts';
 import { link, type Link } from './link.ts';
-import type { Handler } from '../src/manager/server.tsx';
+import type { Host, Server } from '../src/manager/server.tsx';
 import { createRevisions, projectSeed, type Change } from './revisions.ts';
-import { addonFile, clientEntryModule, collectRoutes, collectTools, serverEntryModule, type Route } from './routes.ts';
+import { addonFile, clientEntryModule, collectAddons, serverEntryModule, type Addons } from './routes.ts';
 import { createServerApi } from './server-api.ts';
 import { createSignal } from './signal.ts';
 import type { StoryEntry } from './story-index.ts';
@@ -44,10 +44,10 @@ const pkgDir = path.join(import.meta.dirname, '..');
 
 export function storybook({ stories = ['src/**/*.stories.tsx'], addons = [], base = '/__storybook', outDir = 'storybook-static', collector = true, ...declarations }: StorybookOptions = {}): Plugin {
   let config: ResolvedConfig;
-  let routes: Promise<Route[]> | undefined;
+  let found: Promise<Addons> | undefined;
   let declared: Promise<Declared> | undefined;
   let building = false;
-  let manager: Promise<Link<Handler>> | undefined;
+  let manager: Promise<Link<Server>> | undefined;
   /** What the dev server does with a change to a file, and what it has to end when it closes. */
   let onChange: ((change: Change) => void) | undefined;
   let closeReports: (() => Promise<void>) | undefined;
@@ -55,26 +55,29 @@ export function storybook({ stories = ['src/**/*.stories.tsx'], addons = [], bas
   let api: ServerApi | undefined;
   const concurrency = typeof collector === 'object' ? collector.concurrency : undefined;
   const basename = () => (building ? config.base : base).replace(/\/$/, '');
-  const getRoutes = () => (routes ??= collectRoutes(config.root, addons));
-  const getDeclared = () => (declared ??= collectTools(config.root, addons).then((tools) => declare(tools, declarations)));
+  const getAddons = () => (found ??= collectAddons(config.root, addons));
+  const getDeclared = () => (declared ??= getAddons().then(({ tools }) => declare(tools, declarations)));
 
   /**
    * Links the manager of this project: the core, both halves of every addon and the user's manager
    * file. Nothing of it passes through the user's Vite config, so the manager is not a guest there.
+   * The manager's server is made from each link, with what this plugin gives it: `sb` and `live`.
    */
-  const linkManager = async (options: { outDir: string; onRelink?: () => void }) => {
-    const routes = await getRoutes();
+  const linkManager = async ({ sb, live, ...options }: Pick<Host, 'sb' | 'live'> & { outDir: string; onRelink?: () => void }) => {
+    const found = await getAddons();
     const managerFile = ['ts', 'tsx', 'js', 'jsx'].map((extension) => path.join(config.root, `.storybook/manager.${extension}`)).find(existsSync);
-    return link<Handler>({
+    const linked: Link<Server> = await link({
       pkgDir,
       // Dev and the static build each have their own, so one can run while the other does.
       workDir: path.join(config.root, 'node_modules/.cache/storybook', building ? 'build' : 'dev'),
-      client: clientEntryModule(routes, managerFile),
-      server: serverEntryModule(routes, basename()),
+      client: clientEntryModule(found, managerFile),
+      server: serverEntryModule(found, basename()),
       sources: addons.map((addon) => path.dirname(addonFile(config.root, addon))),
       base: basename(),
+      start: (serve: (host: Host) => Server) => serve({ sb, live, assets: () => linked.assets() }),
       ...options,
     });
+    return linked;
   };
 
   return {
@@ -113,8 +116,8 @@ export function storybook({ stories = ['src/**/*.stories.tsx'], addons = [], bas
             buildApp: (builder) =>
               buildStorybook(builder, {
                 config,
-                link: (outDir) => linkManager({ outDir }),
-                routes: getRoutes,
+                link: (outDir, sb) => linkManager({ outDir, sb, live: false }),
+                addons: getAddons,
                 declared: getDeclared,
                 stories,
                 basename: basename(),
@@ -178,7 +181,6 @@ export function storybook({ stories = ['src/**/*.stories.tsx'], addons = [], bas
         root: config.root,
         base: basename(),
         stories,
-        routes: getRoutes,
         declared: getDeclared,
         resolve: async (source, importer) => (await client.pluginContainer.resolveId(source, importer))?.id,
         rev,
@@ -191,8 +193,8 @@ export function storybook({ stories = ['src/**/*.stories.tsx'], addons = [], bas
       // Linked once now, and again whenever a file of the manager's graph changes. The manager has no
       // hot module replacement, so a browser loads the new files by loading the page again.
       const managerDir = path.join(config.root, 'node_modules/.cache/storybook/dev/client');
-      manager = linkManager({ outDir: managerDir, onRelink: () => signal.bump('link') });
-      const middleware = createDevMiddleware(server, { base: basename(), state, signal, routes: getRoutes, manager, managerDir });
+      manager = linkManager({ outDir: managerDir, sb: state.answering, live: { epoch: signal.epoch, at: signal.at }, onRelink: () => signal.bump('link') });
+      const middleware = createDevMiddleware(server, { base: basename(), api: state.api, signal, manager, managerDir });
 
       // A change to a file. Which revisions are other ones now, and who has to hear, is worked out
       // for a batch at a time, a moment later.

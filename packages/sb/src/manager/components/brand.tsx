@@ -1,6 +1,6 @@
 import { CloseIcon } from '@storybook/icons';
 import type { ReactNode } from 'react';
-import { Link } from 'react-router';
+import { Link } from '@tanstack/react-router';
 
 import { closeDrawer } from '../layout.ts';
 import { Tool } from './tool.tsx';

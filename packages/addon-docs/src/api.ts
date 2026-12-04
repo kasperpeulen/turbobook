@@ -1,25 +1,26 @@
 // Runs on the server: the whole article as data. A generated page is built from a component's
 // stories and its props; a hand-written page is markdown that was read as data. Either way no
 // story runs here, and nothing the author wrote is executed.
-import { data, type Block, type LoaderArgs, type Prop, type StoryEntry } from 'sb/manager';
+import { createApi, everyDocsPage, missing, type Block, type Prop, type StoryEntry } from 'sb/server';
 
 /** `height` is how tall the story is, if the server's browser has run it. The page then shows its frame at that height. */
 export type DocsStory = { id: string; name: string; description?: string; height?: number };
 export type DocsBlock = Exclude<Block, { type: 'story' | 'props' }> | { type: 'story'; story?: DocsStory; id: string } | { type: 'props'; props: Prop[] };
 
-export async function loader({ params, context }: LoaderArgs) {
-  const { entries } = await context.index();
-  const page = entries.get(params.docsId!);
-  if (page?.type !== 'docs') throw data(`There is no docs page "${params.docsId}".`, { status: 404 });
+export default createApi().get('/docs/:docsId', everyDocsPage, async (c) => {
+  const sb = c.var.sb;
+  const { entries } = await sb.index();
+  const page = entries.get(c.req.param('docsId'));
+  if (page?.type !== 'docs') return c.json(missing(`There is no docs page "${c.req.param('docsId')}".`), 404);
 
   const storiesOf = (componentId: string) => [...entries.values()].filter((entry): entry is StoryEntry => entry.type === 'story' && entry.componentId === componentId);
   const toStory = async ({ id, name, description }: StoryEntry): Promise<DocsStory> => {
-    const height = (await context.story(id))?.reports['core/height']?.value as { height: number } | undefined;
+    const height = (await sb.story(id))?.reports['core/height']?.value as { height: number } | undefined;
     return { id, name, description, height: height?.height };
   };
   const componentOf = async (componentId: string) => {
     const [story] = storiesOf(componentId);
-    return story?.component && context.component(story.component);
+    return story?.component && sb.component(story.component);
   };
 
   if (page.blocks) {
@@ -33,7 +34,7 @@ export async function loader({ params, context }: LoaderArgs) {
         return block;
       }),
     );
-    return { title: page.title, blocks };
+    return c.json({ title: page.title, blocks });
   }
 
   // The generated page: title, description, the first story, the props, then every story.
@@ -47,7 +48,5 @@ export async function loader({ params, context }: LoaderArgs) {
     ...(rest.length > 0 ? [{ type: 'heading' as const, level: 2, content: ['Stories'] }] : []),
     ...rest.map((story) => ({ type: 'story' as const, id: story.id, story })),
   ];
-  return { title: page.title, blocks };
-}
-
-export type DocsData = Awaited<ReturnType<typeof loader>>;
+  return c.json({ title: page.title, blocks });
+});

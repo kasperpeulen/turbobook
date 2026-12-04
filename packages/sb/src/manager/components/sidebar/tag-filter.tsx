@@ -1,8 +1,9 @@
 import { DocumentIcon, FilterIcon, PlayHollowIcon, ShareAltIcon } from '@storybook/icons';
 import { useMemo, type ReactNode } from 'react';
-import { useSearchParams } from 'react-router';
+import { useNavigate, useSearch } from '@tanstack/react-router';
 
 import { countTags, DOCS_TAG, readTags, type Row } from '../../../shared/tree.ts';
+import type { Search } from '../../session.ts';
 import { DropdownMenu, DropdownMenuCheckboxItem, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from '../ui/dropdown-menu.tsx';
 
 /** The two kinds of page Storybook itself knows. Every other tag is one somebody wrote on a story. */
@@ -16,21 +17,12 @@ const BUILT_IN: [tag: string, label: string, icon: ReactNode][] = [
  * tree and a link to a page carries its filter along.
  */
 export function TagFilter({ rows }: { rows: Row[] }) {
-  const [searchParams, setSearchParams] = useSearchParams();
-  const chosen = readTags(searchParams);
+  const chosen = readTags(useSearch({ strict: false }));
+  const navigate = useNavigate();
   const counts = useMemo(() => countTags(rows), [rows]);
   const written = [...counts.keys()].filter((tag) => !BUILT_IN.some(([builtIn]) => builtIn === tag)).sort();
 
-  const choose = (tags: string[]) =>
-    setSearchParams(
-      (previous) => {
-        const next = new URLSearchParams(previous);
-        if (tags.length > 0) next.set('tags', tags.join(','));
-        else next.delete('tags');
-        return next;
-      },
-      { replace: true, preventScrollReset: true },
-    );
+  const choose = (tags: string[]) => navigate({ to: '.', search: (previous: Search) => ({ ...previous, tags: tags.join(',') || undefined }), replace: true, resetScroll: false });
   const item = (tag: string, label: string, icon?: ReactNode) => (
     <DropdownMenuCheckboxItem key={tag} checked={chosen.includes(tag)} onCheckedChange={(checked) => choose(checked ? [...chosen, tag] : chosen.filter((other) => other !== tag))}>
       <span className="flex size-3.5 items-center justify-center">{icon}</span>

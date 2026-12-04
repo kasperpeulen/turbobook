@@ -1,6 +1,7 @@
-import type { AddonDefinition } from 'sb/manager';
+import type { Addon } from 'sb/contracts';
 
-/** The Controls panel: a route under the story, with a server data function and a component. */
+/** The Controls panel: one endpoint on the server, and a panel under the story that reads it. */
 export default {
-  routes: [{ id: 'controls', parent: 'story', path: 'controls', title: 'Controls', component: './src/panel.tsx', loader: './src/panel.loader.ts' }],
-} satisfies AddonDefinition;
+  server: './src/api.ts',
+  panels: [{ path: 'controls', title: 'Controls', route: './src/panel.tsx' }],
+} satisfies Addon;

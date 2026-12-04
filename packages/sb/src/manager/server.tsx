@@ -1,145 +1,98 @@
-import { prerender } from 'react-dom/static';
-import { createStaticHandler, createStaticRouter, StaticRouterProvider, type RouteObject } from 'react-router';
+// The server's side of the manager, as one function from a request to a response: an answer of the
+// API, or the complete page for a URL. The dev server calls it for every request; a static build
+// calls it once per page, and writes every answer of the API as a file.
+import fs from 'node:fs/promises';
+import { createRequestHandler, renderRouterToString, RouterServer } from '@tanstack/react-router/ssr/server';
+import { Hono } from 'hono';
+import { defaultExtensionMap, toSSG } from 'hono/ssg';
 
-import type { Live, ServerApi } from '../shared/server-api.ts';
-import { ErrorPage } from './components/error-page.tsx';
-import { PLACED } from './components/sidebar/tree.tsx';
-import { ManagerContext, type Panel } from './context.tsx';
-import { RESTORE } from './layout.ts';
+import { core, type Env } from '../server/api.ts';
+import type { ServerApi } from '../shared/server-api.ts';
+import type { Assets, Page } from './context.tsx';
+import { answerWith } from './read.ts';
+import { createAppRouter, type Routes } from './router.tsx';
 
-/** What a page asks the browser for, as URLs. */
-export type Assets = {
-  /** The page's one script. */
-  entry: string;
-  /** Every other module the page's routes need, so the browser fetches them next to the entry. */
-  modules: string[];
-  /** The stylesheets and the fonts the first paint needs. */
-  styles: string[];
-  fonts: string[];
+/** What is linked, from the user's machine: the routes and the endpoints of the addons, and where the manager is served. */
+type Linked = Routes & {
+  /** The Hono app of every addon that has a server file. */
+  apis: Hono<any, any, any>[];
+  /** Without a trailing slash. */
+  basename: string;
 };
 
-type Options = { routes: RouteObject[]; panels: Panel[]; basename: string };
-type RenderOptions = {
-  context: ServerApi;
-  assets: (routeIds: string[]) => Promise<Assets>;
-  /**
-   * Set when a server stays around to push changes (dev): the epoch of its change signal, and the
-   * keys this page is computed from once its loaders have run. A static build has no server.
-   */
-  live: false | Live;
+/** What the plugin gives the manager's server. */
+export type Host = {
+  /** Storybook's data, for the answer at one address of the API: `story/example-button--primary`. */
+  sb: (path: string) => ServerApi;
+  /** The files a page needs before it can run, from the latest link. */
+  assets: () => Promise<Assets>;
+  /** Dev: the server stays to say what changed. `at` is the place its change signal is at. */
+  live: false | { epoch: string; at: () => number };
 };
 
-const FAVICON = `data:image/svg+xml,${encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><rect width="24" height="24" rx="5" fill="#FF4785"/><path fill="#fff" d="M13.6 9.6c0 .4 2.6.2 3-.1 0-2.6-1.4-4-4-4s-4.1 1.400-4.100 3.500c0 3.700 5 3.700 5 5.700 0 .6-.3.9-.9.9-.8 0-1.100-.4-1.100-1.800 0-.3-3-.4-3.100 0-.2 3.300 1.800 4.300 4.200 4.300 2.300 0 4.100-1.200 4.100-3.400 0-3.900-5-3.800-5-5.800 0-.8.600-.9.900-.9.400 0 1 .1 1 1.500z"/></svg>')}`;
-const escapeAttribute = (value: string) => value.replace(/&/g, '&amp;').replace(/"/g, '&quot;');
+/** React's mark, in the HTML, for a part of a page it left to the browser to render. */
+const LEFT_TO_THE_BROWSER = '<!--$!-->';
 
-export function createHandler({ routes, panels, basename }: Options) {
-  // The same error boundaries as in the browser, or the two would not agree on what was rendered.
-  const withBoundaries = (list: RouteObject[]): RouteObject[] =>
-    list.map((route) => ({ ...route, ErrorBoundary: ErrorPage, ...(route.children && { children: withBoundaries(route.children) }) }) as RouteObject);
-  const handler = createStaticHandler(withBoundaries(routes), { basename });
+export const serve =
+  ({ pages, panels, apis, basename }: Linked) =>
+  (host: Host) => {
+    // An address ends in `.json`, in dev and as a file. The routes do not say so.
+    const api = new Hono<Env>({ getPath: (request) => new URL(request.url).pathname.replace(/\.json$/, '') })
+      .use(async (c, next) => {
+        c.set('sb', host.sb(c.req.path.slice('/api/'.length)));
+        await next();
+      })
+      .onError((error, c) => c.json({ message: error.message }, 500))
+      .notFound((c) => c.json({ message: `There is no answer at ${c.req.path}.` }, 404));
+    // Every app is served under the same root, so two that answer at the same address would hide one another.
+    const taken = new Map<string, unknown>();
+    for (const app of [core, ...apis]) {
+      for (const { method, path } of app.routes) {
+        if (taken.has(`${method} ${path}`) && taken.get(`${method} ${path}`) !== app) throw new Error(`Two addons answer at "api${path}". An addon starts its paths with its own name.`);
+        taken.set(`${method} ${path}`, app);
+      }
+      api.route('/api', app);
+    }
+    // A page render asks the same API, in this process: no request, and the same answers.
+    answerWith((path, init) => api.request(path, init));
 
-  return {
     /** The complete document for a URL: every loader has run and the whole route tree is rendered. */
-    async document(request: Request, { context, assets, live }: RenderOptions) {
-      const result = await handler.query(request, { requestContext: context });
-      if (result instanceof Response) return result;
-      // An error is a page in dev, where someone is there to read it. A build chose this URL itself, and stops.
-      const stop = (cause: unknown) => new Error(`${new URL(request.url).pathname} could not be rendered.`, { cause });
-      if (!live && result.errors) throw stop(Object.values(result.errors)[0]);
-
-      const { entry, modules, styles, fonts } = await assets(result.matches.map((match) => match.route.id));
-      // `prerender` resolves when nothing is suspended any more: the markup is final before the first byte.
-      const render = async () => {
-        const { prelude } = await prerender(
-          <ManagerContext value={{ panels, basename }}>
-            <StaticRouterProvider router={createStaticRouter(handler.dataRoutes, result)} context={result} />
-          </ManagerContext>,
-        );
-        return new Response(prelude as ReadableStream<Uint8Array>).text();
-      };
-      // A component that throws is its route's error, as it is in the browser. The route that threw is not
-      // known, so the error moves up from the deepest one until the page renders.
-      let app: string | undefined;
-      for (let depth = result.matches.length; app === undefined; depth--) {
-        try {
-          app = await render();
-        } catch (error) {
-          if (!live) throw stop(error);
-          if (depth === 0) throw error;
-          result.errors = { [result.matches[depth - 1].route.id]: error };
-          result.statusCode = 500;
+    async function document(request: Request) {
+      const { pathname, search } = new URL(request.url);
+      const page: Page = { basename, live: host.live && { epoch: host.live.epoch, at: host.live.at() }, search, assets: await host.assets() };
+      const handler = createRequestHandler({ request, createRouter: () => createAppRouter({ pages, panels }, page).router });
+      return handler(async ({ router, responseHeaders }) => {
+        // A static build chose this URL itself: a route with nothing to show stops it, with the reason.
+        const failed = !host.live && router.state.matches.find((match) => match.status === 'error' || match.status === 'notFound');
+        if (failed) throw new Error(`${pathname} could not be rendered.`, { cause: failed.error });
+        const response = await renderRouterToString({ router, responseHeaders, children: <RouterServer router={router} /> });
+        const html = await response.text();
+        // A part that threw while it was rendered, or that waited for an answer no loader had asked
+        // for, is not in the HTML: the browser renders it once the page has come to life. That is
+        // a page whose first paint is not its last, so it is said here, and a build stops on it.
+        if (html.includes(LEFT_TO_THE_BROWSER)) {
+          const message = `${pathname} was not rendered completely on the server: a part of it threw, or read an answer that its route's loader had not asked for.`;
+          if (!host.live) throw new Error(`${message} The dev server shows that page, with the error if there is one.`);
+          console.warn(`Storybook: ${message}`);
         }
-      }
+        return new Response(html, response);
+      });
+    }
 
-      const head = [
-        // Before the stylesheet, so the first paint already has the layout this browser remembers.
-        `<script>${RESTORE}</script>`,
-        // No paint before the sidebar tree is there and is scrolled to its selected row: a page that
-        // arrives in pieces would show the tree at its top first. A browser that does not know this
-        // link paints as it likes.
-        `<link rel="expect" blocking="render" href="#${PLACED}">`,
-        // A story page in a frame can report before this page's own script runs. Nothing it says is lost (`reports.ts`).
-        `<script>__sbEarly=[];addEventListener('message',__sbEarly.hear=function(event){__sbEarly.push(event)})</script>`,
-        `<link rel="icon" href="${FAVICON}">`,
-        ...styles.map((href) => `<link rel="stylesheet" href="${escapeAttribute(href)}">`),
-        ...fonts.map((href) => `<link rel="preload" as="font" type="font/woff2" crossorigin href="${escapeAttribute(href)}">`),
-        // The full sidebar is not in this page. It is fetched next to the scripts, not after them.
-        `<link rel="preload" as="fetch" crossorigin href="${basename}/_data/root.json">`,
-        ...modules.map((href) => `<link rel="modulepreload" href="${escapeAttribute(href)}">`),
-      ];
-      const html = `<!doctype html>
-<html lang="en">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-${head.join('\n')}
-</head>
-<body>
-<div id="root">${app}</div>
-<script>window.__sb=${JSON.stringify({ basename, live, search: new URL(request.url).search }).replace(/</g, '\\u003c')}</script>
-<script type="module" src="${escapeAttribute(entry)}"></script>
-</body>
-</html>`;
-      return new Response(html, { status: result.statusCode, headers: { 'content-type': 'text/html; charset=utf-8' } });
-    },
+    return {
+      async fetch(request: Request): Promise<Response> {
+        const url = new URL(request.url);
+        const pathname = url.pathname.slice(basename.length);
+        return pathname.startsWith('/api/') ? api.fetch(new Request(new URL(pathname + url.search, url), request)) : document(request);
+      },
 
-    /**
-     * One route's loader result, for navigations in the browser. A redirect or an error is part of
-     * the answer, because a static build can only answer with a file.
-     */
-    async data(request: Request, routeId: string, context: ServerApi): Promise<{ status: number; body: unknown }> {
-      try {
-        const result = await handler.queryRoute(request, { routeId, requestContext: context });
-        if (result instanceof Response) {
-          const location = result.headers.get('location');
-          if (location) return { status: 200, body: { $redirect: location.startsWith(basename) ? location.slice(basename.length) : location } };
-          return { status: result.status, body: await result.json() };
-        }
-        // `data()` results arrive wrapped.
-        const body = result && typeof result === 'object' && 'data' in result && 'type' in result ? result.data : result;
-        return { status: 200, body: body ?? null };
-      } catch (error) {
-        if (error instanceof Response) {
-          const location = error.headers.get('location');
-          if (location) return { status: 200, body: { $redirect: location.startsWith(basename) ? location.slice(basename.length) : location } };
-          // What a loader threw with `data()` arrives as JSON.
-          const message = error.headers.get('content-type')?.includes('json') ? await error.json() : await error.text();
-          return { status: 200, body: { $error: { status: error.status, message: String(message) } } };
-        }
-        if (error && typeof error === 'object' && 'status' in error) {
-          const { status, data } = error as { status: number; data: unknown };
-          return { status: 200, body: { $error: { status, message: String(data) } } };
-        }
-        // A loader that failed. The page that asked shows it where the route is, as a document would.
-        return { status: 200, body: { $error: { status: 500, message: String((error as Error)?.message ?? error) } } };
-      }
-    },
-
-    /** Route ids and pathnames matched by a URL, for the static build. */
-    match(pathname: string) {
-      return handler.match(pathname)?.map((match) => ({ id: match.route.id, pathname: match.pathname })) ?? null;
-    },
+      /** A static build: every `GET` of the API, for every id its route says there is, as a file under `<dir>/api`. Resolves to the files. */
+      async freeze(dir: string) {
+        const result = await toSSG(api, fs, { dir, concurrency: 16, extensionMap: { ...defaultExtensionMap, 'application/json': 'json' } });
+        if (!result.success) throw result.error;
+        return result.files;
+      },
+    };
   };
-}
 
-export type Handler = ReturnType<typeof createHandler>;
+export type Server = ReturnType<ReturnType<typeof serve>>;
