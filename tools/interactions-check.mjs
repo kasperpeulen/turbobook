@@ -147,7 +147,7 @@ await go(SUBSCRIBES);
 await expect('a step in a group is indented under it, and a group in a group once more', () => page.getByTestId('step').evaluateAll((items) => [1, 2, 4, 5, 7].map((id) => Math.round(items[id - 1].querySelector('[data-testid=call]').getBoundingClientRect().x - items[0].querySelector('[data-testid=call]').getBoundingClientRect().x))), [0, 20, 20, 40, 0]);
 await expect('an element reads as an element', () => page.getByTestId('step').nth(2).getByTestId('element').innerText(), '<input>');
 await go('fixture-subscribe--waits-and-spies');
-await expect('`waitFor` and `spyOn` are steps, and a class reads by its name', async () => (await rows()).filter(([, , call]) => /waitFor|spyOn/.test(call)).map(([, status, call]) => [status, call]), [['passed', 'spyOn(Storage, "setItem")'], ['passed', 'waitFor()']]);
+await expect('`waitFor` and `spyOn` are steps, and a class reads by its name', async () => (await rows()).filter(([, , call]) => /waitFor|spyOn/.test(call)).map(([, status, call]) => [status, call]), [['passed', 'spyOn(Storage, "setItem")'], ['passed', 'waitFor(() => {…})']]);
 await go('fixture-subscribe--mounts-itself');
 await expect('a play function that shows the story itself: `mount` is its first step', async () => (await rows()).map(([, status, call]) => [status, call]).slice(0, 3), [['passed', 'mount()'], ['passed', 'canvas.getByLabelText("Email")'], ['passed', 'expect(<input>).toHaveValue("grace@example.com")']]);
 
