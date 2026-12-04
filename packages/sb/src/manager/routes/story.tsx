@@ -1,11 +1,15 @@
+import { BottomBarIcon, CloseIcon, SidebarAltIcon } from '@storybook/icons';
 import { useEffect, useState } from 'react';
 import { NavLink, Outlet, useLoaderData, useLocation, useSearchParams } from 'react-router';
 
 import { readArgs, type ArgOverrides } from '../args.ts';
 import type { ClientLoaderArgs } from '../client.tsx';
+import { Resizer } from '../components/resizer.tsx';
 import { StoryFrame, storyUrl } from '../components/story-frame.tsx';
-import { Toolbar, useCanvasSettings } from '../components/toolbar.tsx';
+import { Tool } from '../components/tool.tsx';
+import { CanvasToolbar, useCanvasSettings } from '../components/toolbar.tsx';
 import { useManager } from '../context.tsx';
+import { closeDrawer, movePanel, toggle } from '../layout.ts';
 import { previewState, type FrameState } from '../preview-store.ts';
 import type { StoryData } from './story.loader.ts';
 
@@ -44,7 +48,7 @@ export default function StoryRoute() {
   const { search } = useLocation();
   const [searchParams] = useSearchParams();
   const args = readArgs(searchParams);
-  const { bg, grid, viewport, zoom, full } = useCanvasSettings();
+  const { bg, grid, viewport, zoom } = useCanvasSettings();
   const [mounts, setMounts] = useState(0);
 
   // Shown only when something went wrong: a toolbar that changes after every load would be a flicker of its own.
@@ -55,26 +59,53 @@ export default function StoryRoute() {
   );
 
   return (
-    <>
+    <div className="sb-story">
       <title>{`${story.title.split('/').at(-1)} - ${story.name} ⋅ Storybook`}</title>
-      <Toolbar storyHref={storyUrl(basename, story.id, args)} onRemount={() => setMounts((count) => count + 1)} status={status} />
+      <CanvasToolbar storyHref={storyUrl(basename, story.id, args)} onRemount={() => setMounts((count) => count + 1)} status={status} />
       <div className="sb-canvas" data-bg={bg} data-grid={grid || undefined} data-zoom={zoom === 100 ? undefined : zoom} data-vp={viewport} data-testid="canvas">
         <Canvas next={{ key: `${story.id}:${mounts}`, storyId: story.id, title: `${story.title} / ${story.name}`, args }} />
       </div>
-      {!full && panels.length > 0 && (
-        <section className="border-border flex h-[300px] shrink-0 flex-col border-t" aria-label="Addons" data-testid="panel">
-          <nav className="border-border flex h-10 shrink-0 border-b" aria-label="Addon panels">
-            {panels.map((panel) => (
-              <NavLink key={panel.id} to={{ pathname: panel.path, search }} className="sb-tab" replace preventScrollReset>
-                {panel.title}
-              </NavLink>
-            ))}
-          </nav>
+      {panels.length > 0 && (
+        <section className="sb-panel" aria-label="Addons" data-testid="panel">
+          <Resizer size="--panel-height" edge="top" min={100} label="Resize the addon panel" />
+          <Resizer size="--panel-width" edge="left" min={270} label="Resize the addon panel" />
+          <div className="border-border flex h-10 shrink-0 border-b">
+            <nav className="flex min-w-0 flex-1 overflow-x-auto" aria-label="Addon panels">
+              {panels.map((panel) => (
+                <NavLink key={panel.id} to={{ pathname: panel.path, search }} className="sb-tab" replace preventScrollReset>
+                  {panel.title}
+                </NavLink>
+              ))}
+            </nav>
+            <div className="flex items-center gap-1 px-2">
+              <Tool label="Move addon panel to the right" className="max-wide:hidden panel-right:hidden">
+                <button type="button" onClick={movePanel}>
+                  <SidebarAltIcon />
+                </button>
+              </Tool>
+              <Tool label="Move addon panel to the bottom" className="panel-right:wide:inline-flex hidden">
+                <button type="button" onClick={movePanel}>
+                  <BottomBarIcon />
+                </button>
+              </Tool>
+              {/* As part of the page, hiding the panel is a choice to remember. Closing its drawer is not. */}
+              <Tool label="Hide addon panel" className="max-wide:hidden">
+                <button type="button" onClick={() => toggle('panel')}>
+                  <CloseIcon />
+                </button>
+              </Tool>
+              <Tool label="Close addon panel" className="wide:hidden">
+                <button type="button" onClick={closeDrawer}>
+                  <CloseIcon />
+                </button>
+              </Tool>
+            </div>
+          </div>
           <div className="min-h-0 flex-1 overflow-auto">
             <Outlet />
           </div>
         </section>
       )}
-    </>
+    </div>
   );
 }

@@ -5,6 +5,8 @@ export { data, redirect, Link, NavLink, Outlet, useLoaderData, useLocation, useN
 export { useArgs, readArgs } from './args.ts';
 export { useManager } from './context.tsx';
 export { StoryFrame, storyUrl } from './components/story-frame.tsx';
+export { Tool } from './components/tool.tsx';
+export { Toolbar } from './components/toolbar.tsx';
 export { clearActions, previewState } from './preview-store.ts';
 export type { ActionEvent, FrameState } from './preview-store.ts';
 export type { ClientLoaderArgs } from './client.tsx';
@@ -17,5 +19,5 @@ export { Textarea } from './components/ui/textarea.tsx';
 export { ToggleGroup, ToggleGroupItem } from './components/ui/toggle-group.tsx';
 export { Tooltip, TooltipContent, TooltipTrigger } from './components/ui/tooltip.tsx';
 
-// Icons an addon can use without bringing its own icon library.
-export { ExternalLink, RotateCcw } from 'lucide-react';
+// Storybook's icons, for an addon that does not bring its own. Only these are in the core: the whole set is 250 KB.
+export { ShareAltIcon, UndoIcon } from '@storybook/icons';

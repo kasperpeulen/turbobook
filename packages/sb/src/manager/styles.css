@@ -12,6 +12,12 @@
 /* The theme follows the system. No script decides it, so there is nothing to flash. */
 @custom-variant dark (@media (prefers-color-scheme: dark));
 
+/* The layout a browser remembers. The root element holds it (see layout.ts), so these are plain selectors. */
+@custom-variant nav-hidden (:root[data-nav='hidden'] &);
+@custom-variant panel-hidden (:root[data-panel='hidden'] &);
+@custom-variant panel-right (:root[data-panel-position='right'] &);
+@custom-variant full (:root[data-nav='hidden'][data-panel='hidden'] &);
+
 /* `optional`: a font is used when it is there for the first paint (both are preloaded) and never swapped in after it. */
 @font-face {
   font-family: 'Nunito Sans';
@@ -55,6 +61,8 @@
   --color-group: var(--group);
   --color-hover: var(--hover);
   --color-hover-foreground: var(--hover-foreground);
+  /* From here up the sidebar and the panel are part of the page. Below it they are drawers. */
+  --breakpoint-wide: 600px;
   --radius-sm: 3px;
   --radius-md: 4px;
   --radius-lg: 4px;
@@ -90,6 +98,10 @@
   --group: #2a0481;
   --hover: #dbecff;
   --hover-foreground: #005cc7;
+  /* The sizes a drag changes. */
+  --nav-width: 300px;
+  --panel-height: 300px;
+  --panel-width: 400px;
 }
 
 @media (prefers-color-scheme: dark) {
@@ -181,7 +193,7 @@
   .sb-canvas[data-vp='tablet'] iframe { width: 834px; height: 1112px; }
 
   .sb-tab {
-    @apply text-muted-foreground hover:text-foreground flex h-10 items-center gap-1.5 border-b-[3px] border-transparent px-[15px] text-[13px] font-bold whitespace-nowrap no-underline outline-none;
+    @apply text-muted-foreground shrink-0 hover:text-foreground flex h-10 items-center gap-1.5 border-b-[3px] border-transparent px-[15px] text-[13px] font-bold whitespace-nowrap no-underline outline-none;
   }
   .sb-tab:focus-visible {
     @apply ring-ring ring-2 ring-inset;
@@ -204,5 +216,225 @@
 @layer base {
   #root {
     height: 100%;
+  }
+}
+
+/*
+ * The shell: sidebar, page, and on a story page the toolbar, the canvas and the addon panel.
+ * What a browser remembers about it is on the root element before the first paint, so every rule
+ * here that reads it is right from the start.
+ */
+@layer components {
+  .sb-shell {
+    display: flex;
+    height: 100dvh;
+    flex-direction: column;
+  }
+  .sb-main {
+    @apply bg-background;
+    position: relative;
+    display: flex;
+    min-width: 0;
+    min-height: 0;
+    flex: 1;
+    flex-direction: column;
+  }
+  .sb-nav,
+  .sb-panel {
+    display: flex;
+    flex-direction: column;
+  }
+  .sb-toolbar {
+    @apply border-border text-muted-foreground flex h-10 shrink-0 items-center gap-1 border-b px-2.5;
+    grid-area: toolbar;
+  }
+  :root[data-toolbar='hidden'] .sb-toolbar {
+    display: none;
+  }
+  /* A story page. A part that is hidden leaves its row or column empty, and an empty one takes no room. */
+  .sb-story {
+    display: grid;
+    min-height: 0;
+    flex: 1;
+    grid-template: 'toolbar' auto 'canvas' minmax(0, 1fr) 'panel' auto / minmax(0, 1fr);
+  }
+  .sb-canvas {
+    grid-area: canvas;
+  }
+  .sb-panel {
+    grid-area: panel;
+  }
+
+  /*
+   * A narrow screen: the page has the screen, with a bar under it. The sidebar and the panel are
+   * drawers that slide up over a dimmed page. The root element says which one is open.
+   */
+  @variant max-wide {
+    .sb-bar {
+      @apply border-border bg-background text-muted-foreground flex h-10 shrink-0 items-center justify-between gap-2 border-t px-1.5 text-[12px] font-bold;
+    }
+    /* The bar's second button is for the panel, on a page that has one. */
+    .sb-bar-panel {
+      display: none;
+    }
+    .sb-shell:has(.sb-panel) .sb-bar-panel {
+      display: flex;
+    }
+    .sb-nav,
+    .sb-panel {
+      @apply bg-background;
+      position: fixed;
+      inset: auto 0 0;
+      /* Under the popups of the UI library (50), so a menu or a tooltip in a drawer shows above it. */
+      z-index: 40;
+      border-radius: 10px 10px 0 0;
+      box-shadow: 0 0 40px rgb(0 0 0 / 0.2);
+      /* Closed: below the screen, and out of reach of the keyboard and of screen readers. */
+      visibility: hidden;
+      translate: 0 100%;
+      transition:
+        translate 0.25s ease-out,
+        visibility 0.25s;
+    }
+    .sb-nav {
+      height: calc(100dvh - 84px);
+    }
+    .sb-panel {
+      height: 42dvh;
+    }
+    .sb-backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 30;
+      background: rgb(0 0 0 / 0.4);
+      backdrop-filter: blur(3px);
+      visibility: hidden;
+      opacity: 0;
+      transition:
+        opacity 0.25s,
+        visibility 0.25s;
+    }
+    :root[data-drawer='nav'] .sb-nav,
+    :root[data-drawer='panel'] .sb-panel {
+      visibility: visible;
+      translate: 0 0;
+    }
+    :root[data-drawer] .sb-backdrop {
+      visibility: visible;
+      opacity: 1;
+    }
+    /* What is behind an open drawer is out of reach, for the keyboard too. */
+    :root[data-drawer='nav'] .sb-main,
+    :root[data-drawer] :is(.sb-bar, .sb-toolbar, .sb-canvas) {
+      interactivity: inert;
+    }
+    .sb-resizer {
+      display: none;
+    }
+    @media (prefers-reduced-motion: reduce) {
+      .sb-nav,
+      .sb-panel,
+      .sb-backdrop {
+        transition: none;
+      }
+    }
+  }
+
+  /* A wider screen: the sidebar and the panel are part of the page. */
+  @variant wide {
+    .sb-shell {
+      flex-direction: row;
+    }
+    .sb-bar,
+    .sb-backdrop {
+      display: none;
+    }
+    .sb-main {
+      /* The panel measures itself against the page it is on (the `cq` units below). */
+      container-type: size;
+    }
+    .sb-nav,
+    .sb-panel {
+      position: relative;
+      z-index: 1;
+    }
+    /* A remembered size may come from a larger window. Each part leaves room for the one next to it. */
+    .sb-nav {
+      @apply border-border bg-sidebar border-r;
+      width: min(var(--nav-width), 100vw - 100px);
+      flex-shrink: 0;
+    }
+    .sb-panel {
+      @apply border-border border-t;
+      height: min(var(--panel-height), 100cqh - 80px);
+    }
+    :root[data-panel-position='right'] .sb-story {
+      grid-template: 'toolbar panel' auto 'canvas panel' minmax(0, 1fr) / minmax(100px, 1fr) auto;
+    }
+    :root[data-panel-position='right'] .sb-panel {
+      @apply border-t-0 border-l;
+      width: min(var(--panel-width), 100cqw - 100px);
+      height: auto;
+    }
+    :root[data-nav='hidden'] .sb-nav,
+    :root[data-panel='hidden'] .sb-panel {
+      display: none;
+    }
+
+    /* A handle on the edge of a part: a strip to grab, and a line that shows on hover, on focus and during a drag. */
+    .sb-resizer {
+      position: absolute;
+      z-index: 2;
+      outline: none;
+      touch-action: none;
+    }
+    .sb-resizer::after {
+      content: '';
+      position: absolute;
+      inset: 0;
+      margin: auto;
+      background: var(--primary);
+      opacity: 0;
+      transition: opacity 0.15s;
+    }
+    .sb-resizer:hover::after {
+      opacity: 1;
+      transition-delay: 0.15s;
+    }
+    .sb-resizer:focus-visible::after {
+      opacity: 1;
+    }
+    .sb-resizer[data-edge='left'],
+    .sb-resizer[data-edge='right'] {
+      top: 0;
+      bottom: 0;
+      width: 9px;
+      cursor: col-resize;
+    }
+    .sb-resizer[data-edge='left'] {
+      left: -5px;
+    }
+    .sb-resizer[data-edge='right'] {
+      right: -5px;
+    }
+    .sb-resizer[data-edge='top'] {
+      top: -5px;
+      right: 0;
+      left: 0;
+      height: 9px;
+      cursor: row-resize;
+    }
+    .sb-resizer[data-edge='left']::after,
+    .sb-resizer[data-edge='right']::after {
+      width: 2px;
+    }
+    .sb-resizer[data-edge='top']::after {
+      height: 2px;
+    }
+    /* The panel has a handle for each place it can be in. */
+    :root[data-panel-position='right'] .sb-resizer[data-edge='top'],
+    :root:not([data-panel-position='right']) .sb-panel > .sb-resizer[data-edge='left'] {
+      display: none;
+    }
   }
 }

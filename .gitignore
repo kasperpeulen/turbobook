@@ -6,3 +6,5 @@ hosts-generated
 *.log
 generated
 compare-out
+# Written by tools/shift.mjs
+shots/film-*

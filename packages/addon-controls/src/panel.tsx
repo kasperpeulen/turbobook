@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { Button, Input, RotateCcw, Textarea, ToggleGroup, ToggleGroupItem, Tooltip, TooltipContent, TooltipTrigger, useArgs, useLoaderData, useParams } from 'sb/manager';
+import { Button, Input, Textarea, ToggleGroup, ToggleGroupItem, Tooltip, TooltipContent, TooltipTrigger, UndoIcon, useArgs, useLoaderData, useParams } from 'sb/manager';
 
 import type { ControlsData, Row } from './panel.loader.ts';
 
@@ -125,7 +125,7 @@ export default function ControlsPanel() {
               Control
               <Tooltip>
                 <TooltipTrigger render={<Button variant="ghost" size="icon-xs" aria-label="Reset controls" onClick={resetArgs} />}>
-                  <RotateCcw />
+                  <UndoIcon />
                 </TooltipTrigger>
                 <TooltipContent side="left">Reset controls</TooltipContent>
               </Tooltip>

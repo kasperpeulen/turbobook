@@ -1,0 +1,70 @@
+import { useRef, type KeyboardEvent, type PointerEvent } from 'react';
+
+import { apply, set, type Size } from '../layout.ts';
+
+type Edge = 'left' | 'right' | 'top';
+type Props = {
+  /** The CSS variable this handle sets. */
+  size: Size;
+  /** The edge of its parent the handle sits on. The parent grows and shrinks on that side. */
+  edge: Edge;
+  min: number;
+  label: string;
+};
+
+/** The arrow keys that shrink and grow the parent, per edge. */
+const KEYS: Record<Edge, [shrink: string, grow: string]> = { left: ['ArrowRight', 'ArrowLeft'], right: ['ArrowLeft', 'ArrowRight'], top: ['ArrowDown', 'ArrowUp'] };
+
+/**
+ * A handle on the edge of a part of the shell. Dragging it writes a CSS variable on the root
+ * element, which the stylesheet reads: React does not render while the part changes size.
+ */
+export function Resizer({ size, edge, min, label }: Props) {
+  const moved = useRef(false);
+  // The stylesheet keeps a part inside the window, so what is remembered is what was on screen.
+  const extent = (handle: HTMLElement) => Math.round(handle.parentElement!.getBoundingClientRect()[edge === 'top' ? 'height' : 'width']);
+  const remember = (handle: HTMLElement, wanted = extent(handle)) => {
+    set(size, `${Math.max(min, wanted)}px`);
+    handle.setAttribute('aria-valuenow', String(extent(handle)));
+  };
+
+  const onPointerMove = (event: PointerEvent<HTMLDivElement>) => {
+    if (!event.currentTarget.hasPointerCapture(event.pointerId)) return;
+    const box = event.currentTarget.parentElement!.getBoundingClientRect();
+    const wanted = edge === 'right' ? event.clientX - box.left : edge === 'left' ? box.right - event.clientX : box.bottom - event.clientY;
+    apply(size, `${Math.max(min, Math.round(wanted))}px`);
+    moved.current = true;
+  };
+
+  const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
+    const direction = KEYS[edge].indexOf(event.key);
+    if (direction < 0) return;
+    event.preventDefault();
+    remember(event.currentTarget, extent(event.currentTarget) + (direction ? 10 : -10));
+  };
+
+  return (
+    <div
+      role="separator"
+      tabIndex={0}
+      aria-label={label}
+      aria-orientation={edge === 'top' ? 'horizontal' : 'vertical'}
+      aria-valuemin={min}
+      className="sb-resizer"
+      data-edge={edge}
+      onPointerDown={(event) => {
+        if (event.button !== 0) return;
+        // No text gets selected on the way. The capture keeps the pointer and its cursor, also over the story's frame.
+        event.preventDefault();
+        event.currentTarget.setPointerCapture(event.pointerId);
+        moved.current = false;
+      }}
+      onPointerMove={onPointerMove}
+      onLostPointerCapture={(event) => {
+        if (moved.current) remember(event.currentTarget);
+      }}
+      onFocus={(event) => event.currentTarget.setAttribute('aria-valuenow', String(extent(event.currentTarget)))}
+      onKeyDown={onKeyDown}
+    />
+  );
+}
