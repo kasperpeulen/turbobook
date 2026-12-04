@@ -1,5 +1,3 @@
-
-
 import { useEffect, type ComponentType } from 'react';
 import { hydrateRoot } from 'react-dom/client';
 import { createBrowserRouter, data, generatePath, matchRoutes, redirect, type LoaderFunction, type LoaderFunctionArgs, type RouteObject } from 'react-router';
@@ -127,6 +125,12 @@ export async function hydrate(routes: ClientRoute[]) {
         router.revalidate();
       });
       events.addEventListener('reload', () => location.reload());
+      // A second `open` is a new connection: the server went away and came back, with what may be another manager.
+      let opened = false;
+      events.addEventListener('open', () => {
+        if (opened) location.reload();
+        opened = true;
+      });
       return () => events.close();
     }, []);
     return null;

@@ -29,7 +29,8 @@ export async function collectRoutes(root: string, addons: string[]): Promise<Rou
   for (const addon of addons) {
     const file = addonFile(root, addon);
     const { default: definition } = (await import(pathToFileURL(file).href)) as { default: AddonDefinition };
-    const absolute = (specifier?: string) => (specifier?.startsWith('.') ? path.resolve(path.dirname(file), specifier) : specifier);
+    // A route names its two modules by their path from the addon's definition file.
+    const absolute = (specifier?: string) => specifier && path.resolve(path.dirname(file), specifier);
     routes.push(...definition.routes.map((route) => ({ ...route, component: absolute(route.component), loader: absolute(route.loader) })));
   }
   const byId = new Map(routes.map((route) => [route.id, route]));

@@ -8,7 +8,7 @@
 // again when a source file changes.
 //
 // What is linked (the two entries) is given to this file. How it is linked is all that is here.
-import { mkdir, readFile, realpath, writeFile } from 'node:fs/promises';
+import { mkdir, readFile, realpath, rm, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import tailwindcss from '@tailwindcss/vite';
@@ -34,6 +34,10 @@ type Options = {
   onRelink?: () => void;
 };
 
+// Node keeps every module it has imported for as long as the process lives, and a dev server that
+// restarts links again in the same process. So each link's server module is imported under a
+// number of its own, counted here and not per link.
+let imports = 0;
 
 const writeIfChanged = async (file: string, content: string) => {
   if ((await readFile(file, 'utf8').catch(() => null)) !== content) await writeFile(file, content);
@@ -46,17 +50,20 @@ export async function link<Server>({ pkgDir, workDir, outDir, client, server, so
   await writeIfChanged(path.join(workDir, 'client.js'), `import './client.css';\n${client}`);
   await writeIfChanged(path.join(workDir, 'server.js'), server);
 
-  // Code from packages is kept apart from Storybook's own: React, the router, and the rest that at
-  // least two pages share (the UI library). A file's name carries a hash of its content, so a new
-  // version of Storybook that keeps its React does not make a browser download React again.
-  // The bundler names a module by its real path, and a `node_modules` folder is often a link.
-  const own = await Promise.all([pkgDir, workDir, ...sources].map((dir) => realpath(dir)));
-  const fromPackage = (id: string) => /[\\/]node_modules[\\/]/.test(id.slice(own.find((dir) => id.startsWith(dir + path.sep))?.length ?? 0));
-  const groups = [
-    { name: 'react', test: /[\\/]node_modules[\\/](react|react-dom|scheduler)[\\/]/, priority: 2 },
-    { name: 'router', test: /[\\/]node_modules[\\/](react-router|cookie|set-cookie-parser)[\\/]/, priority: 1 },
-    { name: 'ui', test: fromPackage, minShareCount: 2 },
-  ];
+  // The files of an earlier run go once, here. A link never empties a folder itself: a page that
+  // was served a moment before a link still finds its files, and so does a page after a link that failed.
+  const serverDir = path.join(workDir, 'server');
+  await Promise.all([outDir, serverDir].map((dir) => rm(dir, { recursive: true, force: true })));
+
+  // React and the router each get a file of their own. A file's name carries a hash of its content,
+  // so a new version of Storybook that keeps its React does not make a browser download React again.
+  const react = { name: 'react', test: /[\\/]node_modules[\\/](react|react-dom|scheduler)[\\/]/, priority: 1 };
+  const router = { name: 'router', test: /[\\/]node_modules[\\/](react-router|cookie|set-cookie-parser)[\\/]/ };
+  // For the server, all code from packages is one file. Its name only changes when its content does,
+  // so Node imports it once, and each further link costs the memory of Storybook's own code only.
+  // The generated entries are in a `node_modules` folder too, and they are not a package.
+  const generated = normalizePath(await realpath(workDir));
+  const packages = { name: 'packages', test: (id: string) => id.includes('/node_modules/') && !id.startsWith(generated) };
 
   // Vite reads NODE_ENV when it resolves a config, to decide whether this is a production build.
   // A dev server has set it to "development" for the whole process, and the manager is a finished
@@ -75,14 +82,15 @@ export async function link<Server>({ pkgDir, workDir, outDir, client, server, so
       logLevel: 'warn',
       // Vite fills this in when it bundles, which is after NODE_ENV has been put back.
       define: { 'process.env.NODE_ENV': '"production"' },
-      resolve: {
-        alias: { 'sb/manager': path.join(pkgDir, 'src/manager/api.ts') },
-        // One React for everything in the graph, wherever an addon lives and whatever the host app has installed.
-        dedupe: ['react', 'react-dom'],
-      },
+      // One React and one Storybook for everything in the graph, wherever an addon lives and whatever
+      // the host app has installed: both are found from this package, Storybook through its own `exports`.
+      resolve: { dedupe: ['react', 'react-dom', 'sb'] },
+      // Nor does a file's place on disk decide how it is compiled: not the tsconfig next to it, not a PostCSS config above it.
+      tsconfig: path.join(pkgDir, 'tsconfig.json'),
+      css: { postcss: {} },
       plugins: [tailwindcss()],
       build: {
-        emptyOutDir: true,
+        emptyOutDir: false,
         target: 'esnext',
         // Sizes are Storybook's to watch, not something to report to the user on every link.
         reportCompressedSize: false,
@@ -96,16 +104,24 @@ export async function link<Server>({ pkgDir, workDir, outDir, client, server, so
           build: {
             outDir,
             manifest: true,
+            // In dev, so that an error in a panel points at its source.
+            sourcemap: Boolean(onRelink),
             // The page lists what it needs itself (see `assets`), and all CSS is one file that the page links.
             modulePreload: false,
             cssCodeSplit: false,
-            rolldownOptions: { input: path.join(workDir, 'client.js'), output: { codeSplitting: { groups } } },
+            rolldownOptions: { input: path.join(workDir, 'client.js'), output: { codeSplitting: { groups: [react, router] } } },
           },
         },
         ssr: {
           // Nothing is left for Node to find at run time: its React is the one in this graph too.
           resolve: { noExternal: true },
-          build: { outDir: path.join(workDir, 'server'), rolldownOptions: { input: path.join(workDir, 'server.js'), output: { entryFileNames: 'server.mjs' } } },
+          build: {
+            outDir: serverDir,
+            rolldownOptions: {
+              input: path.join(workDir, 'server.js'),
+              output: { entryFileNames: 'server.mjs', chunkFileNames: '[name]-[hash].mjs', codeSplitting: { groups: [packages] } },
+            },
+          },
         },
       },
     });
@@ -115,11 +131,9 @@ export async function link<Server>({ pkgDir, workDir, outDir, client, server, so
   }
 
   type Linked = { manifest: Manifest; server: Server };
-  let links = 0;
   const load = async (): Promise<Linked> => ({
     manifest: JSON.parse(await readFile(path.join(outDir, '.vite/manifest.json'), 'utf8')),
-    // Node keeps a module for as long as the process lives, so each link's module has a name of its own.
-    server: (await import(`${pathToFileURL(path.join(workDir, 'server/server.mjs')).href}?link=${links++}`)).default,
+    server: (await import(`${pathToFileURL(path.join(serverDir, 'server.mjs')).href}?link=${imports++}`)).default,
   });
 
   const built: unknown[] = [];
@@ -130,34 +144,34 @@ export async function link<Server>({ pkgDir, workDir, outDir, client, server, so
   if (onRelink) {
     // Each environment has its own watcher. A link is done when none of them is building.
     const watchers = built as Rolldown.RolldownWatcher[];
-    let building = watchers.length;
+    const building = new Set(watchers);
+    let pending = Promise.withResolvers<Linked>();
+    let latest: Promise<Linked> | undefined;
     let failure: unknown;
-    let settle!: { resolve: (linked: Promise<Linked>) => void; reject: (error: unknown) => void };
-    const start = () => {
-      linked = new Promise<Linked>((resolve, reject) => (settle = { resolve, reject }));
-      // A failed link is reported by the page that asks for it.
-      linked.catch(() => {});
-    };
-    start();
-    let first = true;
+    linked = pending.promise;
     for (const watcher of watchers) {
-      let busy = true;
       watcher.on('event', (event) => {
-        if (event.code === 'START' && !busy) {
-          busy = true;
-          if (building++ === 0) start();
+        if (event.code === 'START') {
+          // A page that is asked for while a link runs waits for it.
+          if (building.size === 0) linked = (pending = Promise.withResolvers<Linked>()).promise;
+          building.add(watcher);
         }
-        if (event.code === 'BUNDLE_END' || event.code === 'ERROR') void event.result?.close();
         if (event.code === 'ERROR') failure = event.error;
-        if (event.code === 'END' && busy) {
-          busy = false;
-          if (--building > 0) return;
-          if (failure) settle.reject(failure);
-          else settle.resolve(load());
-          failure = undefined;
-          if (!first) onRelink();
-          first = false;
+        if (event.code !== 'END') return;
+        building.delete(watcher);
+        if (building.size > 0) return;
+        if (failure === undefined) {
+          pending.resolve((latest = load()));
+          onRelink();
+        } else if (latest) {
+          // A link that fails changes nothing: Vite has printed why, and the last link that worked stays.
+          pending.resolve(latest);
+        } else {
+          // There is no link yet. The page that asks for one shows the error.
+          pending.promise.catch(() => {});
+          pending.reject(failure);
         }
+        failure = undefined;
       });
     }
     close = async () => void (await Promise.all(watchers.map((watcher) => watcher.close())));
