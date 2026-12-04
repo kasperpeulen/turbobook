@@ -1,8 +1,8 @@
 import { memo, useCallback, useMemo, useState } from 'react';
 import { Link, useLocation, useNavigate } from '@tanstack/react-router';
 
+import type { Statuses } from '../../shared/contracts.ts';
 import { ALL, filterRows, isOpenIn, leadingTo, neighbour, readFilter, rowStatuses, visibleRows, type Row, type Sidebar as SidebarData } from '../../shared/tree.ts';
-import { useRunStatus } from '../reports.ts';
 import { pathTo } from '../router.tsx';
 import { useLinkSearch, type Search as Query } from '../session.ts';
 import { useShortcuts } from '../shortcuts.ts';
@@ -12,7 +12,15 @@ import { Search } from './sidebar/search.tsx';
 import { SettingsMenu } from './sidebar/settings-menu.tsx';
 import { Tree } from './sidebar/tree.tsx';
 
-type Props = { data: SidebarData; current?: string; panel?: string };
+type Props = {
+  /** What the page came with: the rows it shows, each with the status it shows. */
+  rendered: SidebarData;
+  /** Every row, and the status of every story that has one, once the browser has fetched them. */
+  rows?: Row[];
+  statuses?: Statuses;
+  current?: string;
+  panel?: string;
+};
 
 /** Where a row leads, as a link takes it. */
 export type To = { to: string; search: Query };
@@ -22,23 +30,22 @@ export type To = { to: string; search: Query };
  * are open for the current page, each with the status it shows; the full lists arrive next to the
  * scripts and replace them without a visible change.
  */
-export const Sidebar = memo(function Sidebar({ data, current, panel }: Props) {
+export const Sidebar = memo(function Sidebar({ rendered, rows: all, statuses: known, current, panel }: Props) {
   const pathname = useLocation({ select: (location) => location.pathname });
   const href = useLocation({ select: (location) => location.href });
   const cameFrom = useLocation({ select: (location) => location.state.from });
   const navigate = useNavigate();
   const tags = useLocation({ select: (location) => String(location.search.tags ?? '') });
   const status = useLocation({ select: (location) => String(location.search.status ?? '') });
-  // The story that is open has run in this tab too, and what that run said is newer than the server's.
-  const ran = useRunStatus(current);
-  // What the server sent for a page is filtered already, and has the status each row shows. The
-  // full lists are filtered here, by the same rules.
   const [rows, statuses] = useMemo(() => {
-    if (data.partial) return [data.rows, data.statuses];
-    const known = current && ran ? { ...data.statuses, [current]: ran } : data.statuses;
-    const rows = filterRows(data.rows, readFilter({ tags, status }), known);
-    return [rows, rowStatuses(rows, known)];
-  }, [data, tags, status, current, ran]);
+    const filter = readFilter({ tags, status });
+    // What the page came with is filtered already. The lists take its place once they can say the
+    // same by the same rules: that takes every row, and for a filter by status every status.
+    if (!all || (!known && filter.statuses.length > 0)) return [rendered.rows, rendered.statuses];
+    const rows = filterRows(all, filter, known ?? {});
+    // Rows without the statuses: the rows the page came with keep the status they came with.
+    return [rows, known ? rowStatuses(rows, known) : rendered.statuses];
+  }, [rendered, all, known, tags, status]);
 
   // What is open is derived from the page, by the same rule as on the server, so the two agree
   // without storing it: the branches that lead to the page. On top of that, what was opened or
@@ -82,10 +89,10 @@ export const Sidebar = memo(function Sidebar({ data, current, panel }: Props) {
       <Brand>
         <SettingsMenu settings={settings} from={from} />
       </Brand>
-      <Search rows={rows} current={current} link={link} tools={<Filter rows={data.rows} statuses={data.statuses} />}>
+      <Search rows={rows} current={current} link={link} tools={<Filter rows={all} statuses={known} />}>
         {rows.length === 0 && (tags || status) && (
           <p className="text-muted-foreground px-5 pb-3 text-[13px]" data-testid="sidebar-empty">
-            {tags ? 'The filter leaves no page.' : 'No story has an error or a warning.'}{' '}
+            The filter leaves no page.{' '}
             <Link to="." search={(before: Query) => ({ ...before, tags: undefined, status: undefined })} replace resetScroll={false} className="text-primary no-underline hover:underline">
               Show everything
             </Link>

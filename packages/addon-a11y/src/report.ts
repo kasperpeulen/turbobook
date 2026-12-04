@@ -44,7 +44,16 @@ export type A11yList = 'violations' | 'incomplete' | 'passes';
  * `count` is the number of rules that failed. `status` is `success` without one, and with one
  * `warning` or `error`, as the story's `parameters.a11y.test` says. `error`: the check itself failed.
  */
-export type A11yResult = FactFields & Record<A11yList, A11yRule[]> & { error?: ErrorInfo };
+export type A11yResult = FactFields &
+  Record<A11yList, A11yRule[]> & {
+    error?: ErrorInfo;
+    /**
+     * The page has shown the story with other args or globals since this check, and has not checked
+     * it again: this is what was found in the story as it was before. Only a page that lives on
+     * says it; the server's browser runs every story in a page of its own.
+     */
+    changed?: boolean;
+  };
 export const a11yResult = defineReport<A11yResult>('a11y/result');
 
 /** `parameters.a11y`, of a story, its meta or the project. The innermost says it. */
@@ -67,7 +76,8 @@ export type A11yParameters = {
  * Highlighting is state, not a message: this global, set for one story. The page draws a line
  * around the elements that the rule has in that list (`nodes`), in what its own last check found.
  * Without a rule: around the elements of every rule of the list. Without the global nothing is
- * highlighted. An element inside a shadow tree or a frame gets no line.
+ * highlighted, and nothing is while that check is of another state of the story (`changed`). An
+ * element inside a shadow tree or a frame gets no line.
  */
 export const HIGHLIGHT = 'a11yHighlight';
 export type A11yHighlight = { list: A11yList; rule?: string };

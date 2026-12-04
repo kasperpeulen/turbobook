@@ -1,5 +1,6 @@
 import { ChevronSmallDownIcon, EyeCloseIcon, EyeIcon, ShareAltIcon } from '@storybook/icons';
-import { useEffect, useState } from 'react';
+import { Tabs } from '@base-ui/react/tabs';
+import { useState, type ReactNode } from 'react';
 import { reports } from 'sb/contracts';
 import { api, cn, read, rerun, Tool, usePageState, useParams, useReport, useStoryGlobal, useSuspenseQuery, type LoaderArgs } from 'sb/manager';
 
@@ -22,7 +23,7 @@ const LISTS: [list: A11yList, title: string, none: string][] = [
 /**
  * The Accessibility panel. Three things say what it shows:
  *   the server      what the check found in the last run it kept, so a page arrives with the findings
- *   the story page  of this tab: what its own check found, once its run has come that far
+ *   the story page  of this tab: what its own check found, and whether the story changed since
  *   the session     which finding is highlighted in the story (the story's global `a11yHighlight`)
  */
 export default function A11yPanel() {
@@ -36,53 +37,47 @@ export default function A11yPanel() {
   // What the tab's own check found is newer than the server's. A run that starts takes the facts
   // of the one before away, so the panel keeps what the last check found until the next has ended.
   const live = useReport(a11yResult, storyId);
-  const state = JSON.stringify(usePageState(storyId));
-  const [kept, keep] = useState<{ storyId: string; result: A11yResult; state: string }>();
-  if (live && kept?.result !== live) keep({ storyId, result: live, state });
-  const own = kept?.storyId === storyId ? kept : undefined;
-  const result: A11yResult | undefined = live ?? own?.result ?? data.result ?? undefined;
-
-  // Other args or globals are shown and not checked again: the findings are then those of what
-  // the story was before. A line around an element of then could be around anything now.
-  const changed = own !== undefined && own.state !== state;
-  useEffect(() => {
-    if (changed) setHighlight(undefined);
-  }, [changed]);
+  const [kept, keep] = useState<{ storyId: string; result: A11yResult }>();
+  if (live && kept?.result !== live) keep({ storyId, result: live });
+  // The server checked the story as it is written. With other args or globals in the session, what
+  // it found is not of the story on this page: then nothing is known until the tab's own check is in.
+  const { args, globals } = usePageState(storyId);
+  const written = Object.keys(args).length + Object.keys(globals).length === 0;
+  const result: A11yResult | undefined = live ?? (kept?.storyId === storyId ? kept.result : undefined) ?? (written ? data.result : null) ?? undefined;
+  // Other args or globals are shown and not checked again. The story page says so, and draws no
+  // highlight from findings of before: a line of then could be around anything now.
+  const changed = result?.changed === true;
 
   const parameters = (useReport(reports.prepared, storyId) ?? entry.prepared)?.parameters.a11y as A11yParameters | undefined;
-  const rules = result?.[list] ?? [];
-  const lit = (rule?: string) => highlight?.list === list && highlight.rule === rule;
+  const lit = (rule?: string) => !changed && highlight?.list === list && highlight.rule === rule;
   const light = (rule?: string) => setHighlight(lit(rule) ? undefined : { list, ...(rule !== undefined && { rule }) });
-  const [, title, none] = LISTS.find(([each]) => each === list)!;
+  const choose = (next: A11yList) => {
+    setList(next);
+    // Every finding of the list was highlighted: now every finding of this one is.
+    if (highlight && highlight.rule === undefined) setHighlight({ list: next });
+  };
 
   return (
-    <div data-testid="a11y" data-status={result?.status}>
+    <Tabs.Root value={list} onValueChange={choose} data-testid="a11y" data-status={result?.status}>
       <div className="border-border bg-muted sticky top-0 z-10 flex h-10 items-center border-b pr-2.5">
-        <div className="flex h-full" role="tablist" aria-label="Findings">
+        <Tabs.List className="flex h-full" aria-label="Findings">
           {LISTS.map(([each, title]) => (
-            <button
+            <Tabs.Tab
               key={each}
-              type="button"
-              role="tab"
-              aria-selected={each === list}
-              className="text-muted-foreground hover:text-foreground aria-selected:border-primary aria-selected:text-primary focus-visible:ring-ring flex h-full cursor-pointer items-center gap-1.5 border-b-[3px] border-transparent px-[15px] text-[13px] font-bold outline-none focus-visible:ring-2 focus-visible:ring-inset"
-              onClick={() => {
-                setList(each);
-                // Every finding of the list was highlighted: now every finding of this one is.
-                if (highlight && highlight.rule === undefined) setHighlight({ list: each });
-              }}
+              value={each}
+              className="text-muted-foreground hover:text-foreground data-active:border-primary data-active:text-primary focus-visible:ring-ring flex h-full cursor-pointer items-center gap-1.5 border-b-[3px] border-transparent px-[15px] text-[13px] font-bold outline-none focus-visible:ring-2 focus-visible:ring-inset"
             >
               {title}
               {/* Its place is there while nothing is known, so a result that arrives moves no tab. */}
               <span className="bg-secondary inline-flex h-4 min-w-[26px] items-center justify-center rounded-full px-1.5 text-[11px] leading-none empty:invisible" data-testid={`a11y-count-${each}`}>
                 {result?.[each].length}
               </span>
-            </button>
+            </Tabs.Tab>
           ))}
-        </div>
+        </Tabs.List>
         <span className="flex-1" />
-        <Tool label={lit() ? 'Hide highlights' : `Highlight ${title.toLowerCase()} in the story`} active={lit()}>
-          <button type="button" disabled={rules.length === 0} onClick={() => light()}>
+        <Tool label={`Highlight ${LISTS.find(([each]) => each === list)![1].toLowerCase()} in the story`} active={lit()}>
+          <button type="button" disabled={changed || !result?.[list].length} onClick={() => light()}>
             {lit() ? <EyeCloseIcon /> : <EyeIcon />}
           </button>
         </Tool>
@@ -105,23 +100,25 @@ export default function A11yPanel() {
           Its <Code>parameters.a11y.test</Code> is <Code>'off'</Code>.
         </Note>
       ) : (
-        <>
-          <ul aria-label={title}>
-            {rules.map((rule) => (
-              <Rule key={rule.id} rule={rule} open={open[`${list}/${rule.id}`] === true} onToggle={() => setOpen((open) => ({ ...open, [`${list}/${rule.id}`]: !open[`${list}/${rule.id}`] }))} lit={lit(rule.id)} onLight={() => light(rule.id)} />
+        LISTS.map(([each, title, none]) => (
+          <Tabs.Panel key={each} value={each} className="outline-none">
+            <ul aria-label={title}>
+              {result?.[each].map((rule) => (
+                <Rule key={rule.id} rule={rule} open={open[`${each}/${rule.id}`] === true} onToggle={() => setOpen((open) => ({ ...open, [`${each}/${rule.id}`]: !open[`${each}/${rule.id}`] }))} lit={lit(rule.id)} onLight={changed ? undefined : () => light(rule.id)} />
             ))}
-          </ul>
-          {/* Nothing is said about a story before its check has been heard from. */}
-          {result && rules.length === 0 && <p className="text-muted-foreground px-[15px] py-4 text-[13px]">{none}</p>}
-        </>
+            </ul>
+            {/* Nothing is said about a story before its check has been heard from. */}
+            {result?.[each].length === 0 && <p className="text-muted-foreground px-[15px] py-4 text-[13px]">{none}</p>}
+          </Tabs.Panel>
+        ))
       )}
-    </div>
+    </Tabs.Root>
   );
 }
 
 const Code = ({ children }: { children: string }) => <code className="border-border bg-muted rounded-sm border px-1 py-0.5 text-[12px]">{children}</code>;
 
-function Note({ title, children }: { title: string; children: React.ReactNode }) {
+function Note({ title, children }: { title: string; children: ReactNode }) {
   return (
     <div className="text-muted-foreground px-5 py-8 text-center text-[13px]">
       <p className="text-foreground font-bold">{title}</p>
@@ -137,7 +134,7 @@ const IMPACT = { minor: 'bg-secondary text-muted-foreground', moderate: 'bg-warn
  * bad it is when it fails, and how many elements. Open it says what to do about it, and lists the
  * elements.
  */
-function Rule({ rule, open, onToggle, lit, onLight }: { rule: A11yRule; open: boolean; onToggle: () => void; lit: boolean; onLight: () => void }) {
+function Rule({ rule, open, onToggle, lit, onLight }: { rule: A11yRule; open: boolean; onToggle: () => void; lit: boolean; onLight?: () => void }) {
   return (
     <li className="border-border border-b" data-testid="a11y-rule" data-rule={rule.id}>
       <div className="flex items-center pr-2.5">
@@ -147,12 +144,13 @@ function Rule({ rule, open, onToggle, lit, onLight }: { rule: A11yRule; open: bo
             <span className="font-bold">{rule.help}</span> <code className="text-muted-foreground font-mono text-[12px]">{rule.id}</code>
           </span>
           {rule.impact && <span className={cn('shrink-0 rounded-full px-2 py-0.5 text-[11px] leading-none font-bold capitalize', IMPACT[rule.impact])}>{rule.impact}</span>}
-          <span className="text-muted-foreground w-6 shrink-0 text-right tabular-nums" aria-label={`${rule.total} ${rule.total === 1 ? 'element' : 'elements'}`}>
+          <span className="text-muted-foreground w-6 shrink-0 text-right tabular-nums" data-testid="a11y-total">
             {rule.total}
+            <span className="sr-only"> {rule.total === 1 ? 'element' : 'elements'}</span>
           </span>
         </button>
-        <Tool label={lit ? 'Hide highlight' : 'Highlight in the story'} active={lit}>
-          <button type="button" onClick={onLight}>
+        <Tool label="Highlight in the story" active={lit}>
+          <button type="button" disabled={!onLight} onClick={onLight}>
             {lit ? <EyeCloseIcon /> : <EyeIcon />}
           </button>
         </Tool>

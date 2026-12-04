@@ -11,15 +11,16 @@ export type RowType = 'r' | 'g' | 'c' | 'd' | 's';
  */
 export type Row = [id: string, name: string, type: RowType, depth: number, tags?: string[] | null];
 
+/**
+ * What a page shows of the sidebar: the rows its filter leaves, and of those what is open, each
+ * with the status it shows (`rowStatuses`). It is what the server renders. Every row and every
+ * status are two lists of their own, which the browser fetches.
+ */
 export type Sidebar = {
   rows: Row[];
-  /**
-   * True when this holds only what the current page shows. `rows` are filtered and opened by the
-   * server, and `statuses` are those of these rows, as each row shows it (`rowStatuses`). Otherwise
-   * `rows` is every row, and `statuses` the status of every story that has one.
-   */
-  partial: boolean;
   statuses: Statuses;
+  /** The server made this for a page: the browser is told to fetch the two lists next to its scripts. */
+  partial: boolean;
 };
 
 export const isLeaf = (row: Row) => row[2] === 'd' || row[2] === 's';
@@ -68,13 +69,11 @@ export const DOCS_TAG = '_docs';
  * for nothing.
  */
 export type Filter = { tags: string[]; statuses: Status[] };
-/** The statuses the sidebar can be narrowed to: what needs someone's attention. */
-export const FILTER_STATUSES: Status[] = ['error', 'warning'];
+/** The statuses that need someone's attention. The sidebar can be narrowed to them, and a row shows them at all times. */
+export const LOUD: Status[] = ['error', 'warning'];
 const list = (value: unknown) => String(value ?? '').split(',').filter(Boolean);
 /** The filter of a query, as the router has parsed it. */
-export const readFilter = (search: { tags?: unknown; status?: unknown }): Filter => ({ tags: list(search.tags), statuses: FILTER_STATUSES.filter((status) => list(search.status).includes(status)) });
-/** The same as text: the same text is the same filter. */
-export const filterKey = ({ tags, statuses }: Filter) => `${tags.join(',')}|${statuses.join(',')}`;
+export const readFilter = (search: { tags?: unknown; status?: unknown }): Filter => ({ tags: list(search.tags), statuses: LOUD.filter((status) => list(search.status).includes(status)) });
 
 const hasTag = (row: Row, tag: string) => (tag === DOCS_TAG ? row[2] === 'd' : Boolean(row[4]?.includes(tag)));
 
@@ -90,6 +89,16 @@ export function filterRows(rows: Row[], { tags, statuses: wanted }: Filter, stat
     else if ((tags.length === 0 || tags.some((tag) => hasTag(row, tag))) && (wanted.length === 0 || wanted.includes(statuses[row[0]]))) kept.push(...pending.splice(0), row);
   }
   return kept;
+}
+
+/**
+ * What `rows` shows of a page: the rows that are on screen when the branches that lead to `current`
+ * are open, and the status each of them shows. The server makes a page from this.
+ */
+export function shownOf(rows: Row[], statuses: Statuses, current: string | undefined): Pick<Sidebar, 'rows' | 'statuses'> {
+  const shown = visibleRows(rows, isOpenIn(leadingTo(rows, current)));
+  const marks = rowStatuses(rows, statuses);
+  return { rows: shown, statuses: Object.fromEntries(shown.flatMap(([id]) => (marks[id] ? [[id, marks[id]]] : []))) };
 }
 
 /**
