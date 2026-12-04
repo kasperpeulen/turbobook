@@ -1,0 +1,416 @@
+{
+ "measured": "2026-12-04",
+ "main": "6b5c727",
+ "machine": "Apple M5 Pro, Chrome 158, other agents running browsers at the same time",
+ "targets": {
+  "turbobook": "Turbobook, the static build of host/ (pnpm build), served by tools/serve, /story/example-button--primary/controls",
+  "storybook": "Storybook 11.1.0-alpha.0 with addon-docs and addon-a11y over the same story files (pnpm --dir real build), served by tools/serve, /?path=/story/example-button--primary"
+ },
+ "conditions": {
+  "local": "no throttling",
+  "cpu4": "CPU 4 times slower (CDP)",
+  "fast4g": "DevTools Fast 4G: 60 ms latency, 9 Mbit down, 1.5 up"
+ },
+ "method": "tools/profile <url> --runs 7 [--cpu 4 | --net fast4g]; a new browser context per load (empty cache); three rounds per condition, the two targets taking turns; times in ms from the start of the navigation. Each list has the median of the 7 loads of each round, and the value next to it is the middle one of the three. storyPainted is one frame after the story root got its first child, inside the frame.",
+ "results": {
+  "cpu4": {
+   "storybook": {
+    "url": "http://localhost:6782/?path=/story/example-button--primary",
+    "storyPaintedMedians": [
+     1072,
+     1080,
+     1056
+    ],
+    "storyPainted": 1072,
+    "storyPaintedMin": 1037,
+    "storyPaintedMax": 1149,
+    "managerFirstPaintMedians": [
+     396,
+     404,
+     384
+    ],
+    "managerFirstPaint": 396,
+    "storyPageRequestedMedians": [
+     277,
+     281,
+     279
+    ],
+    "storyPageRequested": 279,
+    "sidebarTreeMedians": [
+     541,
+     547,
+     526
+    ],
+    "sidebarTree": 541,
+    "network": {
+     "manager": {
+      "requests": 55,
+      "transferKB": 1086,
+      "decodedKB": 4133
+     },
+     "managerScripts": {
+      "requests": 48,
+      "transferKB": 984,
+      "decodedKB": 3987
+     },
+     "preview": {
+      "requests": 18,
+      "transferKB": 852,
+      "decodedKB": 2850
+     },
+     "beforeStoryRequested": {
+      "requests": 48,
+      "transferKB": 984,
+      "decodedKB": 3987
+     }
+    }
+   },
+   "turbobook": {
+    "url": "http://localhost:6781/story/example-button--primary/controls",
+    "storyPaintedMedians": [
+     329,
+     328,
+     336
+    ],
+    "storyPainted": 329,
+    "storyPaintedMin": 316,
+    "storyPaintedMax": 355,
+    "managerFirstPaintMedians": [
+     108,
+     108,
+     108
+    ],
+    "managerFirstPaint": 108,
+    "storyPageRequestedMedians": [
+     27,
+     27,
+     27
+    ],
+    "storyPageRequested": 27,
+    "sidebarTreeMedians": [
+     24,
+     25,
+     25
+    ],
+    "sidebarTree": 25,
+    "network": {
+     "manager": {
+      "requests": 9,
+      "transferKB": 344,
+      "decodedKB": 896
+     },
+     "managerScripts": {
+      "requests": 4,
+      "transferKB": 234,
+      "decodedKB": 719
+     },
+     "preview": {
+      "requests": 12,
+      "transferKB": 244,
+      "decodedKB": 811
+     },
+     "beforeStoryRequested": {
+      "requests": 8,
+      "transferKB": 343,
+      "decodedKB": 893
+     }
+    }
+   }
+  },
+  "fast4g": {
+   "storybook": {
+    "url": "http://localhost:6782/?path=/story/example-button--primary",
+    "storyPaintedMedians": [
+     2185,
+     2173,
+     2178
+    ],
+    "storyPainted": 2178,
+    "storyPaintedMin": 2151,
+    "storyPaintedMax": 2199,
+    "managerFirstPaintMedians": [
+     1160,
+     1160,
+     1160
+    ],
+    "managerFirstPaint": 1160,
+    "storyPageRequestedMedians": [
+     1129,
+     1128,
+     1130
+    ],
+    "storyPageRequested": 1129,
+    "sidebarTreeMedians": [
+     1225,
+     1223,
+     1224
+    ],
+    "sidebarTree": 1224,
+    "network": {
+     "manager": {
+      "requests": 55,
+      "transferKB": 1086,
+      "decodedKB": 4133
+     },
+     "managerScripts": {
+      "requests": 48,
+      "transferKB": 984,
+      "decodedKB": 3987
+     },
+     "preview": {
+      "requests": 18,
+      "transferKB": 852,
+      "decodedKB": 2942
+     },
+     "beforeStoryRequested": {
+      "requests": 48,
+      "transferKB": 984,
+      "decodedKB": 3987
+     }
+    }
+   },
+   "turbobook": {
+    "url": "http://localhost:6781/story/example-button--primary/controls",
+    "storyPaintedMedians": [
+     553,
+     546,
+     549
+    ],
+    "storyPainted": 549,
+    "storyPaintedMin": 538,
+    "storyPaintedMax": 560,
+    "managerFirstPaintMedians": [
+     324,
+     312,
+     316
+    ],
+    "managerFirstPaint": 316,
+    "storyPageRequestedMedians": [
+     190,
+     189,
+     189
+    ],
+    "storyPageRequested": 189,
+    "sidebarTreeMedians": [
+     189,
+     188,
+     189
+    ],
+    "sidebarTree": 189,
+    "network": {
+     "manager": {
+      "requests": 9,
+      "transferKB": 344,
+      "decodedKB": 896
+     },
+     "managerScripts": {
+      "requests": 4,
+      "transferKB": 234,
+      "decodedKB": 719
+     },
+     "preview": {
+      "requests": 12,
+      "transferKB": 244,
+      "decodedKB": 811
+     },
+     "beforeStoryRequested": {
+      "requests": 8,
+      "transferKB": 343,
+      "decodedKB": 893
+     }
+    }
+   }
+  },
+  "local": {
+   "storybook": {
+    "url": "http://localhost:6782/?path=/story/example-button--primary",
+    "storyPaintedMedians": [
+     255,
+     251,
+     254
+    ],
+    "storyPainted": 254,
+    "storyPaintedMin": 248,
+    "storyPaintedMax": 269,
+    "managerFirstPaintMedians": [
+     112,
+     112,
+     108
+    ],
+    "managerFirstPaint": 112,
+    "storyPageRequestedMedians": [
+     78,
+     78,
+     79
+    ],
+    "storyPageRequested": 78,
+    "sidebarTreeMedians": [
+     134,
+     132,
+     132
+    ],
+    "sidebarTree": 132,
+    "network": {
+     "manager": {
+      "requests": 55,
+      "transferKB": 1086,
+      "decodedKB": 4133
+     },
+     "managerScripts": {
+      "requests": 48,
+      "transferKB": 984,
+      "decodedKB": 3987
+     },
+     "preview": {
+      "requests": 18,
+      "transferKB": 852,
+      "decodedKB": 2850
+     },
+     "beforeStoryRequested": {
+      "requests": 48,
+      "transferKB": 984,
+      "decodedKB": 3987
+     }
+    }
+   },
+   "turbobook": {
+    "url": "http://localhost:6781/story/example-button--primary/controls",
+    "storyPaintedMedians": [
+     78,
+     85,
+     81
+    ],
+    "storyPainted": 81,
+    "storyPaintedMin": 47,
+    "storyPaintedMax": 88,
+    "managerFirstPaintMedians": [
+     48,
+     40,
+     40
+    ],
+    "managerFirstPaint": 40,
+    "storyPageRequestedMedians": [
+     10,
+     11,
+     10
+    ],
+    "storyPageRequested": 10,
+    "sidebarTreeMedians": [
+     9,
+     10,
+     10
+    ],
+    "sidebarTree": 10,
+    "network": {
+     "manager": {
+      "requests": 9,
+      "transferKB": 344,
+      "decodedKB": 896
+     },
+     "managerScripts": {
+      "requests": 4,
+      "transferKB": 234,
+      "decodedKB": 719
+     },
+     "preview": {
+      "requests": 12,
+      "transferKB": 244,
+      "decodedKB": 811
+     },
+     "beforeStoryRequested": {
+      "requests": 8,
+      "transferKB": 343,
+      "decodedKB": 893
+     }
+    }
+   }
+  }
+ },
+ "switch": {
+  "method": "tools/switch-compare.ts <base>: a real click on the sidebar row of another Button story until the frame has painted it; 20 switches a round, three rounds, the two targets taking turns",
+  "rounds": [
+   {
+    "base": "http://localhost:6781",
+    "which": "turbobook",
+    "switches": 20,
+    "medianMs": 32,
+    "p90Ms": 32,
+    "minMs": 31,
+    "maxMs": 52
+   },
+   {
+    "base": "http://localhost:6782",
+    "which": "storybook",
+    "switches": 20,
+    "medianMs": 32,
+    "p90Ms": 32,
+    "minMs": 31,
+    "maxMs": 64
+   },
+   {
+    "base": "http://localhost:6781",
+    "which": "turbobook",
+    "switches": 20,
+    "medianMs": 32,
+    "p90Ms": 33,
+    "minMs": 29,
+    "maxMs": 50
+   },
+   {
+    "base": "http://localhost:6782",
+    "which": "storybook",
+    "switches": 20,
+    "medianMs": 32,
+    "p90Ms": 48,
+    "minMs": 25,
+    "maxMs": 65
+   },
+   {
+    "base": "http://localhost:6781",
+    "which": "turbobook",
+    "switches": 20,
+    "medianMs": 32,
+    "p90Ms": 32,
+    "minMs": 30,
+    "maxMs": 48
+   },
+   {
+    "base": "http://localhost:6782",
+    "which": "storybook",
+    "switches": 20,
+    "medianMs": 32,
+    "p90Ms": 33,
+    "minMs": 30,
+    "maxMs": 65
+   }
+  ]
+ },
+ "sites": {
+  "turbobook": {
+   "megabytes": 22,
+   "files": 815,
+   "build": {
+    "pages": 279,
+    "storyPages": 68,
+    "storiesRun": 68,
+    "redirects": 69,
+    "answers": 280,
+    "pageBytes": 15958741,
+    "timingsMs": {
+     "link manager": 199,
+     "bundle story pages": 98,
+     "index": 7,
+     "story pages": 13,
+     "run stories": 4204,
+     "answers": 493,
+     "render": 621,
+     "total": 5659
+    }
+   }
+  },
+  "storybook": {
+   "megabytes": 8.5,
+   "files": 120
+  }
+ }
+}
