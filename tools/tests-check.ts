@@ -154,7 +154,8 @@ if (live) {
     const counts = countStatuses(rows, statuses);
     await expect('the host app has stories that fail and stories with a warning', () => [counts.error! > 0, counts.warning! > 0], [true, true]);
     await expect('the widget counts the stories with an error and those with a warning', async () => [await widget.getByTestId('tests-errors').innerText(), await widget.getByTestId('tests-warnings').innerText()], [String(counts.error), String(counts.warning)]);
-    await expect('a kind of check that failed says in how many stories', async () => [await widget.getByTestId('tests-found-interactions').innerText(), await widget.getByTestId('tests-found-accessibility').innerText()], [String(found['core/test'].count), String(found['a11y/result'].count)]);
+    // A count shows when some stories need someone; a kind of check that passed everywhere shows its dot alone.
+    await expect('a kind of check says in how many stories it found an error or a warning', async () => [await widget.getByTestId('tests-found-interactions').innerText(), await widget.getByTestId('tests-found-accessibility').innerText()], [String(found['core/test'].count || ''), String(found['a11y/result'].count || '')]);
     await expect('a story that failed is marked in the tree', () => page.locator('.turbobook-row:has(> .turbobook-mark[data-status=error])').count().then((count) => count > 0), true);
     await page.waitForTimeout(400);
     await shoot('failures');
@@ -169,9 +170,9 @@ if (live) {
     await widget.getByTestId('tests-errors').click();
     await expect('a second press shows every story again', () => new URL(page.url()).searchParams.get('status'), null);
 
-    await widget.getByTestId('tests-found-interactions').click();
-    await expect('a press on a dot opens the first story that failed there, on the panel that shows it', () => new URL(page.url()).pathname, `${new URL(base).pathname}/story/${found['core/test'].storyId}/interactions`);
-    await expect('where the panel says that it failed', () => page.getByTestId('test-status').innerText(), 'FAIL');
+    await widget.getByTestId('tests-found-accessibility').click();
+    await expect('a press on a dot opens the first story with that worst status, on the panel that shows it', () => new URL(page.url()).pathname, `${new URL(base).pathname}/story/${found['a11y/result'].storyId}/accessibility`);
+    await expect('whose tab says the same', () => page.getByTestId('tab-fact').getAttribute('data-status'), found['a11y/result'].status);
     await expect('no layout shift while all of this arrived', () => page.evaluate(() => window.__shifts.filter((shift) => shift > 0.001)), []);
   }
 
