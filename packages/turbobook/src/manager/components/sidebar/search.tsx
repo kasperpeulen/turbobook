@@ -2,7 +2,7 @@ import { Autocomplete } from '@base-ui/react/autocomplete';
 import { CloseIcon, SearchIcon, TrashIcon } from '@storybook/icons';
 import { Link } from '@tanstack/react-router';
 import Fuse, { type FuseResultMatch } from 'fuse.js/basic';
-import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react';
 
 import { isLeaf, type Row } from '../../../shared/tree.ts';
 import { keyCaps, useShortcuts } from '../../shortcuts.ts';
@@ -128,22 +128,27 @@ export function Search({ rows, current, link, tools, children }: Props) {
 
   const items = toItems(rows);
   const searching = query.trim() !== '';
-  // The index is built when the first letter is typed, not on every page load.
-  const fuse =
-    searching &&
-    new Fuse(items, {
-      keys: [
-        { name: 'name', weight: 0.6 },
-        { name: 'path', weight: 0.3 },
-      ],
-      // One wrong letter in four is still a match. Where a match stands hardly matters (a path
-      // is long), but the earlier the better; how long the text around it is does not matter.
-      threshold: 0.25,
-      distance: 1000,
-      ignoreFieldNorm: true,
-      includeScore: true,
-      includeMatches: true,
-    });
+  // The index is built when the first letter is typed, not on every page load, and once: not again
+  // at every letter. React Compiler cannot tell that `new Fuse` leaves `items` as it is, so it would
+  // build the index again with the rest of what a render works out. `useMemo` keeps it.
+  const fuse = useMemo(
+    () =>
+      searching &&
+      new Fuse(items, {
+        keys: [
+          { name: 'name', weight: 0.6 },
+          { name: 'path', weight: 0.3 },
+        ],
+        // One wrong letter in four is still a match. Where a match stands hardly matters (a path
+        // is long), but the earlier the better; how long the text around it is does not matter.
+        threshold: 0.25,
+        distance: 1000,
+        ignoreFieldNorm: true,
+        includeScore: true,
+        includeMatches: true,
+      }),
+    [items, searching],
+  );
   const found = fuse ? search(fuse, query) : [];
   const opened = recent
     .filter((id) => id !== current)

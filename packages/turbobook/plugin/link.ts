@@ -136,6 +136,8 @@ export async function link<Exported, Server>({
       // React Compiler memoises the manager's components and hooks, so none of them does it by hand. It
       // is the Rust port (`oxc-transform-react`): `@vitejs/plugin-react` calls it experimental, and it
       // is what the product owner chose. The way back is the Babel preset, `reactCompilerPreset`.
+      // It leaves what is in a `node_modules` folder alone: the manager is compiled because this package is
+      // linked from the workspace. Installed from a registry, its folder would have to be included by name.
       plugins: [
         react({ compiler: { logDiagnostics: process.env.DEBUG?.includes('turbobook') ?? false } }),
         tailwindcss(),
