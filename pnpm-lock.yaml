@@ -221,6 +221,9 @@ importers:
       sb-addon-docs:
         specifier: workspace:*
         version: link:../packages/addon-docs
+      sb-addon-interactions:
+        specifier: workspace:*
+        version: link:../packages/addon-interactions
       sb-addon-outline:
         specifier: workspace:*
         version: link:../packages/addon-outline
@@ -260,6 +263,19 @@ importers:
         version: link:../sb
 
   packages/addon-docs:
+    devDependencies:
+      '@types/react':
+        specifier: ^19.3.3
+        version: 19.3.3
+      sb:
+        specifier: workspace:*
+        version: link:../sb
+
+  packages/addon-interactions:
+    dependencies:
+      '@storybook/icons':
+        specifier: ^2.2.0
+        version: 2.2.0(react@19.3.1)
     devDependencies:
       '@types/react':
         specifier: ^19.3.3

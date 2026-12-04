@@ -51,6 +51,10 @@
   --color-accent: var(--accent);
   --color-accent-foreground: var(--accent-foreground);
   --color-destructive: var(--destructive);
+  --color-positive: var(--positive);
+  --color-positive-foreground: var(--positive-foreground);
+  --color-warning: var(--warning);
+  --color-warning-foreground: var(--warning-foreground);
   --color-border: var(--border);
   --color-input: var(--input);
   --color-ring: var(--ring);
@@ -88,6 +92,11 @@
   --accent: #e3f3ff;
   --accent-foreground: #2e3338;
   --destructive: #c23400;
+  /* How a run went: Storybook's green and orange, and the darker of each for text. */
+  --positive: #66bf3c;
+  --positive-foreground: #427c27;
+  --warning: #e69d00;
+  --warning-foreground: #955b1e;
   --border: rgb(38 74 115 / 0.15);
   --input: rgb(38 74 115 / 0.3);
   --ring: #006deb;
@@ -122,6 +131,8 @@
     --accent: #20334b;
     --accent-foreground: #c9cccf;
     --destructive: #ff6d5c;
+    --positive-foreground: #86ce64;
+    --warning-foreground: #ffad33;
     --border: rgb(255 255 255 / 0.1);
     --input: rgb(255 255 255 / 0.2);
     --ring: #479dff;
@@ -183,6 +194,22 @@
   }
   .sb-tab[aria-current='page'] {
     @apply border-primary text-primary;
+  }
+  /* A fact in a tab: a count in a pill, in the colour of its status. Without a count it is a dot. */
+  .sb-fact {
+    @apply bg-secondary text-muted-foreground inline-flex h-4 min-w-4 items-center justify-center rounded-full px-1.5 text-[11px] leading-none font-bold;
+  }
+  .sb-fact:empty {
+    @apply size-2 min-w-0 p-0;
+  }
+  .sb-fact[data-status='success'] {
+    @apply bg-positive/15 text-positive-foreground;
+  }
+  .sb-fact[data-status='warning'] {
+    @apply bg-warning/20 text-warning-foreground;
+  }
+  .sb-fact[data-status='error'] {
+    @apply bg-destructive/15 text-destructive;
   }
 
   .sb-prose h1 { @apply mt-0 mb-4 text-[32px] leading-10 font-bold; }

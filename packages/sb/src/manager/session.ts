@@ -36,11 +36,13 @@ const put = (search: Search, name: Name, value: Record<string, unknown>): Search
 /** The story a manager URL shows, if it shows one: `/story/<id>/<panel>`. */
 const storyOf = ({ pathname }: Url): StoryId | undefined => /^\/story\/([^/]+)/.exec(pathname)?.[1];
 
-/** A session in which a story has these args. A story without any is not in it. */
-function withArgs(session: SessionState, storyId: StoryId, args: Args): SessionState {
-  const { [storyId]: _, ...stories } = session.stories;
-  return { ...session, stories: Object.keys(args).length > 0 ? { ...stories, [storyId]: { args, globals: {} } } : stories };
+/** A session in which a story has these args, or these globals of its own. A story with neither is not in it. */
+function withStory(session: SessionState, storyId: StoryId, part: { args?: Args; globals?: Globals }): SessionState {
+  const { [storyId]: before = { args: {}, globals: {} }, ...stories } = session.stories;
+  const story = { ...before, ...part };
+  return { ...session, stories: Object.keys(story.args).length + Object.keys(story.globals).length > 0 ? { ...stories, [storyId]: story } : stories };
 }
+const withArgs = (session: SessionState, storyId: StoryId, args: Args) => withStory(session, storyId, { args });
 
 /** The session after arriving at a URL: the globals are the URL's, and so are the args of the story it shows. */
 function arrive(session: SessionState, url: Url): SessionState {
@@ -61,6 +63,8 @@ const EMPTY: SessionState = { tab: Math.random().toString(36).slice(2), globals:
 let session: SessionState | undefined;
 /** What the URL the router is at says about the session, and what this tab last wrote there itself. */
 let at = '';
+/** The story the router is at. */
+let shown: StoryId | undefined;
 let written: string | undefined;
 let settling: ReturnType<typeof setTimeout> | undefined;
 const listeners = new Set<() => void>();
@@ -75,6 +79,7 @@ function current(): SessionState {
   if (!session) {
     session = rendered = arrive(EMPTY, here());
     at = said(here());
+    shown = storyOf(here());
   }
   return session;
 }
@@ -105,6 +110,13 @@ if (typeof navigation !== 'undefined') {
     const before = at;
     const url = here();
     at = said(url);
+    // A story's own globals (where its debugger stands) last while the story is open. No URL holds
+    // them, so a story that is opened again would otherwise be in a state nothing on the page explains.
+    // They go when the story is arrived at, not when it is left: its frame is on its way to
+    // another story then, and must not be sent another state of this one first.
+    const arrived = storyOf(url);
+    if (arrived && arrived !== shown && session.stories[arrived]) change(withStory(session, arrived, { globals: {} }));
+    shown = arrived;
     // This tab's own write coming back, which may be older than what has been typed since.
     if (at === written) return void (written = undefined);
     // A URL that says what the last one said (another panel, another tag filter) was not made to change the session.
@@ -193,6 +205,23 @@ export function useGlobal<T>(key: string): [value: T | undefined, setGlobal: (va
   const globals = useHeldGlobals();
   const setGlobals = useSetGlobals();
   return [(key in globals ? globals[key] : initial[key]) as T | undefined, (value) => setGlobals({ [key]: value })];
+}
+
+/**
+ * A global of one story's own: addon state that belongs to that story and is not for sharing,
+ * such as the step its debugger stands at. The story page sees it on top of the session's globals.
+ * It is in the tab's memory and in the story page's URL, and in no URL of the manager, so the
+ * server never renders with it; `undefined` takes it out.
+ */
+export function useStoryGlobal<T>(storyId: StoryId, key: string): [value: T | undefined, setGlobal: (value: T | undefined) => void] {
+  const value = useSession().stories[storyId]?.globals[key] as T | undefined;
+  const router = useRouter();
+  const set = (next: T | undefined) =>
+    update((session) => {
+      const { [key]: _, ...rest } = session.stories[storyId]?.globals ?? {};
+      return withStory(session, storyId, { globals: next === undefined ? rest : { ...rest, [key]: next } });
+    }, router);
+  return [value, set];
 }
 
 /**

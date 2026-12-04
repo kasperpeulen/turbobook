@@ -26,6 +26,8 @@ export type DocId = string;
  * It is JSON plus a few tags. `$date` and `$undefined` decode back to the real value.
  * `$fn`, `$jsx`, `$element` and `$instance` are markers: the real value never leaves the story page.
  * `$element` is an element of the page, as a selector would name it: `button#save.primary`.
+ * `$fn` is the name of a function, and of a spy the name it was given. `$instance` is the name of a
+ * class, or the value as it is written when it has no class worth naming: `/subscribe/i`, `NaN`, `10n`.
  */
 export type Opaque = { $fn: string } | { $jsx: string } | { $element: string } | { $instance: string };
 
@@ -67,9 +69,15 @@ export function encodeValue(value: unknown): Encoded {
     if (value === null || typeof value === 'boolean' || typeof value === 'string') return value;
     if (typeof value === 'number') return Number.isFinite(value) ? value : { $instance: String(value) };
     if (typeof value === 'bigint' || typeof value === 'symbol') return { $instance: String(value) };
-    if (typeof value === 'function') return { $fn: named(value.name, 'anonymous') };
+    if (typeof value === 'function') {
+      // A spy is named by the name it was given (`onSave`, after its arg), which is not the name of the function it is.
+      const mock = (value as { getMockName?: unknown }).getMockName;
+      return { $fn: named(typeof mock === 'function' ? mock.call(value) : value.name, named(value.name, 'anonymous')) };
+    }
     // A date that is not a moment in time stays a date: it decodes to an invalid date again.
     if (value instanceof Date) return { $date: Number.isNaN(value.getTime()) ? 'Invalid Date' : value.toISOString() };
+    // A pattern is named by how it is written: what a query looked for is `/subscribe/i`, not "a RegExp".
+    if (value instanceof RegExp) return { $instance: String(value) };
     // Only a page has elements. What a play function clicked on is the most common argument of a step.
     if (typeof Element === 'function' && value instanceof Element) {
       return { $element: [value.localName, value.id && `#${value.id}`, ...[...value.classList].map((name) => `.${name}`)].filter(Boolean).join('') };
@@ -134,6 +142,8 @@ export type PageState = { storyId: StoryId; args: Args; globals: Globals };
  * What the top-level page owns. A global is session-wide. Addon state that belongs to one story and
  * is not for sharing (highlighted elements, the step the debugger stopped at) sits under that story.
  * The story page sees one `globals` object: the session's, with the story's on top.
+ * A story's own globals are in no URL of the manager, and they last while that story is open: a
+ * story that is opened again later starts without them.
  */
 export type SessionState = {
   /** An id for this tab, made once. Nothing reads it yet; it is the seam for shared state later. */
@@ -781,8 +791,10 @@ export type Addon = {
    * Panels under a story's canvas. `path` is the last part of the URL (`<base>/story/<id>/<path>`)
    * and `title` the tab. `route` is a module of the manager: its default export is the component,
    * and it may export a `loader`, which runs before the panel is shown, on the server and in the browser.
+   * `fact` is the kind of a report (`core/test`): the tab shows that fact's `status` and `count`
+   * (`FactFields`) next to its title, for every story that has it, whichever panel is open.
    */
-  panels?: { path: string; title: string; route: ModulePath }[];
+  panels?: { path: string; title: string; route: ModulePath; fact?: string }[];
   /** Pages of its own, next to a story's. `path` is from the base, in the router's words: `docs/$docsId`. `route` as for a panel. */
   pages?: { path: string; route: ModulePath }[];
   tools?: Tool[];

@@ -50,7 +50,7 @@ Things that will bite you otherwise:
 | `packages/sb/src/manager/shortcuts.ts` | The keyboard shortcuts: one table, one key listener. A component supplies what its shortcuts do. |
 | `packages/sb/src/manager/layout.ts` | The layout a browser remembers. See "The shell" below. |
 | `packages/sb/src/preview/` | The story page: its script and what it says to its host, CSF4 and its lifecycle, how React shows a story, and what a play function tests with. See [The story page](#the-story-page) and [A play function is a test](#a-play-function-is-a-test). |
-| `packages/addon-controls`, `addon-actions`, `addon-docs` | Addons. Each is an `addon.ts` (a manifest, read in Node), a server file with its endpoints where it has any, and one file per panel or page with its loader and its component. They import `react`, `sb/manager` and `sb/server`, and are linked with the core. |
+| `packages/addon-controls`, `addon-actions`, `addon-interactions`, `addon-docs` | Addons. Each is an `addon.ts` (a manifest, read in Node), a server file with its endpoints where it has any, and one file per panel or page with its loader and its component. They import `react`, `sb/manager` and `sb/server`, and are linked with the core. |
 | `packages/addon-outline` | An addon that is a tool: one declaration for the toolbar, and a decorator for the story page. |
 | `packages/addon-a11y` | Accessibility: the story page's half checks every story with axe once it has run, and reports what it found. See [An addon on the story page](#an-addon-on-the-story-page) and [Accessibility](#accessibility). Its panel is not built. |
 | `outside-addon/` | An addon that is not a workspace package: no `package.json`, no dependencies, no build, its own CSS file. It proves the addon contract. |
@@ -97,7 +97,8 @@ useSuspenseQuery(controls(storyId)).data.rowz
 | `sidebar.json` | Every row of the sidebar, in reading order: `[id, name, type, depth, tags?]` | `index` |
 | `statuses.json` | The status of every story that has one | `statuses`, `index` |
 | `declared.json` | What is declared in Node: the toolbar's tools and the initial globals | nothing, until the server starts again |
-| `story/<story id>.json` | A story: its entry in the index, its revision, and what its last run reported about it (`prepared`, `status`) | `story:<id>`, `index` |
+| `story/<story id>.json` | A story: its entry in the index, its revision, and what its last run reported about it (`prepared`, `status`, and the status and count of every fact that has one, `facts`) | `story:<id>`, `index` |
+| `interactions/<story id>.json` | The Interactions addon: the steps of the story's test as its last run left them, and what that run failed with | `story:<id>`, `index` |
 | `controls/<story id>.json` | The Controls addon: the rows of the table, the story's own args, the component's props | `story:<id>`, `component:<file>`, `index` |
 | `docs/<docs id>.json` | The Docs addon: the article of a docs page, as data | `index`, every story on the page, `component:<file>` |
 | `file/<story id>.json` | The addon outside the workspace: where a story comes from | `index` |
@@ -155,6 +156,7 @@ export default function ControlsPanel() {
 - **A route with a parameter says which ids there are**, so a static build can write its answers: `everyStory` for `:storyId`, `everyDocsPage` for `:docsId`, Hono's `ssgParams` for anything else. A build stops when a page asked for an answer that no file was written for.
 - **An addon starts its paths with its own name.** Its routes are served next to the core's and those of every other addon, and the server does not start when two answer at the same address.
 - **A page** is the same with `pages: [{ path: 'docs/$docsId', route: './src/docs.tsx' }]`.
+- **A tab can say how it went** without its panel being open: `panels: [{ …, fact: 'core/test' }]` names the kind of a report, and the tab shows that fact's `count` in the colour of its `status`. The story's own answer carries those two for every fact (`facts`), so it is in the first HTML and costs no request; the story page of the tab says the newer one.
 - **A panel can read the core's answers** with `api()`: the Actions panel reads `story/<id>.json`, which the story's page has asked for already, so it costs no request and has no server file.
 - **A loader's return value is not kept.** A component reads the same answers from the cache. An answer a component reads and no loader asked for is fetched after the page has come to life: the dev server warns about such a page, and a static build stops on it.
 - **The parameters of a path are text**: `params.storyId` in a loader, `useParams().storyId` in a component. The router learns an addon's routes when it runs, so it cannot check their names.
@@ -274,6 +276,7 @@ node tools/session-check.mjs http://localhost:6701 --static   # args per story, 
 node tools/story-page.mjs http://localhost:6700/__storybook   # the story page and its protocol: alone, play functions that test, in the manager, hot updates (--static for the build, --browser webkit, --no-navigation, --only alone,play,manager,hot)
 node tools/toolbar-check.mjs http://localhost:6701 --static   # the toolbar on every page before any script ran, and every tool against the story, the session and both URLs
 node tools/a11y-check.mjs http://localhost:6700/__storybook   # the accessibility addon on the story page: what it reports, `parameters.a11y`, the highlight by URL, the first paint, the same result from the server's browser (the static build's address for the build, --browser webkit)
+node tools/interactions-check.mjs http://localhost:6700/__storybook   # the Interactions panel: the steps in the first HTML, how they read, a failure, the tab, the step debugger against the story (--static, --browser webkit)
 ```
 
 `pnpm test` is Node's own runner over `packages/**/*.test.ts`. Node strips the types and knows no JSX, so it can test what has no `.tsx` in its imports (`src/shared`, most of `plugin`): a test that imports a `.tsx` module fails, and a `*.test.tsx` is not found at all. Tests of components need a runner that is not here yet.
@@ -306,7 +309,7 @@ The sidebar checks work out what the tree should show from the story index, so a
 - **A link to a story carries the args that story has**, so going to another story and back keeps them. `useLinkSearch()` gives the query of such a link; the sidebar builds its links with it. Globals travel to every page. Whoever makes links renders along with everything a link can say except the args of the open story: typing in a control does not render the sidebar, and its link to the open story follows with the URL.
 - **A story frame reads `usePageState(storyId)`**: the globals and that story's args. Its URL is the contract's `storyPageUrl`, and the story page reads it back with `parseStoryPageUrl`. A decorator, `render` and `play` get `globals` in their context; a row or an arg with `if: { global }` follows them.
 
-For an addon: `useArgs(storyId)` is `[args, setArgs(patch), resetArgs(names?)]`, `useGlobal(key)` is `[value, setGlobal]`, `useGlobals()` is every global as a story sees it, `useSession()` is what the session itself holds. A global's value is the project's own (`initialGlobals`) while the session does not hold it, and setting it to that value, or to `undefined`, takes it out. The toolbar's tools set globals this way. The session is gone when the page is loaded again, except for what the URL holds.
+For an addon: `useArgs(storyId)` is `[args, setArgs(patch), resetArgs(names?)]`, `useGlobal(key)` is `[value, setGlobal]`, `useGlobals()` is every global as a story sees it, `useSession()` is what the session itself holds. `useStoryGlobal(storyId, key)` is a global of one story's own: state of an addon that belongs to that story and is not for sharing, such as the step its debugger stands at. The story page sees it on top of the session's globals. It is in the tab's memory and in the story page's URL, and in no URL of the manager, and it lasts while the story is open: a story that is opened again starts without it. `rerun()` runs the story of the canvas again, and `useOpenInEditor()` gives a function that opens a place of the project in the author's editor, or nothing where there is no server to do it. A global's value is the project's own (`initialGlobals`) while the session does not hold it, and setting it to that value, or to `undefined`, takes it out. The toolbar's tools set globals this way. The session is gone when the page is loaded again, except for what the URL holds.
 
 ## The story page
 
@@ -431,7 +434,7 @@ So a list is `steps[id] = { ...steps[id], ...entry }`, which is `foldSteps` of t
 
 **A spy among the args** is named after its arg, and a run starts with it never called. What a play function taught it to answer (`mockReturnValue`), it keeps.
 
-**The step debugger is a global**, `pauseAfter`, set for one story. A number n holds the play function after step n: the next step that can wait (a user event, a `findBy` query, a `step`, `mount`, a `waitFor`) does not start. Another number moves the hold, taking the global away lets the play function finish, and going back is a rerun with a lower number. No message goes down for it. A step that cannot wait (`getBy`, a plain `expect`) runs on to the next one that can, and the page does not say that it is holding: a host knows from the global, the last step and the run that is not over. Nothing in the manager sets the global yet.
+**The step debugger is a global**, `pauseAfter`, set for one story. A number n holds the play function after step n: the next step that can wait (a user event, a `findBy` query, a `step`, `mount`, a `waitFor`) does not start. Another number moves the hold, taking the global away lets the play function finish, and going back is a rerun with a lower number. No message goes down for it. A step that cannot wait (`getBy`, a plain `expect`) runs on to the next one that can, and the page does not say that it is holding: a host knows from the global, the last step and the run that is not over. The Interactions panel sets it: see [The Interactions panel](#the-interactions-panel).
 
 **To know.**
 
@@ -451,7 +454,7 @@ So a list is `steps[id] = { ...steps[id], ...entry }`, which is `foldSteps` of t
 
 A story that plays is not shown later for it: the 62 KB arrive after the story is on the page. A project that declares an `afterEach` that takes a tool in its preview file makes every story a story with a test. (These are the numbers of the piece that built this. With the accessibility addon in the project a story page also loads axe: see [Accessibility](#accessibility).) The source maps add 0.9 MB of files to this build's 12 MB; a page asks for one when a play function fails. In dev the plugin has Vite prepare the test libraries when it starts, so the first story that plays does not make Vite load the page again.
 
-What is not there: `expect.soft` and `expect.poll`, mounting something other than the story, `spyOn` outside a play function (in a `beforeEach`), the steps of the try that ended a `waitFor`, and an Interactions panel with the debugger's buttons.
+What is not there: `expect.soft` and `expect.poll`, mounting something other than the story, `spyOn` outside a play function (in a `beforeEach`), and the steps of the try that ended a `waitFor`.
 
 `host/src/stories/Subscribe.stories.tsx` has a story for each of these, four of them failing on purpose. `tools/story-page.mjs --only play` checks them, in dev and with `--static`.
 
@@ -562,6 +565,52 @@ To know:
 Not there: the panel, a tool that switches the check off for a session, simulating how colours are seen, and checking again without running the story again.
 
 `host/src/stories/Notice.stories.tsx` has a story for each of these. `tools/a11y-check.mjs` checks them, in dev and on a build, in Chrome and WebKit.
+
+## The Interactions panel
+
+`packages/addon-interactions`: the steps of a story's test, as they happen, and a debugger to walk through them. It is the first panel written on the addon shape from nothing, and the first that reads a stream.
+
+| File | What |
+| -- | -- |
+| `addon.ts` | The manifest: the server file, the panel, and the fact its tab shows (`core/test`). |
+| `src/api.ts` | The endpoint: `interactions/<story id>.json` answers with the steps of the last run the server kept, and what that run failed with. |
+| `src/steps.ts` | The rules, as plain data: which rows the list has, and what each button of the debugger asks for. `steps.test.ts` holds them. |
+| `src/value.tsx` | How a step reads: `userEvent.click(<button#save.primary>)`, `expect(<p>).not.toHaveTextContent("Thanks!")`. |
+| `src/panel.tsx` | The wiring and the panel itself. |
+
+**Three things say what it shows.** The server: the steps of the last run its browser made (`core/test`, a fact, so it is kept and a static build has it). The story page of the tab: its own run as it happens (the stream `core/steps`), and its `core/test` when the test is over. The session: where the debugger was told to hold, the story's own global `pauseAfter`.
+
+**The list does not start empty and grow.** A page arrives with the steps of the server's run. When the story page of the tab runs the story, each row becomes what that run says of it, and the rows it has not come to stay where they are, dimmed, until it does. A run that is over shows its own steps and nothing else. So for a test that goes the way it went on the server, nothing on the page moves when it comes alive; the status says `RUNS` for as long as the story is seen playing in the canvas.
+
+**A step reads as it was written.** An element is `<button#save.primary>`, a spy has the name of its arg, a pattern is `/subscribe/i`, a class is its name. A `step` is the name the author gave it, with its steps indented under it. Two things were added to the contracts' encoding for this: a spy is named by its mock name, and a regular expression by its source.
+
+**A failure** is on the step that failed: the library's message, a diff coloured by side where two values were compared, and the place in the author's file. With a dev server the place is a button that opens the file in the editor, at that line (`useOpenInEditor`, which asks Vite's own `/__open-in-editor`). What a play function threw outside every step is under the list.
+
+**The tab** says `16` in green or `11` in red on every panel of the story, from the first HTML.
+
+**The debugger** is five buttons, as in Storybook: to the start, back, forward, to the end, and run again. A row is a button too: it holds the story before that step. All of them set the story's `pauseAfter` and, to go back, run the story again; the story page is never sent a message.
+
+- **It stands before a step that can wait, and nowhere else.** A user event, a `findBy` query, a `step`, `mount`, `waitFor` and the `afterEach` group can wait (`waits` on a step). A `getBy` query, a plain `expect` and `spyOn` cannot: a run goes on through them to the next step that can. So only the rows the debugger can hold before are buttons, back and forward go from one such step to the next, and the line is drawn where the run stands, which is after whatever ran on.
+- **The page does not say that it is holding.** The panel says `PAUSED` when the run was told to hold, has come that far, has no step in the middle, and is not over. Between two steps, in code of the play function that uses no tool, that is said a moment too early.
+- **Forward from the last step that can wait lets the run go**, so a run that was walked to its end leaves no hold behind. A hold also ends when its story is opened again.
+- **Stepping fast** is the frame's own limit of one navigation per 66 ms: every click is one more step, and the last one counts.
+
+**A static build** has all of it but the editor: the list and the tab are in the HTML, from the run the build made, and the debugger works, because the story page it talks to is a set of files and its only input is a URL.
+
+**What it costs.** The panel is linked with the rest of the manager, like every panel, so every story URL carries its code, whether its story has a test or not. Of the static build, against the commit before:
+
+| On a story URL | Before | Now |
+| -- | -- | -- |
+| The manager's JavaScript | 230.5 KB gzip, 4 scripts | 234.0 KB, 4 scripts |
+| The manager's stylesheet | 13.4 KB | 14.1 KB |
+| The page of a story without a test, on Controls | 12.54 KB | 12.58 KB: the tab's fact rides in the story's answer |
+| The page of `Subscribes`, on Interactions | | 12.2 KB, with its 16 steps |
+
+So the panel is 3.5 KB of JavaScript, the same on every URL. A story that does not play pays that and nothing else: no request, and no step in its HTML. The steps of a story are in a page only when the Interactions panel is the one that is open.
+
+Not there: collapsing a group, a button that scrolls to the end or to the error, the note that a story changed while it was debugged, and `PAUSED` in the tab (a tab shows a fact, and a hold is not one).
+
+`tools/interactions-check.mjs` checks all of this against the stories of `host/src/stories/Subscribe.stories.tsx`, in dev and with `--static`, in Chrome and with `--browser webkit`.
 
 ## Compare it with the real Storybook
 

@@ -58,7 +58,7 @@ export const landmarks = {
   // A tab's name can end in a count: "Controls 4".
   'panel: Controls tab': [(panel) => panel.getByRole('tab', { name: /^Controls/ }), (panel) => panel.getByRole('link', { name: /^Controls/ })],
   'panel: Actions tab': [(panel) => panel.getByRole('tab', { name: /^Actions/ }), (panel) => panel.getByRole('link', { name: /^Actions/ })],
-  'panel: Interactions tab': (panel) => panel.getByRole('tab', { name: /^Interactions/ }),
+  'panel: Interactions tab': [(panel) => panel.getByRole('tab', { name: /^Interactions/ }), (panel) => panel.getByRole('link', { name: /^Interactions/ })],
   'panel: Code tab': (panel) => panel.getByRole('tab', { name: /^Code/ }),
   'panel: Accessibility tab': (panel) => panel.getByRole('tab', { name: /^Accessibility/ }),
   'panel: move button': (panel) => panel.getByRole('button', { name: 'Move addon panel' }),

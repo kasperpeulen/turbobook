@@ -3,7 +3,7 @@ import { useSuspenseQuery } from '@tanstack/react-query';
 import { Link, Outlet } from '@tanstack/react-router';
 import type { CSSProperties } from 'react';
 
-import { reports } from '../../shared/contracts.ts';
+import { defineReport, reports, type FactFields } from '../../shared/contracts.ts';
 import { Resizer } from '../components/resizer.tsx';
 import { StoryFrame } from '../components/story-frame.tsx';
 import { Tool } from '../components/tool.tsx';
@@ -54,6 +54,7 @@ export default function StoryRoute() {
               {panels.map((panel) => (
                 <Link key={panel.path} to={`/story/$storyId/${panel.path}`} params={{ storyId }} search className="sb-tab" replace resetScroll={false}>
                   {panel.title}
+                  {panel.fact && <Fact kind={panel.fact} storyId={storyId} known={story.facts[panel.fact]} />}
                 </Link>
               ))}
             </nav>
@@ -87,5 +88,19 @@ export default function StoryRoute() {
         </section>
       )}
     </div>
+  );
+}
+
+/**
+ * What a tab says about its panel's fact without the panel being open: how many, and how it went.
+ * The story page of this tab says it when its run has; until then it is what the server's run said.
+ */
+function Fact({ kind, storyId, known }: { kind: string; storyId: string; known?: FactFields }) {
+  const { status, count } = useReport(defineReport<FactFields>(kind), storyId) ?? known ?? {};
+  if (status === undefined && count === undefined) return null;
+  return (
+    <span className="sb-fact" data-status={status} data-testid="tab-fact" aria-label={[count, status === 'success' ? 'passed' : status === 'error' ? 'failed' : status].filter((part) => part !== undefined).join(' ')}>
+      {count ?? ''}
+    </span>
   );
 }
