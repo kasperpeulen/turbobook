@@ -18,6 +18,7 @@ export async function storyPage(api: ServerApi, storyId: string, scriptUrl: (imp
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>${escape(`${story.title} / ${story.name}`)}</title>
+<link rel="icon" href="data:,">
 <style>${STYLE}</style>
 ${head}
 </head>

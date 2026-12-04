@@ -41,26 +41,42 @@ const initScript = () => {
       then?.();
       return true;
     };
-    const start = () => {
-      if (check()) return;
+    // A frame's window is the one of its empty first document, reused. So the watch is attached to
+    // whatever document the window has now, and again when the real one has been parsed.
+    const attach = () => {
+      if (name in perf.events || check()) return;
       const observer = new MutationObserver(() => check() && observer.disconnect());
-      observer.observe(document.documentElement, { childList: true, subtree: true });
+      observer.observe(document, { childList: true, subtree: true });
     };
-    if (document.documentElement) start();
-    else document.addEventListener('readystatechange', start, { once: true });
+    attach();
+    window.addEventListener('DOMContentLoaded', attach, true);
   };
   if (perf.isTop) {
     watch(() => document.querySelector('#storybook-explorer-tree [data-item-id], #storybook-explorer-tree .sb-row'), 'sidebarTree');
   } else {
-    watch(
-      () => {
-        const root = document.querySelector('#storybook-root');
-        const docs = document.querySelector('#storybook-docs');
-        return (root && root.childElementCount > 0) || (docs && docs.childElementCount > 0);
-      },
-      'storyDom',
-      () => requestAnimationFrame(() => setTimeout(() => mark('storyPainted'), 0)),
-    );
+    const watchStory = () =>
+      watch(
+        () => {
+          const root = document.querySelector('#storybook-root');
+          const docs = document.querySelector('#storybook-docs');
+          return (root && root.childElementCount > 0) || (docs && docs.childElementCount > 0);
+        },
+        'storyDom',
+        () => requestAnimationFrame(() => setTimeout(() => mark('storyPainted'), 0)),
+      );
+    watchStory();
+    // The current Storybook: watch from the moment its preview creates the channel, as the baseline harness did.
+    let channel;
+    try {
+      Object.defineProperty(window, '__STORYBOOK_ADDONS_CHANNEL__', {
+        configurable: true,
+        get: () => channel,
+        set: (value) => {
+          channel = value;
+          watchStory();
+        },
+      });
+    } catch {}
   }
 };
 

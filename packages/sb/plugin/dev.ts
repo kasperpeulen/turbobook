@@ -26,6 +26,8 @@ export const CORE_ASSETS = { css: 'assets/style.css', fonts: ['assets/nunito-san
 
 export function createDevMiddleware(server: ViteDevServer, { base, clientDist, api, heights, manager, serverEnvironment }: Options) {
   const modules = createModuleServer(manager, { prefix: `${base}/@m`, corePrefix: `${base}/@core`, clientDist });
+  // The story page is served by Vite's own client environment. Only its import closure is read here.
+  const hostModules = createModuleServer(server.environments.client, { prefix: '', corePrefix: '', clientDist });
   const listeners = new Set<ServerResponse>();
 
   /** Tells every open manager that something a loader reads has changed. */
@@ -86,7 +88,16 @@ export function createDevMiddleware(server: ViteDevServer, { base, clientDist, a
       }
       const preview = /^\/preview\/([^/]+)\/?$/.exec(pathname);
       if (preview) {
-        const page = await storyPage(api, decodeURIComponent(preview[1]), (importPath) => `/@id/__x00__${VIRTUAL}story:${importPath}`);
+        // The same list as for the manager: every module the story page will ask for, known up front,
+        // so the browser fetches the user's unbundled modules in one go instead of one import at a time.
+        let head = '';
+        const scriptUrl = (importPath: string) => `/@id/__x00__${VIRTUAL}story:${importPath}`;
+        const story = (await api.index()).entries.get(decodeURIComponent(preview[1]));
+        if (story?.type === 'story') {
+          const [, ...imports] = await hostModules.closure(scriptUrl(story.importPath));
+          head = imports.map((href) => `<link rel="modulepreload" href="${href}">`).join('\n');
+        }
+        const page = await storyPage(api, decodeURIComponent(preview[1]), scriptUrl, head);
         if (!page) return send(res, 404, 'text/plain', `There is no story "${preview[1]}".`);
         // The story page is the user's code, so the user's plugins add what they need: Fast Refresh, the HMR client.
         return send(res, 200, 'text/html; charset=utf-8', await server.transformIndexHtml(req.url, page));

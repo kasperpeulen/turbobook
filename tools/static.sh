@@ -4,6 +4,6 @@
 cd "$(dirname "$0")/.." || exit 1
 PIDFILE=/tmp/storybook-from-scratch-static.pid
 [ -f "$PIDFILE" ] && kill "$(cat "$PIDFILE")" 2>/dev/null && sleep 0.5
-nohup node tools/serve.mjs "${1:-host/storybook-static}" 6701 > /tmp/storybook-from-scratch-static.log 2>&1 &
+nohup perl -MPOSIX -e 'POSIX::setsid(); exec @ARGV' node tools/serve.mjs "${1:-host/storybook-static}" 6701 > /tmp/storybook-from-scratch-static.log 2>&1 &
 echo $! > "$PIDFILE"
 echo "static build: http://localhost:6701/ (pid $(cat "$PIDFILE"))"

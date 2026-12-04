@@ -1,0 +1,79 @@
+// Checks on the state model. Usage: node tools/state-checks.mjs <base> [--static]
+//  1. Typing fast in a control while every answer from the server is 200 ms late: no value may jump back.
+//  2. Static build: changing args and canvas settings makes no request at all.
+//  3. Static build: a story page opened on its own renders, and nothing throws.
+import { chromium } from 'playwright-core';
+
+const base = process.argv[2];
+const isStatic = process.argv.includes('--static');
+const browser = await chromium.launch({ channel: 'chrome' });
+const out = {};
+const frame = (page) => page.frameLocator('iframe[data-story-frame]:not([data-loading])');
+
+{
+  const page = await (await browser.newContext({ viewport: { width: 1440, height: 900 } })).newPage();
+  const problems = [];
+  page.on('pageerror', (error) => problems.push(error.message));
+  await page.goto(`${base}/story/example-button--primary/controls`);
+  await frame(page).getByRole('button', { name: 'Button' }).waitFor();
+  // From here on, everything the server says arrives 200 ms late.
+  await page.route('**/*', async (route) => {
+    await new Promise((resolve) => setTimeout(resolve, 200));
+    await route.continue();
+  });
+  const requests = [];
+  page.on('request', (request) => requests.push(request.url().replace(new URL(base).origin, '')));
+  const label = page.getByLabel('Set label');
+  await label.fill('');
+  await page.evaluate(() => {
+    window.__seen = [];
+    const input = document.querySelector('[aria-label="Set label"]');
+    const sample = () => {
+      if (window.__seen.at(-1) !== input.value) window.__seen.push(input.value);
+      requestAnimationFrame(sample);
+    };
+    sample();
+  });
+  const text = 'The quick brown fox jumps over the lazy dog';
+  await label.pressSequentially(text, { delay: 12 });
+  await frame(page).getByRole('button', { name: text }).waitFor();
+  await page.waitForTimeout(600);
+  const seen = await page.evaluate(() => window.__seen);
+  out.typingWithLatency = {
+    typed: text.length,
+    valuesSeen: seen.length,
+    jumpedBack: seen.some((value, i) => i > 0 && (value.length < seen[i - 1].length || !text.startsWith(value))),
+    finalValue: seen.at(-1) === text,
+    storyShows: await frame(page).getByRole('button').innerText(),
+    requestsWhileTyping: requests,
+  };
+
+  // Canvas settings (what Storybook calls globals) and args.
+  requests.length = 0;
+  await page.getByLabel('Switch background').click();
+  await page.getByLabel('Zoom in').click();
+  await page.getByLabel('Show grid').click();
+  await page.getByRole('radio', { name: 'large' }).check();
+  await frame(page).locator('.storybook-button--large').waitFor();
+  await page.waitForTimeout(400);
+  out.settingsAndArgs = {
+    url: decodeURIComponent(page.url().replace(base, '')),
+    canvas: await page.getByTestId('canvas').evaluate((element) => ({ bg: element.dataset.bg, zoom: element.dataset.zoom, grid: element.dataset.grid })),
+    requests,
+  };
+  out.typingWithLatency.problems = problems;
+  await page.context().close();
+}
+
+if (isStatic) {
+  const page = await (await browser.newContext({ viewport: { width: 800, height: 600 } })).newPage();
+  const problems = [];
+  page.on('pageerror', (error) => problems.push(error.message));
+  page.on('console', (message) => message.type() === 'error' && problems.push(message.text()));
+  await page.goto(`${base}/preview/example-button--primary?args=${encodeURIComponent(JSON.stringify({ label: 'On its own' }))}`, { waitUntil: 'networkidle' });
+  out.storyPageOnItsOwn = { renders: await page.getByRole('button').innerText(), title: await page.title(), frames: page.frames().length, problems };
+  await page.getByRole('button').click();
+  out.storyPageOnItsOwn.problemsAfterClick = problems;
+}
+console.log(JSON.stringify(out, null, 1));
+await browser.close();
