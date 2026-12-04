@@ -1,7 +1,6 @@
 // The controls of one story, wired: the rows the server worked out, and the args and globals of the
 // session. The Controls panel shows them for the story that is open, and a docs page for the story
 // its block names.
-import { useMemo } from 'react';
 import { reports } from 'turbobook/contracts';
 import { sameArg, useArgs, useGlobals, useReport, type Prop } from 'turbobook/manager';
 
@@ -15,10 +14,7 @@ export function StoryControls({ storyId, data }: { storyId: string; data: StoryC
   // The story page of this tab has run the story too, and what it reports is the newest: an edit
   // that nobody asked a run of yet, or everything, before any run.
   const reported = useReport(reports.prepared, storyId);
-  const { rows, args: own } = useMemo(
-    () => (reported ? controlsOf(data.props, reported) : data),
-    [reported, data],
-  );
+  const { rows, args: own } = reported ? controlsOf(data.props, reported) : data;
   const [args, setArgs, resetArgs] = useArgs(storyId);
   // As the story sees them: a row with `if: { global }` is there when the story gets the arg.
   const globals = useGlobals();

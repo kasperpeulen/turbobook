@@ -8,7 +8,7 @@ import {
   StopAltIcon,
   SyncIcon,
 } from '@storybook/icons';
-import { useEffect, useMemo, useRef, useState, type ReactElement } from 'react';
+import { useEffect, useRef, useState, type ReactElement } from 'react';
 import {
   foldSteps,
   PAUSE_AFTER,
@@ -68,7 +68,7 @@ export default function InteractionsPanel() {
   const entries = useStream(reports.steps, storyId);
   const reported = useReport(reports.test, storyId);
   const tested = (useReport(reports.prepared, storyId) ?? entry.prepared)?.tested;
-  const started = useMemo(() => foldSteps(entries), [entries]);
+  const started = foldSteps(entries);
   const run: Run | undefined = render && {
     steps: reported?.steps ?? started,
     over: reported !== undefined || render.phase === 'failed' || render.phase === 'played',

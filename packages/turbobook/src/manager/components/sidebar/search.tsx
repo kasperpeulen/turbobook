@@ -126,9 +126,11 @@ export function Search({ rows, current, link, tools, children }: Props) {
     if (current) addRecent(current);
   }, [current]);
 
-  const items = useMemo(() => toItems(rows), [rows]);
+  const items = toItems(rows);
   const searching = query.trim() !== '';
-  // The index is built when the first letter is typed, not on every page load.
+  // The index is built when the first letter is typed, not on every page load, and once: not again
+  // at every letter. React Compiler cannot tell that `new Fuse` leaves `items` as it is, so it would
+  // build the index again with the rest of what a render works out. `useMemo` keeps it.
   const fuse = useMemo(
     () =>
       searching &&
@@ -147,14 +149,10 @@ export function Search({ rows, current, link, tools, children }: Props) {
       }),
     [items, searching],
   );
-  const found = useMemo(() => (fuse ? search(fuse, query) : []), [fuse, query]);
-  const opened = useMemo(
-    () =>
-      recent
-        .filter((id) => id !== current)
-        .flatMap((id) => items.find((item) => item.row[0] === id) ?? []),
-    [recent, current, items],
-  );
+  const found = fuse ? search(fuse, query) : [];
+  const opened = recent
+    .filter((id) => id !== current)
+    .flatMap((id) => items.find((item) => item.row[0] === id) ?? []);
   // With the field in focus and nothing typed, the pages opened last stand in for the tree.
   const listed = searching ? found.slice(0, MAX_RESULTS) : focused ? opened : [];
   const showList = searching || listed.length > 0;

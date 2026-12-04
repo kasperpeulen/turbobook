@@ -13,6 +13,7 @@ import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 
 import tailwindcss from '@tailwindcss/vite';
+import react from '@vitejs/plugin-react';
 import {
   createBuilder,
   normalizePath,
@@ -102,7 +103,7 @@ export async function link<Exported, Server>({
     name: 'packages',
     test: (id: string) => id.includes('/node_modules/') && !id.startsWith(generated),
   };
-  const react = {
+  const reactChunk = {
     name: 'react',
     test: /\/node_modules\/(react|react-dom|scheduler)\//,
     priority: 2,
@@ -136,7 +137,15 @@ export async function link<Exported, Server>({
       // Nor does a file's place on disk decide how it is compiled: not the tsconfig next to it, not a PostCSS config above it.
       tsconfig: path.join(pkgDir, 'tsconfig.link.json'),
       css: { postcss: {} },
-      plugins: [tailwindcss()],
+      // React Compiler memoises the manager's components and hooks, so none of them does it by hand. It
+      // is the Rust port (`oxc-transform-react`): `@vitejs/plugin-react` calls it experimental, and it
+      // is what the product owner chose. The way back is the Babel preset, `reactCompilerPreset`.
+      // It leaves what is in a `node_modules` folder alone: the manager is compiled because this package is
+      // linked from the workspace. Installed from a registry, its folder would have to be included by name.
+      plugins: [
+        react({ compiler: { logDiagnostics: process.env.DEBUG?.includes('turbobook') ?? false } }),
+        tailwindcss(),
+      ],
       build: {
         emptyOutDir: false,
         target: 'esnext',
@@ -162,7 +171,7 @@ export async function link<Exported, Server>({
             rolldownOptions: {
               input: path.join(workDir, 'client.js'),
               output: {
-                codeSplitting: { groups: [react, router, { ...packages, minShareCount: 2 }] },
+                codeSplitting: { groups: [reactChunk, router, { ...packages, minShareCount: 2 }] },
               },
             },
           },

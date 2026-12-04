@@ -1,15 +1,6 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
-import {
-  memo,
-  useCallback,
-  useEffect,
-  useMemo,
-  useRef,
-  useState,
-  type CSSProperties,
-  type KeyboardEvent,
-} from 'react';
+import { useEffect, useRef, useState, type CSSProperties, type KeyboardEvent } from 'react';
 
 import type { Status, Statuses } from '../../../shared/contracts.ts';
 import { isLeaf, LOUD, type Row } from '../../../shared/tree.ts';
@@ -52,7 +43,7 @@ const MENU_KEYS = 'Meta+Shift+U Control+Shift+U';
  * one, and the stylesheet decides when it shows. So is the mark of a component or a group, where a
  * server stays to run the stories below it.
  */
-const TreeRow = memo(function TreeRow({
+function TreeRow({
   row,
   to,
   search,
@@ -136,7 +127,7 @@ const TreeRow = memo(function TreeRow({
       )}
     </Link>
   );
-});
+}
 
 /**
  * Where each row stands among the rows under the same branch: its place, and how many there are.
@@ -172,6 +163,16 @@ export const PLACED = 'turbobook-tree-placed';
  * that can scroll, and a row near the end of a long tree moved the whole page with it.
  */
 const PLACE = `(t=>new ResizeObserver((e,o)=>{if(t.clientHeight){o.disconnect();const r=t.querySelector('${SELECTED}')?.getBoundingClientRect();if(r)t.scrollTop+=r.top+r.height/2-t.getBoundingClientRect().top-t.clientHeight/2}}).observe(t))(document.currentScript.previousElementSibling)`;
+
+/** The rows that stand under the same branch as the row at `at`: the first of them and the last. */
+function siblingsOf(rows: Row[], at: number): [from: number, to: number] {
+  const depth = rows[at][3];
+  let from = at;
+  let to = at;
+  while (from > 0 && rows[from - 1][3] >= depth) from--;
+  while (to < rows.length - 1 && rows[to + 1][3] >= depth) to++;
+  return [from, to];
+}
 
 const levelOf = (row: Element) => Number(row.getAttribute('aria-level'));
 
@@ -221,18 +222,15 @@ export function Tree({ rows, statuses, current, isOpen, onToggle, link, below }:
   const [menu, setMenu] = useState<{ row: Row; mark: HTMLElement }>();
   /** The row whose menu was asked for last: an answer that comes late opens nothing. */
   const asked = useRef<string>(undefined);
-  const openMenu = useCallback(
-    (row: Row, mark: HTMLElement) => {
-      asked.current = row[0];
-      // A story's menu says what the server knows of the story, so it opens once that is here. The pointer
-      // was on the row first, and a link asks for its answers then: as a rule there is nothing to wait for.
-      void Promise.resolve(row[2] === 's' && queryClient.ensureQueryData(story(row[0]))).then(
-        () => asked.current === row[0] && setMenu({ row, mark }),
-        () => {},
-      );
-    },
-    [queryClient],
-  );
+  const openMenu = (row: Row, mark: HTMLElement) => {
+    asked.current = row[0];
+    // A story's menu says what the server knows of the story, so it opens once that is here. The pointer
+    // was on the row first, and a link asks for its answers then: as a rule there is nothing to wait for.
+    void Promise.resolve(row[2] === 's' && queryClient.ensureQueryData(story(row[0]))).then(
+      () => asked.current === row[0] && setMenu({ row, mark }),
+      () => {},
+    );
+  };
   const closeMenu = () => {
     asked.current = undefined;
     setMenu(undefined);
@@ -243,16 +241,11 @@ export function Tree({ rows, statuses, current, isOpen, onToggle, link, below }:
     tree.current?.querySelector(SELECTED)?.scrollIntoView({ block: 'nearest' });
   }, [current]);
 
-  const sets = useMemo(() => places(rows), [rows]);
+  const sets = places(rows);
   // The guide line that stays visible: the one the selected page shares with its siblings.
   const at = rows.findIndex((row) => row[0] === current);
   const depth = at < 0 ? 0 : rows[at][3];
-  let from = at;
-  let to = at;
-  if (depth > 0) {
-    while (from > 0 && rows[from - 1][3] >= depth) from--;
-    while (to < rows.length - 1 && rows[to + 1][3] >= depth) to++;
-  }
+  const [from, to] = depth > 0 ? siblingsOf(rows, at) : [at, at];
 
   useShortcuts({
     // Of the row that has the focus, or else of the page that is open. The rows are the tree's children, in order.
