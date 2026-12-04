@@ -1,0 +1,17 @@
+/* The app's themes. An element around the content names the theme; in Storybook a decorator renders it. */
+[data-theme] {
+  display: contents;
+}
+body:has([data-theme='dark']) {
+  background: #1b1c1d;
+  color-scheme: dark;
+}
+[data-theme='dark'] :is(.storybook-button--secondary, .storybook-header, .storybook-header .welcome, .storybook-page) {
+  color: #e8eaed;
+}
+[data-theme='dark'] .storybook-button--secondary {
+  box-shadow: rgb(255 255 255 / 0.3) 0 0 0 1px inset;
+}
+[data-theme='dark'] .storybook-header {
+  border-bottom-color: rgb(255 255 255 / 0.15);
+}

@@ -9,6 +9,7 @@ import type { Handler } from '../src/manager/server.tsx';
 import { storyPageUrl } from '../src/shared/contracts.ts';
 import { createCollector } from './collector.ts';
 import type { Link } from './link.ts';
+import type { Declared } from './declared.ts';
 import { componentsOf, type Route } from './routes.ts';
 import { createServerApi } from './server-api.ts';
 import { createSignal } from './signal.ts';
@@ -19,6 +20,7 @@ type Options = {
   /** Links the manager into a folder. */
   link: (outDir: string) => Promise<Link<Handler>>;
   routes: () => Promise<Route[]>;
+  declared: () => Promise<Declared>;
   stories: string[];
   /** The path the build will be served from, without a trailing slash. */
   basename: string;
@@ -34,7 +36,7 @@ const TYPES: Record<string, string> = { '.html': 'text/html', '.js': 'text/javas
 const redirectPage = (url: string) =>
   `<!doctype html>\n<meta charset="utf-8">\n<title>Storybook</title>\n<link rel="canonical" href="${url}">\n<meta http-equiv="refresh" content="0;url=${url}">\n<script>location.replace(${JSON.stringify(url)} + location.search)</script>\n`;
 
-export async function buildStorybook(builder: ViteBuilder, { config, link, routes: getRoutes, stories, basename, outDir, preview: previewName, collector }: Options) {
+export async function buildStorybook(builder: ViteBuilder, { config, link, routes: getRoutes, declared, stories, basename, outDir, preview: previewName, collector }: Options) {
   const started = performance.now();
   const out = path.resolve(config.root, outDir);
   const routes = await getRoutes();
@@ -82,6 +84,7 @@ export async function buildStorybook(builder: ViteBuilder, { config, link, route
     base: basename,
     stories,
     routes: getRoutes,
+    declared,
     resolve: (source, importer) => resolve(builder.environments[previewName], source, importer),
     // Every report of a build is collected from that build, so there is one revision.
     rev: async () => 'build',

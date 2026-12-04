@@ -50,6 +50,7 @@ Things that will bite you otherwise:
 | `packages/sb/src/manager/layout.ts` | The layout a browser remembers. See "The shell" below. |
 | `packages/sb/src/preview/` | The story page: its script and what it says to its host, CSF4 and its lifecycle, how React shows a story, `fn()`. See [The story page](#the-story-page). |
 | `packages/addon-controls`, `addon-actions`, `addon-docs` | Addons. Each is an `addon.ts` that declares routes, a server loader and a component. They import `react` and `sb/manager` and are linked with the core. |
+| `packages/addon-outline` | An addon that is a tool: one declaration for the toolbar, and a decorator for the story page. |
 | `outside-addon/` | An addon that is not a workspace package: no `package.json`, no dependencies, no build, its own CSS file. It proves the addon contract. |
 | `packages/component-meta/` | The seam around Storybook's own React component meta extractor. |
 | `real/` | The real Storybook over the host's story files: the other side of `pnpm compare`. |
@@ -57,9 +58,9 @@ Things that will bite you otherwise:
 
 ## The shell
 
-Sidebar, toolbar, canvas and addon panel. The sidebar and the panel can be dragged to another size, the panel sits at the bottom or at the right, and each part can be hidden (`alt S`, `alt A`, `alt T`; `alt D` moves the panel, `alt F` is full screen: sidebar and panel both hidden).
+Sidebar, toolbar, canvas and addon panel. The toolbar is above every page: a story, a docs page, a settings page, an addon's page, an error. The sidebar and the panel can be dragged to another size, the panel sits at the bottom or at the right, and each part can be hidden (`alt S`, `alt A`, `alt T`; `alt D` moves the panel, `alt F` is full screen: sidebar and panel both hidden).
 
-- **What a browser remembers is on `<html>`**, as `data-` attributes and CSS variables, and the stylesheet does the rest. A script in the head puts it there from local storage (`sb:layout`) before the first paint. React never renders it: the server's HTML is the same for everyone, and a button that depends on the layout exists once per state, with the stylesheet showing the one that fits (the `nav-hidden:`, `panel-hidden:`, `panel-right:` and `full:` variants).
+- **What a browser remembers is on `<html>`**, as `data-` attributes and CSS variables, and the stylesheet does the rest. A script in the head puts it there from local storage (`sb:layout`) before the first paint. React never renders it: the server's HTML is the same for everyone, and a button that depends on the layout exists once per state, with the stylesheet showing the one that fits (the `nav-hidden:`, `panel-right:` and `full:` variants, and `panel-away:` and `on-canvas:` for a button that depends on what the page has).
 - **Below 600 px the sidebar and the panel are drawers.** They are the same two elements, laid out by the stylesheet as sheets that slide up over a dimmed page; from 600 px up (`wide:`) as part of the page. Which drawer is open is one more attribute on `<html>` (`data-drawer`), not remembered. They are deliberately not native popovers: the UI library's menus and tooltips are portaled to `<body>`, and would open underneath an element in the top layer.
 - **Every route has an error boundary** (`components/error-page.tsx`). A story that does not exist, a panel that throws, a loader that fails: the error takes the place of the part that failed. A static build stops on any of them, and names the page, instead of writing the error into it.
 - **A story file that is broken** shows its error on the story's own page, in the canvas. The index stays as it last was until every story file can be read again, so the sidebar keeps working while a file is being edited.
@@ -72,6 +73,76 @@ Sidebar, toolbar, canvas and addon panel. The sidebar and the panel can be dragg
 - **A row is one element**: a link (a page) or a button (a branch). Its icon, chevron and guide lines are CSS, and its indent is a number it carries (`--depth`), so any depth is indented.
 - **To a screen reader it is a tree** (`role="tree"`, rows are `treeitem`): a row has a level and a place among the rows under the same branch ("2 of 5"), a branch is open or closed, a page is selected or not. One row is a stop for the Tab key; the arrow keys, Home and End walk the rows, right and left open and close or step in and out, Enter and the space bar open a page. A check finds a row as `getByRole('treeitem', { name })`.
 - **A page arrives with its selected row in the middle of the tree**, in every browser, and nothing moves afterwards. A script at the end of the tree's HTML does it, from the first layout and before the first paint (see `PLACE` in `tree.tsx`), and a `<link rel="expect" blocking="render">` in the head keeps a page that arrives in pieces from being painted before that script is there. It does not wait for the manager's JavaScript; with JavaScript switched off the tree stays at its top. CSS has a property for this, `scroll-initial-target`, but only Chromium knows it.
+
+## The toolbar
+
+One strip, drawn once by the root route, from one list that the server has: `declared.tools` in the root’s loader data. So it is in the HTML of every page, in dev and in a static build, and nothing is added to it after the first paint.
+
+**A tool is something in the toolbar that sets a global** (the contract's `Tool`). Without `items` it is a switch: the global is on or off, and off unless the project's `initialGlobals` say otherwise. With `items` it is a menu, and choosing an item sets the global to that item's value. The toolbar draws both from the declaration alone, so a tool has no code in the manager. The story reads the global.
+
+The list is, in this order:
+
+| Whose | Declared in | Today |
+| -- | -- | -- |
+| Built in | `packages/sb/plugin/declared.ts` | zoom, grid, background, viewport |
+| An addon's | `tools` in its `addon.ts` | outline (`packages/addon-outline`) |
+| The project's | `tools` in the plugin's options | the theme menu of `host/` |
+
+A tool for a global that already has one takes its place: a project gives `background` its own colours by declaring it again.
+
+A project's menu, and the decorator that reads it:
+
+```ts
+// vite.config.ts
+storybook({
+  tools: [
+    {
+      global: 'theme',
+      title: 'Theme',
+      icon: 'paintbrush',
+      dynamicTitle: true,
+      items: [
+        { value: 'light', title: 'Light', icon: 'sun' },
+        { value: 'dark', title: 'Dark', icon: 'moon' },
+      ],
+    },
+  ],
+  initialGlobals: { theme: 'light' },
+});
+```
+
+```tsx
+// .storybook/preview.tsx
+export default definePreview({
+  decorators: [
+    (Story, { globals }) => (
+      <div data-theme={globals.theme}>
+        <Story />
+      </div>
+    ),
+  ],
+});
+```
+
+An addon's tool is the same shape, in its manifest. Its other half is a decorator that the project's preview file imports:
+
+```ts
+// addon.ts
+export default {
+  tools: [{ global: 'outline', title: 'Outline', icon: 'outline' }],
+} satisfies AddonDefinition;
+```
+
+How it fits together:
+
+- **Tools are declared in Node**, because the server renders the toolbar and cannot run the preview file. After a change to an `addon.ts`, restart the dev server; Vite restarts by itself for `vite.config.ts`.
+- **The value of an item is what its reader needs.** A background's value is the colour, a viewport's is `{ width, height }`. So nobody keeps a list of names on the other side, and a shared link says the size itself.
+- **Who reads a built-in global.** The story page paints `grid` and `background` itself (`src/preview/globals.ts`), so a frame in the canvas, a frame on a docs page and the story opened alone show the same. `viewport` and `zoom` are about the frame and not about what is in it: the canvas reads those two and hands them to the stylesheet. On a docs page they change nothing yet.
+- **`initialGlobals` is what a global is while the session does not hold it.** The toolbar has them from the server. The story page imports them (`virtual:sb/globals`, written by the plugin from its options), so a story opened alone starts with them too. What a tool sets is held, in the session and in both URLs, only where it differs from them, as with args: choosing the project's own value takes the global out. A menu in which no item is the project's own value (background, viewport) has "Reset" for that.
+- **An icon is a name** of `src/manager/components/icons.ts`. A name it does not know shows the tool's title.
+- **Two buttons are not tools**: "Reload story" and "Open the story page in a new tab". They are about the frame of the page that is open, so the toolbar has them where there is a canvas. They are at the right, with the layout's buttons, so a tool is in the same place on every page.
+
+Not there: a tool's shortcut (`keys`), a tool that is locked because the story sets its global itself, globals of one story, zoom in and out by steps, and the size fields of the viewport.
 
 ## Check it
 
@@ -90,13 +161,14 @@ node tools/sidebar-checks.mjs http://localhost:6701 --browser webkit   # the sam
 node tools/controls-check.mjs http://localhost:6701   # every control of the Controls panel, used against the story it changes
 node tools/session-check.mjs http://localhost:6701 --static   # args per story, globals, and both URLs against the contract's URL functions
 node tools/story-page.mjs http://localhost:6700/__storybook   # the story page and its protocol: alone, in the manager, hot updates (--static for the build, --browser webkit, --no-navigation, --only alone,manager,hot)
+node tools/toolbar-check.mjs http://localhost:6701 --static   # the toolbar on every page before any script ran, and every tool against the story, the session and both URLs
 ```
 
 `pnpm test` is Node's own runner over `packages/**/*.test.ts`. Node strips the types and knows no JSX, so it can test what has no `.tsx` in its imports (`src/shared`, most of `plugin`): a test that imports a `.tsx` module fails, and a `*.test.tsx` is not found at all. Tests of components need a runner that is not here yet.
 
 The sidebar checks work out what the tree should show from the story index, so adding a story to `host/` does not break them. They run in system Chrome, or with `--browser` in Playwright's WebKit or Firefox (`pnpm exec playwright-core install webkit firefox`).
 
-`pnpm typecheck` covers the core and the addons. `pnpm check` takes `PORT` and runs the controls and session checks too. The scripts print JSON; `problems` and `failed` should be empty, `jumpedBack` false, and `shift.mjs` should report no layout shifts and no blank periods.
+`pnpm typecheck` covers the core and the addons. `pnpm check` takes `PORT` and runs the controls, session and toolbar checks too. The scripts print JSON; `problems` and `failed` should be empty, `jumpedBack` false, and `shift.mjs` should report no layout shifts and no blank periods.
 
 ## Controls
 
@@ -117,11 +189,11 @@ The sidebar checks work out what the tree should show from the story index, so a
 
 - **It lives in the tab's memory**, so a control and the story follow a change at once.
 - **The URL of the page that is open says the same**, 300 ms after the last change: `?args=…&globals=…`, in the contract's encoding (JSON, plus `{"$date": …}` and `{"$undefined": true}` for what JSON cannot say). A browser lets a page write its URL only so often, and a slider changes sixty times a second.
-- **The URL is read when the router arrives somewhere**: a page that was just loaded, a link, back and forward. So a link is the whole state and the server renders the page from it. A URL that says what the last one said (another panel, a toolbar setting) changes nothing.
+- **The URL is read when the router arrives somewhere**: a page that was just loaded, a link, back and forward. So a link is the whole state and the server renders the page from it. A URL that says what the last one said (another panel, another tag filter) changes nothing.
 - **A link to a story carries the args that story has**, so going to another story and back keeps them. `useLinkSearch()` gives the query of such a link; the sidebar builds its links with it. Globals travel to every page. Whoever makes links renders along with everything a link can say except the args of the open story: typing in a control does not render the sidebar, and its link to the open story follows with the URL.
 - **A story frame reads `usePageState(storyId)`**: the globals and that story's args. Its URL is the contract's `storyPageUrl`, and the story page reads it back with `parseStoryPageUrl`. A decorator, `render` and `play` get `globals` in their context; a row or an arg with `if: { global }` follows them.
 
-For an addon: `useArgs(storyId)` is `[args, setArgs(patch), resetArgs(names?)]`, `useGlobal(key)` is `[value, setGlobal]`, `useSession()` is all of it. Nothing sets a global yet: that comes with the toolbar's tools. The session is gone when the page is loaded again, except for what the URL holds.
+For an addon: `useArgs(storyId)` is `[args, setArgs(patch), resetArgs(names?)]`, `useGlobal(key)` is `[value, setGlobal]`, `useGlobals()` is every global as a story sees it, `useSession()` is what the session itself holds. A global's value is the project's own (`initialGlobals`) while the session does not hold it, and setting it to that value, or to `undefined`, takes it out. The toolbar's tools set globals this way. The session is gone when the page is loaded again, except for what the URL holds.
 
 ## The story page
 
@@ -211,7 +283,7 @@ To click around in the real Storybook on these stories: `pnpm --dir real dev` (p
 
 **The stories are shared, three things are not.** A story file imports `sb/test` and `.storybook/preview`; for the real Storybook, `real/.storybook/main.ts` points those two at Storybook's own. What exists twice, and has to be kept in step by hand:
 
-- the preview file: `host/.storybook/preview.ts` and `real/.storybook/preview.ts`, which also lists the addons;
+- the preview file: `host/.storybook/preview.tsx` and `real/.storybook/preview.tsx`, which also lists the addons and declares the theme menu (the prototype declares that in `host/vite.config.ts`);
 - the story globs and the addons: `host/vite.config.ts` and `real/.storybook/main.ts`. The real one has the Accessibility addon, which the prototype has not;
 - hand-written docs pages: `host/src/stories/Introduction.docs.md` is markdown with two tags, `real/Introduction.mdx` is MDX.
 

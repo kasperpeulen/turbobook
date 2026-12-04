@@ -35,14 +35,16 @@ export const landmarks = {
 
   toolbar: (page) => page.getByRole('toolbar'),
   'toolbar: reload': (toolbar) => toolbar.getByRole('button', { name: 'Reload story' }),
-  'toolbar: grid': [(toolbar) => toolbar.getByRole('switch', { name: 'Grid visibility' }), (toolbar) => toolbar.getByRole('button', { name: 'Show grid' })],
-  'toolbar: background': [(toolbar) => toolbar.getByRole('button', { name: 'Preview background' }), (toolbar) => toolbar.getByRole('button', { name: 'Switch background' })],
+  'toolbar: grid': [(toolbar) => toolbar.getByRole('switch', { name: 'Grid visibility' }), (toolbar) => toolbar.getByRole('switch', { name: 'Grid' })],
+  'toolbar: background': [(toolbar) => toolbar.getByRole('button', { name: 'Preview background' }), (toolbar) => toolbar.getByRole('button', { name: 'Background' })],
   'toolbar: measure': (toolbar) => toolbar.getByRole('switch', { name: 'Measure tool' }),
-  'toolbar: outline': (toolbar) => toolbar.getByRole('switch', { name: 'Outline tool' }),
-  'toolbar: viewport': [(toolbar) => toolbar.getByRole('button', { name: 'Viewport size' }), (toolbar) => toolbar.getByRole('button', { name: 'Change viewport' })],
+  'toolbar: outline': [(toolbar) => toolbar.getByRole('switch', { name: 'Outline tool' }), (toolbar) => toolbar.getByRole('switch', { name: 'Outline' })],
+  'toolbar: viewport': [(toolbar) => toolbar.getByRole('button', { name: 'Viewport size' }), (toolbar) => toolbar.getByRole('button', { name: 'Viewport' })],
   'toolbar: vision': (toolbar) => toolbar.getByRole('button', { name: 'Vision filter' }),
+  // The project's own menu. The real Storybook names its button after what is chosen ("Light Light"), the prototype "Theme: Light".
+  'toolbar: theme': [(toolbar) => toolbar.getByRole('button', { name: /^(Light|Dark)\b/ }), (toolbar) => toolbar.getByRole('button', { name: /^Theme\b/ })],
   'toolbar: open alone': [(toolbar) => toolbar.getByRole('button', { name: 'Open in isolation mode' }), (toolbar) => toolbar.getByRole('button', { name: 'Open the story page in a new tab' })],
-  'toolbar: zoom': (toolbar) => toolbar.getByRole('switch', { name: 'Change zoom level' }),
+  'toolbar: zoom': [(toolbar) => toolbar.getByRole('switch', { name: 'Change zoom level' }), (toolbar) => toolbar.getByRole('button', { name: 'Zoom' })],
   'toolbar: full screen': (toolbar) => toolbar.getByRole('button', { name: /full screen/i }),
 
   popup: (page) => page.locator(popup),
@@ -96,6 +98,8 @@ export const story = (id, { panel = 'controls', real = '', proto = '' } = {}) =>
 });
 export const docs = (id) => ({ real: `?path=/docs/${id}`, proto: `docs/${id}` });
 const narrow = { width: 390, height: 844 };
+/** The prototype's globals in its URL: the values themselves, in the contract's encoding. */
+const globals = (values) => `?globals=${encodeURIComponent(JSON.stringify(values))}`;
 
 const button = 'example-button--primary';
 const counter = 'fixture-deep-deeper-deepest-counter';
@@ -130,8 +134,12 @@ export const screens = [
   { name: 'toolbar-background-menu', ...story(button), steps: [{ click: 'toolbar: background' }] },
   { name: 'toolbar-viewport-menu', ...story(button), steps: [{ click: 'toolbar: viewport' }] },
   { name: 'toolbar-zoom-menu', ...story(button), steps: [{ click: 'toolbar: zoom' }] },
-  { name: 'toolbar-viewport-mobile', ...story(button, { real: '&globals=viewport.value:mobile1', proto: '?vp=mobile' }) },
-  { name: 'toolbar-dark-background-grid', ...story(button, { real: '&globals=backgrounds.value:dark;backgrounds.grid:!true', proto: '?bg=dark&grid=1' }) },
+  { name: 'toolbar-theme-menu', ...story(button), steps: [{ click: 'toolbar: theme' }] },
+  { name: 'toolbar-theme-dark', ...story(button, { real: '&globals=theme:dark', proto: globals({ theme: 'dark' }) }) },
+  { name: 'toolbar-viewport-mobile', ...story(button, { real: '&globals=viewport.value:mobile1', proto: globals({ viewport: { width: 320, height: 568 } }) }) },
+  { name: 'toolbar-dark-background-grid', ...story(button, { real: '&globals=backgrounds.value:dark;backgrounds.grid:!true', proto: globals({ background: '#333333', grid: true }) }) },
+  { name: 'toolbar-outline', ...story(button, { real: '&globals=outline:!true', proto: globals({ outline: true }) }) },
+  { name: 'toolbar-docs', ...docs('example-button--docs') },
 
   { name: 'controls-button', ...story(button) },
   { name: 'controls-edited', ...story(button, { real: '&args=label:Hello;size:large', proto: `?args=${encodeURIComponent('{"label":"Hello","size":"large"}')}` }) },

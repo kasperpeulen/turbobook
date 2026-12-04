@@ -1,6 +1,6 @@
 // Checks on the state model. Usage: node tools/state-checks.mjs <base> [--static]
 //  1. Typing fast in a control while every answer from the server is 200 ms late: no value may jump back.
-//  2. Static build: changing args and canvas settings makes no request at all.
+//  2. Static build: changing args and the toolbar's tools makes no request at all.
 //  3. Static build: a story page opened on its own renders, and nothing throws.
 import { chromium } from 'playwright-core';
 
@@ -48,17 +48,22 @@ const frame = (page) => page.frameLocator('iframe[data-story-frame]');
     requestsWhileTyping: requests,
   };
 
-  // Canvas settings (what Storybook calls globals) and args.
+  // The toolbar's tools, which set globals, and args.
   requests.length = 0;
-  await page.getByLabel('Switch background').click();
-  await page.getByLabel('Zoom in').click();
-  await page.getByLabel('Show grid').click();
+  const choose = async (tool, item) => {
+    await page.getByRole('toolbar').getByRole('button', { name: tool }).click();
+    await page.getByRole('menuitemradio', { name: item }).click();
+  };
+  await choose('Background', 'Dark');
+  await choose('Zoom', '125%');
+  await page.getByRole('switch', { name: 'Grid' }).click();
   await page.getByRole('radio', { name: 'large' }).check();
   await frame(page).locator('.storybook-button--large').waitFor();
   await page.waitForTimeout(400);
   out.settingsAndArgs = {
     url: decodeURIComponent(page.url().replace(base, '')),
-    canvas: await page.getByTestId('canvas').evaluate((element) => ({ bg: element.dataset.bg, zoom: element.dataset.zoom, grid: element.dataset.grid })),
+    story: await frame(page).locator('body').evaluate((body) => ({ background: getComputedStyle(body).backgroundColor, grid: getComputedStyle(body).backgroundImage !== 'none' })),
+    zoom: await page.locator('iframe[data-story-frame]:not([data-loading])').evaluate((element) => getComputedStyle(element).zoom),
     requests,
   };
   out.typingWithLatency.problems = problems;

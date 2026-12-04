@@ -71,14 +71,15 @@ await expect('the story follows every key', () => button().innerText(), 'Kept fo
 await expect('an edit is in the URL, in the contract’s encoding', sessionOf, { storyId: 'example-button--primary', args: { label: 'Kept for later' }, globals: {} });
 await expect('the frame’s URL is the contract’s story page URL', frameFollows, true);
 await expect('the URL was written once the typing stopped, not at every key', () => page.evaluate((before) => window.__urlWrites.length - before, writesBefore), 1);
-// A link that was made before the URL caught up: the grid button's href has the query of a moment ago.
+// A tool pressed before the URL caught up: it sets its global through the session, which has the key already.
+const primary = (args, globals = {}) => ({ storyId: 'example-button--primary', args, globals });
 await label().pressSequentially('!', { delay: 0 });
-await page.getByLabel('Show grid').click();
-await expect('a toolbar link pressed right after a key does not take the key back', () => Promise.all([button().innerText(), label().inputValue()]), ['Kept for later!', 'Kept for later!']);
-await expect('and the URL ends up with both', () => [located().args, new URL(page.url()).searchParams.get('grid')], [{ label: 'Kept for later!' }, '1']);
-await page.getByLabel('Show grid').click();
+await page.getByRole('switch', { name: 'Grid' }).click();
+await expect('a tool pressed right after a key does not take the key back', () => Promise.all([button().innerText(), label().inputValue()]), ['Kept for later!', 'Kept for later!']);
+await expect('and the URL ends up with both', sessionOf, primary({ label: 'Kept for later!' }, { grid: true }));
+await page.getByRole('switch', { name: 'Grid' }).click();
 await label().press('Backspace');
-await expect('the grid is off again and the key is undone', () => [located().args, new URL(page.url()).searchParams.get('grid')], [{ label: 'Kept for later' }, null]);
+await expect('the grid is off again and the key is undone', sessionOf, primary({ label: 'Kept for later' }));
 // The same with the panel's own tab: the Controls panel is gone before the URL has caught up.
 await label().pressSequentially('?', { delay: 0 });
 await page.getByRole('link', { name: 'Actions' }).click();
@@ -133,7 +134,7 @@ await page.goto(`${base}/story/example-eventcard--filled/controls`);
 await story.getByRole('heading', { name: 'React Summit' }).waitFor();
 await expect('without the global, the row that depends on it is not there', () => page.locator('[data-arg=staffNote]').count(), 0);
 await expect('and the story does not get the arg', () => story.locator('[data-detail="Staff note"]').count(), 0);
-await page.goto(`${base}/story/example-eventcard--filled/controls?globals=${staff}&bg=dark`);
+await page.goto(`${base}/story/example-eventcard--filled/controls?globals=${staff}&other=1`);
 await story.getByRole('heading', { name: 'React Summit' }).waitFor();
 await expect('globals are read from the URL', sessionOf, { storyId: 'example-eventcard--filled', args: {}, globals: { audience: 'staff' } });
 await expect('a row that depends on a global is there', () => page.locator('[data-arg=staffNote]').count(), 1);
@@ -141,9 +142,9 @@ await expect('the story page gets the globals', () => story.locator('[data-detai
 await expect('the frame’s URL carries them', frameFollows, true);
 await page.getByLabel('Set staffNote').fill('Doors at nine');
 await expect('an arg behind a global can be edited', () => story.locator('[data-detail="Staff note"]').innerText(), 'Doors at nine');
-await expect('args and globals are both in the URL, next to what is not the session’s', () => [sessionOf(), new URL(page.url()).searchParams.get('bg')], [{ storyId: 'example-eventcard--filled', args: { staffNote: 'Doors at nine' }, globals: { audience: 'staff' } }, 'dark']);
+await expect('args and globals are both in the URL, next to what is not the session’s', () => [sessionOf(), new URL(page.url()).searchParams.get('other')], [{ storyId: 'example-eventcard--filled', args: { staffNote: 'Doors at nine' }, globals: { audience: 'staff' } }, '1']);
 await sidebarLink('example-eventcard--unset').click();
-await expect('globals travel to the next story, args do not', () => [sessionOf(), new URL(page.url()).searchParams.get('bg')], [{ storyId: 'example-eventcard--unset', args: {}, globals: { audience: 'staff' } }, 'dark']);
+await expect('globals travel to the next story, args do not', () => [sessionOf(), new URL(page.url()).searchParams.get('other')], [{ storyId: 'example-eventcard--unset', args: {}, globals: { audience: 'staff' } }, '1']);
 await expect('the next story’s frame has them too', frameFollows, true);
 // The canvas has one frame for every story: the page inside it went on to the next story's URL.
 await expect('the page in the frame is the next story’s, with the globals', () => frame.evaluate((element) => element.contentWindow.location.pathname + element.contentWindow.location.search), storyPageUrl(basename, { storyId: 'example-eventcard--unset', args: {}, globals: { audience: 'staff' } }));

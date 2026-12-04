@@ -1,12 +1,11 @@
 import { isRouteErrorResponse, useRouteError } from 'react-router';
 
-import { Toolbar } from './toolbar.tsx';
-
 /**
  * What a route shows when its data or its component fails. Every route has one, so an error takes
- * the place of the part that failed and the rest of the shell stays.
+ * the place of the part that failed and the rest of the shell stays: the sidebar, and the toolbar
+ * with the way back to a sidebar that is hidden.
  */
-function ErrorCard() {
+export function ErrorPage() {
   const error = useRouteError();
   const answered = isRouteErrorResponse(error);
   const message = answered ? (typeof error.data === 'string' && error.data) || `The server answered ${error.status}.` : String((error as Error)?.message ?? error);
@@ -24,14 +23,3 @@ function ErrorCard() {
     </div>
   );
 }
-
-/** A page keeps its toolbar, and with it the way back to a hidden sidebar. */
-const ErrorPage = () => (
-  <>
-    <Toolbar />
-    <ErrorCard />
-  </>
-);
-
-/** The error boundary of a route: a page (a child of the root) or a part of one. */
-export const errorBoundary = (parent: string | undefined) => (parent === 'root' ? ErrorPage : ErrorCard);

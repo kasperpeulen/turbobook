@@ -580,10 +580,15 @@ export type Story = StoryEntry & {
   source?: { file: string; line: number };
 };
 
-/** A tool: something in the toolbar that sets a global. No `items` means on and off. */
+/**
+ * A tool: something in the toolbar that sets a global. No `items` means on and off: the global is
+ * `true` or `false`, and off unless the project says otherwise. With items it is a menu, and
+ * choosing an item sets the global to that item's value.
+ */
 export type Tool = {
   global: string;
   title: string;
+  /** A name of the manager's icon set (`components/icons.ts`). A name it does not know shows the title. */
   icon?: string;
   keys?: string;
   items?: { value: Json; title: string; icon?: string }[];
@@ -725,6 +730,17 @@ export type StorybookOptions = {
   brand?: { title?: string; url?: string; image?: string };
   /** Tags every story starts with. */
   tags?: string[];
+  /**
+   * The project's own tools, after the built-in ones and those of the addons. A tool for a global
+   * that already has one takes its place: that is how a project gives `background` its own colours.
+   */
+  tools?: Tool[];
+  /**
+   * What a global is while the session does not hold it. The toolbar reads these on the server, and
+   * the story page imports them, so a story opened alone starts with them too. The session and
+   * both URLs hold only what differs from these, as they do for args.
+   */
+  initialGlobals?: Record<string, Json>;
   /** The background browser that fills the report cache. Default: on when Chrome is found. */
   collector?: boolean | { concurrency?: number };
 };

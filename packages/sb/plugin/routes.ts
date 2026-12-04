@@ -6,6 +6,7 @@ import { createRequire } from 'node:module';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 
+import type { Tool } from '../src/shared/contracts.ts';
 import type { AddonDefinition, RouteDefinition } from '../src/shared/server-api.ts';
 
 export type Route = RouteDefinition & { pattern: string };
@@ -24,14 +25,22 @@ const CORE_ROUTES: RouteDefinition[] = [
 export const addonFile = (root: string, addon: string) =>
   realpathSync(addon.startsWith('.') ? path.resolve(root, addon) : createRequire(path.join(root, 'package.json')).resolve(`${addon}/addon`));
 
+const readAddon = async (root: string, addon: string) => {
+  const file = addonFile(root, addon);
+  return { file, definition: ((await import(pathToFileURL(file).href)) as { default: AddonDefinition }).default };
+};
+
+/** The tools the addons declare, in the order the addons are listed. */
+export const collectTools = async (root: string, addons: string[]): Promise<Tool[]> =>
+  (await Promise.all(addons.map((addon) => readAddon(root, addon)))).flatMap(({ definition }) => definition.tools ?? []);
+
 export async function collectRoutes(root: string, addons: string[]): Promise<Route[]> {
   const routes = [...CORE_ROUTES];
   for (const addon of addons) {
-    const file = addonFile(root, addon);
-    const { default: definition } = (await import(pathToFileURL(file).href)) as { default: AddonDefinition };
+    const { file, definition } = await readAddon(root, addon);
     // A route names its two modules by their path from the addon's definition file.
     const absolute = (specifier?: string) => specifier && path.resolve(path.dirname(file), specifier);
-    routes.push(...definition.routes.map((route) => ({ ...route, component: absolute(route.component), loader: absolute(route.loader) })));
+    routes.push(...(definition.routes ?? []).map((route) => ({ ...route, component: absolute(route.component), loader: absolute(route.loader) })));
   }
   const byId = new Map(routes.map((route) => [route.id, route]));
   return routes.map((route) => {

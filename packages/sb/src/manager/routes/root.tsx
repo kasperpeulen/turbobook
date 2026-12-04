@@ -2,21 +2,24 @@ import { BottomBarToggleIcon, MenuIcon } from '@storybook/icons';
 import { useEffect } from 'react';
 import { Outlet, useLoaderData, useLocation, useMatches, useParams } from 'react-router';
 
-import { ancestors, type Sidebar as SidebarData } from '../../shared/tree.ts';
+import { ancestors } from '../../shared/tree.ts';
 import { Resizer } from '../components/resizer.tsx';
 import { Sidebar } from '../components/sidebar.tsx';
+import { Toolbar } from '../components/toolbar.tsx';
 import { TooltipProvider } from '../components/ui/tooltip.tsx';
 import { useManager } from '../context.tsx';
 import { closeDrawer, movePanel, openDrawer, toggle, toggleFullScreen } from '../layout.ts';
 import { onKeyDown, useShortcuts } from '../shortcuts.ts';
+import type { RootData } from './root.loader.ts';
 
 /**
- * The shell: the sidebar next to the page. On a narrow screen the page has the screen to itself,
- * with a bar under it that opens the sidebar and the addon panel as drawers. Which of the two
- * layouts it is, is for the stylesheet to say: the markup is the same.
+ * The shell: the sidebar next to the page, and the toolbar above it, on every page. On a narrow
+ * screen the page has the screen to itself, with a bar under it that opens the sidebar and the
+ * addon panel as drawers. Which of the two layouts it is, is for the stylesheet to say: the markup
+ * is the same.
  */
 export default function Root() {
-  const data = useLoaderData<SidebarData>();
+  const data = useLoaderData<RootData>();
   const params = useParams();
   const { panels } = useManager();
   const matches = useMatches();
@@ -48,7 +51,10 @@ export default function Root() {
           <Resizer size="--nav-width" edge="right" min={240} label="Resize the sidebar" />
         </div>
         <main className="sb-main">
-          <Outlet />
+          <Toolbar declared={data.declared} storyId={params.storyId} />
+          <div className="sb-page">
+            <Outlet />
+          </div>
         </main>
         <div className="sb-bar">
           <button type="button" className="flex h-full min-w-0 items-center gap-2.5 px-2.5" onClick={() => openDrawer('nav')} aria-label="Open navigation menu">

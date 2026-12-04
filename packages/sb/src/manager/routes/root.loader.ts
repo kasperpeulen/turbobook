@@ -1,4 +1,4 @@
-import type { LoaderArgs } from '../../shared/server-api.ts';
+import type { Declared, LoaderArgs } from '../../shared/server-api.ts';
 import { filterByTags, isOpenIn, leadingTo, readTags, visibleRows, type Sidebar } from '../../shared/tree.ts';
 
 /**
@@ -6,7 +6,7 @@ import { filterByTags, isOpenIn, leadingTo, readTags, visibleRows, type Sidebar 
  * that what is open. So the document does not grow with the number of stories. Asked for on its
  * own (`_data/root.json`), it returns every row.
  */
-export async function loader({ params, request, pattern, context }: LoaderArgs): Promise<Sidebar> {
+async function sidebar({ params, request, pattern, context }: LoaderArgs): Promise<Sidebar> {
   const { rows, entries } = await context.index();
   // On its own, the sidebar is asked for at the root. So is the front page, which only redirects.
   if (pattern === '/') return { rows, partial: false };
@@ -14,3 +14,8 @@ export async function loader({ params, request, pattern, context }: LoaderArgs):
   const filtered = filterByTags(rows, readTags(new URL(request.url).searchParams));
   return { rows: visibleRows(filtered, isOpenIn(leadingTo(filtered, current))), partial: true };
 }
+
+/** What every page has: the sidebar, and what is declared in Node, which is the toolbar's tools and the globals a story starts with. */
+export type RootData = Sidebar & { declared: Declared };
+
+export const loader = async (args: LoaderArgs): Promise<RootData> => ({ ...(await sidebar(args)), declared: await args.context.declared() });

@@ -1,4 +1,4 @@
-import { ShareAltIcon, StoryFrame, storyPageUrl, Toolbar, useLoaderData, useManager, type Inline, type Prop } from 'sb/manager';
+import { ShareAltIcon, StoryFrame, storyPageUrl, useLoaderData, useManager, usePageState, type Inline, type Prop } from 'sb/manager';
 
 import type { DocsBlock, DocsData, DocsStory } from './docs.loader.ts';
 
@@ -18,9 +18,18 @@ function Text({ content }: { content: Inline[] }) {
   });
 }
 
+/** The story's own page, with the globals of the session, as its frame has them. */
+function OpenAlone({ story }: { story: DocsStory }) {
+  const { basename } = useManager();
+  return (
+    <a className="text-muted-foreground hover:text-foreground flex size-7 items-center justify-center rounded-md" href={storyPageUrl(basename, usePageState(story.id))} target="_blank" rel="noreferrer" aria-label={`Open ${story.name || 'the story'} in a new tab`}>
+      <ShareAltIcon />
+    </a>
+  );
+}
+
 /** A story on a docs page is the story's own page in a frame. Nothing of the story runs in the manager. */
 function Story({ story, id }: { story?: DocsStory; id: string }) {
-  const { basename } = useManager();
   if (!story) return <p className="text-destructive">There is no story "{id}".</p>;
   return (
     <section className="my-6" data-testid="docs-story" data-story={story.id}>
@@ -28,9 +37,7 @@ function Story({ story, id }: { story?: DocsStory; id: string }) {
       {story.description && <p>{story.description}</p>}
       <div className="border-border bg-canvas overflow-hidden rounded-md border shadow-sm">
         <div className="border-border flex h-10 items-center justify-end border-b px-2.5">
-          <a className="text-muted-foreground hover:text-foreground flex size-7 items-center justify-center rounded-md" href={storyPageUrl(basename, { storyId: story.id, args: {}, globals: {} })} target="_blank" rel="noreferrer" aria-label={`Open ${story.name || 'the story'} in a new tab`}>
-            <ShareAltIcon />
-          </a>
+          <OpenAlone story={story} />
         </div>
         <StoryFrame storyId={story.id} title={story.name || 'Story'} height={story.height ?? 'unknown'} className="block w-full border-0" />
       </div>
@@ -123,7 +130,6 @@ export default function DocsPage() {
   return (
     <>
       <title>{`${title.split('/').at(-1)} - Docs ⋅ Storybook`}</title>
-      <Toolbar />
       <div className="bg-background min-h-0 flex-1 overflow-auto" data-testid="docs">
         <article className="sb-prose mx-auto max-w-[1000px] px-5 py-16">
           {blocks.map((block, i) => (

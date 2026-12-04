@@ -13,9 +13,11 @@
 
 /* The layout a browser remembers. The root element holds it (see layout.ts), so these are plain selectors. */
 @custom-variant nav-hidden (:root[data-nav='hidden'] &);
-@custom-variant panel-hidden (:root[data-panel='hidden'] &);
 @custom-variant panel-right (:root[data-panel-position='right'] &);
 @custom-variant full (:root[data-nav='hidden'][data-panel='hidden'] &);
+/* What the page under the toolbar has: a canvas with a story in it, and a panel that is hidden. */
+@custom-variant on-canvas (.sb-main:has(.sb-canvas) &);
+@custom-variant panel-away (:root[data-panel='hidden'] .sb-main:has(.sb-panel) &);
 
 /* `optional`: a font is used when it is there for the first paint (both are preloaded) and never swapped in after it. */
 @font-face {
@@ -151,41 +153,27 @@
 }
 
 @layer components {
-  /* The canvas reads its state from data attributes, so the toolbar needs no inline styles. */
   .sb-canvas {
-    @apply bg-canvas relative flex min-h-0 flex-1 justify-center overflow-auto;
-  }
-  .sb-canvas[data-bg='dark'] {
-    background: #1b1c1d;
-  }
-  .sb-canvas[data-grid]::before {
-    content: '';
-    @apply pointer-events-none absolute inset-0;
-    background-image:
-      linear-gradient(rgb(128 128 128 / 0.25) 1px, transparent 1px), linear-gradient(90deg, rgb(128 128 128 / 0.25) 1px, transparent 1px),
-      linear-gradient(rgb(128 128 128 / 0.12) 1px, transparent 1px), linear-gradient(90deg, rgb(128 128 128 / 0.12) 1px, transparent 1px);
-    background-size:
-      100px 100px,
-      100px 100px,
-      20px 20px,
-      20px 20px;
+    @apply bg-canvas relative flex min-h-0 flex-1 overflow-auto;
   }
   .sb-canvas iframe {
     @apply block h-full w-full border-0;
+    /* The `zoom` global, which the canvas hands down as a variable. */
+    zoom: var(--zoom, 1);
   }
-  .sb-canvas[data-zoom='50'] iframe { zoom: 0.5; }
-  .sb-canvas[data-zoom='75'] iframe { zoom: 0.75; }
-  .sb-canvas[data-zoom='125'] iframe { zoom: 1.25; }
-  .sb-canvas[data-zoom='150'] iframe { zoom: 1.5; }
-  .sb-canvas[data-zoom='200'] iframe { zoom: 2; }
-  .sb-canvas[data-vp] {
+  /* The `viewport` global: the frame has that size, and stands on a surface of its own. */
+  .sb-canvas[data-viewport] {
     @apply bg-muted p-4;
   }
-  .sb-canvas[data-vp] iframe {
+  .sb-canvas[data-viewport] iframe {
     @apply bg-canvas border-border shrink-0 rounded-md border shadow-sm;
+    /* In the middle while it fits. A frame that is wider than the canvas starts at its left, where scrolling can reach all of it. */
+    margin-inline: auto;
+    /* The size is the story's, so the border goes around it. */
+    box-sizing: content-box;
+    width: calc(var(--viewport-width) * 1px);
+    height: calc(var(--viewport-height) * 1px);
   }
-  .sb-canvas[data-vp='mobile'] iframe { width: 320px; height: 568px; }
-  .sb-canvas[data-vp='tablet'] iframe { width: 834px; height: 1112px; }
 
   .sb-tab {
     @apply text-muted-foreground shrink-0 hover:text-foreground flex h-10 items-center gap-1.5 border-b-[3px] border-transparent px-[15px] text-[13px] font-bold whitespace-nowrap no-underline outline-none;
@@ -225,7 +213,7 @@
 }
 
 /*
- * The shell: sidebar, page, and on a story page the toolbar, the canvas and the addon panel.
+ * The shell: the sidebar, the toolbar, the page, and on a story's page the canvas and the addon panel.
  * What a browser remembers about it is on the root element before the first paint, so every rule
  * here that reads it is right from the start.
  */
@@ -235,36 +223,47 @@
     height: 100dvh;
     flex-direction: column;
   }
+  /*
+   * The toolbar, the page under it, and on a story's page the addon panel. A part that is hidden
+   * leaves its row or column empty, and an empty one takes no room.
+   */
   .sb-main {
     @apply bg-background;
     position: relative;
-    display: flex;
+    display: grid;
     min-width: 0;
     min-height: 0;
     flex: 1;
-    flex-direction: column;
+    grid-template: 'toolbar' auto 'page' minmax(0, 1fr) 'panel' auto / minmax(0, 1fr);
   }
   .sb-nav,
-  .sb-panel {
+  .sb-panel,
+  .sb-page {
     display: flex;
     flex-direction: column;
   }
   .sb-toolbar {
-    @apply border-border text-muted-foreground flex h-10 shrink-0 items-center gap-1 border-b px-2.5;
+    @apply border-border text-muted-foreground flex h-10 shrink-0 items-center gap-1 overflow-x-auto border-b px-2.5;
     grid-area: toolbar;
+  }
+  .sb-toolbar > * {
+    flex-shrink: 0;
   }
   :root[data-toolbar='hidden'] .sb-toolbar {
     display: none;
   }
-  /* A story page. A part that is hidden leaves its row or column empty, and an empty one takes no room. */
-  .sb-story {
-    display: grid;
+  .sb-page {
+    min-width: 0;
     min-height: 0;
-    flex: 1;
-    grid-template: 'toolbar' auto 'canvas' minmax(0, 1fr) 'panel' auto / minmax(0, 1fr);
+    grid-area: page;
+  }
+  /* A story's page is two parts of the shell: its canvas is the page, and its panel is the shell's. */
+  .sb-page:has(> .sb-story),
+  .sb-story {
+    display: contents;
   }
   .sb-canvas {
-    grid-area: canvas;
+    grid-area: page;
   }
   .sb-panel {
     grid-area: panel;
@@ -377,8 +376,8 @@
       @apply border-border border-t;
       height: min(var(--panel-height), 100cqh - 80px);
     }
-    :root[data-panel-position='right'] .sb-story {
-      grid-template: 'toolbar panel' auto 'canvas panel' minmax(0, 1fr) / minmax(100px, 1fr) auto;
+    :root[data-panel-position='right'] .sb-main {
+      grid-template: 'toolbar panel' auto 'page panel' minmax(0, 1fr) / minmax(100px, 1fr) auto;
     }
     :root[data-panel-position='right'] .sb-panel {
       @apply border-t-0 border-l;

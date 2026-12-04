@@ -1,41 +1,44 @@
 import { BottomBarIcon, CloseIcon, SidebarAltIcon } from '@storybook/icons';
-import { useState } from 'react';
+import type { CSSProperties } from 'react';
 import { NavLink, Outlet, useLoaderData, useLocation } from 'react-router';
 
-import { reports, storyPageUrl } from '../../shared/contracts.ts';
+import { reports } from '../../shared/contracts.ts';
 import { Resizer } from '../components/resizer.tsx';
 import { StoryFrame } from '../components/story-frame.tsx';
 import { Tool } from '../components/tool.tsx';
-import { CanvasToolbar, useCanvasSettings } from '../components/toolbar.tsx';
 import { useManager } from '../context.tsx';
 import { closeDrawer, movePanel, toggle } from '../layout.ts';
 import { useReport } from '../reports.ts';
-import { usePageState } from '../session.ts';
+import { useReruns } from '../rerun.ts';
+import { useGlobal } from '../session.ts';
 import type { StoryData } from './story.loader.ts';
 
 export default function StoryRoute() {
   const { story } = useLoaderData<StoryData>();
-  const { panels, basename } = useManager();
+  const { panels } = useManager();
   const { search } = useLocation();
-  const state = usePageState(story.id);
-  const { bg, grid, viewport, zoom } = useCanvasSettings();
-  const [reruns, setReruns] = useState(0);
+  const reruns = useReruns();
   const render = useReport(reports.render, story.id);
-
-  // Shown only when something went wrong: a toolbar that changes after every load would be a flicker of its own.
-  const status = render?.phase === 'failed' && (
-    <span className="text-destructive px-2 text-[12px] font-bold" data-testid="story-status" title={render.error?.message}>
-      Story failed
-    </span>
-  );
+  // Two globals are about the frame and not about what is in it, so the canvas reads them: the size
+  // of the frame and how far it is zoomed. The stylesheet does the rest. Every other global is the story's to read.
+  const [zoom] = useGlobal<number>('zoom');
+  const [viewport] = useGlobal<{ width?: unknown; height?: unknown }>('viewport');
+  // A link can say anything. A viewport is one when it has both sizes.
+  const sized = typeof viewport?.width === 'number' && typeof viewport.height === 'number' ? viewport : undefined;
+  const frame = { '--zoom': zoom, '--viewport-width': sized?.width, '--viewport-height': sized?.height } as CSSProperties;
 
   return (
     <div className="sb-story">
       <title>{`${story.title.split('/').at(-1)} - ${story.name} ⋅ Storybook`}</title>
-      <CanvasToolbar storyHref={storyPageUrl(basename, state)} onRemount={() => setReruns((count) => count + 1)} status={status} />
-      <div className="sb-canvas" data-bg={bg} data-grid={grid || undefined} data-zoom={zoom === 100 ? undefined : zoom} data-vp={viewport} data-testid="canvas">
+      <div className="sb-canvas" style={frame} data-viewport={sized ? '' : undefined} data-testid="canvas">
         {/* One frame for every story: the next story is a navigation of the page inside it. */}
         <StoryFrame storyId={story.id} title={`${story.title} / ${story.name}`} reruns={reruns} />
+        {/* Shown only when something went wrong. */}
+        {render?.phase === 'failed' && (
+          <span className="bg-background text-destructive border-border absolute top-2 right-2 rounded-md border px-2 py-1 text-[12px] font-bold shadow-sm" data-testid="story-status" title={render.error?.message}>
+            Story failed
+          </span>
+        )}
       </div>
       {panels.length > 0 && (
         <section className="sb-panel" aria-label="Addons" data-testid="panel">
