@@ -8,7 +8,7 @@ import type { IncomingMessage, ServerResponse } from 'node:http';
 import path from 'node:path';
 import type { Rolldown, ViteDevServer } from 'vite';
 
-import { reportEarlyFailures } from '../src/preview/fail.ts';
+import { EARLY_FAILURES } from '../src/preview/fail.ts';
 import type { ServerApi, StoryEntry } from '../src/shared/server-api.ts';
 import { createImportClosure } from './preload.ts';
 
@@ -16,7 +16,7 @@ const preview = path.join(import.meta.dirname, '../src/preview');
 /** The page's own script. */
 const PAGE_SCRIPT = path.join(preview, 'page.ts');
 /** The page's first script, inline: it reports what fails before the page's own script runs. */
-const FAIL_SCRIPT = `(${reportEarlyFailures})()`;
+const FAIL_SCRIPT = EARLY_FAILURES;
 
 const ENTRY_ID = '\0sb:entry:';
 const escape = (value: string) => value.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;');

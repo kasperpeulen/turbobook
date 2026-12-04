@@ -39,9 +39,9 @@ const out: {
   times: number;
   pages: Record<string, { scripts: number; gzipKb: number; firstPaintMs?: number; renderedMs?: number; overMs?: number; checkedMs?: number }>;
   check?: { stories: number; ms: { min: number; median: number; max?: number }; large: { elements: number; checkMs: number; factKb: number }[] };
-  collector: { stories: number; concurrency: number; ms: number; rounds: number[]; perStoryMs: number; facts: Record<string, Sizes> }[];
+  collector?: { stories: number; concurrency: number; ms: number; rounds: number[]; perStoryMs: number; facts: Record<string, Sizes> }[];
   buildReport?: unknown;
-} = { dir, times, pages: {}, collector: [] };
+} = { dir, times, pages: {} };
 
 // ───────────── A story page, as a person's browser loads it the first time ─────────────
 const browser = await chromium.launch({ channel: 'chrome' });
@@ -156,6 +156,7 @@ await browser.close();
 const sameAs = option('--same-as');
 const other = sameAs && new Set(readdirSync(path.join(path.resolve(sameAs), 'preview')));
 const all = everyStory.filter((storyId) => !other || other.has(storyId));
+const collected: NonNullable<typeof out.collector> = (out.collector = []);
 for (const concurrency of (option('--concurrency') ?? '8,1').split(',').map(Number)) {
   const rounds: number[] = [];
   let kinds: Record<string, number[]> = {};
@@ -174,7 +175,7 @@ for (const concurrency of (option('--concurrency') ?? '8,1').split(',').map(Numb
   // What the server keeps of each kind: how many stories said it, and how large it is.
   const kb = (bytes: number) => Math.round(bytes / 102.4) / 10;
   const facts = Object.fromEntries(Object.entries(kinds).map(([kind, sizes]) => [kind, { stories: sizes.length, medianKb: kb(median(sizes)), averageKb: kb(sizes.reduce((sum, size) => sum + size, 0) / sizes.length), maxKb: kb(Math.max(...sizes)) }]));
-  out.collector.push({ stories: all.length, concurrency, ms: median(rounds), rounds, perStoryMs: Math.round((median(rounds) / all.length) * 10) / 10, facts });
+  collected.push({ stories: all.length, concurrency, ms: median(rounds), rounds, perStoryMs: Math.round((median(rounds) / all.length) * 10) / 10, facts });
 }
 out.buildReport = JSON.parse(readFileSync(path.join(dir, 'build-report.json'), 'utf8')).timingsMs;
 

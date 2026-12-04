@@ -3,7 +3,8 @@
 // load, a syntax error, an import that is not there. This puts the error on the page and tells the
 // host, in the shape of `contracts.ts`. It also gives the document its id.
 //
-// The page gets this function as text (`plugin/story-page.ts`), so it uses nothing but itself.
+// The page gets this function as text, so it uses nothing but itself: no import, no helper, nothing
+// from around it. `fail.test.ts` runs that text where there is nothing else.
 import type { RenderFact, Up } from '../shared/contracts.ts';
 
 export function reportEarlyFailures() {
@@ -27,3 +28,6 @@ export function reportEarlyFailures() {
   addEventListener('error', fail, true);
   addEventListener('unhandledrejection', fail);
 }
+
+/** The script, as a page gets it. */
+export const EARLY_FAILURES = `(${reportEarlyFailures})()`;

@@ -11,7 +11,7 @@ import type { Declared } from '../packages/turbobook/src/shared/server-api.ts';
 /** The answer of the Controls addon's endpoint. */
 type Controls = ReturnType<typeof controlsOf>;
 /** A change signal, with the id of its event. */
-type Heard = ChangeSignal & { id: string };
+type Signal = ChangeSignal & { id: string };
 
 const origin = process.argv[2] ?? 'http://localhost:6700/__turbobook';
 const host = path.join(import.meta.dirname, '../host');
@@ -28,7 +28,7 @@ const valueOf = (body: Controls, name: string) => body.rows.find((row) => row.na
 async function listen(lastEventId?: string) {
   const abort = new AbortController();
   const response = await fetch(`${origin}/_events`, { signal: abort.signal, headers: lastEventId ? { 'last-event-id': lastEventId } : {} });
-  const events: Heard[] = [];
+  const events: Signal[] = [];
   (async () => {
     let buffer = '';
     for await (const chunk of response.body!.pipeThrough(new TextDecoderStream())) {

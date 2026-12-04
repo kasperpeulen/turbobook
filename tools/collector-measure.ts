@@ -13,7 +13,7 @@ import type { Row } from '../packages/turbobook/src/shared/tree.ts';
 /** One of the numbers this prints: a section that is filled in as it is measured. */
 type Section = Record<string, unknown>;
 /** A change signal, with the time it arrived. */
-type Heard = ChangeSignal & { at: number };
+type Signal = ChangeSignal & { at: number };
 
 const project = path.resolve(process.argv[2] ?? 'generated/large');
 const port = Number(process.argv[3] ?? 6790);
@@ -70,7 +70,7 @@ function start(config: string[] = []) {
 async function listen() {
   const abort = new AbortController();
   const response = await fetch(`${origin}/_events`, { signal: abort.signal });
-  const events: Heard[] = [];
+  const events: Signal[] = [];
   (async () => {
     let buffer = '';
     for await (const chunk of response.body!.pipeThrough(new TextDecoderStream())) {
@@ -156,7 +156,7 @@ const cold: Section = (out.coldStart = { viteReadyMs: Number((await server.ready
 {
   const signal = await listen();
   await sleep(500);
-  const stories = (events: Heard[]) => events.filter((event) => event.key.startsWith('story:'));
+  const stories = (events: Signal[]) => events.filter((event) => event.key.startsWith('story:'));
   const leaf = execFileSync('find', [path.join(project, 'src'), '-name', '*.tsx', '-not', '-name', '*.stories.tsx', '-not', '-name', 'main.tsx']).toString().trim().split('\n').sort()[0];
   const saves: [string, string, (source: string) => string][] = [
     ['oneComponent', leaf, (source) => source.replace('borderRadius: 999', 'borderRadius: 998').replace('border-radius: 3em', 'border-radius: 2.9em')],

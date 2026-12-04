@@ -9,7 +9,7 @@ import { chromium, webkit } from 'playwright-core';
 
 import { a11yResult, type A11yResult, type A11yRule } from '../packages/addon-a11y/src/report.ts';
 import { createCollector } from '../packages/turbobook/plugin/collector.ts';
-import { reports } from '../packages/turbobook/src/shared/contracts.ts';
+import { reports, storyPageUrl, type PageState } from '../packages/turbobook/src/shared/contracts.ts';
 import { valuesOf, type CoreFact, type Heard, type Notes } from './heard.ts';
 
 /** A message of the story page, with the time it was heard. */
@@ -34,10 +34,8 @@ const args = process.argv.slice(2);
 const base = args.find((arg) => arg.startsWith('http')) ?? 'http://localhost:6700/__turbobook';
 const browserName = args.includes('--browser') ? args[args.indexOf('--browser') + 1] : 'chrome';
 const origin = new URL(base).origin;
-const pageUrl = (storyId: string, query: Record<string, unknown> = {}) => {
-  const search = new URLSearchParams(Object.entries(query).map(([key, value]) => [key, JSON.stringify(value)]));
-  return `${new URL(base).pathname.replace(/\/$/, '')}/preview/${storyId}/${search.size ? `?${search}` : ''}`;
-};
+/** The contract's URL of a story page, without the origin. */
+const pageUrl = (storyId: string, query: Partial<Pick<PageState, 'args' | 'globals'>> = {}) => storyPageUrl(new URL(base).pathname.replace(/\/$/, ''), { storyId, args: {}, globals: {}, ...query });
 
 const browser = await (browserName === 'webkit' ? webkit.launch() : chromium.launch({ channel: 'chrome' }));
 const out: Notes = { browser: `${browserName} ${browser.version()}`, base };
@@ -250,7 +248,7 @@ const comparable = (found: A11yResult | undefined) => JSON.stringify(browserName
 out.collector = collected === null ? 'no Chrome on this machine' : { kinds: collected.map((fact) => fact.kind).sort(), sameAsTheTab: comparable(kept) === comparable(hardToRead), bytes: JSON.stringify(kept ?? null).length, notChecked: off!.map((fact) => fact.kind).sort() };
 if (collected !== null) {
   check('collector: the same result as in a tab, kept as a fact next to the summary of the test', out.collector.sameAsTheTab && out.collector.kinds.join() === 'a11y/result,core/height,core/prepared,core/project,core/render,core/test', out.collector);
-  check('collector: a story that is not checked has no result there either', !out.collector.notChecked.includes('a11y/result') && out.collector.notChecked.includes('core/test'), out.collector.notChecked);
+  check('collector: a story that is not checked has no result there either', !out.collector.notChecked.includes(a11yResult.kind) && out.collector.notChecked.includes(reports.test.kind), out.collector.notChecked);
 }
 
 out.problems = problems;

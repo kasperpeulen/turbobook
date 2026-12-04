@@ -56,7 +56,7 @@ pnpm test                        # the unit tests, node --test
 pnpm dev                         # http://localhost:6700/__turbobook/ (PORT for another port)
 pnpm build                       # the static build, into host/turbobook-static
 pnpm serve                       # serves it on http://localhost:6701/ (STATIC_PORT)
-pnpm check                       # the checks against the dev server
+pnpm check                       # the type check, then the checks against the dev server
 pnpm check:static                # and against the static build
 pnpm compare                     # screens of the real Storybook next to Turbobook's
 ```
@@ -65,16 +65,18 @@ pnpm compare                     # screens of the real Storybook next to Turbobo
 
 ## A check or a tool
 
-A script in `tools/` is a `.ts` file that Node 26 runs as it is: `pnpm node tools/<script>.ts`. There is no build step and no flag. Node only takes the types out, so: imports name the file with `.ts`, a type is imported with `import type`, and there is no `enum`, `namespace` or parameter property (`pnpm typecheck` says so).
+A script in `tools/` is a `.ts` file that Node 26 runs as it is: `pnpm node tools/<script>.ts`. There is no build step and no flag. Node only takes the types out, and does not check them: `pnpm typecheck` does. So a type is imported with `import type`, there is no `enum`, `namespace` or parameter property (the type check says so for both), and an import names its file with `.ts` (the type check does not say so: Node does, when the script runs).
 
-* **It is typed by what it checks**, so a contract that changes breaks the check when it is compiled, not when it runs. URLs come from the functions of `contracts.ts` (`storyPageUrl`, `parseManagerHref`). What a story page says is a `Heard` of `tools/heard.ts` (the contract's `Up`), and `valuesOf(messages, reports.render)` gives the facts of one kind as their definition types them. An answer of the API has the type its endpoint returns (`Row`, `Declared`, `ReturnType<typeof controlsOf>`). What the manager puts on `window` for the checks is declared where it is set (`manager/client.tsx`).
+* **It is typed by what it checks**, so a contract that changes breaks the check when it is compiled, not when it runs. Make a URL with the functions of `contracts.ts` (`storyPageUrl`, `managerHref`), not by hand: a check that did left out a slash, and printed the 404 that followed on every run. What a story page says is a `Heard` of `tools/heard.ts` (the contract's `Up`), and `valuesOf(messages, reports.render)` gives the facts of one kind as their definition types them. Name a kind by its definition (`reports.steps.kind`) where the script can: a kind written out (`'core/steps'`) is a string to the compiler, and a rename of it is not an error. An answer of the API is given the type its endpoint returns (`Row`, `Declared`, `ReturnType<typeof controlsOf>`). What the manager puts on `window` for the checks is declared where it is set (`manager/client.tsx`).
+* **A function handed to `page.evaluate` runs in the page**, as its text. It type-checks with everything of the script in reach and can use none of it: no import, no variable from outside. Hand it what it needs as its argument.
 * **What a script keeps on a page** (`window.__seen`) it declares for itself, at its top: `declare const window: Window & typeof globalThis & { __seen: string[] }`. Not `declare global`: the tools and the product are one program, and the product should not see it.
-* No `any`. The one exception is `Notes`, what the eleven browser checks of `pnpm check` print: they become Playwright Test specs (SB-2685), which replaces their own reporting.
+* No `any`. The one exception is `Notes`, what the eleven browser checks of `pnpm check` print and read back: they become Playwright Test specs (SB-2685), which replaces their own reporting. What passes through it is not typed any more, so do not use it in a new script.
 
 ## What a builder owns
 
 Its piece, end to end: the solution, the build, a draft pull request against `main`, a review, the merge, and the check afterwards that `main` still works.
 
+* Before merging, `pnpm typecheck`, `pnpm test`, `pnpm check` and `pnpm check:static` pass. Nothing else runs them: there is no CI yet. The type check is also what keeps JavaScript out.
 * Before merging, the whole diff and the pull request description are reviewed by one fresh subagent on Fable at high effort, given the diff and the goal, not the builder's conclusions.
 * Builders merge into `main` themselves and rebase with care for each other's work. After merging: from a clean `main`, install, the dev server and the static build work.
 * The product owner looks at two servers that run from the main checkout: dev on `http://localhost:6700/__turbobook/` and the static build on `http://localhost:6701/`. After a merge the builder brings them to the new `main`: `git pull --ff-only origin main`, `pnpm install --frozen-lockfile`, `tools/dev.sh`, `pnpm build`, `tools/static.sh`. For its own work a builder picks other ports and leaves 6700, 6701 and 6740 alone.
@@ -83,11 +85,12 @@ Its piece, end to end: the solution, the build, a draft pull request against `ma
 
 ## A branch with scripts from before TypeScript only
 
-`main` renamed every `tools/*.mjs` to `.ts` and typed it (SB-2689). After merging `main` into such a branch:
+`main` renamed every `tools/*.mjs` to `.ts` and typed it (SB-2689). Such a branch follows in four steps:
 
-1. A script the branch changed: git follows the rename, so its changes arrive in the `.ts` file. In a conflict, `main`'s side is the same code with types: keep what the branch's side does, with the types of `main`'s. For the long `check` lines of `package.json`, take `main`'s line and add the branch's own script to it.
-2. A script the branch added: `git mv tools/<script>.mjs tools/<script>.ts`, and change `.mjs` to `.ts` where it is named (`package.json`, the README, its own usage line).
-3. `pnpm typecheck`, and type what it reports as the section above says. A check that turns out unable to fail (a comparison the types say is always false, a promise that is not awaited) is a finding: repair it and say so in the report.
+1. Before merging `main`, when `pnpm check:static` has run on the branch: `git checkout -- shots/film-static`. `main` no longer tracks those pictures, which that check writes on every run, and git refuses to merge over changed ones. A branch that committed changes to them takes `main`'s side in the merge: `git rm -r shots/film-static`.
+2. Merge `main`. (A branch from before the rename too does that with the command of the next section.) A script the branch changed: git follows the rename, so its changes arrive in the `.ts` file. In a conflict, `main`'s side is the same code with types: keep what the branch's side does, with the types of `main`'s. For the long `check` lines of `package.json`, take `main`'s line and add the branch's own script to it.
+3. A script the branch added: `git mv tools/<script>.mjs tools/<script>.ts`, and change `.mjs` to `.ts` where it is named (`package.json`, the README, its own usage line).
+4. `pnpm typecheck`, and type what it reports as the section above says. A check that turns out unable to fail (a comparison the types say is always false, a promise that is not awaited) is a finding: repair it and say so in the report.
 
 ## A branch from before the rename
 

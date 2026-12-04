@@ -18,7 +18,7 @@ import path from 'node:path';
 import { gzipSync } from 'node:zlib';
 import { chromium, firefox, webkit, type BrowserContextOptions, type Page } from 'playwright-core';
 
-import { reports, type Prepared, type RenderFact, type ServerReport, type Step, type TestFact } from '../packages/turbobook/src/shared/contracts.ts';
+import { reports, storyPageUrl, type PageState, type Prepared, type RenderFact, type ServerReport, type Step, type TestFact } from '../packages/turbobook/src/shared/contracts.ts';
 import { reportsOf, valuesOf, type Heard, type Notes, type Whole } from './heard.ts';
 
 /** The summary of a test, as a check reads it. */
@@ -47,10 +47,8 @@ const check = (name: string, ok: unknown, detail?: unknown) => {
   if (!ok) problems.push(detail === undefined ? name : `${name}: ${JSON.stringify(detail)}`);
   return ok;
 };
-const pageUrl = (storyId: string, query: Record<string, unknown> = {}) => {
-  const search = new URLSearchParams(Object.entries(query).map(([key, value]) => [key, JSON.stringify(value)]));
-  return `${new URL(base).pathname.replace(/\/$/, '')}/preview/${storyId}/${search.size ? `?${search}` : ''}`;
-};
+/** The contract's URL of a story page, without the origin. */
+const pageUrl = (storyId: string, query: Partial<Pick<PageState, 'args' | 'globals'>> = {}) => storyPageUrl(new URL(base).pathname.replace(/\/$/, ''), { storyId, args: {}, globals: {}, ...query });
 const origin = new URL(base).origin;
 const settle = (page: Page, ms = 150) => page.waitForTimeout(ms);
 
@@ -580,7 +578,7 @@ if (only.includes('play')) {
     play.server = { failed: failed && { phase: failed.phase, status: failed.status, during: failed.during, at: failed.error?.at }, passed: render('fixture-subscribe--subscribes')?.phase, kinds: [...new Set(kept.map((report) => report.kind))].sort() };
     check('server: the failed assertion is a failed run there too, with its message and place', failed?.status === 'error' && failed.during === 'play' && /Expected element to have text content/.test(failed.error.message) && failed.error.at?.file === `/${stories}`, play.server);
     check('server: a play function that passed ended its run', play.server.passed === 'played', play.server);
-    check('server: no stream is kept', !play.server.kinds.includes('core/steps') && !play.server.kinds.includes('actions/calls'), play.server.kinds);
+    check('server: no stream is kept', !play.server.kinds.includes(reports.steps.kind) && !play.server.kinds.includes('actions/calls'), play.server.kinds);
     // What the stream said is kept all the same, as the fact a run ends with.
     const test = (storyId: string) => kept.find((report) => report.storyId === storyId && report.kind === reports.test.kind)?.value as Test | undefined;
     play.server.summaries = { passed: test('fixture-subscribe--subscribes') && { status: test('fixture-subscribe--subscribes')!.status, count: test('fixture-subscribe--subscribes')!.count }, failed: test('fixture-subscribe--fails-an-assertion')?.status, untested: test('fixture-greeting--default') ?? null };
