@@ -169,6 +169,7 @@ export function runStory(story: Story, { canvas, state, name, since = performanc
       tags: story.composed.tags,
       loaded: {},
       canvasElement: canvas,
+      component: story.component,
       abortSignal: signal,
     };
     await story.load(context);

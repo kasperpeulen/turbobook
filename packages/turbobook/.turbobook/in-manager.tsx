@@ -8,7 +8,7 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { createMemoryHistory, createRootRouteWithContext, createRoute, createRouter, defaultStringifySearch, Outlet, RouterProvider, type AnyRouter } from '@tanstack/react-router';
 import { createContext, use, type ReactNode } from 'react';
-import type { Decorator, StoryContext } from 'turbobook/react';
+import type { Decorator, StoryContext } from '../../react/src/index.tsx';
 
 import { Failed, Missing } from '../src/manager/components/error-page.tsx';
 import { TooltipProvider } from '../src/manager/components/ui/tooltip.tsx';

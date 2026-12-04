@@ -12,6 +12,7 @@ import { createCollector } from './collector.ts';
 import type { Link } from './link.ts';
 import type { Declared } from './declared.ts';
 import type { Addons } from './routes.ts';
+import type { ProjectRenderer } from './renderer.ts';
 import { createServerApi } from './server-api.ts';
 import { createSignal } from './signal.ts';
 import { storyPageFiles } from './story-page.ts';
@@ -22,6 +23,7 @@ type Options = {
   link: (outDir: string, turbobook: Host['turbobook']) => Promise<Link<Server>>;
   addons: () => Promise<Addons>;
   declared: () => Promise<Declared>;
+  renderer: () => Promise<ProjectRenderer | undefined>;
   stories: string[];
   /** The path the build will be served from, without a trailing slash. */
   basename: string;
@@ -54,7 +56,7 @@ const TYPES: Record<string, string> = { '.html': 'text/html', '.js': 'text/javas
 const redirectPage = (url: string) =>
   `<!doctype html>\n<meta charset="utf-8">\n<title>Turbobook</title>\n<link rel="canonical" href="${url}">\n<meta http-equiv="refresh" content="0;url=${url}">\n<script>location.replace(${JSON.stringify(url)} + location.search)</script>\n`;
 
-export async function buildTurbobook(builder: ViteBuilder, { config, link, addons, declared, stories, basename, outDir, preview: previewName, collector, strict }: Options) {
+export async function buildTurbobook(builder: ViteBuilder, { config, link, addons, declared, renderer, stories, basename, outDir, preview: previewName, collector, strict }: Options) {
   const started = performance.now();
   const out = path.resolve(config.root, outDir);
   const { pages, panels } = await addons();
@@ -97,6 +99,7 @@ export async function buildTurbobook(builder: ViteBuilder, { config, link, addon
     stories,
     blocks: async () => (await addons()).blocks,
     declared,
+    renderer,
     resolve: (source, importer) => resolve(builder.environments[previewName], source, importer),
     // Every report of a build is collected from that build, so there is one revision.
     rev: async () => 'build',

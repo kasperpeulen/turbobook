@@ -13,6 +13,7 @@ import { createDevMiddleware } from './dev.ts';
 import { link, type Link } from './link.ts';
 import { mdxStories } from './mdx.ts';
 import { missingHalves } from './preview-halves.ts';
+import { findRenderer, type ProjectRenderer } from './renderer.ts';
 import type { Host, Server } from '../src/manager/server.tsx';
 import { createRevisions, projectSeed, type Change } from './revisions.ts';
 import { addonFile, clientEntryModule, collectAddons, serverEntryModule, type Addons } from './routes.ts';
@@ -21,6 +22,8 @@ import { createSignal } from './signal.ts';
 import type { StoryEntry } from './story-index.ts';
 import type { ServerApi } from '../src/shared/server-api.ts';
 import { entryId, loadEntry, storyPageBundle } from './story-page.ts';
+
+export type { Renderer } from './renderer.ts';
 
 export type TurbobookOptions = {
   /** Globs of story files and docs pages (MDX), from the project root. */
@@ -54,10 +57,11 @@ const pkgDir = path.join(import.meta.dirname, '..');
 
 const previewFile = (root: string) => ['ts', 'tsx', 'js', 'jsx'].map((extension) => path.join(root, `.turbobook/preview.${extension}`)).find(existsSync);
 
-export function turbobook({ stories = ['src/**/*.stories.tsx', 'src/**/*.mdx'], addons = [], base = '/__turbobook', outDir = 'turbobook-static', collector = true, strict = false, ...declarations }: TurbobookOptions = {}): Plugin[] {
+export function turbobook({ stories = ['src/**/*.stories.{ts,tsx,js,jsx}', 'src/**/*.mdx'], addons = [], base = '/__turbobook', outDir = 'turbobook-static', collector = true, strict = false, ...declarations }: TurbobookOptions = {}): Plugin[] {
   let config: ResolvedConfig;
   let found: Promise<Addons> | undefined;
   let declared: Promise<Declared> | undefined;
+  let renderer: Promise<ProjectRenderer | undefined> | undefined;
   let building = false;
   let manager: Promise<Link<Server>> | undefined;
   /** What the dev server does with a change to a file, and what it has to end when it closes. */
@@ -69,6 +73,12 @@ export function turbobook({ stories = ['src/**/*.stories.tsx', 'src/**/*.mdx'], 
   const basename = () => (building ? config.base : base).replace(/\/$/, '');
   const getAddons = () => (found ??= collectAddons(config.root, addons));
   const getDeclared = () => (declared ??= getAddons().then(({ tools }) => declare(tools, declarations)));
+  /** The renderer the project's preview file imports `definePreview` from. Without one, there is nothing to read a component's props with. */
+  const getRenderer = () =>
+    (renderer ??= findRenderer(previewFile(config.root)).then((found) => {
+      if (!found) config.logger.warn('Turbobook: .turbobook/preview does not import definePreview from a renderer (@turbobook/react, @turbobook/vue), so the props of a component are known only once its story has run.');
+      return found;
+    }));
 
   /**
    * Links the manager of this project: the core, both halves of every addon and the user's manager
@@ -123,9 +133,9 @@ export function turbobook({ stories = ['src/**/*.stories.tsx', 'src/**/*.mdx'], 
           // story imports is found before its first run, and not by it: that would load its page again.
           // Only for a project that leaves the entries to Vite. The first lines are what Vite looks at
           // by itself (`computeEntries`), less the static build, which is a folder full of pages.
-          ...(leftToVite && { entries: ['**/*.html', '!**/__tests__/**', '!**/coverage/**', `!**/${outDir}/**`, ...stories.filter((pattern) => !pattern.endsWith('.mdx'))] }),
+          // The preview file is there too: through it Vite finds the renderer, and what the renderer imports.
+          ...(leftToVite && { entries: ['**/*.html', '!**/__tests__/**', '!**/coverage/**', `!**/${outDir}/**`, '.turbobook/preview.*', ...stories.filter((pattern) => !pattern.endsWith('.mdx'))] }),
           include: [
-            ...['react', 'react/jsx-runtime', 'react/jsx-dev-runtime', 'react-dom', 'react-dom/client'],
             ...['@testing-library/dom', '@testing-library/user-event', '@testing-library/jest-dom/matchers', '@vitest/expect', '@vitest/spy', '@vitest/utils/error', '@jridgewell/trace-mapping'].map((name) => `turbobook > ${name}`),
           ],
         },
@@ -142,6 +152,7 @@ export function turbobook({ stories = ['src/**/*.stories.tsx', 'src/**/*.mdx'], 
                 link: (outDir, turbobook) => linkManager({ outDir, turbobook, live: false }),
                 addons: getAddons,
                 declared: getDeclared,
+                renderer: getRenderer,
                 stories,
                 basename: basename(),
                 outDir,
@@ -158,15 +169,9 @@ export function turbobook({ stories = ['src/**/*.stories.tsx', 'src/**/*.mdx'], 
       config = resolved;
     },
 
-    async resolveId(source, importer, options) {
+    resolveId(source) {
       if (source === GLOBALS) return `\0${source}`;
-      const entry = entryId(basename(), source);
-      if (entry) return entry;
-      // The story page's runtime lives in this package, but it renders the user's components:
-      // its React is the host app's React, not the one this package depends on for the manager.
-      if (importer?.startsWith(path.join(pkgDir, 'src/preview')) && /^react(-dom)?(\/|$)/.test(source)) {
-        return this.resolve(source, path.join(config.root, 'index.html'), { ...options, skipSelf: true });
-      }
+      return entryId(basename(), source);
     },
 
     async load(id) {
@@ -219,6 +224,7 @@ export function turbobook({ stories = ['src/**/*.stories.tsx', 'src/**/*.mdx'], 
         stories,
         blocks: async () => (await getAddons()).blocks,
         declared: getDeclared,
+        renderer: getRenderer,
         resolve: async (source, importer) => (await client.pluginContainer.resolveId(source, importer))?.id,
         rev,
         signal,
@@ -289,5 +295,5 @@ export function turbobook({ stories = ['src/**/*.stories.tsx', 'src/**/*.mdx'], 
   };
   // A docs page is a story file too: what it holds of the author's own JSX is stories.
   const isDocsPage = (file: string) => stories.some((pattern) => path.matchesGlob(path.relative(config.root, file), pattern));
-  return [core, mdxStories(async () => ({ blocks: (await getAddons()).blocks, preview: previewFile(config.root), isDocsPage }))];
+  return [core, mdxStories(async () => ({ blocks: (await getAddons()).blocks, preview: previewFile(config.root), jsxImportSource: (await getRenderer())?.name, isDocsPage }))];
 }

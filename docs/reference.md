@@ -322,7 +322,7 @@ A story is a page: `<base>/preview/<story id>/?args=…&globals=…`. Its URL is
 | `src/preview/run.ts` | A run of a story from its first report to its last: loaders, `beforeEach`, the story shown, play, `afterEach`. Every story has it as `story.run(…)` (CSF4's `run`), the same for every renderer: the story page calls it, and so does a test. |
 | `src/preview/channel.ts` | Everything the page says, as one `postMessage` to its host: reports, proposals, keys. |
 | `src/preview/api.ts` | What story code imports as `turbobook/preview`: `updateArgs`, `updateGlobals`, `showStory`, and `channel` for an addon's preview half. |
-| `src/preview/csf.ts`, `react.tsx` | What a CSF4 story is made of (its preview, its meta, itself) and its lifecycle; how React shows one. `csf.test.ts` holds the rules. |
+| `src/preview/csf.ts`, `define.ts` | What a CSF4 story is made of (its preview, its meta, itself) and its lifecycle, apart from any renderer: `definePreview(renderer, input)`, which a renderer calls with itself. `csf.test.ts` holds the rules. How a story is shown is the renderer's: see [The renderer](#the-renderer). |
 | `src/preview/play.ts`, `expect.ts`, `where.ts`, `takes.ts` | What a story does once it can be shown: its play function with `canvas`, `screen`, `userEvent`, `expect`, `step`, `mount`, `waitFor` and `spyOn`, then `afterEach`, each call reported as a step. Only a story that plays loads these. |
 | `src/preview/test.ts` | What story code imports as `turbobook/test`: `fn()`, a spy. |
 | `src/preview/fail.ts` | The page's first script, inline: it reports what fails before the page's own script runs. |
@@ -365,6 +365,27 @@ A story is a page: `<base>/preview/<story id>/?args=…&globals=…`. Its URL is
 **In dev** `entry.js` accepts its own hot updates. An edit to the story's file or to the preview file runs the story again in place. An edit to a component under it is Fast Refresh: shown again, not a run. An edit to the file of a story that is not on screen is there when that story is shown. A file that does not load fails the run with Vite's reason, and runs again once it is fixed.
 
 `host/src/stories/Greeting.stories.tsx` has one story for each of these. `tools/story-page.ts` checks them: the page alone (as the server's collector and a test runner meet it), in the manager, and hot updates.
+
+## The renderer
+
+A renderer is a package, `@turbobook/<name>`, with a half for the story page and a half for Node, as an addon has. `@turbobook/react` is in `packages/react`.
+
+**A project names it once**, with the import its preview file has to have anyway: `import { definePreview } from '@turbobook/react'`. No option in `vite.config.ts` and no string names it. Node follows that import (`plugin/renderer.ts`): it parses the project's `.turbobook/preview.*` without running it, takes the module `definePreview` is imported from (under whatever name), finds that module's package with `module.findPackageJSON`, and loads `<package>/node`. Storybook loads a framework's `<framework>/preset` the same way, from a string in `main.ts`. A project has one renderer: that of its root preview file. A second preview file (the host's for the manager's own stories) has to use the same one. Without a renderer, Controls has no rows before a story has run, and the plugin says so once.
+
+**On the story page** the renderer adds how a story is shown, and nothing else. Everything else of a story is the core's and exists once (`src/preview/define.ts`, `csf.ts`, `run.ts`): the levels (addons, preview, meta, story), the decorators in their order, args, globals, loaders, hooks, play, the run. A renderer's `definePreview(input)` calls the core's `definePreview(renderer, input)` with itself, and adds the types of its framework. The renderer is two functions, named as in Storybook:
+
+| | |
+| -- | -- |
+| `render(args, context)` | What a story shows that has no `render` of its own: its component (`context.component`, the meta's) with its args. |
+| `renderToCanvas(canvas, context, story, onError)` | Puts the story on the page. `story(context)` is the story's render inside its decorators, as a function that React takes as a component. Called again with the same context when that holds other args or globals; another context takes the place of the one before. What fails while the story is shown goes to `onError`, and covers the story. |
+
+A decorator is `(Story, context) => element`, where `Story` is a component of the renderer (`<Story />` in React) and calling it gives what it shows. So the core composes the decorators once, for every renderer.
+
+**In Node** the renderer has one job (`Renderer` of `turbobook/vite`): `component(file, exportName, root)`, a component's props and description, read from its source without running it. Controls rows and the props of a docs page come from it before any story has run. React's wraps Storybook's own React component meta extractor (`packages/react/node.ts`). The core asks again after any change to a file: a component's props follow imports that Vite's graph does not have.
+
+**The author's JSX in a docs page** is the renderer's JSX: MDX compiles it against the renderer's package (`jsxImportSource`), so in a React project it is `@turbobook/react/jsx-runtime`, which is React's.
+
+**Which React.** `@turbobook/react` imports `react` as a peer, so a project's story pages render with the project's React, while the manager renders with its own. In this workspace a renderer package is a link, and would find the React of its own folder: `resolve.dedupe: ['react', 'react-dom']` in the project's `vite.config.ts` makes it the project's.
 
 ## A play function is a test
 
@@ -497,7 +518,7 @@ export default definePreview({
 - **It costs a story page what the half imports**, and an addon that is not listed costs nothing. A half that needs something large asks for it when it uses it, with an `import()` of its own, as the accessibility check does.
 - **What it says is a report**: `channel.report(definition, value)` from `turbobook/preview`, with a definition (`defineReport`) that the addon's two halves share. A fact is kept by the server's browser like the core's own: an endpoint of the addon reads it as `(await c.var.turbobook.story(id)).reports['a11y/result']`, and its `status` counts towards the story's.
 - **What it is told is state.** A decorator and a hook get `globals` and `parameters` in their context. Code that is neither listens to `channel.onState`. Nothing sends a half a message.
-- **Its type** is `PreviewAddon`: of `turbobook/preview` for a half that needs no renderer, of `turbobook/react` for one with decorators.
+- **Its type** is `PreviewAddon` of `turbobook/preview`. A decorator there works with every renderer: it hands on what `Story()` gives (the outline addon's does). A half whose decorators are a framework's own JSX types itself with its renderer's `PreviewAddon` (`@turbobook/react`).
 
 Not there: `vite` in the manifest, plugins of an addon for the user's graph. Nothing needed it: Vite prepares a CommonJS package that a half imports (axe is one) when the first story page asks for it, and on a cold start that did not load the page again (tried twice on Vite 8.4.1).
 

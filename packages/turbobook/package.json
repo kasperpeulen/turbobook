@@ -7,7 +7,6 @@
   "exports": {
     "./contracts": "./src/shared/contracts.ts",
     "./vite": "./plugin/index.ts",
-    "./react": "./src/preview/react.tsx",
     "./test": "./src/preview/test.ts",
     "./preview": "./src/preview/api.ts",
     "./manager": "./src/manager/api.ts",
@@ -34,7 +33,6 @@
     "class-variance-authority": "^0.7.1",
     "clsx": "^2.1.1",
     "cn": "^0.5.2",
-    "component-meta": "workspace:*",
     "fuse.js": "^7.5.0",
     "hast-util-sanitize": "^5.0.2",
     "hast-util-to-estree": "^3.1.3",

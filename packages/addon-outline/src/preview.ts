@@ -1,15 +1,15 @@
-import type { Decorator, PreviewAddon } from 'turbobook/react';
+import type { PreviewAddon, StoryContext } from 'turbobook/preview';
 
 import './outline.css';
 
 /**
  * It reads the global the tool sets and marks the page; the stylesheet draws the lines.
- * The story is called, not rendered as an element, so this file imports no React: the addon works
- * with whichever React the project has.
+ * The story is called, not rendered as an element, so this file needs no renderer: the addon works
+ * with React and Vue alike, and with whichever version of them the project has.
  */
-const withOutline: Decorator = (Story, { globals }) => {
+const withOutline = <TElement>(Story: () => TElement, { globals }: StoryContext): TElement => {
   document.documentElement.toggleAttribute('data-turbobook-outline', Boolean(globals.outline));
-  return (Story as () => ReturnType<Decorator>)();
+  return Story();
 };
 
 /** The story page's half of the addon: the project's preview file lists it in its `addons`. */

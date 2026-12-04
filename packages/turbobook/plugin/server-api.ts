@@ -3,7 +3,6 @@
 // how a revision is found, and whether a browser is there to run stories.
 import path from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
-import { getDescription, getProps } from 'component-meta';
 
 import {
   COLLECT_WAIT_MS,
@@ -29,6 +28,7 @@ import type { ServerApi } from '../src/shared/server-api.ts';
 import type { Collector, Fact } from './collector.ts';
 import type { Declared } from './declared.ts';
 import { markdown } from './mdx.ts';
+import type { ProjectRenderer } from './renderer.ts';
 import { createReports } from './reports.ts';
 import type { Signal } from './signal.ts';
 import { createTests, type Runner } from './tests.ts';
@@ -42,6 +42,8 @@ type Options = {
   /** The blocks modules of the addons, as files: what an MDX file imports its blocks from. */
   blocks: () => Promise<string[]>;
   declared: () => Promise<Declared>;
+  /** The project's renderer, which reads a component's props. */
+  renderer?: () => Promise<ProjectRenderer | undefined>;
   resolve: (source: string, importer: string) => Promise<string | undefined>;
   /** The revision of what a story's page loads. `null` asks for that of the preview file. */
   rev: (story: StoryEntry | null) => Promise<string>;
@@ -54,7 +56,6 @@ type Options = {
   live: boolean;
 };
 
-const SCRIPT = /\.(m|c)?[jt]sx?$/;
 /** Statuses that change within this time are told as one change: a round of runs can change many. */
 const STATUSES_MS = 1_000;
 
@@ -65,7 +66,7 @@ const worst = (facts: ServerReport[]): Status | undefined => STATUS_ORDER.find((
 const toolsOf = (facts: ProjectFacts | undefined): Tool[] =>
   Object.entries(facts?.globalTypes ?? {}).flatMap(([global, type]) => (type.toolbar ? [{ ...type.toolbar, title: type.toolbar.title ?? type.description ?? global, global }] : []));
 
-export function createServerApi({ root, base, stories, blocks, declared, resolve, rev, signal, collector, reportsFile, live }: Options) {
+export function createServerApi({ root, base, stories, blocks, declared, renderer = async () => undefined, resolve, rev, signal, collector, reportsFile, live }: Options) {
   const store = createReports(reportsFile);
   const parsed: Parameters<typeof buildIndex>[3] = new Map();
   const meta = new Map<string, Promise<ComponentMeta | undefined>>();
@@ -292,8 +293,8 @@ export function createServerApi({ root, base, stories, blocks, declared, resolve
         touch(`component:${ref.file}`);
         const key = `${ref.file}#${ref.exportName}`;
         if (!meta.has(key)) {
-          // The extractor names a kind with a string. They are the names the contracts list.
-          const found = getProps(ref.file, ref.exportName, path.join(root, '.turbobook')).then((props) => ({ ref, description: getDescription(ref.file, ref.exportName), props: props as ComponentMeta['props'] }));
+          // The renderer reads them: what a component's props are depends on its framework.
+          const found = renderer().then(async (found) => found && { ref, ...(await found.node.component(ref.file, ref.exportName, root)) });
           meta.set(key, found);
         }
         return meta.get(key)!;
@@ -337,8 +338,9 @@ export function createServerApi({ root, base, stories, blocks, declared, resolve
       for (const entry of entries.values()) if (entry.type === 'docs' && files.includes(path.join(root, entry.importPath))) signal.bump(`docs:${entry.id}`);
 
       // Component meta is read from TypeScript's types. Those follow imports that Vite's graph does
-      // not have (type-only ones), so a change to any script asks again for every meta that was handed out.
-      if (files.some((file) => SCRIPT.test(file))) {
+      // not have (type-only ones), and a component may be a file of any kind (`.vue`), so a change to
+      // any file asks again for every meta that was handed out.
+      if (files.length > 0) {
         for (const file of new Set([...meta.keys()].map((key) => key.slice(0, key.lastIndexOf('#'))))) signal.bump(`component:${file}`);
         meta.clear();
       }

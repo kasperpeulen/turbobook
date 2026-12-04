@@ -23,6 +23,8 @@ export type StoryContext<TArgs = Args> = {
   /** What the loaders returned, merged. */
   loaded: Record<string, any>;
   canvasElement: HTMLElement;
+  /** The meta's component, as in Storybook: what a renderer shows when the story has no `render` of its own. */
+  component?: unknown;
   /** Aborted when another run takes the place of this one, and when the run has failed: its `reason` is then what it failed with. */
   abortSignal: AbortSignal;
 };
@@ -95,9 +97,11 @@ type AfterEach<TArgs = Args> = (context: PlayContext<TArgs>) => unknown;
 export type ProjectAnnotations = Annotations & Partial<Pick<ProjectFacts, 'globalTypes'>> & { initialGlobals?: Globals };
 /**
  * The story page's half of an addon: annotations like those of a preview file, which the preview
- * file lists in `addons`. They are the outermost level: the project's own go over them.
+ * file lists in `addons`. They are the outermost level: the project's own go over them. A decorator
+ * of an addon works with every renderer: it hands on what the story inside it shows, which it gets
+ * by calling `Story`.
  */
-export type PreviewAddon = ProjectAnnotations;
+export type PreviewAddon = ProjectAnnotations & { decorators?: (<TElement>(Story: () => TElement, context: StoryContext) => TElement)[] };
 
 const isPlain = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && Object.getPrototypeOf(value) === Object.prototype;
 
@@ -211,6 +215,8 @@ export function compose(levels: ProjectAnnotations[], projectLevels = 1) {
 /** What the story page needs of a story, whatever renders it. */
 export type Story = ReturnType<typeof compose> & {
   input: { name?: string };
+  /** The meta's component. */
+  component?: unknown;
   /** Shows the story in `target`, or shows it again with what `context` now holds. One context is one mounted story. */
   render(target: HTMLElement, context: StoryContext, onError: (error: Error) => void): void;
   /**
