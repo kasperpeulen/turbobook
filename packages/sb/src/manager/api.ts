@@ -1,6 +1,6 @@
 // What an addon imports as `sb/manager`. The core is prebuilt with its own React and its own
 // router, so an addon that imports from here shares both and never touches the host app's copies.
-export { Link, NavLink, Outlet, useLoaderData, useLocation, useNavigation, useParams, useRouteLoaderData, useSearchParams } from 'react-router';
+export { data, redirect, Link, NavLink, Outlet, useLoaderData, useLocation, useNavigation, useParams, useRouteLoaderData, useSearchParams } from 'react-router';
 
 export { useArgs, readArgs } from './args.ts';
 export { useManager } from './context.tsx';

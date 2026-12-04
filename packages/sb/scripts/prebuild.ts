@@ -23,19 +23,15 @@ for (const [name, specifier] of Object.entries({ react: 'react', 'react-dom': 'r
   facades[specifier] = path.join(facadeDir, `${name}.js`);
   writeFileSync(facades[specifier], `import m from '${specifier}';\nexport default m;\nexport const { ${names.join(', ')} } = m;\n`);
 }
-// An addon is compiled by the user's Vite in dev mode, which emits `jsxDEV`. Production React has none.
-facades['react/jsx-dev-runtime'] = path.join(facadeDir, 'jsx-dev-runtime.js');
-writeFileSync(
-  facades['react/jsx-dev-runtime'],
-  `import { jsx, Fragment } from 'react/jsx-runtime';\nexport { Fragment };\nexport const jsxDEV = (type, props, key) => jsx(type, props, key);\n`,
-);
-
 const routes = ['root', 'story'];
-const output = { entryFileNames: '[name].js', chunkFileNames: 'chunks/[name]-[hash].js', assetFileNames: 'assets/[name][extname]' };
+// `.mjs`, so that no transform of the host app treats these files as its own source (see the plugin).
+const output = { entryFileNames: '[name].mjs', chunkFileNames: 'chunks/[name]-[hash].mjs', assetFileNames: 'assets/[name][extname]' };
 
 await build({
   configFile: false,
   root,
+  // Relative, so the stylesheet finds its fonts wherever the files end up being served.
+  base: './',
   logLevel: 'warn',
   define: { 'process.env.NODE_ENV': '"production"' },
   plugins: [
@@ -63,7 +59,6 @@ await build({
         react: facades.react,
         'react-dom': facades['react-dom'],
         'jsx-runtime': facades['react/jsx-runtime'],
-        'jsx-dev-runtime': facades['react/jsx-dev-runtime'],
       },
       output,
     },

@@ -7,7 +7,7 @@ export default defineConfig({
     react(),
     storybook({
       stories: ['src/**/*.stories.tsx', 'src/**/*.docs.md'],
-      addons: ['sb-addon-controls', 'sb-addon-actions', 'sb-addon-docs'],
+      addons: ['sb-addon-controls'],
     }),
   ],
 });

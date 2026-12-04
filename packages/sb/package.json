@@ -11,7 +11,7 @@
     "./preview": "./src/preview/page.ts",
     "./manager": {
       "types": "./src/manager/api.ts",
-      "default": "./dist/client/manager.js"
+      "default": "./dist/client/manager.mjs"
     },
     "./package.json": "./package.json"
   },
