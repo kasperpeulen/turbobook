@@ -14,9 +14,14 @@ import {
   storyPageUrl,
   type ChangeKey,
   type ComponentMeta,
+  type ErrorInfo,
   type FactFields,
   type Found,
+  type Asked,
+  type Changed,
   type Prepared,
+  type RunAsk,
+  type RunOutcome,
   type RenderFact,
   type ServerReport,
   type Status,
@@ -51,6 +56,8 @@ type Options = {
   signal: Signal;
   /** What runs the stories someone asks a run of. Without it a run says that nothing can run them. */
   run?: Runner;
+  /** These files are as they are on disk now: told before a run of them, so it cannot be of what they were. */
+  refresh?: (files: string[]) => Promise<void>;
   /** Where reports outlive the server. */
   reportsFile?: string;
   /** False in a static build: nothing changes after it. */
@@ -62,6 +69,22 @@ const STATUSES_MS = 1_000;
 
 const statusOf = (fact: ServerReport | undefined) =>
   (fact?.value as FactFields | null | undefined)?.status;
+/** What a fact that says `error` failed with: its own `error`, a step's, or how many it found. */
+function errorOf({ kind, value }: ServerReport): Omit<NonNullable<RunOutcome['error']>, 'kind'> {
+  const fact = value as {
+    error?: ErrorInfo;
+    steps?: { status: string; error?: ErrorInfo }[];
+    count?: number;
+  } | null;
+  const error = fact?.error ?? fact?.steps?.find((step) => step.status === 'failed')?.error;
+  if (error) return { message: error.message, ...(error.at && { at: error.at }) };
+  return { message: `${kind} found ${fact?.count ?? 'something'} to fix.` };
+}
+
+/** How a run went that reported these facts: the worst status among them, and `success` when none says one. Nothing: no run. */
+const ran = (facts: ServerReport[]): Status | undefined =>
+  facts.length === 0 ? undefined : (worst(facts) ?? 'success');
+
 const worst = (facts: ServerReport[]): Status | undefined =>
   STATUS_ORDER.find((status) => facts.some((fact) => statusOf(fact) === status));
 
@@ -76,6 +99,7 @@ export function createServerApi({
   rev,
   signal,
   run,
+  refresh = async () => {},
   reportsFile,
   live,
 }: Options) {
@@ -247,7 +271,59 @@ export function createServerApi({
         touch('tests');
         return tests.state();
       },
-      run: async (storyIds) => tests.ask(storyIds ?? (await everyTest())),
+      async run({ storyIds, files, pictures }: RunAsk = {}) {
+        // A file that was just written may not have reached the watcher yet.
+        if (files?.length) await refresh(files.map((file) => path.resolve(root, file)));
+        const named = new Set(
+          (files ?? []).map((file) => `/${path.relative(root, path.resolve(root, file))}`),
+        );
+        const inFiles = [...(await getIndex()).entries.values()].flatMap((entry) =>
+          entry.type === 'story' && named.has(entry.importPath) ? [entry.id] : [],
+        );
+        const ids = [
+          ...new Set(storyIds || files ? [...(storyIds ?? []), ...inFiles] : await everyTest()),
+        ];
+        const was: Asked['was'] = {};
+        for (const id of ids) was[id] = ran(store.kept(id));
+        tests.ask(ids, { pictures });
+        return { storyIds: ids, was };
+      },
+      async outcome({ storyIds, was }) {
+        await tests.idle();
+        return Promise.all(
+          storyIds.map(async (id): Promise<RunOutcome> => {
+            const story = await storyOf(id);
+            const facts = story ? Object.values(store.valid(id, await rev(story))) : [];
+            const status = ran(facts);
+            // The render's own word first: it says what a play function failed with.
+            const failed = [...facts]
+              .sort(
+                (a, b) => Number(b.kind === defs.render.kind) - Number(a.kind === defs.render.kind),
+              )
+              .find((fact) => statusOf(fact) === 'error');
+            return {
+              id,
+              ...(status && { status }),
+              ...(was[id] && { was: was[id] }),
+              ...(failed && { error: { kind: failed.kind, ...errorOf(failed) } }),
+            };
+          }),
+        );
+      },
+      async changed() {
+        touch('statuses');
+        const stories: Changed[] = [];
+        const never: StoryId[] = [];
+        for (const entry of (await api.index()).entries.values()) {
+          // What a change broke is a question about tests: a story that is not one (`!test`) may fail on purpose.
+          if (entry.type !== 'story' || !isTest(entry)) continue;
+          const kept = store.kept(entry.id);
+          if (kept.length === 0) never.push(entry.id);
+          else if (Object.keys(store.valid(entry.id, await rev(entry))).length === 0)
+            stories.push({ id: entry.id, was: ran(kept)! });
+        }
+        return { stories, never };
+      },
       stop: tests.stop,
       watch: tests.watch,
       async tools() {

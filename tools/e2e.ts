@@ -6,6 +6,7 @@ import path from 'node:path';
 import { chromium } from 'playwright-core';
 
 import type { Notes } from './heard.ts';
+import { verdict } from './verdict.ts';
 
 /** What this script keeps on a page: a mark that a reload would lose, the time of every key, and what the story painted when. */
 declare const window: Window &
@@ -20,9 +21,13 @@ const isStatic = process.argv.includes('--static');
 const host = path.join(import.meta.dirname, '../host');
 const browser = await chromium.launch({ channel: 'chrome' });
 const page = await (await browser.newContext({ viewport: { width: 1440, height: 900 } })).newPage();
-const problems: string[] = [];
+let problems: string[] = [];
 page.on('pageerror', (e) => problems.push(`pageerror: ${e.message}`));
-page.on('console', (m) => m.type() === 'error' && problems.push(`console: ${m.text()}`));
+// Where a message came from: the browser logs an answer of 404 without its address.
+page.on(
+  'console',
+  (m) => m.type() === 'error' && problems.push(`console: ${m.text()} (${m.location().url})`),
+);
 /** The answers the server said it does not have. */
 const missing: string[] = [];
 page.on(
@@ -80,7 +85,7 @@ const paints = await frame()
 const latencies = keys
   .map((at, i) => paints.find((paint) => paint.text === text.slice(0, i + 1))?.at! - at)
   .filter((ms) => !Number.isNaN(ms));
-out.uiChange = {
+const uiChange = {
   storyShows: await frame().getByRole('button').innerText(),
   url: decodeURIComponent(page.url().replace(origin, '')),
   frameUrl: decodeURIComponent(
@@ -99,6 +104,7 @@ out.uiChange = {
   },
   inputKeptUp: (await label.inputValue()) === text,
 };
+out.uiChange = uiChange;
 await page.getByRole('radio', { name: 'large' }).check();
 await frame().locator('.storybook-button--large').waitFor();
 await page.getByRole('button', { name: 'Reset controls' }).click();
@@ -106,7 +112,8 @@ await frame().getByRole('button', { name: 'Button' }).waitFor();
 await page.waitForFunction(
   () => document.querySelector<HTMLInputElement>('[aria-label="Set label"]')!.value === 'Button',
 );
-out.uiChange.afterReset = { url: page.url().replace(origin, ''), label: await label.inputValue() };
+const afterReset = { url: page.url().replace(origin, ''), label: await label.inputValue() };
+out.uiChange.afterReset = afterReset;
 // A URL with args, opened cold: the story and the control both show them.
 await page.goto(
   `${origin}/story/example-button--primary?args=${encodeURIComponent(JSON.stringify({ label: 'From the URL' }))}`,
@@ -116,10 +123,11 @@ await page.waitForFunction(
   () =>
     document.querySelector<HTMLInputElement>('[aria-label="Set label"]')!.value === 'From the URL',
 );
-out.uiChange.argsFromUrl = {
+const argsFromUrl = {
   control: await label.inputValue(),
   hydrationErrors: await page.evaluate(() => window.__turbobookRecoverable),
 };
+out.uiChange.argsFromUrl = argsFromUrl;
 await page.goto(`${origin}/story/example-button--primary`);
 await frame().getByRole('button', { name: 'Button' }).waitFor();
 
@@ -132,15 +140,17 @@ out.previewChange = {
 await frame().getByRole('button', { name: 'Button' }).click();
 await frame().getByRole('button', { name: 'Button' }).click();
 await page.getByTestId('action').nth(1).waitFor();
-out.previewChange.afterTwoClicks = (await page.getByTestId('action').allInnerTexts()).map((text) =>
+const afterTwoClicks = (await page.getByTestId('action').allInnerTexts()).map((text) =>
   text.replace(/\s+/g, ' '),
 );
+out.previewChange.afterTwoClicks = afterTwoClicks;
 // A story that acts on its own: its play function clicks "Log in", which the page then shows.
 await page.goto(`${origin}/story/example-page--logged-in?panel=actions`);
 await frame().getByRole('button', { name: 'Log out' }).waitFor();
 out.previewChange.playFunctionRan = true;
 
 // 2. A change from the server: a story file appears, is renamed, and goes away. No reload.
+let serverChange: { oldNameGone: boolean; documentReloaded: boolean } | undefined;
 if (!isStatic) {
   await page.goto(`${origin}/story/example-button--primary`);
   await page.evaluate(() => (window.__marker = 'same document'));
@@ -174,16 +184,28 @@ if (!isStatic) {
   // The page that is open shows a story that is gone. It asks again, hears that there is none, and says so.
   out.serverChange.pageOfTheRemovedStory = await page.getByTestId('error-page').innerText();
   out.serverChange.askedAgain = [...new Set(missing)];
-  // The browser logs an answer of 404. These are the ones that were asked for on purpose.
-  for (const _ of missing)
-    problems.splice(
-      problems.findIndex((problem) => problem.includes('404')),
-      1,
-    );
+  // The browser logs an answer of 404. Those of the story that is gone were asked for on purpose.
+  problems = problems.filter(
+    (problem) => !(problem.includes('404') && problem.includes('example-renamed--fresh')),
+  );
   out.serverChange.documentReloaded =
     (await page.evaluate(() => window.__marker)) !== 'same document';
+  serverChange = out.serverChange;
 }
 
 out.problems = problems;
-console.log(JSON.stringify(out, null, 2));
 await browser.close();
+verdict(out, {
+  'typing in a control shows it in the story': uiChange.storyShows === text,
+  'without reloading the story page': !uiChange.storyPageReloaded,
+  'the control kept up with the typing': uiChange.inputKeptUp,
+  'a reset puts the control back': afterReset.label === 'Button',
+  'a URL with args fills the control': argsFromUrl.control === 'From the URL',
+  'and hydrates without an error': argsFromUrl.hydrationErrors.length === 0,
+  'two clicks in the story are two actions': afterTwoClicks.length === 2,
+  ...(!isStatic && {
+    'a renamed story leaves no row of its old name': serverChange?.oldNameGone === true,
+    'a story file that changes reloads no document': serverChange?.documentReloaded === false,
+  }),
+  'nothing threw, and nothing was logged as an error': problems.length === 0,
+});

@@ -455,7 +455,13 @@ await expect(
 const started = await open();
 await started.route(new RegExp(`/story/${button}$`), async (route) => {
   const response = await route.fetch();
-  const body = (await response.text()).replace(/initialGlobals:\{/, 'initialGlobals:{grid:!0,');
+  const page = await response.text();
+  // The answers are written by the router's serializer, which may name an object to refer to it again: `initialGlobals:$R[75]={`.
+  const body = page.replace(/initialGlobals:(\$R\[\d+\]=)?\{/, 'initialGlobals:$1{grid:!0,');
+  if (body === page)
+    problems.push(
+      'the page has no `initialGlobals` to change: this check of a switch that starts on tests nothing',
+    );
   await route.fulfill({ response, body });
 });
 await started.goto(at(`/story/${button}`), { waitUntil: 'networkidle' });
@@ -519,3 +525,4 @@ await expect('narrow: a menu works', shown, { ...plain, theme: 'dark' });
 
 await browser.close();
 console.log(JSON.stringify({ passed: passed.length, failed, problems }, null, 1));
+process.exitCode = failed.length + problems.length > 0 ? 1 : 0;

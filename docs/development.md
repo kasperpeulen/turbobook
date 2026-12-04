@@ -19,6 +19,8 @@ pnpm build                    # the static build, into host/turbobook-static
 pnpm serve                    # serves it on http://localhost:6701/ with a plain file server
 ```
 
+**From a terminal, or as an agent**: `cd host && pnpm exec turbobook` lists what there is to ask, and `pnpm exec turbobook component/example-button` asks one thing. It asks this checkout's dev server when one runs, and otherwise starts the project in its own process. See [The command line and the Node SDK](reference.md#the-command-line-and-the-node-sdk).
+
 To keep servers running after the shell is gone, use `pnpm node tools/dev.ts` and `pnpm node tools/static.ts` instead: they start detached, on all interfaces, and restart what already runs.
 
 **Working in a second checkout?** Give it its own ports: `PORT=6710 pnpm dev`, `STATIC_PORT=6711 pnpm serve`, and the same variables for the two scripts. Ports 6700 and 6701 belong to the main checkout.
@@ -112,6 +114,7 @@ export const Default = meta.story({
 - **The theme menu** of the toolbar sets `data-theme` on the story page's root element. The manager's palette is `light-dark()` pairs on `color-scheme`, which follows the system and which an element with `data-theme` overrides (`src/manager/styles.css`), so no story depends on the system's setting.
 - **A story page has a storage of its own** while a story of the manager is shown (`ownStorage` in the preview file). A story page is on the origin of the manager that shows it, and here both are a manager: a story that resizes a sidebar would otherwise resize the real one.
 - **The accessibility check waits for animations to end** (`settled` in the preview file, an `afterEach` that runs before the addon's): a menu that is half faded in fails on contrast.
+- **A test asks for no motion.** The browser of a run through Vitest prefers reduced motion (`plugin/vitest/project.ts`), and the manager honours it (`src/manager/styles.css`): a menu, a tooltip and the test widget's card are open or gone at once. So a test does not wait on a fade, which a slow machine plays for longer, and it cannot pass by catching a popup on its way out. What a test still waits for is a timer of the component itself, such as a tooltip's delay.
 - **A story is shown as wide as its frame is**, and under 600 px the manager has another layout. A story cannot ask for a viewport of its own, so a test of the wide layout asks first (`isWide()`), and the story of the shell goes through the sidebar's drawer on a narrow screen. A run through Vitest is wide (958 px): the narrow half of such a test runs when someone looks at the story on a phone, or picks a viewport in the toolbar.
 - **For a screenshot**: nothing on screen comes from a clock or a random value. Two things still follow the machine: the browser's own file and date fields are written in its language, and a font that is not there yet is not swapped in.
 

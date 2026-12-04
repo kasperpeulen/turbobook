@@ -76,3 +76,16 @@ test('everything kept for a story can be asked for, whatever its revision', () =
   );
   assert.deepEqual(reports.kept('other--story'), []);
 });
+
+test('two processes that keep one file each keep the stories they ran: a dev server and a command line next to it', () => {
+  const file = path.join(mkdtempSync(path.join(tmpdir(), 'turbobook-reports-')), 'reports.json');
+  const server = createReports(file);
+  const commandLine = createReports(file);
+  server.put(fact({ storyId: 'a--one' }));
+  server.flush();
+  commandLine.put(fact({ storyId: 'a--two' }));
+  commandLine.flush();
+  const read = createReports(file);
+  assert.deepEqual(Object.keys(read.valid('a--one', 'one')), ['core/height']);
+  assert.deepEqual(Object.keys(read.valid('a--two', 'one')), ['core/height']);
+});

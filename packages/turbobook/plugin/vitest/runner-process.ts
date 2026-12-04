@@ -26,7 +26,13 @@ export type Start = {
 };
 /** A run of these stories, by their file, after these files changed; or the end of the run under way. */
 export type Ask =
-  | { run: number; stories: Record<string, { name: string; id: string }[]>; changed: string[] }
+  | {
+      run: number;
+      stories: Record<string, { name: string; id: string }[]>;
+      changed: string[];
+      /** The stories to take a picture of, as their run leaves them. */
+      pictures: string[];
+    }
   | { stop: number };
 export type Answer =
   | { type: 'ready' }
@@ -109,6 +115,8 @@ try {
       'The project has no Vitest project of stories: is `turbobook()` in its Vite config?',
     );
 
+  // Whoever started this process is gone (a command line that was stopped, or killed): so is the reason to run.
+  process.once('disconnect', () => void vitest.close().finally(() => process.exit(0)));
   let line: Promise<unknown> = Promise.resolve();
   let running: number | undefined;
   process.on('message', (ask: Ask | 'close') => {
@@ -121,6 +129,11 @@ try {
         running = ask.run;
         asked = ask.stories;
         for (const file of ask.changed) vitest.invalidateFile(file);
+        // Told to the test of every story this run, through Vitest's own `provide`.
+        project.provide('turbobook', {
+          ...project.getProvidedContext().turbobook,
+          look: ask.pictures,
+        });
         const specifications = Object.entries(asked).map(([file, stories]) =>
           project.createSpecification(file, { testNames: stories.map((story) => story.name) }),
         );
