@@ -1272,6 +1272,41 @@ export type TurbobookOptions = {
    * its picture is not looked at. `platforms` names others to keep pictures of too, each its own file.
    */
   screenshots?: boolean | { platforms: Platform[] };
+  /**
+   * The order of the sidebar, as Storybook's `storySorts` in its `main.ts`: each sorter breaks the
+   * ties of those before it, and all of them those of the order without them. That order is the
+   * order of the `stories` patterns, and within one pattern by name, a title's pages as its file
+   * has them. (Storybook's own without sorters is the order of the files.)
+   *
+   *     storySorts: [{ order: ['Introduction', 'Example', ['Button', '*']] }]
+   */
+  storySorts?: StorySort[];
+};
+
+/**
+ * A sorter of the sidebar, as Storybook's `storySorts` in its `main.ts` has them, so one moves over
+ * as it is: a comparator of two entries, a sort object, or an order (`['Intro', 'Example', ['Button', '*']]`).
+ */
+export type StorySort = StorySortComparator | StorySortObject | StorySortOrder;
+/** Two entries as Storybook's comparator gets them: its `IndexEntry`. */
+export type StorySortComparator = (a: SortEntry, b: SortEntry) => number;
+export type SortEntry = {
+  id: string;
+  title: string;
+  name: string;
+  importPath: string;
+  type: 'story' | 'docs';
+  tags: string[];
+};
+/** Names in the order they come in, a nested list for what is under the name before it, `'*'` for every name the list does not have. */
+export type StorySortOrder = (string | StorySortOrder)[];
+export type StorySortObject = {
+  /** What is not in `order`: as it was (`'configure'`, the default), or by name. */
+  method?: 'configure' | 'alphabetical';
+  order?: StorySortOrder;
+  locales?: string;
+  /** Sorts the stories of a component by name too. */
+  includeNames?: boolean;
 };
 
 /** Where a picture of a story is made: what Node calls the platform. */

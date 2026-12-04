@@ -18,7 +18,13 @@ import { setupRouterSsrQueryIntegration } from '@tanstack/react-router-ssr-query
 import { useEffect } from 'react';
 
 import { isLeaf, type Row } from '../shared/tree.ts';
-import { linkAddons, type Component, type Linked, type Loader } from './addon.ts';
+import {
+  linkAddons,
+  type Component,
+  type Linked,
+  type Loader,
+  type ManagerConfig,
+} from './addon.ts';
 import { Failed, Missing } from './components/error-page.tsx';
 import type { Context, DocsComponents, Page } from './context.tsx';
 import { sidebarRows } from './read.ts';
@@ -51,7 +57,7 @@ export type LoaderArgs = {
  * What is only known on the user's machine: the manager entries of the core and the addons
  * (`addon.ts`), and the modules of docs components, by the name a docs page knows each by.
  */
-export type Routes = Linked & { components: DocsComponents };
+export type Routes = Linked & { components: DocsComponents; project?: ManagerConfig };
 
 /**
  * Which panel a story's page has open: what its query says, `?panel=<name>`. The first panel when
@@ -72,7 +78,7 @@ type PanelSearch = { panel?: string };
 /** The manager path of a page. Which panel is open is not part of it: that is the story page's query. */
 export const pathTo = ([id, , type]: Row) => `/${type === 'd' ? 'docs' : 'story'}/${id}`;
 
-export function createAppRouter({ components, ...linked }: Routes, page: Page) {
+export function createAppRouter({ components, project, ...linked }: Routes, page: Page) {
   const { panels, pages, tools } = linkAddons(linked);
   // An answer is kept until the server says it changed. A static build has no server, so it never does.
   const queryClient = new QueryClient({
@@ -167,6 +173,7 @@ export function createAppRouter({ components, ...linked }: Routes, page: Page) {
       tools,
       page,
       components,
+      brand: project?.brand,
     },
     // The answers of a link are asked for when the pointer is on it, so a click finds them there.
     // Every time: the cache decides what is fetched, not the router.

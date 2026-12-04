@@ -17,6 +17,7 @@ import {
   type RenderFact,
   type ServerReport,
   type Status,
+  type StorySort,
 } from '../src/shared/contracts.ts';
 import type { Addons } from './addons.ts';
 import { loadApis } from './apis.ts';
@@ -46,6 +47,8 @@ type Options = {
   run: false | { concurrency?: number };
   /** Tags every story starts with, after Storybook's own (`createServerApi`). */
   tags: string[];
+  /** The project's sorters of the sidebar. */
+  storySorts: StorySort[];
 };
 
 /**
@@ -95,6 +98,7 @@ export async function buildTurbobook(
     preview: previewName,
     run,
     tags,
+    storySorts,
   }: Options,
 ) {
   const started = performance.now();
@@ -142,6 +146,7 @@ export async function buildTurbobook(
       ),
     resolve: (source, importer) => resolve(builder.environments[previewName], source, importer),
     tags,
+    storySorts,
     // Every report of a build is of the run of that build, so there is one revision.
     rev: async () => 'build',
     signal: createSignal(),

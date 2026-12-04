@@ -127,6 +127,13 @@ export async function link<Exported, Server>({
       root: pkgDir,
       // Relative, so the files work wherever they are served from.
       base: './',
+      // But a file a module imports (a project's logo, `import logo from './logo.svg'`) is named from
+      // the base: the server's render writes its name into a page whose own address is deeper than
+      // the base, where a relative name would point at nothing. The client's build writes the file.
+      experimental: {
+        renderBuiltUrl: (file, { hostType }) =>
+          hostType === 'js' ? `${base}/${file}` : { relative: true },
+      },
       publicDir: false,
       logLevel: 'warn',
       // Vite fills this in when it bundles, which is after NODE_ENV has been put back.

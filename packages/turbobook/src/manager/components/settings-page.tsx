@@ -2,9 +2,12 @@ import { CloseIcon } from '@storybook/icons';
 import { Link, useLocation, useRouter } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
 
+import { useBrandName } from '../context.tsx';
+
 /** The frame of a settings page: its tabs, and the way back to the page it was opened from. */
 export function SettingsPage({ title, children }: { title: string; children: ReactNode }) {
   const from = useLocation({ select: (location) => location.state.from });
+  const brandName = useBrandName();
   const router = useRouter();
   const tab = (page: string, label: string) => (
     <Link to={`/settings/${page}`} search state={{ from }} className="turbobook-tab" replace>
@@ -13,7 +16,7 @@ export function SettingsPage({ title, children }: { title: string; children: Rea
   );
   return (
     <>
-      <title>{`${title} ⋅ Turbobook`}</title>
+      <title>{`${title} ⋅ ${brandName}`}</title>
       <nav className="border-border flex h-10 shrink-0 items-center border-b" aria-label="Settings">
         {tab('about', 'About')}
         {tab('shortcuts', 'Keyboard shortcuts')}
