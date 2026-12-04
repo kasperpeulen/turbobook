@@ -24,12 +24,21 @@ export type DocId = string;
 /**
  * One encoding for everything that crosses: URLs, reports, answers of reads.
  * It is JSON plus a few tags. `$date` and `$undefined` decode back to the real value.
- * `$fn`, `$jsx`, `$element` and `$instance` are markers: the real value never leaves the story page.
+ * `$fn`, `$jsx`, `$element`, `$instance` and `$cut` are markers: the real value never leaves the story page.
  * `$element` is an element of the page, as a selector would name it: `button#save.primary`.
  * `$fn` is the name of a function, and of a spy the name it was given. `$instance` is the name of a
  * class, or the value as it is written when it has no class worth naming: `/subscribe/i`, `NaN`, `10n`.
+ * `$cut` is the start of a text, a list or an object of which only so much was kept (`encodeBrief`).
  */
-export type Opaque = { $fn: string } | { $jsx: string } | { $element: string } | { $instance: string };
+export type Opaque = { $fn: string } | { $jsx: string } | { $element: string } | { $instance: string } | { $cut: Json };
+
+/**
+ * How much an encoding keeps of a value, when it need not keep all of it.
+ *   values       how many values: every item of a list and every key of an object counts, at every depth
+ *   characters   how many characters of one text
+ *   element      another name for an element than its selector. Nothing: its selector.
+ */
+export type Brief = { values: number; characters: number; element?: (element: Element) => string | undefined };
 
 const isPlain = (value: object) => {
   const proto = Object.getPrototypeOf(value);
@@ -38,7 +47,16 @@ const isPlain = (value: object) => {
 
 const named = (name: unknown, fallback: string) => (typeof name === 'string' && name ? name : fallback);
 
-export function encodeValue(value: unknown): Encoded {
+/** The value, whole: an arg arrives as it was sent. */
+export const encodeValue = (value: unknown): Encoded => encode(value);
+
+/**
+ * The start of the value: what a row of a list shows of it. A text, a list or an object that there
+ * was no room for is a `$cut` with what was kept of it, so a reader can say that there was more.
+ */
+export const encodeBrief = (value: unknown, brief: Brief): Encoded => encode(value, brief);
+
+function encode(value: unknown, brief?: Brief): Encoded {
   // It does not throw: what a story hands a report is not checked first. A value that cannot be
   // looked at is a marker: `Storage.prototype`, whose `length` throws when it is read, a getter of
   // the user's own, a proxy that was revoked.
@@ -50,6 +68,8 @@ export function encodeValue(value: unknown): Encoded {
   // An object that is merely used twice is encoded twice: that is what it is.
   const inside = new Set<object>();
   let room = 10_000;
+  /** How many values a brief encoding may still keep. */
+  let left = brief?.values ?? Infinity;
   const unreadable = (value: unknown): Json => {
     try {
       return { $instance: named((value as { constructor?: { name?: unknown } }).constructor?.name, 'object') };
@@ -57,16 +77,26 @@ export function encodeValue(value: unknown): Encoded {
       return { $instance: 'object' };
     }
   };
-  const encode = (value: unknown): Json => {
+  const one = (value: unknown): Json => {
     try {
       return walk(value);
     } catch {
       return unreadable(value);
     }
   };
+  /** The items there is room for, and then the list itself or its start. */
+  const some = <T, Kept>(items: T[], keep: (item: T) => Kept, list: (kept: Kept[]) => Json): Json => {
+    const kept: Kept[] = [];
+    for (const item of items) {
+      if (left-- <= 0) return { $cut: list(kept) };
+      kept.push(keep(item));
+    }
+    return list(kept);
+  };
   const walk = (value: unknown): Json => {
     if (value === undefined) return { $undefined: true };
-    if (value === null || typeof value === 'boolean' || typeof value === 'string') return value;
+    if (typeof value === 'string') return brief && value.length > brief.characters ? { $cut: value.slice(0, brief.characters) } : value;
+    if (value === null || typeof value === 'boolean') return value;
     if (typeof value === 'number') return Number.isFinite(value) ? value : { $instance: String(value) };
     if (typeof value === 'bigint' || typeof value === 'symbol') return { $instance: String(value) };
     if (typeof value === 'function') {
@@ -80,7 +110,7 @@ export function encodeValue(value: unknown): Encoded {
     if (value instanceof RegExp) return { $instance: String(value) };
     // Only a page has elements. What a play function clicked on is the most common argument of a step.
     if (typeof Element === 'function' && value instanceof Element) {
-      return { $element: [value.localName, value.id && `#${value.id}`, ...[...value.classList].map((name) => `.${name}`)].filter(Boolean).join('') };
+      return { $element: brief?.element?.(value) ?? [value.localName, value.id && `#${value.id}`, ...[...value.classList].map((name) => `.${name}`)].filter(Boolean).join('') };
     }
     if (!Array.isArray(value)) {
       const object = value as Record<string, unknown>;
@@ -95,16 +125,22 @@ export function encodeValue(value: unknown): Encoded {
     if (room-- <= 0) return { $instance: 'too large' };
     inside.add(value);
     try {
-      if (Array.isArray(value)) return value.map(encode);
-      // `fromEntries` and not assignment: a key named `__proto__` is a key like any other.
-      const out: { [key: string]: Json } = Object.fromEntries(Object.entries(value).map(([key, item]) => [key, encode(item)]));
-      // A user object that happens to have a `$` key is wrapped, so it is never read as a tag.
-      return Object.keys(out).some((key) => key.startsWith('$')) ? { $escaped: out } : out;
+      if (Array.isArray(value)) return some(value, one, (kept) => kept);
+      return some(
+        Object.entries(value),
+        ([key, item]): [string, Json] => [key, one(item)],
+        (kept) => {
+          // `fromEntries` and not assignment: a key named `__proto__` is a key like any other.
+          const out: { [key: string]: Json } = Object.fromEntries(kept);
+          // A user object that happens to have a `$` key is wrapped, so it is never read as a tag.
+          return Object.keys(out).some((key) => key.startsWith('$')) ? { $escaped: out } : out;
+        },
+      );
     } finally {
       inside.delete(value);
     }
   };
-  return encode(value);
+  return one(value);
 }
 
 export function decodeValue(json: Encoded): unknown {
@@ -118,7 +154,7 @@ export function decodeValue(json: Encoded): unknown {
 }
 
 export const isOpaque = (json: unknown): json is Opaque =>
-  typeof json === 'object' && json !== null && ('$fn' in json || '$jsx' in json || '$element' in json || '$instance' in json);
+  typeof json === 'object' && json !== null && ('$fn' in json || '$jsx' in json || '$element' in json || '$instance' in json || '$cut' in json);
 
 // ───────────────────── 2. Page state and the two URL formats ─────────────────────
 
@@ -458,39 +494,51 @@ export type RenderFact = FactFields & {
   during?: 'play';
 };
 
+/** What a step keeps of each value it says (`StepCall.args`, `subject`): about what one line shows. */
+export const STEP_BRIEF = { values: 16, characters: 120 } as const;
+
 /** What a step is: what was called, with what, and in which group. */
 type StepCall = {
-  /** Counts the steps of one run in the order they started, from 1. */
+  /** Counts the steps of one run in the order they were called, from 1. */
   id: number;
   /**
-   * What was called: `userEvent.click`, `canvas.findByRole`, `expect.not.toHaveTextContent`, `mount`,
-   * `waitFor`, `spyOn`. Two names are groups, with the steps that happened in them as their
-   * children: `step`, which the author named with its first argument, and `afterEach`, the hooks
-   * after the play function.
+   * What was called: `userEvent.click`, `canvas.findByRole`, `within.getByRole`,
+   * `expect.not.toHaveTextContent`, `mount`, `waitFor`, `spyOn`. Two names are groups, with the
+   * steps that happened in them as their children: `step`, which the author named with its first
+   * argument, and `afterEach`, the hooks after the play function.
    */
   name: string;
-  /** The arguments of the call. Of a `step`, its name only: its body is the steps in it. */
+  /**
+   * The arguments of the call. Of a `step`, its name only: its body is the steps in it.
+   * Each is brief (`encodeBrief` with `STEP_BRIEF`): a step is something to read, and a run has
+   * thousands. An element is named as a person would name it, by its tag and its accessible name:
+   * `button "Subscribe"`, and by its selector when it has no such name.
+   */
   args: Encoded[];
   /** The group this step happened in. */
   parent?: number;
-  /** Of an `expect`: the value the assertion is about. */
+  /** What the call was made on: of an `expect` the value the assertion is about, of a `within` the element it looks in. Brief, like `args`. */
   subject?: Encoded;
   /** The step can wait, so the step debugger can hold the play function before it (`PAUSE_AFTER`), and before no other. */
   waits?: true;
 };
-/** How a step ended. `ms`: how long it took. */
+/**
+ * How a step ended. `ms`: how long it took. `error`: what it failed with, on the step that threw
+ * it. A group that failed because a step in it did has none: an error is said once.
+ */
 type StepEnd = { status: 'passed' | 'failed'; ms: number; error?: ErrorInfo };
 
 /**
  * One entry of the stream `core/steps`: something a play function or an `afterEach` did with what
- * its context gave it. A step has two entries with the same `id`: one when it starts, with what
- * was called, and one when it ends, with how. `foldSteps` makes the list of them.
+ * its context gave it. A step says itself when it is called, with what was called, and once more
+ * when it ends, with how. A step the debugger holds says `held` first, and `running` when it is
+ * let go. Every entry of a step has its `id`, and `foldSteps` makes the list of them.
  */
-export type StepEntry = (StepCall & { status: 'running' }) | ({ id: number } & StepEnd);
-/** A step as a list shows it. `running`: it has not ended, or the run was over before it did. */
-export type Step = StepCall & ({ status: 'running' } | StepEnd);
+export type StepEntry = (StepCall & { status: 'held' | 'running' }) | { id: number; status: 'running' } | ({ id: number } & StepEnd);
+/** A step as a list shows it. `held`: it has not started. `running`: it has not ended. A run that was over before a step ended leaves it so. */
+export type Step = StepCall & ({ status: 'held' | 'running' } | StepEnd);
 
-/** The steps of a run from the entries of its stream, in the order they started. */
+/** The steps of a run from the entries of its stream, in the order they were called. */
 export const foldSteps = (entries: StepEntry[]): Step[] => {
   const steps = new Map<number, Step>();
   for (const entry of entries) steps.set(entry.id, { ...steps.get(entry.id), ...entry } as Step);
@@ -511,14 +559,20 @@ export const foldSteps = (entries: StepEntry[]): Step[] => {
 export type TestFact = FactFields & { steps: Step[] };
 
 /**
- * The step debugger's whole protocol is this global, set for one story (`SessionState.stories`).
- * A number n holds the play function after step n: the next step that can wait (a user event, a
- * `findBy` query, a `step`, `mount`, a `waitFor`) does not start while the global says so. Another
- * number moves the hold, `undefined` lets the play function go on, and going back is a rerun with a
- * lower number. A step that cannot wait (`getBy`, a plain `expect`, `spyOn`) runs on to the next
- * one that can. A step says which of the two it is: `waits`.
+ * The step debugger's whole protocol downwards is this global, set for one story
+ * (`SessionState.stories`). A number n lets the steps up to n start. A step after that which can
+ * wait (a user event, a `findBy` query, a `step`, `mount`, a `waitFor`) is held when it is called:
+ * it says `held`, and starts when the global lets it. A step that cannot wait (`getBy`, a plain
+ * `expect`, `spyOn`) runs on to the next one that can. Another number moves the hold, `undefined`
+ * lets the play function go on, and going back is a rerun with a lower number.
+ * Upwards the page says that it holds, in the stream: nobody has to work that out.
  */
 export const PAUSE_AFTER = 'pauseAfter';
+/** The step a page state says to hold after. The one place that knows where the hold is carried. */
+export const holdOf = (state: Pick<PageState, 'globals'>): number | undefined => {
+  const after = state.globals[PAUSE_AFTER];
+  return typeof after === 'number' ? after : undefined;
+};
 
 /** The story as its own code composed it (CSF4 `story.composed`), encoded. */
 export type Prepared = {

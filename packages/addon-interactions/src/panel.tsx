@@ -1,10 +1,10 @@
 import { CheckIcon, FastForwardIcon, PlayBackIcon, PlayIcon, PlayNextIcon, RewindIcon, StopAltIcon, SyncIcon } from '@storybook/icons';
-import { useEffect, useMemo, useRef, useState, type MouseEvent, type ReactElement } from 'react';
-import { foldSteps, PAUSE_AFTER, reports, type ErrorInfo, type SourceLocation, type Step } from 'sb/contracts';
+import { memo, useEffect, useEffectEvent, useMemo, useRef, useState, type MouseEvent, type ReactElement } from 'react';
+import { PAUSE_AFTER, reports, type ErrorInfo, type SourceLocation, type TestFact } from 'sb/contracts';
 import { api, cn, read, rerun, Tool, useOpenInEditor, useParams, useReport, useStoryGlobal, useStream, useSuspenseQuery, type LoaderArgs } from 'sb/manager';
 
 import type server from './api.ts';
-import { debuggerOf, rowsOf, type Move, type Row, type Run } from './steps.ts';
+import { debuggerOf, runOf, viewOf, type Move, type Row, type Run } from './steps.ts';
 import { Call } from './value.tsx';
 
 /** The test of a story as the server's last run left it. The loader and the panel ask for it with these words. */
@@ -14,56 +14,54 @@ const story = (storyId: string) => read(api().story[':storyId'], { param: { stor
 
 export const loader = ({ params, context }: LoaderArgs) => Promise.all([context.queryClient.fetchQuery(interactions(params.storyId)), context.queryClient.fetchQuery(story(params.storyId))]);
 
-/** How a run ended: its steps, whether it failed, and what it failed with. */
-type Result = { steps: Step[]; failed: boolean; error?: ErrorInfo };
+/** The server's last run of the story, as the page arrived with it. Nothing: the story has no test, or the server has not run it. */
+const servedRun = ({ test, error }: { test: TestFact | null; error: ErrorInfo | null }): Run | undefined =>
+  test || error ? { steps: test?.steps ?? [], over: true, failed: test?.status === 'error' || error !== null, error: error ?? undefined } : undefined;
 
 /**
  * The Interactions panel. Three things say what it shows:
  *   the server      the steps of the last run it kept, so a page arrives with the list
- *   the story page  of this tab: its run as it happens, step by step (the stream `core/steps`)
- *   the session     where the step debugger was told to hold (the story's global `pauseAfter`)
+ *   the story page  of this tab: its run as it happens, step by step (the stream `core/steps`),
+ *                   with the step it is held before
+ *   the session     where the step debugger told it to hold (`PAUSE_AFTER`)
  * What the list is and what each button does is worked out in `steps.ts`.
  */
 export default function InteractionsPanel() {
   const { storyId } = useParams();
   const { data } = useSuspenseQuery(interactions(storyId));
   const { data: entry } = useSuspenseQuery(story(storyId));
-  // The run of this tab. Its first word is `core/render`, and its test is over when it says `core/test`,
-  // or when the run failed or ended without one.
+  const tested = (useReport(reports.prepared, storyId) ?? entry.prepared)?.tested;
+
+  // The run of this tab, and the last run that finished: this tab's own, and before it has one,
+  // the server's. A run that starts takes the facts of the one before away, so the panel keeps
+  // how that one ended.
   const render = useReport(reports.render, storyId);
   const entries = useStream(reports.steps, storyId);
-  const reported = useReport(reports.test, storyId);
-  const tested = (useReport(reports.prepared, storyId) ?? entry.prepared)?.tested;
-  const started = useMemo(() => foldSteps(entries), [entries]);
-  const run: Run | undefined = render && { steps: reported?.steps ?? started, over: reported !== undefined || render.phase === 'failed' || render.phase === 'played' };
+  const test = useReport(reports.test, storyId);
+  const run = useMemo(() => runOf(render, entries, test), [render, entries, test]);
+  const [kept, keep] = useState<{ storyId: string; run: Run }>();
+  if (run?.over && kept?.run !== run) keep({ storyId, run });
+  const last = (run?.over ? run : kept?.storyId === storyId ? kept.run : undefined) ?? servedRun(data);
   const live = run !== undefined && !run.over;
 
-  // The last run that finished: this tab's own, and before it has one, the server's. A run that
-  // starts takes the facts of the one before away, so the panel keeps how that one ended.
-  const ended: Result | undefined = render && run?.over ? { steps: run.steps, failed: reported?.status === 'error' || render.phase === 'failed', error: (render.phase === 'failed' && render.error) || undefined } : undefined;
-  const [kept, keep] = useState<{ storyId: string; render: unknown; reported: unknown; result: Result }>();
-  if (ended && (kept?.render !== render || kept?.reported !== reported)) keep({ storyId, render, reported, result: ended });
-  const served: Result | undefined = data.test || data.error ? { steps: data.test?.steps ?? [], failed: data.test?.status === 'error' || data.error !== null, error: data.error ?? undefined } : undefined;
-  const last = ended ?? (kept?.storyId === storyId ? kept.result : undefined) ?? served;
-
-  // A run is watched when someone holds it, or asked for it here. The run a page starts with is
-  // not: it confirms what the page arrived with, so the page stays as it is unless that run differs.
-  const [pauseAfter, setPauseAfter] = useStoryGlobal<number>(storyId, PAUSE_AFTER);
+  // A run is watched when someone holds it, or asked for it here. The run a page starts with is not.
+  const [hold, setHold] = useStoryGlobal<number>(storyId, PAUSE_AFTER);
   const [asked, ask] = useState<string>();
-  const watched = typeof pauseAfter === 'number' || asked === storyId;
-  const rows = rowsOf(run, last?.steps ?? [], watched);
-  const debug = debuggerOf({ run, rows, pauseAfter });
-  const move = ({ pauseAfter, rerun: again }: Move) => {
+  const { rows, status, error } = viewOf(run, last, hold !== undefined || asked === storyId);
+  const debug = debuggerOf({ rows, over: !live, hold });
+  const move = ({ hold, rerun: again }: Move) => {
     ask(storyId);
-    setPauseAfter(pauseAfter);
+    setHold(hold);
     if (again) rerun();
   };
-
-  // A watched run says where it is. At any other time the panel says how the last finished run went.
-  const status = live && (watched || !last) ? (debug.held ? 'paused' : 'runs') : last?.failed ? 'fail' : 'pass';
-  // What that run failed with, when no step says it: a play function that threw outside every step, or a story that never got to its test.
-  const error = live && watched ? undefined : last?.error;
-  const unsaid = error && !rows.some((row) => row.status === 'failed' && row.error);
+  // A run that is over holds nothing: a hold it never came to (this time it had fewer steps) goes with it.
+  const ended = run?.over === true;
+  const letGo = useEffectEvent(() => hold !== undefined && setHold(undefined));
+  console.log('DBG render', ended, hold, render?.phase);
+  useEffect(() => {
+    console.log('DBG effect', ended, hold);
+    if (ended) letGo();
+  }, [storyId, ended]);
 
   if (tested === false && rows.length === 0) {
     return (
@@ -105,19 +103,20 @@ export default function InteractionsPanel() {
           {entry.importPath.slice(entry.importPath.lastIndexOf('/') + 1)}
         </Place>
       </div>
-      <ol aria-label="Steps">
+      {/* One listener for the whole list. A row is then given nothing that changes while a run goes on, so a run of thousands of steps draws each row once. */}
+      <ol
+        aria-label="Steps"
+        onClick={(event) => {
+          const id = (event.target as Element).closest<HTMLElement>('[data-go-to]')?.dataset.goTo;
+          if (id) move(debug.goTo(Number(id)));
+        }}
+      >
         {rows.map((row) => (
-          <Step key={row.id} row={row} held={debug.before === row.id} onGoTo={row.waits ? () => move(debug.goTo(row.id)) : undefined} />
+          <StepRow key={row.id} row={row} />
         ))}
-        {/* Held after the last step the list knows: what comes next has not been seen yet. */}
-        {debug.before !== undefined && debug.before > rows.length && (
-          <li className="relative h-0">
-            <Held />
-          </li>
-        )}
       </ol>
-      {rows.length === 0 && !unsaid && !live && <p className="text-muted-foreground px-5 py-4 text-[13px]">The test of this story used none of the tools of its context, so it has no steps to show.</p>}
-      {unsaid && (
+      {rows.length === 0 && !error && !live && <p className="text-muted-foreground px-5 py-4 text-[13px]">The test of this story used none of the tools of its context, so it has no steps to show.</p>}
+      {error && (
         <div className="px-[15px] py-3" data-testid="run-error">
           <p className="text-destructive mb-1 text-[13px] font-bold">The story failed outside a step of its test</p>
           <Failure error={error} />
@@ -162,23 +161,30 @@ function Held() {
   );
 }
 
+const DOT = (label: string) => <span className="bg-muted-foreground/40 mx-auto block size-1.5 rounded-full" aria-label={label} />;
 const ICON = {
   passed: <CheckIcon className="text-positive" aria-label="passed" />,
   failed: <StopAltIcon className="text-destructive" aria-label="failed" />,
   running: <PlayIcon className="text-primary" aria-label="running" />,
-  waiting: <span className="bg-muted-foreground/40 mx-auto block size-1.5 rounded-full" aria-label="not run yet" />,
+  held: DOT('held'),
+  waiting: DOT('not run yet'),
 };
+
+/** A row says the same as before when each of its fields does. What a step was called with is the object its entry brought, which stays. */
+const sameRow = ({ row: a }: { row: Record<string, unknown> }, { row: b }: { row: Record<string, unknown> }) => Object.keys({ ...a, ...b }).every((key) => a[key] === b[key]);
 
 /**
  * A step: how it went, and what was called. A step the debugger can hold before is a button that
- * goes there. One that cannot wait is not: a run goes on through it to the next that can.
+ * goes there (the list listens). One that cannot wait is not: a run goes on through it to the
+ * next that can. The step the story page is held before has the line above it.
  */
-function Step({ row, held, onGoTo }: { row: Row; held: boolean; onGoTo?: () => void }) {
+const StepRow = memo(function StepRow({ row }: { row: Row }) {
   const error = row.status === 'failed' ? row.error : undefined;
+  const started = row.status !== 'waiting' && row.status !== 'held';
   const call = (
     <>
       <span className="flex h-5 items-center">{ICON[row.status]}</span>
-      <span className={cn('min-w-0 font-mono text-[12px] leading-5 break-words transition-opacity', row.status === 'waiting' && 'opacity-50')} data-testid="call">
+      <span className={cn('min-w-0 font-mono text-[12px] leading-5 break-words transition-opacity', !started && 'opacity-50')} data-testid="call">
         <Call step={row} />
       </span>
     </>
@@ -187,9 +193,9 @@ function Step({ row, held, onGoTo }: { row: Row; held: boolean; onGoTo?: () => v
   const indent = { paddingLeft: 15 + row.depth * 20 };
   return (
     <li className={cn('border-border relative border-b', row.status === 'failed' && 'bg-destructive/5')} data-testid="step" data-status={row.status} data-step={row.id}>
-      {held && <Held />}
-      {onGoTo ? (
-        <button type="button" className={cn(line, 'hover:bg-hover/50 cursor-pointer outline-none focus-visible:shadow-[inset_3px_0_0_0_var(--ring)]')} style={indent} onMouseDown={keepFocus} onClick={onGoTo} title="Hold the story before this step">
+      {row.status === 'held' && <Held />}
+      {row.waits ? (
+        <button type="button" className={cn(line, 'hover:bg-hover/50 cursor-pointer outline-none focus-visible:shadow-[inset_3px_0_0_0_var(--ring)]')} style={indent} onMouseDown={keepFocus} data-go-to={row.id} title="Hold the story before this step">
           {call}
         </button>
       ) : (
@@ -204,7 +210,7 @@ function Step({ row, held, onGoTo }: { row: Row; held: boolean; onGoTo?: () => v
       )}
     </li>
   );
-}
+}, sameRow);
 
 /** Why a step failed, in the library's own words, and where in the author's file. */
 function Failure({ error }: { error: ErrorInfo }) {

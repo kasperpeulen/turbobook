@@ -1,13 +1,14 @@
-// What a play function gets to act on the story with: `canvas`, `userEvent`, `expect`, `step`,
-// `mount`, `waitFor` and `spyOn`. Each of them says what it was asked to do, as a step of the run
+// What a play function gets to act on the story with: `canvas`, `within`, `userEvent`, `expect`,
+// `step`, `mount`, `waitFor` and `spyOn`. Each of them says what it was asked to do, as a step of the run
 // (`core/steps`). Nothing is patched for that: these are the objects the page hands out, and each
 // stands in front of the library that does the work. Only a story that has a test loads this.
 import { waitFor, within } from '@testing-library/dom';
 import { userEvent, type UserEvent } from '@testing-library/user-event';
 import { restoreAllMocks, spyOn } from '@vitest/spy';
 import { processError } from '@vitest/utils/error';
+import { computeAccessibleName } from 'dom-accessibility-api';
 
-import { encodeValue, foldSteps, PAUSE_AFTER, reports, type ErrorInfo, type StepEntry } from '../shared/contracts.ts';
+import { encodeBrief, foldSteps, holdOf, reports, STEP_BRIEF, type ErrorInfo, type StepEntry } from '../shared/contracts.ts';
 import { channel, report } from './channel.ts';
 import { runAfterEach, type PlayContext, type Story, type StoryContext } from './csf.ts';
 import { createExpect } from './expect.ts';
@@ -21,6 +22,15 @@ type Options = {
 };
 
 const isThenable = (value: unknown): value is PromiseLike<unknown> => typeof (value as PromiseLike<unknown> | null)?.then === 'function';
+const isObject = (value: unknown): value is object => typeof value === 'object' && value !== null;
+
+/** An element as a person would name it: its tag and its accessible name, `button "Subscribe"`. One without such a name is named by its selector. */
+function nameOf(element: Element) {
+  const name = computeAccessibleName(element);
+  if (name) return `${element.localName} ${JSON.stringify(name.length > STEP_BRIEF.characters ? `${name.slice(0, STEP_BRIEF.characters)}…` : name)}`;
+}
+/** What a step keeps of a value it was called with: about a line of it. */
+const keep = (value: unknown) => encodeBrief(value, { ...STEP_BRIEF, element: nameOf });
 
 /**
  * The test of a story: its play function, and then the `afterEach` hooks that take a tool, however
@@ -94,8 +104,10 @@ function playContext(context: StoryContext, describe: Options['describe'], mount
   let last = 0;
   /** The `step`s the play function is inside of. */
   const inside: number[] = [];
-  /** How many `waitFor` callbacks the play function is inside of. */
-  let trying = 0;
+  /** The `waitFor`s whose callback is being tried at this moment. */
+  const trying = new Set<object>();
+  /** The errors a step has said. */
+  const blamed = new WeakSet<object>();
   /** What steps that failed are still to say. */
   const saying: Promise<unknown>[] = [];
   // A spy made with `spyOn` is this run's: when the run is replaced, or has failed, every method is its object's own again.
@@ -103,99 +115,108 @@ function playContext(context: StoryContext, describe: Options['describe'], mount
 
   /**
    * Where an error came from: the call that threw it (`site` is the stack of that call), or else
-   * where the error itself was made. Asked once per error, so the step that failed, the steps
-   * around it and the run that failed with it all say the same, in that order.
+   * where the error itself was made. Asked once per error, so the step that failed and the run
+   * that failed with it say the same, in that order.
    */
   const located = new WeakMap<object, Promise<ErrorInfo>>();
   function locate(reason: unknown, site?: string): Promise<ErrorInfo> {
-    const key = typeof reason === 'object' && reason ? reason : undefined;
-    const known = key && located.get(key);
+    const known = isObject(reason) && located.get(reason);
     if (known) return known;
     const said = describe(reason);
     // An assertion that compares two values says them in full, as a diff: its own message cuts them short.
     const diff = reason instanceof Error && processError(reason).diff;
     const error = diff ? { ...said, message: describe(`${said.message}\n\n${diff}`).message } : said;
     const found = where(site ?? error.stack).then((at) => (at ? { ...error, at } : error));
-    if (key) located.set(key, found);
+    if (isObject(reason)) located.set(reason, found);
     return found;
   }
 
   /**
-   * The step debugger. While the page's globals say "pause after step n" and step n has started,
-   * the next step that can wait does not start. Those globals arrive like any others: in the page's URL.
+   * The step debugger. Where to hold is in the page's state (`holdOf`), which arrives like the
+   * rest of it: in the page's URL. A step that can wait is held for as long as that state does not
+   * let it start.
    */
-  async function held() {
-    for (;;) {
-      signal.throwIfAborted();
-      const after = channel.state().globals[PAUSE_AFTER];
-      if (typeof after !== 'number' || last < after) return;
-      await new Promise<void>((resolve) => {
-        const stop = channel.onState(next);
-        signal.addEventListener('abort', next, { once: true });
-        function next() {
-          stop();
-          signal.removeEventListener('abort', next);
-          resolve();
-        }
-      });
-    }
-  }
+  const holds = (id: number) => {
+    const after = holdOf(channel.state());
+    return after !== undefined && id > after;
+  };
+  /** Resolves when the page's state lets step `id` start. Rejects when the run is over before that: replaced, or failed. */
+  const released = (id: number) =>
+    new Promise<void>((resolve, reject) => {
+      const look = () => {
+        if (!signal.aborted && holds(id)) return;
+        stop();
+        signal.removeEventListener('abort', look);
+        if (signal.aborted) reject(signal.reason);
+        else resolve();
+      };
+      const stop = channel.onState(look);
+      signal.addEventListener('abort', look);
+    });
 
   /**
-   * Runs one step and says it twice: that it started, with what was called, and how it ended.
-   * `site` is where the author called it from.
-   * `waits`: the step is asynchronous anyway, so the debugger can hold it before it starts. It says so.
+   * A call of a tool is a step: it says what was called, runs, and says how that ended. `site` is
+   * where the author called it from. `waits`: the step is asynchronous anyway, so the debugger can
+   * hold it. Such a step says that it is held, and starts when it is let go.
    */
-  function record<T>(name: string, args: unknown[], run: (id: number) => T, options: { site: Site; subject?: unknown; waits?: boolean }): T {
+  function record<T>(name: string, args: unknown[], body: (id: number) => T, { site, waits, ...on }: { site: Site; subject?: unknown; waits?: boolean }): T {
+    signal.throwIfAborted();
     // A `waitFor` tries its callback again and again. What happens in there is not a step: the `waitFor` is.
-    if (trying > 0) return (signal.throwIfAborted(), run(0));
-    return options.waits ? (held().then(() => begin(name, args, run, options)) as T) : begin(name, args, run, options);
+    if (trying.size > 0) return body(0);
+    const id = ++last;
+    const call = { id, ...(inside.length > 0 && { parent: inside.at(-1) }), name, args: args.map(keep), ...('subject' in on && { subject: keep(on.subject) }), ...(waits && { waits: true as const }) };
+    if (!waits || !holds(id)) {
+      say({ ...call, status: 'running' });
+      return run(id, site, body);
+    }
+    say({ ...call, status: 'held' });
+    return released(id).then(() => {
+      say({ id, status: 'running' });
+      return run(id, site, body);
+    }) as T;
   }
 
-  function begin<T>(name: string, args: unknown[], run: (id: number) => T, options: { site: Site; subject?: unknown; waits?: boolean }): T {
-    signal.throwIfAborted();
-    const id = ++last;
+  /** Runs a step that has started, and says how it ended. */
+  function run<T>(id: number, site: Site, body: (id: number) => T): T {
     const started = performance.now();
-    const ended = () => ({ id, ms: Math.round(performance.now() - started) });
-    const failed = (error: unknown) => {
-      // The step is over now. What its error says comes a moment later.
-      const end = ended();
-      saying.push(locate(error, options.site.stack).then((error) => say({ ...end, status: 'failed', error })));
+    const end = () => ({ id, ms: Math.round(performance.now() - started) });
+    const passed = <Value>(value: Value) => (say({ ...end(), status: 'passed' }), value);
+    const failed = (error: unknown): never => {
+      const entry = { ...end(), status: 'failed' as const };
+      // An error is said once, by the step that threw it: a group that fails with it says only that it failed.
+      // What the error says comes a moment after the step is over.
+      if (isObject(error) && blamed.has(error)) say(entry);
+      else saying.push(locate(error, site.stack).then((error) => say({ ...entry, error })));
+      if (isObject(error)) blamed.add(error);
+      throw error;
     };
-    say({ id, ...(inside.length > 0 && { parent: inside.at(-1) }), name, args: args.map(encodeValue), ...('subject' in options && { subject: encodeValue(options.subject) }), ...(options.waits && { waits: true as const }), status: 'running' });
     let result: T;
     try {
-      result = run(id);
+      result = body(id);
     } catch (error) {
-      failed(error);
-      throw error;
+      return failed(error);
     }
-    if (!isThenable(result)) {
-      say({ ...ended(), status: 'passed' });
-      return result;
-    }
-    return result.then(
-      (value) => (say({ ...ended(), status: 'passed' }), value),
-      (error) => {
-        failed(error);
-        throw error;
-      },
-    ) as T;
+    return isThenable(result) ? (result.then(passed, failed) as T) : passed(result);
   }
 
   /** Stands in front of a library's object: each of its methods is a step, except those that `own` has another answer for. */
-  const recorded = <T extends object>(name: string, target: T, waits: (method: string) => boolean, own: Partial<T> = {}): T =>
+  const recorded = <T extends object>(target: T, { name, waits, own = {}, ...on }: { name: string; waits: (method: string) => boolean; own?: Partial<T>; subject?: unknown }): T =>
     new Proxy(target, {
       get(object, key, receiver) {
         if (key in own) return own[key as keyof T];
         const value = Reflect.get(object, key, receiver);
         if (typeof value !== 'function' || typeof key !== 'string') return value;
-        const method = (...args: unknown[]): unknown => record(`${name}.${key}`, args, () => value.apply(object, args), { site: callerOf(method), waits: waits(key) });
+        const method = (...args: unknown[]): unknown => record(`${name}.${key}`, args, () => value.apply(object, args), { ...on, site: callerOf(method), waits: waits(key) });
         return method;
       },
     });
   // Every method of `userEvent` is asynchronous, so it can wait. `setup` makes another `userEvent`, which is stood in front of like the first.
-  const user = (events: UserEvent): UserEvent => recorded('userEvent', events, () => true, { setup: (...args) => user(events.setup(...args)) });
+  const user = (events: UserEvent): UserEvent => recorded(events, { name: 'userEvent', waits: () => true, own: { setup: (...args) => user(events.setup(...args)) } });
+  /** Testing Library's queries, looking in `element`. Only a `findBy` query is asynchronous. */
+  const queries = (element: HTMLElement, said: { name: string; subject?: unknown }) => recorded(within(element), { ...said, waits: (method) => method.startsWith('find') });
+  const canvas = queries(context.canvasElement, { name: 'canvas' });
+  // Reads as it was written: `within(<div "Settings">).getByRole("button")`.
+  const withinIt = (element: HTMLElement) => queries(element, { name: 'within', subject: element });
 
   /** A step that other steps happen in: they are its children, and one that fails there fails the group. */
   const group = (name: string, args: unknown[], site: Site, body: () => unknown) =>
@@ -212,7 +233,6 @@ function playContext(context: StoryContext, describe: Options['describe'], mount
       },
       { site, waits: true },
     );
-  const canvas = recorded('canvas', within(context.canvasElement), (method) => method.startsWith('find'));
   const step = (label: string, body: (context: PlayContext) => unknown) => group('step', [label], callerOf(step), () => body(playing));
   const mountStory = () => record('mount', [], async () => (mount(), canvas), { site: callerOf(mountStory), waits: true });
 
@@ -221,36 +241,29 @@ function playContext(context: StoryContext, describe: Options['describe'], mount
       'waitFor',
       options ? [callback, options] : [callback],
       () => {
-        // The tries of this `waitFor` that are under way. A try can outlive it: Testing Library
-        // gives up on a callback that is still waiting when the time is up. What that one does
-        // from then on is a step again, as nothing tells it from the play function going on.
-        let open = 0;
-        let over = false;
+        // This `waitFor`, for as long as a try of its callback is under way. Testing Library makes
+        // one try at a time, and gives up on a try that is still waiting when the time is up: what
+        // that one does from then on is a step again, as nothing tells it from the play function going on.
+        const self = {};
         const tried = () => {
-          const done = () => void (over || (trying--, open--));
-          trying++;
-          open++;
-          let result: ReturnType<typeof callback>;
+          trying.add(self);
+          const over = () => void trying.delete(self);
+          let result: ReturnType<typeof callback> | undefined;
           try {
             result = callback();
-          } catch (error) {
-            done();
-            throw error;
+          } finally {
+            if (!isThenable(result)) over();
           }
-          if (!isThenable(result)) done();
-          return isThenable(result) ? Promise.resolve(result).finally(done) : result;
+          return isThenable(result) ? Promise.resolve(result).finally(over) : result;
         };
         // When the time is up the error is the callback's own. Testing Library would add the whole page to its message.
-        return waitFor(tried, { onTimeout: (error) => error, ...options }).finally(() => {
-          over = true;
-          trying -= open;
-        });
+        return waitFor(tried, { onTimeout: (error) => error, ...options }).finally(() => trying.delete(self));
       },
       { site: callerOf(waitForIt), waits: true },
     );
 
   const spyOnIt = ((...args: Parameters<typeof record>[1]) => record('spyOn', args, () => (spyOn as (...args: unknown[]) => unknown)(...args), { site: callerOf(spyOnIt) })) as typeof spyOn;
 
-  const playing: PlayContext = Object.assign(context, { canvas, userEvent: user(userEvent.setup()), expect: createExpect(record), step, mount: mountStory, waitFor: waitForIt, spyOn: spyOnIt });
+  const playing: PlayContext = Object.assign(context, { canvas, within: withinIt, userEvent: user(userEvent.setup()), expect: createExpect(record), step, mount: mountStory, waitFor: waitForIt, spyOn: spyOnIt });
   return { playing, locate, group, steps: () => foldSteps(said), settled: () => Promise.all(saying) };
 }

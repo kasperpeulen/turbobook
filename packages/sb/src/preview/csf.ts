@@ -32,10 +32,19 @@ export type Step<TArgs = Args> = (label: string, body: (context: PlayContext<TAr
 /**
  * What a play function and an `afterEach` get on top of the story's context. Everything here
  * belongs to one run and reports what it is asked to do as a step of that run (`play.ts`).
+ *
+ * Steps are told apart by the order they are called in, so one at a time: `await` each. Two that
+ * run at the same time (`Promise.all` of two `step`s) are not told apart: what the second group
+ * does is listed under the first.
  */
 export type PlayContext<TArgs = Args> = StoryContext<TArgs> & {
   /** Testing Library's queries, bound to the story's element. */
   canvas: Canvas;
+  /**
+   * The same queries, bound to another element. What a story shows outside its own element, as a
+   * dialog in a portal, is reached with `within(document.body)`.
+   */
+  within: (element: HTMLElement) => Canvas;
   userEvent: import('@testing-library/user-event').UserEvent;
   /** Vitest's `expect`, with Testing Library's matchers for the DOM. */
   expect: import('./expect.ts').Expect;
@@ -48,7 +57,9 @@ export type PlayContext<TArgs = Args> = StoryContext<TArgs> & {
   mount: () => Promise<Canvas>;
   /**
    * Testing Library's `waitFor`: tries its callback until that does not throw. It is one step:
-   * what the callback does while it is tried again and again is not a step of its own.
+   * what the callback does while it is tried again and again is not a step of its own. Nor is
+   * anything else the play function does in that time: while a callback that returns a promise is
+   * waiting, no step is listed at all. So `await` a `waitFor` before the next step.
    */
   waitFor: typeof import('@testing-library/dom').waitFor;
   /** Vitest's `spyOn`, for this run: when the story goes, the method is the object's own again. */
@@ -56,7 +67,7 @@ export type PlayContext<TArgs = Args> = StoryContext<TArgs> & {
 };
 
 /** The tools: what the play context has on top of the story's. Each loads a library, and each reports steps. */
-const TOOLS: Record<Exclude<keyof PlayContext, keyof StoryContext>, true> = { canvas: true, userEvent: true, expect: true, step: true, mount: true, waitFor: true, spyOn: true };
+const TOOLS: Record<Exclude<keyof PlayContext, keyof StoryContext>, true> = { canvas: true, within: true, userEvent: true, expect: true, step: true, mount: true, waitFor: true, spyOn: true };
 /** Whether a hook takes a tool in its parameter: `({ canvas, expect }) => …`. One that takes its context whole may use them all. */
 const takesTools = (hook: (...args: never[]) => unknown) => {
   const names = taken(hook);

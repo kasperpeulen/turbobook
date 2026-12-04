@@ -25,7 +25,7 @@ async function open() {
   const page = await context.newPage();
   page.setDefaultTimeout(5000);
   // Some stories fail on purpose, and a story page says so in its console.
-  const meant = /Subscribe\.stories|expect\(|Failed to load resource|This story throws|The above error occurred|Expected the button to say/;
+  const meant = /(Subscribe|Recorder)\.stories|expect\(|Failed to load resource|This story throws|The above error occurred|Expected the button to say/;
   page.on('pageerror', (error) => meant.test(error.message) || problems.push(`pageerror: ${error.message}`));
   page.on('console', (message) => message.type() === 'error' && !meant.test(message.text()) && problems.push(`console: ${message.text().slice(0, 300)}`));
   // The stories whose run in this tab has said its last word, as the manager hears it.
@@ -88,10 +88,10 @@ const counts = (list) => list.reduce((all, status) => ({ ...all, [status]: (all[
 const CALLS = [
   [1, 'Fill in the form'],
   [2, 'canvas.getByLabelText("Email")'],
-  [3, 'userEvent.type(<input>, "ada@example.com")'],
+  [3, 'userEvent.type(<input "Email">, "ada@example.com")'],
   [4, 'Send it'],
   [5, 'canvas.getByRole("button", { name: "Subscribe" })'],
-  [6, 'userEvent.click(<button>)'],
+  [6, 'userEvent.click(<button "Subscribe">)'],
   [7, 'The form says thanks'],
   [8, 'canvas.findByRole("status")'],
   [9, 'expect(<p>).toHaveTextContent("on its way to ada@example.com")'],
@@ -145,11 +145,12 @@ const CALLS = [
 
 await go(SUBSCRIBES);
 await expect('a step in a group is indented under it, and a group in a group once more', () => page.getByTestId('step').evaluateAll((items) => [1, 2, 4, 5, 7].map((id) => Math.round(items[id - 1].querySelector('[data-testid=call]').getBoundingClientRect().x - items[0].querySelector('[data-testid=call]').getBoundingClientRect().x))), [0, 20, 20, 40, 0]);
-await expect('an element reads as an element', () => page.getByTestId('step').nth(2).getByTestId('element').innerText(), '<input>');
+await expect('an element reads as an element, by its tag and the name it has for a person', () => page.getByTestId('step').nth(2).getByTestId('element').innerText(), '<input "Email">');
+await expect('one without such a name reads by its tag alone, or its id and its classes', () => page.getByTestId('step').nth(8).getByTestId('element').innerText(), '<p>');
 await go('fixture-subscribe--waits-and-spies');
 await expect('`waitFor` and `spyOn` are steps, and a class reads by its name', async () => (await rows()).filter(([, , call]) => /waitFor|spyOn/.test(call)).map(([, status, call]) => [status, call]), [['passed', 'spyOn(Storage, "setItem")'], ['passed', 'waitFor(() => {…})']]);
 await go('fixture-subscribe--mounts-itself');
-await expect('a play function that shows the story itself: `mount` is its first step', async () => (await rows()).map(([, status, call]) => [status, call]).slice(0, 3), [['passed', 'mount()'], ['passed', 'canvas.getByLabelText("Email")'], ['passed', 'expect(<input>).toHaveValue("grace@example.com")']]);
+await expect('a play function that shows the story itself: `mount` is its first step', async () => (await rows()).map(([, status, call]) => [status, call]).slice(0, 3), [['passed', 'mount()'], ['passed', 'canvas.getByLabelText("Email")'], ['passed', 'expect(<input "Email">).toHaveValue("grace@example.com")']]);
 
 // ───────────── A story without a test, and the tab on another panel ─────────────
 
@@ -199,14 +200,14 @@ await expect('a step the debugger can hold before is a button, and one that cann
 
 await control('Go to start').click();
 await expect('to the start: the story runs again and is held before its first step', async () => [await badge(), await heldBefore(), await sent(), await form()], ['PAUSED', 1, 0, ['', 0]]);
-await expect('every step is still to come, and is listed from the last run', async () => counts(await statuses()), { waiting: 16 });
+await expect('every step is still to come, and is listed from the last run: the first is held, the rest wait', async () => counts(await statuses()), { held: 1, waiting: 15 });
 await expect('there is nowhere to go back to', async () => [await control('Go back').isDisabled(), await control('Go to start').isDisabled()], [true, true]);
 await control('Go forward').click();
-await expect('forward: the group starts, the query in it cannot wait and runs on, and it holds before the typing', async () => [await heldBefore(), await sent(), (await statuses()).slice(0, 3), await form()], [3, 1, ['running', 'passed', 'waiting'], ['', 0]]);
+await expect('forward: the group starts, the query in it cannot wait and runs on, and it holds before the typing', async () => [await heldBefore(), await sent(), (await statuses()).slice(0, 3), await form()], [3, 1, ['running', 'passed', 'held'], ['', 0]]);
 await control('Go forward').click();
 await expect('forward: the address is typed', async () => [await heldBefore(), await form()], [4, ['ada@example.com', 0]]);
 await page.getByTestId('step').nth(7).getByRole('button').click();
-await expect('a step further down: the run goes on to there, and the form has answered', async () => [await heldBefore(), await sent(), await form(), counts(await statuses())], [8, 7, ['ada@example.com', 1], { passed: 6, running: 1, waiting: 9 }]);
+await expect('a step further down: the run goes on to there, and the form has answered', async () => [await heldBefore(), await sent(), await form(), counts(await statuses())], [8, 7, ['ada@example.com', 1], { passed: 6, running: 1, held: 1, waiting: 8 }]);
 await control('Go back').click();
 await expect('back: the story runs again, up to the step before', async () => [await heldBefore(), await sent(), await form(), await badge()], [7, 6, ['ada@example.com', 1], 'PAUSED']);
 await page.getByTestId('step').nth(2).getByRole('button').click();
@@ -238,11 +239,70 @@ await expect('run again: from the start to the end', async () => [await badge(),
 await go(FAILS);
 await expect('the run in the tab has failed', badge, 'FAIL');
 await control('Go back').click();
-await expect('back from a failed run: held before the last step that can wait, which is the check afterwards', async () => [await badge(), await heldBefore(), counts(await statuses())], ['PAUSED', 8, { passed: 6, failed: 1, waiting: 4 }]);
+await expect('back from a failed run: held before the last step that can wait, which is the check afterwards', async () => [await badge(), await heldBefore(), counts(await statuses())], ['PAUSED', 8, { passed: 6, failed: 1, held: 1, waiting: 3 }]);
 await page.getByTestId('step').nth(4).getByRole('button').click();
-await expect('the click before the assertion that fails: held there, and nothing has failed yet', async () => [await heldBefore(), counts(await statuses())], [5, { running: 1, passed: 3, waiting: 7 }]);
+await expect('the click before the assertion that fails: held there, and nothing has failed yet', async () => [await heldBefore(), counts(await statuses())], [5, { running: 1, passed: 3, held: 1, waiting: 6 }]);
 await control('Go to end').click();
 await expect('to the end: it fails again', async () => [await badge(), counts(await statuses())], ['FAIL', { passed: 10, failed: 1 }]);
+
+// ───────────── The story page says when it holds ─────────────
+
+// A play function that waits by itself between two steps: 2 is the click on A, 6 the click on B.
+const WAITS = 'fixture-recorder--waits-by-itself';
+await go(WAITS);
+await page.locator('[data-step="2"] button').click();
+await expect('held before the first click', async () => [await badge(), await heldBefore()], ['PAUSED', 2]);
+// Everything the panel says from here on: its badge, and the step the line is above.
+await page.evaluate(() => {
+  window.__said = [];
+  const note = () => {
+    const now = `${document.querySelector('[data-testid=interactions]').dataset.status} ${document.querySelector('[data-testid=held]')?.closest('li').dataset.step ?? '-'}`;
+    if (window.__said.at(-1) !== now) window.__said.push(now);
+  };
+  new MutationObserver(note).observe(document.querySelector('[data-testid=interactions]'), { subtree: true, childList: true, attributes: true, attributeFilter: ['data-status'] });
+});
+await control('Go forward').click();
+await expect('one step forward: it holds before the next click, with the first one done', async () => [await heldBefore(), await story().getByLabel('count').innerText()], [6, '1']);
+await expect('while the play function waited by itself, the panel said that it runs: nothing was held, and no line was drawn', () => page.evaluate(() => window.__said), ['runs -', 'paused 6']);
+await control('Go forward').click();
+await expect('forward from the last step it can be held before: the run finishes', async () => [await badge(), await heldBefore(), counts(await statuses())], ['PASS', null, { passed: 8 }]);
+
+// ───────────── A hold that a run never comes to ─────────────
+
+// Every second run of this story is shorter: 10 steps, then 6.
+const VARIES = 'fixture-recorder--varies';
+await go(VARIES);
+await expect('the first run in the tab is the long one', async () => [(await rows()).length, await badge()], [10, 'PASS']);
+await page.locator('[data-step="8"] button').click();
+await expect('held before a step that the next run does not have: that run ends, and the hold goes with it', async () => [(await rows()).length, await badge(), await sent(), await heldBefore(), await control('Go to end').isDisabled()], [6, 'PASS', null, null, true]);
+
+// ───────────── `within`, and what is outside the story's element ─────────────
+
+await go('fixture-recorder--portal');
+await expect('a dialog in a portal is reached with `within`, which reads as it was written', async () => (await rows()).map(([, status, call]) => [status, call]), [
+  ['passed', 'canvas.getByRole("button", { name: "Open dialog" })'],
+  ['passed', 'userEvent.click(<button "Open dialog">)'],
+  ['passed', 'within(<body.sb-padded>).getByRole("dialog", { name: "Settings" })'],
+  ['passed', 'within(<div "Settings">).getByRole("button", { name: "Close" })'],
+  ['passed', 'userEvent.click(<button "Close">)'],
+  ['passed', 'within(<body.sb-padded>).queryByRole("dialog")'],
+  ['passed', 'expect(null).not.toBeInTheDocument()'],
+]);
+
+// ───────────── An error is said once ─────────────
+
+await go('fixture-recorder--fails-deep');
+await expect('a failure three groups deep: the assertion failed, and so did every group around it', async () => (await rows()).filter(([, status]) => status === 'failed').map(([, , call]) => call), ['Outer', 'Inner', 'Innermost', 'expect(<output "count">).toHaveTextContent("99")']);
+await expect('what it failed with is said once, on the step that threw it', async () => [await page.getByTestId('step-error').count(), await failedStep().last().getByTestId('step-error').count(), await page.getByTestId('run-error').count()], [1, 1, 0]);
+await expect('a button whose classes say nothing about it reads by its name', () => page.locator('[data-step="5"]').getByTestId('call').innerText(), 'userEvent.click(<button "Styled">)');
+
+// ───────────── What a step keeps of a value ─────────────
+
+const LARGE = 'fixture-recorder--large-values';
+await go(LARGE);
+await expect('a list of three thousand rows: a step keeps the start of it, and says that there was more', () => page.locator('[data-step="1"]').getByTestId('call').innerText().then((call) => call.split('.toEqual(')[0]), 'expect([{ id: 0, name: "item 0", tags: ["a", "b", "c"] }, { id: 1, name: "item 1", tags: ["a", "b", "c"] }, { id: 2, name: "item 2", …, …])');
+await expect('and so does a long text', () => page.locator('[data-step="21"]').getByTestId('call').innerText(), `expect("${'x'.repeat(120)}…").toHaveLength(5000)`);
+await expect('the answer the server kept for these twenty-one steps is small', async () => (await (await page.request.get(`${base}/api/interactions/${LARGE}.json`)).text()).length < 20_000, true);
 
 // ───────────── A hold belongs to the story that is open ─────────────
 

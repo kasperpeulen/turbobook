@@ -27,7 +27,20 @@ const listeners = new Set<() => void>();
 let early: MessageEvent[] = [];
 let listening = false;
 
-const changed = () => listeners.forEach((listener) => listener());
+/**
+ * Tells the views, once per frame however much was said in it. A play function says two entries
+ * per step, thousands in a second, on the thread the manager shares with it: a view that was drawn
+ * again for each would take that thread from the story, to show what nobody sees.
+ */
+let telling = false;
+const changed = () => {
+  if (telling) return;
+  telling = true;
+  requestAnimationFrame(() => {
+    telling = false;
+    listeners.forEach((listener) => listener());
+  });
+};
 const subscribe = (listener: () => void) => {
   listeners.add(listener);
   return () => void listeners.delete(listener);

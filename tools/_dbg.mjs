@@ -1,0 +1,11 @@
+import { chromium } from 'playwright-core';
+const base='http://localhost:6760/__storybook';
+const browser = await chromium.launch({ channel: 'chrome' });
+const page = await browser.newPage();
+page.on('console', (m) => m.text().startsWith('DBG') && console.log(m.text()));
+await page.goto(`${base}/story/fixture-recorder--varies/interactions`, { waitUntil: 'load' });
+await page.waitForTimeout(2500);
+console.log('--- click');
+await page.locator('[data-step="8"] button').click();
+await page.waitForTimeout(2000);
+await browser.close();
