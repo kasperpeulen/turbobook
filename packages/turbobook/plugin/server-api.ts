@@ -61,6 +61,8 @@ type Options = {
   reportsFile?: string;
   /** False in a static build: nothing changes after it. */
   live: boolean;
+  /** Tags every story starts with, after Storybook's own: `screenshot` when the project compares every story with its picture. */
+  tags?: string[];
 };
 
 /** Statuses that change within this time are told as one change: a round of runs can change many. */
@@ -101,6 +103,7 @@ export function createServerApi({
   refresh = async () => {},
   reportsFile,
   live,
+  tags = [],
 }: Options) {
   /** The project's tools, kept for the text of the preview file they were read from. */
   let tools: { code: string; read: ProjectTools } | undefined;
@@ -113,7 +116,7 @@ export function createServerApi({
   // wrong. With no earlier index there is nothing to keep, and the error is the answer.
   let lastIndex: StoryIndex | undefined;
   const readIndex = () =>
-    buildIndex(root, stories, resolve, parsed).then(
+    buildIndex(root, stories, resolve, parsed, undefined, tags).then(
       (read) => (lastIndex = read),
       (error) => {
         if (!lastIndex) throw error;

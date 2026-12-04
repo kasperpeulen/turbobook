@@ -35,6 +35,8 @@ export type StoryEntry = contracts.StoryEntry & {
   argsOnly?: boolean;
   /** The preview file the meta is made with (`preview.meta(…)`), whose `tags` every story of the file starts from. */
   preview?: string;
+  /** The meta's tags as written: a generated docs page has them, as in Storybook, and not those of a story. */
+  metaTags?: string[];
 };
 /** A docs page with its parts. */
 export type DocsEntry = contracts.DocsPage;
@@ -56,7 +58,7 @@ type Parsed = StoryEntry[] | DocsFile;
 type Resolve = (source: string, importer: string) => Promise<string | undefined>;
 
 /** Storybook's own tags, which the tag filter does not offer. */
-const BUILT_IN_TAGS = new Set([...DEFAULT_TAGS, 'autodocs']);
+const BUILT_IN_TAGS = new Set([...DEFAULT_TAGS, 'autodocs', 'screenshot']);
 
 export const toId = (text: string) =>
   text
@@ -265,6 +267,7 @@ export async function parseStoryFile(
       argsOnly: (base.argsOnly ?? false) && !property(story.input, 'render'),
       ...(typeof subtitle === 'string' && { subtitle }),
       ...(preview && { preview }),
+      metaTags: (value(metaInput, 'tags') as string[] | undefined) ?? [],
       description: docComment(code, story.start),
       line: code.slice(0, story.start).split('\n').length,
       code: code.slice(story.start, story.end),
@@ -324,6 +327,8 @@ export async function buildIndex(
   resolve: Resolve,
   cache = new Map<string, Promise<Parsed>>(),
   modules: Modules = docsModules(root),
+  /** Tags every story starts with after Storybook's own, before its preview file's. */
+  projectTags: string[] = [],
 ): Promise<StoryIndex> {
   // Pattern by pattern, so the files of the first one come first. A file belongs to the first pattern that names it.
   const files: string[] = [];
@@ -363,17 +368,18 @@ export async function buildIndex(
     previewTags.getOrInsertComputed(file, async () =>
       readPreviewTags(file, await readFile(file, 'utf8').catch(() => '')),
     );
+  const startOf = async (story: StoryEntry) => [
+    ...DEFAULT_TAGS,
+    ...projectTags,
+    ...(story.preview ? await tagsOf(story.preview) : []),
+  ];
   const stories = await Promise.all(
     perFile
       .filter((parsed): parsed is StoryEntry[] => Array.isArray(parsed))
       .flat()
       .map(async (story) => ({
         ...story,
-        tags: combineTags(
-          ...DEFAULT_TAGS,
-          ...(story.preview ? await tagsOf(story.preview) : []),
-          ...story.tags,
-        ),
+        tags: combineTags(...(await startOf(story)), ...story.tags),
       })),
   );
 
@@ -458,6 +464,7 @@ export async function buildIndex(
   for (const story of stories) {
     const list = under(story.title);
     // A component tagged `autodocs` gets a generated docs page, listed before its stories, unless a page was written for it.
+    // Its tags are those of the preview file and the meta, and `autodocs`, as in Storybook: so `!dev` on the meta leaves it out of the sidebar too.
     if (story.tags.includes('autodocs') && list[0]?.type !== 'docs') {
       list.unshift({
         type: 'docs',
@@ -465,26 +472,20 @@ export async function buildIndex(
         title: story.title,
         name: 'Docs',
         importPath: story.importPath,
-        tags: [],
+        tags: combineTags(...(await startOf(story)), ...(story.metaTags ?? []), 'autodocs'),
         of: story.componentId,
       });
     }
     list.push(story);
   }
 
-  // What the sidebar shows: a story tagged `dev` (every story, unless it says `!dev`), a page that
-  // was written, and a generated page that shows a story the sidebar shows. The rest has an address
-  // and no row. An inline story is a piece of its page.
+  // What the sidebar shows: a page tagged `dev` (every story, unless it says `!dev`, and a generated
+  // page unless its meta does), and a page that was written. The rest has an address and no row.
+  // An inline story is a piece of its page.
   const shown = (page: Entry): boolean =>
     page.type === 'story'
       ? !isInline(page) && page.tags.includes('dev')
-      : page.parts !== undefined ||
-        stories.some(
-          (story) =>
-            story.componentId === page.of &&
-            story.tags.includes('autodocs') &&
-            story.tags.includes('dev'),
-        );
+      : page.parts !== undefined || page.tags.includes('dev');
 
   // Rows in reading order. The sections follow the patterns, in the order the project lists them:
   // that is how a project says what comes first. A section is where the first pattern that has a

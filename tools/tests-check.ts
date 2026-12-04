@@ -10,7 +10,12 @@ import path from 'node:path';
 
 import { chromium, type Page } from 'playwright-core';
 
-import type { Found, Statuses, TestRun } from '../packages/turbobook/src/shared/contracts.ts';
+import {
+  isTest,
+  type Found,
+  type Statuses,
+  type TestRun,
+} from '../packages/turbobook/src/shared/contracts.ts';
 import { countStatuses, storiesBelow, type Row } from '../packages/turbobook/src/shared/tree.ts';
 import { FAILING_TEST_SAYS, writeAFailingTest } from './failing-test.ts';
 
@@ -114,9 +119,8 @@ const rows = await json<Row[]>('sidebar');
 const stories = rows.filter((row) => row[2] === 's');
 /** How many stories are tests, as in Storybook: a story tagged `!test` is not one. Asked once the stories have run, so asking runs nothing. */
 const testCount = async () =>
-  (await Promise.all(stories.map(([id]) => json<{ tags: string[] }>(`story/${id}`)))).filter(
-    (story) => !story.tags.includes('!test'),
-  ).length;
+  (await Promise.all(stories.map(([id]) => json<{ tags: string[] }>(`story/${id}`)))).filter(isTest)
+    .length;
 const BUTTON = 'example-button--primary';
 const widget = page.getByTestId('tests');
 const said = () => widget.getByTestId('tests-said').innerText();

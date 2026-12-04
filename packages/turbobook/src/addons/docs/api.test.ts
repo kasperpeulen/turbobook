@@ -135,12 +135,12 @@ test('a generated page is the same blocks: title, subtitle, description, the fir
   ]);
 });
 
-test('a generated page leaves out a story tagged !autodocs; a written page shows it', async () => {
+test('a story tagged !autodocs is not listed, as in Storybook: on a generated page, and by `Stories` on a written one', async () => {
   const hidden = story('Hidden', { tags: ['dev', 'test'] });
   const shows = (parts: ArticlePart[]) =>
     parts.some((part) => part.type === 'canvas' && part.story.id === hidden.id);
   assert.equal(shows(await article(undefined, {}, [hidden])), false);
-  assert.equal(shows((await answer([block('Stories')], {}, [hidden])).parts), true);
+  assert.equal(shows(await article([block('Stories')], {}, [hidden])), false);
 });
 
 test('a docs component of the manager gets what is inside it made as the page is, and its headings are in the table of contents', async () => {

@@ -140,6 +140,10 @@ export const NotOnThePage = meta.story({ tags: ['!autodocs', '!test'] });
 const meta = preview.meta({ title: 'Kit/Secret', tags: ['!dev'] });
 export const Only = meta.story();
 `,
+    // A generated page has the tags of the preview file and the meta, as in Storybook: not those of the story that asked for it.
+    'src/Plain.stories.tsx': `const meta = other.meta({ title: 'Kit/Plain' });
+export const Asks = meta.story({ tags: ['autodocs', '!dev'] });
+`,
   };
   for (const [file, content] of Object.entries(files)) {
     mkdirSync(path.dirname(path.join(root, file)), { recursive: true });
@@ -156,7 +160,10 @@ export const Only = meta.story();
   assert.ok(index.entries.has('kit-button--hidden') && index.entries.has('kit-secret--only'));
   assert.deepEqual(
     index.rows.map(([id]) => id),
-    ['kit', 'kit-button', 'kit-button--docs', 'kit-button--shown', 'kit-button--not-on-the-page'],
+    [
+      ...['kit', 'kit-button', 'kit-button--docs', 'kit-button--shown'],
+      ...['kit-button--not-on-the-page', 'kit-plain', 'kit-plain--docs'],
+    ],
   );
   assert.deepEqual(index.previews, [path.join(root, '.turbobook/preview.tsx')]);
 });

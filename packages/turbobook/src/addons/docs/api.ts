@@ -122,20 +122,24 @@ const canvas = async (
   };
 };
 
-/**
- * The stories of a component. On a generated page those that ask for it, as in Storybook: a story
- * tagged `!autodocs` is not there. A page someone wrote shows what it names.
- */
 const storiesOf = ({ stories, page }: Context, componentId = page.of) =>
-  stories.filter(
-    (story) =>
-      story.componentId === componentId &&
-      (page.parts !== undefined || story.tags.includes('autodocs')),
-  );
-/** The story a block names with `of`, or without it the first story of the page's component. */
+  stories.filter((story) => story.componentId === componentId);
+/**
+ * The stories a page lists, as Storybook's `Stories` block does: when a story of the component
+ * asks for a docs page (`autodocs`), those that ask, so `!autodocs` leaves one off. Otherwise all.
+ */
+const listed = (context: Context) => {
+  const all = storiesOf(context);
+  const asking = all.filter((story) => story.tags.includes('autodocs'));
+  return asking.length > 0 ? asking : all;
+};
+/** The story a page is about: on a generated page the first it lists, on a written one the first of its component. */
+const primaryOf = (context: Context) =>
+  context.page.parts === undefined ? listed(context)[0] : storiesOf(context)[0];
+/** The story a block names with `of`, or without it the page's primary story. */
 const storyOf = (context: Context, { of }: Props) =>
   of === undefined
-    ? storiesOf(context)[0]
+    ? primaryOf(context)
     : context.stories.find((story) => story.id === (of as { $story?: string } | null)?.$story);
 /** The component a block names with `of`: its own, a story's, or that of a story file. Without `of`, the page's. */
 const componentOf = (context: Context, { of }: Props) => {
@@ -221,7 +225,7 @@ const BLOCKS = {
     return [{ type: 'prose', html: await turbobook.markdown(dedent(text)) }];
   },
   async Primary(context) {
-    const [story] = storiesOf(context);
+    const story = primaryOf(context);
     return story
       ? [await canvas(context, story, { name: '', toolbar: true })]
       : noStory('Primary', {});
@@ -287,7 +291,8 @@ const BLOCKS = {
     ];
   },
   async Stories(context, { title = 'Stories', includePrimary = true }) {
-    const stories = storiesOf(context).slice(includePrimary ? 0 : 1);
+    const primary = primaryOf(context);
+    const stories = listed(context).filter((story) => includePrimary || story !== primary);
     if (stories.length === 0) return [];
     const each = await Promise.all(
       stories.map(async (story): Promise<ArticlePart[]> => [
