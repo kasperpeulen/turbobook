@@ -1,11 +1,14 @@
 // Starts a server that outlives the shell, and the task, that started it. And stops the one this
 // checkout started on the same port before. `tools/dev.ts` and `tools/static.ts` are the two servers.
-import { spawn } from 'node:child_process';
+import { execFileSync, spawn } from 'node:child_process';
 import { mkdirSync, openSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
 
 const root = path.join(import.meta.dirname, '..');
+
+/** What a process runs, as `ps` shows it. */
+const commandOf = (pid: number) => execFileSync('ps', ['-o', 'command=', '-p', String(pid)], { encoding: 'utf8' });
 
 const running = (pid: number) => {
   try {
@@ -26,15 +29,14 @@ export async function startDetached({ name, port, cwd, args }: { name: string; p
   mkdirSync(path.dirname(pidFile), { recursive: true });
 
   // The server that runs already is asked to stop, and is waited for: its port is free once it is gone.
-  let before: number | undefined;
-  try {
-    before = Number(readFileSync(pidFile, 'utf8'));
+  // (`a+` makes the file when there is none: it is then empty, and names no process.)
+  const before = Number(readFileSync(pidFile, { encoding: 'utf8', flag: 'a+' }));
+  // A process id is used again after a server is gone. So only a process that runs this server's script is stopped.
+  if (before > 0 && running(before) && commandOf(before).includes(args[0])) {
     process.kill(before);
-  } catch {
-    // No file, or no such process: nothing runs.
-    before = undefined;
+    for (let waited = 0; running(before) && waited < 5000; waited += 50) await delay(50);
+    if (running(before)) throw new Error(`The ${name} server on port ${port} (process ${before}) did not stop within five seconds. Stop it, and run this again.`);
   }
-  for (let waited = 0; before && running(before) && waited < 5000; waited += 50) await delay(50);
 
   const log = openSync(`/tmp/turbobook-${name}-${port}.log`, 'w');
   // `detached` makes the server the leader of a session of its own, so nothing that ends the shell reaches it.
