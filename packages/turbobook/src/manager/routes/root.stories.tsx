@@ -39,6 +39,8 @@ export const Default = meta.story({
       expect(bar).toHaveTextContent('Example/Button/Primary');
       await userEvent.click(bar);
       expect(document.documentElement.dataset.drawer).toBe('nav');
+      // What is behind it cannot be reached: the page and the bar are inert.
+      expect(canvas.getByRole('main', { hidden: true })).toHaveAttribute('inert');
     }
     // A drawer slides in: its rows are there a moment later.
     expect(await canvas.findByRole('treeitem', { name: 'Primary' })).toHaveAttribute('aria-selected', 'true');
@@ -46,6 +48,7 @@ export const Default = meta.story({
     expect(loaded.manager.router.history.location.pathname).toBe(`/story/${NEXT}/controls`);
     // A drawer has done its work once a page was chosen.
     await waitFor(() => expect(document.documentElement.dataset.drawer).toBeUndefined());
+    expect(document.querySelector('[inert]')).toBeNull();
   },
 });
 
