@@ -6,18 +6,25 @@ The design in one paragraph: Storybook is a Vite plugin in the user's own `vite.
 
 ## Run it
 
-Node 24 and pnpm. System Chrome is used by the measurement scripts and by the static build (to measure story heights).
+Node 24 and pnpm. System Chrome is used by the checks, and by the static build to measure story heights.
 
 ```sh
 pnpm install
-pnpm prebuild                 # the publish-time build of the manager core (packages/sb/dist)
-
-tools/dev.sh                  # dev:    http://localhost:6700/__storybook/   (the host app itself is at /)
-pnpm --dir host build-storybook   # static build into host/storybook-static (this is `vite build --mode storybook`)
-tools/static.sh               # static: http://localhost:6701/               (a plain file server with gzip)
+pnpm dev                      # builds the manager core, then dev:  http://localhost:6700/__storybook/  (the host app is at /)
+pnpm build                    # builds the manager core, then the static build into host/storybook-static
+pnpm serve                    # serves it on http://localhost:6701/ with a plain file server
 ```
 
-Both scripts start their server detached, on all interfaces, and restart it when it already runs. Logs are in `/tmp/storybook-from-scratch-dev.log` and `/tmp/storybook-from-scratch-static.log`.
+To keep servers running after the shell is gone, use `tools/dev.sh` and `tools/static.sh` instead: they start detached, on all interfaces, and restart what already runs.
+
+**Working in a second checkout?** Give it its own ports: `PORT=6710 pnpm dev`, `STATIC_PORT=6711 pnpm serve`, and the same variables for the two scripts. Ports 6700 and 6701 belong to the main checkout.
+
+Things that will bite you otherwise:
+
+- **After a change in `packages/sb/src/manager`, run `pnpm core`.** The manager core is prebuilt into `packages/sb/dist` (not in git); the dev server serves that build and reloads the page when it changes. Addons and everything in `packages/sb/plugin` and `packages/sb/src/preview` need no build.
+- **After a change in `packages/sb/plugin`, restart the dev server.** Vite does not watch the plugin.
+- **After a static build, restart the file server** (`tools/static.sh`). It reads the list of files once.
+- Only one dev server per checkout: Vite refuses a second one for the same project.
 
 ## What is where
 
@@ -31,14 +38,25 @@ Both scripts start their server detached, on all interfaces, and restart it when
 | `packages/component-meta/` | The seam around Storybook's own React component meta extractor. |
 | `tools/` | Measurements: `measure.mjs`, `profile.mjs`, `shift.mjs`, `docs-measure.mjs`, `e2e.mjs`, `state-checks.mjs`, `generate.mjs`. |
 
+## Check it
+
+```sh
+pnpm typecheck
+pnpm check                                           # against the dev server: the three ways state changes, and the state checks
+node tools/e2e.mjs http://localhost:6701 --static    # the same without a server
+node tools/state-checks.mjs http://localhost:6701 --static
+node tools/shift.mjs http://localhost:6701 static    # layout shifts on a docs page, blank frames on a story switch
+```
+
+`pnpm check` takes `PORT`. The scripts print JSON; `problems` should be empty, `jumpedBack` false, and `shift.mjs` should report no layout shifts and no blank periods.
+
 ## Measure it
 
 ```sh
-node tools/e2e.mjs                                   # the three ways state changes, against dev
-node tools/e2e.mjs http://localhost:6701 --static    # the same without a server
-node tools/state-checks.mjs http://localhost:6701 --static
 node tools/measure.mjs http://localhost:6701 static  # HTML without JavaScript, request waves, JavaScript bytes
 node tools/profile.mjs http://localhost:6701/story/example-button--primary/controls --label static --net fast4g
-node tools/shift.mjs http://localhost:6701 static    # layout shifts and blank frames
+node tools/docs-measure.mjs http://localhost:6701    # a docs page with 24 story frames: timing and memory
 node tools/generate.mjs 2000 && (cd generated/large && npx vite build --mode storybook)
 ```
+
+Results of the runs in the report are in `tools/results/`.
