@@ -207,7 +207,8 @@ export function compose(levels: ProjectAnnotations[], projectLevels = 1) {
   // A tag is taken away with `!tag`, and given back by a level after that: the last word counts.
   const tags = new Set<string>();
   for (const tag of all((level) => level.tags))
-    tag.startsWith('!') ? tags.delete(tag.slice(1)) : tags.add(tag);
+    if (tag.startsWith('!')) tags.delete(tag.slice(1));
+    else tags.add(tag);
   const composed = {
     args: Object.assign({}, ...levels.map((level) => level.args)) as Args,
     argTypes: levels.reduce((merged, level) => deepMerge(merged, level.argTypes), {}) as Record<

@@ -304,7 +304,7 @@ test('watch mode: a change asks for a run of the stories it reached, and without
   await change();
   await delay(1100);
   assert.deepEqual(ran, []);
-  await state.api.watch(true);
+  state.api.watch(true);
   await change();
   await delay(1100);
   await state.idle();

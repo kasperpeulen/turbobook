@@ -31,7 +31,6 @@ import { createServerApi } from './server-api.ts';
 import { createSignal } from './signal.ts';
 import type { StoryEntry } from './story-index.ts';
 import { createStoryPages, entryId, loadEntry, storyPageBundle } from './story-page.ts';
-import type { Told } from './vitest/host.ts';
 import { HOST, NAME, NOT_A_TEST_PAGE, storiesProject } from './vitest/project.ts';
 import { createRunner } from './vitest/runner.ts';
 

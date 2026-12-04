@@ -769,7 +769,7 @@ if (only.includes('play')) {
     fact: { ...ran.render, error: { message: ran.render.error.message, at: ran.render.error.at } },
     step: failedStep && { id: failedStep.id, name: failedStep.name, at: failedStep.error.at },
     expectedAt,
-    after: named(ran.steps.filter((step) => step.id > failedStep?.id!)),
+    after: named(ran.steps.filter((step) => failedStep !== undefined && step.id > failedStep.id)),
     page: await page
       .locator('#turbobook-error')
       .innerText()
@@ -813,7 +813,7 @@ if (only.includes('play')) {
   );
   check(
     'fails: the step says how long it took, not how long its place took to find',
-    failedStep?.ms! < 50,
+    (failedStep?.ms ?? Infinity) < 50,
     failedStep?.ms,
   );
   play.fails.summary = ran.tests.map(({ value }) => ({
@@ -1878,8 +1878,6 @@ if (only.includes('hot') && !isStatic && browserName === 'chrome') {
     frame()
       .locator('body')
       .evaluate(fn as (body: HTMLElement | SVGElement, arg: unknown) => Result, arg);
-  const sidebar = (name: string) =>
-    page.getByTestId('sidebar').getByRole('treeitem', { name, exact: true });
   const runs = () =>
     page.evaluate(
       () => window.__heard.filter((message) => message.value?.phase === 'loading').length,

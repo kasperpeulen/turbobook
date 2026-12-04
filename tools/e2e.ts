@@ -78,7 +78,7 @@ const paints = await frame()
   .locator('body')
   .evaluate(() => window.__paints);
 const latencies = keys
-  .map((at, i) => paints.find((paint) => paint.text === text.slice(0, i + 1))?.at! - at)
+  .map((at, i) => (paints.find((paint) => paint.text === text.slice(0, i + 1))?.at ?? NaN) - at)
   .filter((ms) => !Number.isNaN(ms));
 out.uiChange = {
   storyShows: await frame().getByRole('button').innerText(),

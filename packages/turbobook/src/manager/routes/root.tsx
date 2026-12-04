@@ -1,5 +1,5 @@
 import { BottomBarToggleIcon, MenuIcon } from '@storybook/icons';
-import { useQuery, useSuspenseQuery } from '@tanstack/react-query';
+import { useQuery } from '@tanstack/react-query';
 import {
   Outlet,
   rootRouteId,
