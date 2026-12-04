@@ -2,6 +2,7 @@
 //  1. Typing fast in a control while every answer from the server is 200 ms late: no value may jump back.
 //  2. Static build: changing args and the toolbar's tools makes no request at all.
 //  3. Static build: a story page opened on its own renders, and nothing throws.
+//  4. Static build: the answers every page shares arrive a second late. The page stays what the server made, and then comes to life.
 import { chromium } from 'playwright-core';
 
 const base = process.argv[2];
@@ -79,6 +80,44 @@ if (isStatic) {
   out.storyPageOnItsOwn = { renders: await page.getByRole('button').innerText(), title: await page.title(), frames: page.frames().length, problems };
   await page.getByRole('button').click();
   out.storyPageOnItsOwn.problemsAfterClick = problems;
+}
+
+// A page of a static build does not carry the answers every page shares (the sidebar's rows, the
+// statuses, the toolbar): it asks for them next to its scripts and comes to life when they are
+// there. Here they are a second late. Until then the page is what the server made, with its
+// story painted. Afterwards nothing has moved, nothing was rendered again, and each was asked for once.
+if (isStatic) {
+  const page = await (await browser.newContext({ viewport: { width: 1440, height: 900 } })).newPage();
+  const asked = [];
+  await page.route('**/api/*.json', async (route) => {
+    asked.push(new URL(route.request().url()).pathname.split('/').at(-1));
+    await new Promise((resolve) => setTimeout(resolve, 1000));
+    await route.continue();
+  });
+  await page.addInitScript(() => {
+    window.__shift = 0;
+    new PerformanceObserver((list) => list.getEntries().forEach((entry) => (window.__shift += entry.value))).observe({ type: 'layout-shift', buffered: true });
+  });
+  const seen = () =>
+    page.evaluate(() => ({
+      alive: Boolean(window.__sbHydrated),
+      rows: document.querySelectorAll('#storybook-explorer-tree .sb-row').length,
+      selected: document.querySelector('#storybook-explorer-tree [aria-selected=true]')?.textContent,
+      tools: document.querySelectorAll('[data-testid=toolbar] button').length,
+    }));
+  await page.goto(`${base}/story/example-button--primary/controls`, { waitUntil: 'commit' });
+  await frame(page).getByRole('button', { name: 'Button' }).waitFor();
+  const before = await seen();
+  await page.waitForFunction(() => window.__sbHydrated);
+  await page.waitForTimeout(300);
+  const after = await seen();
+  const rendered = await page.evaluate(() => ({ layoutShift: window.__shift, renderedAgain: window.__sbRecoverable }));
+  out.sharedAnswersLate = { asked: asked.sort(), before, after, ...rendered };
+  const same = before.rows > 0 && before.rows === after.rows && before.selected === after.selected && before.tools === after.tools;
+  if (before.alive || !after.alive || !same || rendered.layoutShift > 0 || rendered.renderedAgain.length > 0 || asked.join() !== 'declared.json,sidebar.json,statuses.json') {
+    out.sharedAnswersLate.problem = 'A page of a static build must stay as the server made it until the shared answers are there, ask for each once, and then come to life without a change.';
+    process.exitCode = 1;
+  }
 }
 console.log(JSON.stringify(out, null, 1));
 await browser.close();

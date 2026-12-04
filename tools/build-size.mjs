@@ -21,10 +21,10 @@ function kindOf(file) {
   if (parts[0] === 'story') return 'redirect: story without a panel';
   if (parts[0] === 'docs') return 'page: docs';
   if (parts[0] === 'api') return parts.length > 2 ? `answer: ${parts[1]}` : 'answer: shared by every page';
-  if (parts[0] === 'preview' && file.endsWith('.html')) return 'story page: html';
-  if (file.endsWith('.map')) return 'story page: source maps';
-  if (parts[0] === 'preview') return 'story page: scripts and styles';
-  if (parts[0] === 'assets') return `manager: ${path.extname(file).slice(1)}`;
+  if (file.endsWith('.map')) return 'source maps of the story pages';
+  if (parts[0] === 'preview') return file.endsWith('.html') ? 'story page: html' : 'story page: entry';
+  // The manager's own and the story pages' are in one folder.
+  if (parts[0] === 'assets') return file.endsWith('.woff2') ? 'fonts' : 'scripts and styles';
   if (file.endsWith('.html')) return 'page: other';
   return 'other';
 }

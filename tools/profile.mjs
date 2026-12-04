@@ -53,6 +53,8 @@ const initScript = () => {
   };
   if (perf.isTop) {
     watch(() => document.querySelector('#storybook-explorer-tree [data-item-id], #storybook-explorer-tree .sb-row'), 'sidebarTree');
+    // The prototype says when the page the server made has come to life (`client.tsx`).
+    Object.defineProperty(window, '__sbHydrated', { configurable: true, set: () => mark('managerHydrated') });
   } else {
     const watchStory = () =>
       watch(
@@ -138,6 +140,7 @@ for (let i = 0; i < runs; i++) {
       managerFCP: rel(top.paints['first-contentful-paint']),
       managerDCL: rel(top.dcl),
       sidebarTree: rel(top.perf.events.sidebarTree),
+      managerHydrated: rel(top.perf.events.managerHydrated),
       iframeRequestStart: rel(frameResource?.start),
       previewHtmlEnd: rel(preview?.responseEnd),
       storyDom: rel(preview?.perf.events.storyDom),
