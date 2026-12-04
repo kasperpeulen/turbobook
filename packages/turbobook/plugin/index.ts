@@ -528,7 +528,7 @@ export function turbobook({
       );
       if (isStories(project.name)) return;
       const from = project.vite.config.configFile || project.config.root;
-      const done = (given.get(vitest) ?? given.set(vitest, new Set()).get(vitest))!;
+      const done = given.getOrInsertComputed(vitest, () => new Set());
       if (
         done.has(from) ||
         vitest.projects.some(
