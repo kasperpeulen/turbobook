@@ -1,5 +1,6 @@
 import preview from '../../../.turbobook/preview.tsx';
 
+import { countStatuses } from '../../shared/tree.ts';
 import { ROWS, STATUSES } from '../../../.turbobook/fixtures.ts';
 import { at, inManager } from '../../../.turbobook/in-manager.tsx';
 import { Sidebar } from './sidebar.tsx';
@@ -9,7 +10,7 @@ const meta = preview.meta({
   component: Sidebar,
   parameters: { layout: 'fullscreen', ...inManager({ url: '/story/example-button--primary/controls' }) },
   decorators: [(Story) => <div className="bg-sidebar border-border flex h-[560px] w-[300px] flex-col border-r">{Story()}</div>],
-  args: { rendered: { rows: ROWS, statuses: STATUSES, partial: false }, rows: ROWS, statuses: STATUSES, current: 'example-button--primary', panel: 'controls' },
+  args: { rendered: { rows: ROWS, statuses: STATUSES, counts: countStatuses(ROWS, STATUSES), partial: false }, rows: ROWS, statuses: STATUSES, current: 'example-button--primary', panel: 'controls' },
 });
 
 /** The way to the open page is open, the sections too. A branch is a button that opens and closes, a page is a link. */
@@ -59,7 +60,7 @@ export const Filtered = meta.story({
 
 /** What the server renders for a page: the rows that are open, and no more. The rest arrives next to the scripts. */
 export const AsTheServerSendsIt = meta.story({
-  args: { rendered: { rows: ROWS.filter((row) => row[3] === 0 || row[0].startsWith('example-button') || ['example-forms', 'example-header'].includes(row[0])), statuses: STATUSES, partial: true }, rows: undefined, statuses: undefined },
+  args: { rendered: { rows: ROWS.filter((row) => row[3] === 0 || row[0].startsWith('example-button') || ['example-forms', 'example-header'].includes(row[0])), statuses: STATUSES, counts: countStatuses(ROWS, STATUSES), partial: true }, rows: undefined, statuses: undefined },
 });
 
-export const NoStories = meta.story({ args: { rendered: { rows: [], statuses: {}, partial: false }, rows: [], statuses: {}, current: undefined } });
+export const NoStories = meta.story({ args: { rendered: { rows: [], statuses: {}, counts: {}, partial: false }, rows: [], statuses: {}, current: undefined } });
