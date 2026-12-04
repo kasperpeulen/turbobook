@@ -1,7 +1,7 @@
 // The script of a story page. The page's URL is its whole input: the story, its args and its
 // globals. The page reads it when it loads, and takes every later URL its host navigates it to
 // without loading again. Everything it has to say goes up through `channel.ts`.
-import { encodeValue, parseStoryPageUrl, reports, storyEntryUrl, storyPageUrl, type ErrorInfo, type PageState, type Prepared, type ProjectFacts, type StoryId } from '../shared/contracts.ts';
+import { encodeValue, parseStoryPageUrl, reports, SHOWN_ONLY, storyEntryUrl, storyPageUrl, type ErrorInfo, type PageState, type Prepared, type ProjectFacts, type StoryId } from '../shared/contracts.ts';
 import { isPageState } from '../shared/navigate.ts';
 import { answered, base, encodeEach, onProposal, report, sendKey, setState, startRun, storyShown } from './channel.ts';
 import { runAfterEach, type Story, type StoryContext } from './csf.ts';
@@ -164,8 +164,10 @@ async function execute(run: Run, previous: Run | undefined) {
   // A story that shares its document with nothing gets a fresh one, unless this one still is.
   if (story.composed.parameters.isolate && previous) return fresh();
 
+  // A host that shows the story to be read asks for the story, and not for its test (`SHOWN_ONLY`).
+  const shownOnly = run.state.globals[SHOWN_ONLY] === true;
   // What a story is tested with, a story that has a test loads. It is on its way while the loaders run.
-  const playing = story.tested ? import('./play.ts') : undefined;
+  const playing = story.tested && !shownOnly ? import('./play.ts') : undefined;
   playing?.catch(() => {});
 
   document.title = `${entry.title} / ${story.input.name ?? entry.name}`;
@@ -210,7 +212,7 @@ async function execute(run: Run, previous: Run | undefined) {
     measure();
   };
   // A play function that takes `mount` goes first, and shows the story when it is ready to.
-  if (!story.mountsItself) mount();
+  if (!playing || !story.mountsItself) mount();
   let failure: { error: unknown; says?: ErrorInfo } | undefined;
   if (playing) {
     const { play } = await playing;
@@ -220,7 +222,7 @@ async function execute(run: Run, previous: Run | undefined) {
   }
   // The `afterEach` hooks that take no tool are not the story's test: an addon's check of the
   // story is one. They see the story as its test left it, also when that failed.
-  if (run.mounted) await runAfterEach(story.afterEach.rest, context).catch((error) => void (failure ??= { error }));
+  if (run.mounted && !shownOnly) await runAfterEach(story.afterEach.rest, context).catch((error) => void (failure ??= { error }));
   if (signal.aborted) return;
   if (failure) return fail(run, failure.error, !run.mounted, failure.says);
   // Every run that did not fail ends here, with or without a play function: a host waits for one phase.

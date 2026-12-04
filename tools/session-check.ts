@@ -159,7 +159,8 @@ await expect('the page in the frame is the next story’s, with the globals', ()
 await page.locator('[data-testid=sidebar] a[href*="/docs/"]').first().click();
 await page.waitForURL(/\/docs\//);
 await expect('a docs page keeps the globals', () => new URL(page.url()).searchParams.get('globals'), JSON.stringify({ audience: 'staff' }));
-await expect('and its story frames are given them', () => page.locator('iframe[data-story-frame]').first().getAttribute('src').then((src) => new URL(src!, base).searchParams.get('globals')), JSON.stringify({ audience: 'staff' }));
+// A frame of a docs page is also told that its story is there to be read (`SHOWN_ONLY`).
+await expect('and its story frames are given them', () => page.locator('iframe[data-story-frame]').first().getAttribute('src').then((src) => new URL(src!, base).searchParams.get('globals')), JSON.stringify({ audience: 'staff', shownOnly: true }));
 
 // A story page on its own: its URL is all it needs.
 await page.goto(new URL(storyPageUrl(basename, { storyId: 'example-eventcard--filled', args: { title: 'On its own' }, globals: { audience: 'staff' } }), base).href);

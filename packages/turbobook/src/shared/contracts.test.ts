@@ -1,7 +1,7 @@
 // The architect's round-trip checks of the URL formats and the encoding, and below them one check
 // per fault that two reviews found in the code of the contracts. Run them with `pnpm test`.
 import assert from 'node:assert/strict';
-import { test } from 'node:test';
+import { test } from 'vitest';
 
 import * as c from './contracts.ts';
 

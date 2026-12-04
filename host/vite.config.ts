@@ -6,7 +6,7 @@ export default defineConfig({
   plugins: [
     react(),
     turbobook({
-      stories: ['src/**/*.stories.tsx', 'src/**/*.docs.md'],
+      stories: ['src/**/*.stories.tsx', 'src/**/*.mdx'],
       // The last one is not a package: it is a folder outside the workspace, with no dependencies and no build.
       addons: ['turbobook-addon-controls', 'turbobook-addon-actions', 'turbobook-addon-interactions', 'turbobook-addon-docs', 'turbobook-addon-outline', 'turbobook-addon-a11y', '../outside-addon/addon.ts'],
       // A menu in the toolbar. It sets the global `theme`, which a decorator in .turbobook/preview.tsx reads.
@@ -23,6 +23,8 @@ export default defineConfig({
         },
       ],
       initialGlobals: { theme: 'light' },
+      // The build is what checks the stories: one that does not pass its run fails it. The ones that fail on purpose are tagged `!test`.
+      strict: true,
     }),
   ],
 });

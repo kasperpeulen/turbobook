@@ -90,12 +90,14 @@ export const LinksToAnother = meta.story({
 export const Isolated = meta.story({ parameters: { isolate: true } });
 
 export const Throws = meta.story({
+  tags: ['!test'],
   render: () => {
     throw new Error('This story throws while it renders.');
   },
 });
 
 export const FailsInPlay = meta.story({
+  tags: ['!test'],
   play: async ({ canvas }) => {
     canvas.getByRole('button', { name: 'A button that is not there' });
   },

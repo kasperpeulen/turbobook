@@ -10,6 +10,8 @@ This replaces the final advice and its addendum. The contracts are in [`packages
 
 > **Changed on 4 December 2026 (SB-2653): how the manager reads the server.** It is decided and built, so what was provisional is gone: views, named reads and writes, an answer that lists its keys. [Section 2.7](#27-how-the-manager-reads-the-server) says what there is instead, and the places that named the old shapes now name the new ones.
 
+> **Built on 4 December 2026 (SB-2668): docs pages in MDX.** Section 2.4 was a plan. It is built as that section says, and the section now also says how, what it costs as measured, and where the three weak spots it foresaw ended up.
+
 Evidence tags: **[ran]** I ran it this round, **[reviewer ran]** the reviewer's number, **[docs]** current docs, **[reasoned]**.
 
 ## What matters most
@@ -173,6 +175,15 @@ The Navigation API has been Baseline since January 2026 [docs]. Chrome and WebKi
 - An inline story is a story. It has an id (`<docs id>-inline-1`), a story page, an entry module, a height report, and the tag `inline` that keeps it out of the sidebar. Nothing new is needed for it.
 - The split is one plugin over `@mdx-js/mdx`. It writes the article as data for the manager, and a CSF4 module with one story per piece.
 
+**As built (SB-2668)** [ran]:
+
+- **One run of MDX's compiler gives both halves.** The plugin sits in the compiler where the file is a tree of HTML elements with MDX's own nodes among them. It reads the parts for the manager off that tree (`DocsPart` in the contracts), and leaves in the tree only the module code and one component per piece of the author's JSX. The compiler then writes what is left as a module, as it would any MDX file. 12 ms for a page. A file is compiled twice, by two readers that each keep one half: the index keeps the parts, Vite's transform the module.
+- **The module is a story file of the user's own graph.** A few lines are added to what the compiler wrote: the docs text's stylesheet, the project's preview file, a meta, and `export const Inline<n> = meta.story({ render })` per piece. So a piece gets the app's React, its styles and the preview file's decorators through the same imports as any story, and the story page, its entry module and the collector needed no change. A static build needed one: an inline story has a story page and no page in the manager.
+- **The manager gets data and nothing else.** Markdown crosses as the HTML it stands for. A block crosses as its name and its props, and a prop that names an import crosses as what it names: a story, a story file, a file and an export. The import of the blocks module is taken out of the story page's module, so the blocks module itself is never run.
+- **A block has two halves, both the docs addon's.** On the server its name and props become what it shows (a story with its height, a component's props, its controls), inside the one answer of the page. In the manager that is drawn. So a page is complete in the server's HTML and asks for nothing after it.
+- **A generated page is the same list of parts**, written down once: title, description, the first story, controls, the other stories.
+- **A change to the file** changes the page's parts, which is the change key `docs:<id>`, not `index`: the list of pages is the same list after a sentence was edited.
+
 **The default `Configure.mdx` under this rule** [ran]:
 
 | Piece | Lands in |
@@ -187,15 +198,19 @@ The Navigation API has been Baseline since January 2026 [docs]. Chrome and WebKi
 - So frames load only near the viewport, and the pool reuses live frames as you scroll and as you move between pages.
 - What stays: the first load of a docs page pays a fresh document for each frame that is visible at once. Frames share the manager's main thread, so five visible frames at that weight are 0.3 to 0.5 s of work. [reasoned from the reviewer's table]
 
+**Measured (SB-2668)**, on the static build, with nothing cached: the README's [Docs pages](README.md#docs-pages) has the table. In short: MDX costs the manager 0.4 KB of JavaScript and no request. A piece of the author's JSX costs a frame, 4 files and 4.6 KB of its own, and no time that could be measured. A written page of 6 frames, all in view, has its stories shown at 117 ms, a generated one of 24 at 183 ms, and no task on the shared thread was over 50 ms. These are light stories behind a light preview file: the reviewer's numbers above are for a heavy one, and that case is still not measured.
+
+**A story on a docs page is shown, and not played** (SB-2668). A docs frame says so to its story page with a global, `shownOnly`. Two things were measured before that was decided. A play function that focuses an element scrolls the page around the frame: a page of ten frames, six of them stories that play, was 3,000 px down after load. And every frame ran the accessibility check, about 11 ms of the shared thread each and 183 KB once, for a result no docs page shows.
+
 **First paint is final.** The manager renders the article on the server. Every frame gets its height from the `core/height` fact, which the collector measured at the docs column's width. That holds in dev and in a static build. Two limits: on a narrower screen the measured height is for another width, and without Chrome there is no height ahead.
 
 **Weak spots, and what I would do**
 
-| Weak spot | What happens | What I would do |
-|---|---|---|
-| The author's JSX inside a sentence | The whole paragraph becomes an inline story. It costs a frame for a line of text. The frame page loads the docs text styles so it reads the same. | Allow it, with a warning that names the cost. No special case. |
-| The author's component wrapping a docs block | The block would sit inside a frame, where the manager cannot render. | A clear error. Inside your own JSX you can render the story itself, since a CSF4 story is a component. |
-| A docs component the author writes and wants in the manager | It must be written for the manager: its React, its UI kit. | Allow it as what it is: a local addon that declares a block. The split rule does not change, because the element comes from a blocks module. |
+| Weak spot | What happens | What I would do | As built |
+|---|---|---|---|
+| The author's JSX inside a sentence | The whole paragraph becomes an inline story. It costs a frame for a line of text. The frame page loads the docs text styles so it reads the same. | Allow it, with a warning that names the cost. No special case. | So. The server warns, with the line. Only what Markdown made is styled on the story page, element by element, so nothing of the app's is touched. The text there is in the system's font, not the manager's own. |
+| The author's component wrapping a docs block | The block would sit inside a frame, where the manager cannot render. | A clear error. Inside your own JSX you can render the story itself, since a CSF4 story is a component. | The page says it where the piece stands, with the line, and shows the rest. The same for a block in a sentence or a list, and for a prop that is not data. A story here has no component to render yet. |
+| A docs component the author writes and wants in the manager | It must be written for the manager: its React, its UI kit. | Allow it as what it is: a local addon that declares a block. The split rule does not change, because the element comes from a blocks module. | Half. A manifest names its blocks module (`blocks`), so the split sends such an element to the manager. Only the docs addon's own blocks are drawn there: how another addon brings the two halves of a block is not built. |
 
 So "the docs components" can include ones users write, as addon blocks. The app's own components never run in the manager.
 
@@ -300,7 +315,7 @@ What is still ours here: the call of the typed client as query options (`read`),
 | Toolbar tools and globals | The shell builder continues | Session |
 | Actions, Interactions, `turbobook/test` | `packages/addon-actions`, a new interactions addon, `src/preview/test.ts` | |
 | Statuses, tests, accessibility | New addons; status icons together with Sidebar | |
-| Docs | `packages/addon-docs`, `plugin/markdown.ts` becomes the MDX split, and the pool policy | Session |
+| Docs | `packages/addon-docs`, `plugin/mdx.ts` (the MDX split, which took the place of `plugin/markdown.ts`), and the pool policy | Session |
 
 **Done (SB-2653):** how the manager reads (2.7): `src/server/api.ts`, `src/manager/read.ts` and `router.tsx`, the addon manifests, the generator in `routes.ts`. The loader modules are gone.
 
@@ -339,7 +354,8 @@ What is still ours here: the call of the typed client as query options (`read`),
 | Leaks when stories share a document | Switch through stories with CSS-in-JS, portals and global listeners; compare with a fresh page. |
 | The server render from the linked bundle | Render a page with it; check hydration against the browser bundle. |
 | Revisions after a restart | Edit a fixture while the server is down; the story's reports must be invalid at start. |
-| The first load of a docs page with many visible frames | Measure at 300 and 1,000 modules, with heights from the cache. |
+| The first load of a docs page with many visible frames | Measure at 300 and 1,000 modules, with heights from the cache. Measured on the light example project (2.4): 24 frames, stories shown at 183 ms. The heavy case is open. |
+| The height of a frame whose story is shown and not played | The server's browser measures a run that played, so a story that grows while it plays has a docs frame taller than what it shows (12 of 68 here). Decide with the question of where a frame's height comes from. |
 | The step debugger on state alone | Build it on a story global. If it needs an event, the reserved `Down` shape is there. **The page's side is built that way (SB-2654):** the global `pauseAfter` holds a play function after step n, moves the hold and lets go, and going back is a rerun. No event was needed. **The controls are built too (SB-2667),** in the Interactions panel: a step says whether it can wait (`waits`), the debugger stands only before such a step, and the panel derives "holding" from the global, the steps and a run that is not over. Open: the page does not say that it holds, so between two steps the panel says it a moment early. |
 | An addon's check on a large page | The accessibility check runs axe on the story page's own thread, after the browser has made a frame of the story and its test is over. On the example stories that is 2 to 13 ms once axe is in the page. Next to a table of 2,000 rows it is 0.8 s, and a frame shares that thread with the manager. Decide with a real project whether the check should wait for idle time, run in a worker's copy of the page, or wait until someone asks. |
 
@@ -409,6 +425,6 @@ The contracts were corrected on 4 December 2026. The first review ran the naviga
 | How a view reads: `View`, `Read`, `Write`, `ServerPart`, `WriteResult`, `Answer`, `ManagerHooks`, the `read:` key, the address of a read's answer and of a write | No longer left: all of them are gone from the file since SB-2653. Section 2.7 says what there is instead. |
 | Toolbar menus: `scope: 'project'`, `ProjectFacts`, `Project.facts`, `storyId: null` | Question 1 of section 6 is the product owner's. If the menus move to the plugin options, all four go. |
 | A proposal cannot link to a docs page | Nothing needs it yet |
-| The type of the docs article the server sends the manager | The docs piece has not started, and it would be the only writer and the only reader |
+| The type of the docs article the server sends the manager | No longer left (SB-2668). What the split says of a file is `DocsPart`, in the contracts, because the core writes it and an addon reads it. What the manager is sent is the docs addon's own: its endpoint writes it and its page reads it. |
 | A page's own query parameters are not in a `ManagerLocation` | No page has one yet, and a page changes its own parameter on the URL in place |
 | Args in the URL have a size limit, about 16 KB on a fresh page | Stated in the file. A switch in place does not ask the server. |

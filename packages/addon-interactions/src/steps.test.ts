@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { test } from 'node:test';
+import { test } from 'vitest';
 
 import type { Step } from '../../turbobook/src/shared/contracts.ts';
 import { debuggerOf, rowsOf, type Run } from './steps.ts';

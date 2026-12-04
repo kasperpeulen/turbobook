@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { useLocation, useNavigate } from '@tanstack/react-router';
 
-import { decodeValue, FRAME_GAP_MS, reports, storyPageUrl, type Args, type Up } from '../../shared/contracts.ts';
+import { decodeValue, FRAME_GAP_MS, reports, SHOWN_ONLY, storyPageUrl, type Args, type Up } from '../../shared/contracts.ts';
 import { rerunPage, showPage } from '../../shared/navigate.ts';
 import { useManager } from '../context.tsx';
 import { listen, record, useReport } from '../reports.ts';
@@ -14,6 +14,8 @@ type Props = {
   reruns?: number;
   /** The frame shows the story that is open, so it gets that story's own globals too (the canvas). */
   own?: boolean;
+  /** The story is there to be read: it is shown, and its test does not run (a docs page). */
+  shownOnly?: boolean;
   /**
    * The frame is as tall as its story (docs). The value is the height the server knows, if any.
    * Without this prop the frame fills its container (canvas).
@@ -45,11 +47,12 @@ const isBlank = (page: Window) => {
  * So a frame is not tied to a story. Give it another `storyId` and it shows that story: a list of
  * frames that keeps its keys while its stories change is a pool.
  */
-export function StoryFrame({ storyId, title, reruns = 0, own, height: known, className }: Props) {
+export function StoryFrame({ storyId, title, reruns = 0, own, shownOnly, height: known, className }: Props) {
   const { basename } = useManager();
   const frame = useRef<HTMLIFrameElement>(null);
   // The story page's URL is its whole input: the session's globals, and the args it holds for this story.
-  const url = storyPageUrl(basename, usePageState(storyId, { own }));
+  const state = usePageState(storyId, { own });
+  const url = storyPageUrl(basename, shownOnly ? { ...state, globals: { ...state.globals, [SHOWN_ONLY]: true } } : state);
   const [src, setSrc] = useState(url);
   const sent = useRef({ url, reruns, storyId, at: 0 });
   const heard = useRef<ReturnType<typeof listen>>(undefined);

@@ -520,6 +520,17 @@ export type TestFact = FactFields & { steps: Step[] };
  */
 export const PAUSE_AFTER = 'pauseAfter';
 
+/**
+ * A host that shows a story to be read, and not to be tested, says so with this global: a docs
+ * page does, for every frame it has. The story is then shown and its run is over: no play
+ * function, no `afterEach`, so no check of an addon either, and nothing they need is loaded. A
+ * play function that takes `mount` is not asked: the story is shown as any other. The run still
+ * ends with `played`, so a host waits for the same phase.
+ * The reason is the page around the frame: a play function that focuses an element scrolls that
+ * page to its frame, and twenty stories that play at once is not what a reader opened the page for.
+ */
+export const SHOWN_ONLY = 'shownOnly';
+
 /** The story as its own code composed it (CSF4 `story.composed`), encoded. */
 export type Prepared = {
   name: string;
@@ -603,7 +614,7 @@ export type StoryEntry = {
   description?: string;
   component?: ComponentRef;
 };
-export type DocsEntry = { type: 'docs'; id: string; title: string; name: string; importPath: string; tags: string[]; /** A generated page: the `componentId` of the stories it documents. */ of?: string };
+export type DocsEntry = { type: 'docs'; id: string; title: string; name: string; importPath: string; tags: string[]; /** A page of a component (generated, or an MDX file with `<Meta of>`): the `componentId` of the stories it documents. */ of?: string };
 
 /**
  * A docs page is MDX. Markdown and docs blocks are rendered by the manager, as data. Every other
@@ -616,6 +627,32 @@ export type DocsEntry = { type: 'docs'; id: string; title: string; name: string;
  */
 export const INLINE_TAG = 'inline';
 export const inlineStoryId = (docsId: string, n: number): StoryId => `${docsId}-inline-${n}`;
+export const isInline = (entry: { tags: string[] }): boolean => entry.tags.includes(INLINE_TAG);
+
+/**
+ * What the split makes of an MDX file for the manager: its parts from top to bottom, as data.
+ * Nothing of the file runs to make them, and none of it runs in the manager.
+ *   prose    Markdown, as the HTML it stands for
+ *   block    an element the file imports from a blocks module (`Addon.blocks`), with its props
+ *   inline   the author's own JSX: inline story `n` of the page (`inlineStoryId`)
+ *   problem  a piece that fits none of these, said where it stands
+ */
+export type DocsPart =
+  | { type: 'prose'; html: string }
+  | { type: 'block'; name: string; props: Record<string, BlockProp>; line: number }
+  | { type: 'inline'; n: number }
+  | { type: 'problem'; message: string };
+/** A block's props are data: what the file writes as a literal, and a reference to something it imports. */
+export type BlockProp = Json | BlockRef | BlockProp[] | { [key: string]: BlockProp };
+/**
+ * What a prop names when it names something the file imports: a story (`of={ButtonStories.Primary}`),
+ * a story file whole, as the `componentId` of its stories (`of={ButtonStories}`), or anything else,
+ * as the file and the export (`of={Button}`: a component, for its props).
+ */
+export type BlockRef = { $story: StoryId } | { $stories: string } | ImportRef;
+export type ImportRef = { $import: { file: string; name: string } };
+/** A docs page as the server has it. `parts` is not there for a generated page: its addon says what such a page is made of. */
+export type DocsPage = DocsEntry & { parts?: DocsPart[] };
 export type IndexEntry = StoryEntry | DocsEntry;
 /** In sidebar order (the `order` plugin option). The list is read from source alone: nothing a run reported is in it. */
 export type Index = { entries: IndexEntry[] };
@@ -720,11 +757,12 @@ export type Project = {
  *   index              the list changed
  *   project            the preview file's revision or the project fact changed
  *   story:<id>         that story's revision, or one of its server reports, changed
+ *   docs:<id>          the file of that docs page changed: its parts may be other ones
  *   statuses           the status of some story changed (`Statuses`)
  *   component:<file>   the meta of a component in that file changed
  *   link               the manager itself was linked again: reload the page
  */
-export type ChangeKey = 'index' | 'project' | 'statuses' | 'link' | `story:${string}` | `component:${string}`;
+export type ChangeKey = 'index' | 'project' | 'statuses' | 'link' | `story:${string}` | `docs:${string}` | `component:${string}`;
 
 /**
  * Where a manager listens for the signal: server-sent events, one `ChangeSignal` as JSON per event.
@@ -762,6 +800,8 @@ export type Turbobook = {
   index(): Promise<Index>;
   /** `undefined`: no such story. It can be gone between the list and this call, which is not an error. */
   story(id: StoryId): Promise<Story | undefined>;
+  /** A docs page with its parts. `undefined`: no such page. */
+  docs(id: string): Promise<DocsPage | undefined>;
   statuses(): Promise<Statuses>;
   project(): Promise<Project>;
   component(ref: ComponentRef): Promise<ComponentMeta | undefined>;
@@ -809,6 +849,13 @@ export type Addon = {
    * when the preview file does not import it.
    */
   preview?: ModulePath;
+  /**
+   * Its docs blocks: the module an MDX file imports them from. An element that comes from it is not
+   * the author's own code: the split hands it to the manager as data (`DocsPart`), and takes the
+   * import out of what a story page loads. So the module is for the author's editor: it says which
+   * blocks there are and what props each takes, and it is never run.
+   */
+  blocks?: ModulePath;
 };
 
 /** A menu entry or a shortcut. The label is data, so a menu renders before any addon code loads. */
