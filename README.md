@@ -46,13 +46,13 @@ Things that will bite you otherwise:
 | `packages/sb/plugin/` | The Vite plugin: the link of the manager (`link.ts`), dev middleware, story index, static build, and the reports (`collector.ts`, `revisions.ts`, `reports.ts`, `signal.ts`). Runs on the user's machine. |
 | `packages/sb/src/manager/` | The manager core: React 19, TanStack Router and TanStack Query as libraries, shadcn/ui on Base UI. Plain source with normal dependencies; linked by `plugin/link.ts`. `router.tsx` is the route table, `read.ts` the typed client, `server.tsx` and `client.tsx` the two sides. |
 | `packages/sb/src/server/api.ts` | The JSON API: the core's endpoints, and what an addon's server file imports as `sb/server`. A Hono app. See [The manager's data](#the-managers-data). |
-| `packages/sb/src/manager/components/sidebar/` | The sidebar's parts: the tree, the search, the tag filter, the settings menu. `shared/tree.ts` holds what the server and the browser both do with the rows. |
+| `packages/sb/src/manager/components/sidebar/` | The sidebar's parts: the tree with the status of its rows, the menu of a story, the search, the filter, the settings menu. `shared/tree.ts` holds what the server and the browser both do with the rows. |
 | `packages/sb/src/manager/shortcuts.ts` | The keyboard shortcuts: one table, one key listener. A component supplies what its shortcuts do. |
 | `packages/sb/src/manager/layout.ts` | The layout a browser remembers. See "The shell" below. |
 | `packages/sb/src/preview/` | The story page: its script and what it says to its host, CSF4 and its lifecycle, how React shows a story, and what a play function tests with. See [The story page](#the-story-page) and [A play function is a test](#a-play-function-is-a-test). |
 | `packages/addon-controls`, `addon-actions`, `addon-interactions`, `addon-docs` | Addons. Each is an `addon.ts` (a manifest, read in Node), a server file with its endpoints where it has any, and one file per panel or page with its loader and its component. They import `react`, `sb/manager` and `sb/server`, and are linked with the core. |
 | `packages/addon-outline` | An addon that is a tool: one declaration for the toolbar, and a decorator for the story page. |
-| `packages/addon-a11y` | Accessibility: the story page's half checks every story with axe once it has run, and reports what it found. See [An addon on the story page](#an-addon-on-the-story-page) and [Accessibility](#accessibility). Its panel is not built. |
+| `packages/addon-a11y` | Accessibility: the story page's half checks every story with axe once it has run, and reports what it found. See [An addon on the story page](#an-addon-on-the-story-page) and [Accessibility](#accessibility). Its panel lists what was found and highlights it in the story: [The Accessibility panel](#the-accessibility-panel). |
 | `outside-addon/` | An addon that is not a workspace package: no `package.json`, no dependencies, no build, its own CSS file. It proves the addon contract. |
 | `packages/component-meta/` | The seam around Storybook's own React component meta extractor. |
 | `real/` | The real Storybook over the host's story files: the other side of `pnpm compare`. |
@@ -95,17 +95,18 @@ useSuspenseQuery(controls(storyId)).data.rowz
 | Address | Answer | Changes with |
 | -- | -- | -- |
 | `sidebar.json` | Every row of the sidebar, in reading order: `[id, name, type, depth, tags?]` | `index` |
-| `statuses.json` | The status of every story that has one | `statuses`, `index` |
+| `statuses.json` | The status of every story that has one: the worst among what its last run reported | `statuses`, `index` |
 | `declared.json` | What is declared in Node: the toolbar's tools and the initial globals | nothing, until the server starts again |
 | `story/<story id>.json` | A story: its entry in the index, its revision, and what its last run reported about it (`prepared`, `status`, and the status and count of every fact that has one, `facts`) | `story:<id>`, `index` |
 | `interactions/<story id>.json` | The Interactions addon: the steps of the story's test as its last run left them, and what that run failed with | `story:<id>`, `index` |
+| `a11y/<story id>.json` | The Accessibility addon: what the check found in the story's last run | `story:<id>`, `index` |
 | `controls/<story id>.json` | The Controls addon: the rows of the table, the story's own args, the component's props | `story:<id>`, `component:<file>`, `index` |
 | `docs/<docs id>.json` | The Docs addon: the article of a docs page, as data | `index`, every story on the page, `component:<file>` |
 | `file/<story id>.json` | The addon outside the workspace: where a story comes from | `index` |
 
 What is not there answers `404` with `{ "message": "There is no story …" }`, and the route that asked shows the message where its page would be. A file server has no such words: there the route says which address has no answer.
 
-**A page carries the answers it shows, with one exception.** The sidebar's rows would make every page grow with the number of stories. So a page from the server has the rows it shows (what its tag filter leaves, and of that what is open), and tells the browser to fetch `sidebar.json` next to its scripts. That is the one request for data on a page load.
+**A page carries the answers it shows, with two exceptions.** The sidebar's rows and the statuses of the stories would make every page grow with the number of stories. So a page from the server has the rows it shows (what its filter leaves, and of that what is open) and the status each of those rows shows, and tells the browser to fetch `sidebar.json` and `statuses.json` next to its scripts. Those are the two requests for data on a page load.
 
 **When something changes** in dev, the server's change signal names the answers that were computed from it, by their addresses (see [Reports](#reports-what-a-story-says-once-it-has-run)). The manager asks again for the ones it holds and for nothing else: a story file that is saved asks again for that story and its panel, a status that changes for `statuses.json`. The loaders of the open page run again with it, so a story that was removed becomes its page's message, and a page that had nothing to show (a story file did not parse when the server started) shows itself once the file is right, without a reload.
 
@@ -183,7 +184,22 @@ Sidebar, toolbar, canvas and addon panel. The toolbar is above every page: a sto
 
 - **A row is one element**: a link (a page) or a button (a branch). Its icon, chevron and guide lines are CSS, and its indent is a number it carries (`--depth`), so any depth is indented.
 - **To a screen reader it is a tree** (`role="tree"`, rows are `treeitem`): a row has a level and a place among the rows under the same branch ("2 of 5"), a branch is open or closed, a page is selected or not. One row is a stop for the Tab key; the arrow keys, Home and End walk the rows, right and left open and close or step in and out, Enter and the space bar open a page. A check finds a row as `getByRole('treeitem', { name })`.
+- **A row says how its story's last run went**: a mark at its end. A story shows its own status, a component and a group the worst among the stories below them, and a section nothing. An error and a warning show at all times. A story that passed is quiet: its green check shows while the pointer or the keyboard is on the row. The server has a browser that runs every story, so nearly every story has passed; a check on every row would say nothing, and would bury the two rows that need someone. The status is also what a screen reader is told (`aria-description`). See [Statuses in the sidebar](#statuses-in-the-sidebar).
 - **A page arrives with its selected row in the middle of the tree**, in every browser, and nothing moves afterwards. A script at the end of the tree's HTML does it, from the first layout and before the first paint (see `PLACE` in `tree.tsx`), and a `<link rel="expect" blocking="render">` in the head keeps a page that arrives in pieces from being painted before that script is there. It does not wait for the manager's JavaScript; with JavaScript switched off the tree stays at its top. CSS has a property for this, `scroll-initial-target`, but only Chromium knows it.
+
+## Statuses in the sidebar
+
+A story's status is the worst `status` among the facts of its last run: a failed render, a test that failed, an accessibility finding. The server works it out (`statuses.json`), and the sidebar shows it in three places.
+
+- **The mark at the end of a row** (`.sb-mark` in `sidebar.css`). `rowStatuses` of `shared/tree.ts` says what each row shows: a story its own status, a component and a group the worst below, in the tree as it is filtered. The server renders the marks of the rows a page shows; the browser fetches every status next to its scripts and works out the same.
+- **The filter**, in the menu next to the search field: "Errors" and "Warnings", above the tags, each with how many stories have it. What is chosen is in the URL (`?status=error,warning`), like the tags, so the server renders the narrowed tree and a link keeps it. A page is left when it has one of the chosen statuses and one of the chosen tags. A static build paints the whole tree first, as for the tags: a file server cannot read a query.
+- **The menu of a story**: a press on its mark, or `⌘ ⇧ U` with the focus on its row. It says what the last run found, one line per panel that shows it (`Interactions 16`, `Accessibility 1`, in the colour of the status), and a line leads to that panel. With a dev server it also opens the story's file in the editor. It is one menu for the whole tree, and it reads what a panel's tab reads: the story's own answer (`story/<id>.json`, which a link asks for when the pointer comes to it) and, for the story that is open, what its page in this tab said since. Nothing in it starts a run.
+
+**What is known is shown, and nothing moves when more arrives.** The server may not have run a story yet, and a machine without Chrome never has. A row then has no mark, and gets one when its status is in. The place of a mark is kept on every row that can have one, so no row moves and no name is cut off at another place. For the story that is open, the run its own page made in this tab counts once it is over, as it does for the tabs of the panel.
+
+Not there: anything that starts a run from the sidebar, a status on a docs page, the status of a search result, and `pending` (nothing reports it).
+
+`tools/statuses-check.mjs` checks all of it, in dev and with `--static`, in Chrome and with `--browser webkit`. The rules themselves are in `shared/tree.test.ts`.
 
 ## The toolbar
 
@@ -260,8 +276,8 @@ Not there: a tool's shortcut (`keys`), a tool that is locked because the story s
 
 ```sh
 pnpm typecheck
-pnpm test                                            # the contracts, revisions, the report store, the change signal, argTypes, the rules of the sidebar tree, the rows and the debugger of the Interactions panel: no browser needed
-pnpm check                                           # against the dev server: the three ways state changes, the state checks, the sidebar checks, the shell checks, the addon from outside, the story page, the Interactions panel, the accessibility addon
+pnpm test                                            # the contracts, revisions, the report store, the change signal, argTypes, the rules of the sidebar tree and its statuses, the rows and the debugger of the Interactions panel: no browser needed
+pnpm check                                           # against the dev server: the three ways state changes, the state checks, the sidebar checks, the shell checks, the addon from outside, the story page, the Interactions panel, the accessibility addon and its panel, the sidebar's statuses
 pnpm check:static                                    # the same against the static build that `pnpm serve` serves, as far as it needs no server
 node tools/reports-check.mjs http://localhost:6700/__storybook   # values in the first HTML, a save reaches exactly its stories, a dropped connection
 node tools/e2e.mjs http://localhost:6701 --static    # the same without a server
@@ -276,7 +292,9 @@ node tools/session-check.mjs http://localhost:6701 --static   # args per story, 
 node tools/story-page.mjs http://localhost:6700/__storybook   # the story page and its protocol: alone, play functions that test, in the manager, hot updates (--static for the build, --browser webkit, --no-navigation, --only alone,play,manager,hot)
 node tools/toolbar-check.mjs http://localhost:6701 --static   # the toolbar on every page before any script ran, and every tool against the story, the session and both URLs
 node tools/a11y-check.mjs http://localhost:6700/__storybook   # the accessibility addon on the story page: what it reports, `parameters.a11y`, the highlight by URL, the first paint, the same result from the server's browser (the static build's address for the build, --browser webkit)
-node tools/interactions-check.mjs http://localhost:6700/__storybook   # the Interactions panel: the steps in the first HTML, how they read, a failure, the tab, the step debugger against the story (--static, --browser webkit)
+node tools/interactions-check.mjs http://localhost:6700/__storybook   # the Interactions panel: the steps in the first HTML, how they read, a failure, the tab, the step debugger against the story, a press in the manager while a play function types (--static, --browser webkit)
+node tools/a11y-panel-check.mjs http://localhost:6700/__storybook   # the Accessibility panel: the findings in the first HTML, a rule and its elements, the tab, the highlight against the story, a story that changed (--static, --browser webkit)
+node tools/statuses-check.mjs http://localhost:6700/__storybook   # the sidebar's statuses: the marks in the first HTML, the filter by status, the menu of a story, statuses that arrive later (--static, --browser webkit)
 ```
 
 `pnpm test` is Node's own runner over `packages/**/*.test.ts`. Node strips the types and knows no JSX, so it can test what has no `.tsx` in its imports (`src/shared`, most of `plugin`): a test that imports a `.tsx` module fails, and a `*.test.tsx` is not found at all. Tests of components need a runner that is not here yet.
@@ -336,6 +354,8 @@ A story is a page: `<base>/preview/<story id>/?args=…&globals=…`. Its URL is
 **One run of a story** reports `core/render` `loading`, then `core/prepared` (the story's real args, argTypes, parameters, tags and globals) and `core/project` (what only the preview file knows), then `rendered` and `core/height`, then `played`. Every run that does not fail ends with `played`, with or without a play function, so a host waits for one phase. A failure is `failed` with `status: 'error'` and the error, which the page also shows. A play function or an `afterEach` that fails is `failed` with `during: 'play'`: it is the story's test that failed. Without `during` the story itself failed: it did not load, it threw while rendering, or it threw something nobody caught. A story that got as far as the page stays there, with the error under it; otherwise the error is where the story would be. A run that failed is over: a play function that is still running stops at its next step. Other args or globals for the same story are shown again and are not a run: the component keeps its state and play does not run again. That also holds after a play function failed, since the story is still there. A run that left nothing on the page (it did not load, or it threw while rendering, also later) runs again with its next state.
 
 **What a story can ask.** `updateArgs({ name })` and `updateGlobals({ theme })` change the session, and `showStory(id)` goes to another story with an entry in the history. The page shows what it asked for at once and the host's navigation follows: an input that shows an arg would otherwise lose keys while the answer is on its way. Args cross whole, as the contracts say, built from the state the page has. That state can be one gap behind the session, so a proposal sent within 66 ms of a change to another arg in the manager undoes that change (`tools/story-proposals.mjs` shows it). Without a host (the page opened alone) the page navigates itself, and Back returns to the story before a link.
+
+<a id="a-story-that-is-running-keeps-the-focus"></a>**A story that is running keeps the focus it has.** A play function types into whatever has the focus in its page, and a browser has one focus. When the manager's document takes it, Chrome and WebKit forget which element of the framed page had it: the rest of the keys of a `userEvent.type` go to the page's body, the step still passes, and the test fails later for a reason that is not its own (7 of 8 tries with a press 20 ms into the typing). So while a run is under way and the focus is in the story's frame, a press of the pointer in the manager takes no focus; the click itself happens as always. It is one listener in the frame component (`story-frame.tsx`), for every button, tab and empty place, so no part of the manager has to think of it. A field is the exception: someone who clicks in one means to type there. Two things still take the focus from a running story, because they take it themselves and not by a press: a menu that opens (the theme menu, the filter), and a click into a field. And the other way round a play function takes the focus from the manager when it clicks or tabs in the story: someone typing in the search field while a story plays can lose the rest of a word to it. (`tools/sidebar-checks.mjs` did, two times in five, until it waited for the run.) `tools/interactions-check.mjs` checks the press, in Chrome and WebKit.
 
 **A story file that is deleted** is not taken away from a page that has it loaded: Vite would have the page import the file again, which can only fail, so the plugin stops that update. The index and the sidebar follow as for any change.
 
@@ -525,7 +545,7 @@ The names are the real Storybook's, so the story files that both run say the sam
 
 The server's browser hears the same as a tab and keeps it, and the story's status counts it: the sidebar marks a story with a finding. A panel's endpoint reads the fact from `c.var.sb.story(id)`.
 
-**Highlighting is state**, as the step debugger is: the story global `a11yHighlight: { list, rule }` draws a line around the elements that rule has in that list, in what the page's own last check found. A panel will set it for one story; a URL does the same:
+**Highlighting is state**, as the step debugger is: the story global `a11yHighlight: { list, rule }` draws a line around the elements that rule has in that list, in what the page's own last check found. Without `rule` it is every rule of the list. The panel sets it for one story; a URL does the same:
 
 ```
 <base>/preview/fixture-notice--hard-to-read/?globals={"a11yHighlight":{"list":"violations","rule":"color-contrast"}}
@@ -562,9 +582,40 @@ To know:
 - The line is drawn with `outline`, so an element that is see-through has a see-through line, and an ancestor that clips its content clips the line.
 - The same engine gives the same result in a tab and in the server's browser. Another engine finds the same rules and can write an element differently.
 
-Not there: the panel, a tool that switches the check off for a session, simulating how colours are seen, and checking again without running the story again.
+Not there: a tool that switches the check off for a session, simulating how colours are seen, and checking again without running the story again.
 
 `host/src/stories/Notice.stories.tsx` has a story for each of these. `tools/a11y-check.mjs` checks them, in dev and on a build, in Chrome and WebKit.
+
+## The Accessibility panel
+
+The manager's half of `packages/addon-a11y`: what the check found in a story, and a way to see it in the story.
+
+| File | What |
+| -- | -- |
+| `addon.ts` | The manifest: the server file, the panel, the fact its tab shows (`a11y/result`), and the half for the story page. |
+| `src/api.ts` | The endpoint: `a11y/<story id>.json` answers with what the check found in the last run the server kept. It passes the fact on as it is. |
+| `src/panel.tsx` | The panel. |
+
+**Three lists**, as in Storybook: the rules that failed (Violations), those that passed, and those axe could not decide (Inconclusive), each with how many rules it has. A rule is a line: what it asks for, axe's name for it, how bad it is when it fails, and how many elements it has. Open, it says what the rule is for, links to where axe explains how to fix it, and lists the elements: where each is (its selector), how it is written, and what is wrong with it in axe's words. A rule lists its first 50 elements and says how many more there are.
+
+**First paint is final when the server knows.** A page arrives with the findings of the server's run and the count in the tab. The story page of the tab then checks the story itself, and that result takes the place of the server's. The same engine finds the same, so nothing changes. **When the server knows nothing** (no Chrome, or a story it has not run yet) the panel starts with its three lists and no counts, and the tab's own check fills it. The places of the counts are kept, so no tab moves.
+
+**The tab** says how many rules failed, in the colour of the status: `1` in orange for a warning, in red where the story's `parameters.a11y.test` is `'error'`, `0` in green.
+
+**The highlight** is the story's own global `a11yHighlight`, which the story page draws from (see above). A rule has a button that highlights its elements, and the bar has one that highlights every finding of the list that is open; it follows to another list. One highlight at a time, and no message goes to the story page. It is state of one story that is not for sharing (`useStoryGlobal`): it is in no URL of the manager, and it ends when the story is left.
+
+**A story that changed after it was checked.** Other args or globals are shown and not checked again. The panel then says so in a line, "The story changed after it was checked. These are the findings of before.", with a button that runs the story again, and it takes the highlight away: a line drawn from the selectors of before could be around anything now. The findings stay listed, since most of them still hold. The panel knows it from the session: the args and globals differ from those the story had when its check came in.
+
+**To know.**
+
+- A story with `parameters.a11y.test: 'off'` says that it is not checked.
+- A check that itself failed (axe did not load, or was given something it cannot read) shows its message in place of the lists.
+- Which list is open, and which rules, is kept while the panel is on screen, also from story to story. It is not in the URL.
+- The panel is linked with the manager like every panel, so every story URL carries its code: 3.1 KB of JavaScript gzip together with the sidebar's part (see the pull request of SB-2677). The findings of a story are in a page only when this panel is the one that is open.
+
+Not there: choosing one element of a rule and highlighting only that, a button that copies a link to a finding, and expanding or collapsing every rule at once.
+
+`tools/a11y-panel-check.mjs` checks it against `host/src/stories/Notice.stories.tsx` and `EventCard.stories.tsx`, in dev and with `--static`, in Chrome and with `--browser webkit`.
 
 ## The Interactions panel
 
@@ -596,7 +647,7 @@ Not there: the panel, a tool that switches the check off for a session, simulati
 - **The page does not say that it is holding.** The panel says `PAUSED` when the run was told to hold, has come that far, has no step in the middle, and is not over. Between two steps, in code of the play function that uses no tool, that is said a moment too early.
 - **Forward from the last step that can wait lets the run go**, so a run that was walked to its end leaves no hold behind.
 - **A hold belongs to the story in the canvas.** It ends when another story or page is opened, and neither the link to the story's own page nor a frame on a docs page carries it: `pauseAfter` is state that is not for sharing.
-- **A click on the debugger does not take the focus.** The story is in a frame, and a play function types into whatever has the focus there. When the manager's own document takes the focus in the middle of a `userEvent.type`, the rest of the keys are lost, the step still passes, and the test fails later for a reason that is not its own. The buttons and the rows are therefore pressed without being focused, as in Storybook. Every other click in the manager during a play function still does this: it is open, and it is the story page's to solve.
+- **A click on the debugger does not take the focus**, and neither does any other press in the manager while a story runs: see [A story that is running keeps the focus](#a-story-that-is-running-keeps-the-focus).
 - **Stepping fast**: a button counts from where the run was told to hold, not from how far the story has come. So three clicks on forward are three steps, also when the story has followed none of them yet; the frame is navigated once per 66 ms, with the last state.
 
 **A static build** has all of it but the editor: the list and the tab are in the HTML, from the run the build made, and the debugger works, because the story page it talks to is a set of files and its only input is a URL.
@@ -696,7 +747,6 @@ What the server can say, and which keys each depends on (in `plugin/server-api.t
 What is not there yet:
 
 - Without Chrome the first HTML has none of what a story reports. The tab fills in what its own story page says: the Controls and Actions panels get their values a moment after the story has run, and a docs frame that is out of sight gets its height.
-- The sidebar marks a story whose status is `error` or `warning`. Nothing else shows a status yet, and a branch does not show the statuses under it.
 - Nothing reads `project()`: the toolbar is declared in Node. It has no address in the API.
 - All stories of one file share a revision, so an edit to one of them runs its siblings again.
 - A stylesheet that changes for every story (one new Tailwind class in a shared sheet) changes every story's revision.

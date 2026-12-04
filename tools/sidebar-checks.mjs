@@ -25,6 +25,12 @@ const shots = option('--shots');
 if (shots) mkdirSync(shots, { recursive: true });
 const browser = await playwright[engine].launch(engine === 'chromium' ? { channel: 'chrome' } : {});
 const context = await browser.newContext({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: shots ? 2 : 1 });
+// The stories whose run in this tab has said its last word, as the manager hears it.
+await context.addInitScript(() => {
+  if (window.top !== window) return;
+  window.__ended = [];
+  addEventListener('message', ({ data }) => data?.sb === 2 && data.kind === 'core/render' && /played|failed/.test(data.value?.phase) && window.__ended.push(data.storyId));
+});
 const page = await context.newPage();
 const problems = [];
 const watch = (page) => {
@@ -286,6 +292,10 @@ await page.keyboard.press('Enter');
 await expect('arrow down and enter open the second result', () => second.endsWith(pathname()), true);
 await expect('the field is empty after choosing', () => search.inputValue(), '');
 await tree.getByRole('treeitem', { selected: true }).waitFor();
+// The story that was opened may play, and a play function that clicks takes the focus into the
+// story, also from a field in the manager that someone is typing in. So the search is used again
+// once that run is over. (This check failed two times in five when it did not wait.)
+await page.waitForFunction((id) => window.__ended.includes(id), currentId());
 await search.fill('zzzz');
 await sidebar.getByText('No components found').waitFor();
 await shot('search-nothing');

@@ -144,7 +144,7 @@ The Navigation API has been Baseline since January 2026 [docs]. Chrome and WebKi
 
 **Status.** Any fact may carry `status` and `count`. A story's status is the worst among its valid facts, read from `status` and nothing else: a failed render says `status: 'error'` itself. So a failure from old code disappears when the code changes, and returns only if the new run fails.
 
-**The sidebar's statuses** are one value of their own, `Statuses`, which the server gives with `Sb.statuses()`: the status of every story that has one. They are not in the index, because the index changes with the source and a status with every run. The change key `statuses` says that one changed.
+**The sidebar's statuses** are one value of their own, `Statuses`, which the server gives with `Sb.statuses()`: the status of every story that has one. They are not in the index, because the index changes with the source and a status with every run. The change key `statuses` says that one changed. What a component or a group shows, the worst below it, is worked out from the rows and these statuses where the tree is made (`rowStatuses`), on the server and in the browser alike. **[built, SB-2677]**
 
 **Without Chrome on the machine** the server has no reports. Values and heights come from the tab after first paint, every time. The UI therefore keeps a "not here yet" state. It is not dead code.
 
@@ -227,7 +227,7 @@ So "the docs components" can include ones users write, as addon blocks. The app'
 - **An addon** exports a Hono app from one server file, and a route module per panel or page. The core mounts the first and adds the second to the route table.
 - **The change signal names addresses.** The server learns which keys an answer is computed from while it makes the answer. So a signal says which answers to ask again, and a manager keeps no record of what an answer depends on.
 - **A static build** asks the same server for every `GET` of the API and for the page of every URL, and writes them as files.
-- **The sidebar's rows are the one answer a page does not carry whole.** A page has the rows it shows, and the browser fetches all of them once, next to its scripts.
+- **The sidebar's rows and the statuses of the stories are the two answers a page does not carry whole.** Both grow with the number of stories. A page has the rows it shows, each with the status it shows, and the browser fetches all of both once, next to its scripts.
 
 What it replaced: views, named reads and writes, an answer that lists its keys, and a loader in a module of its own that only the server ran. Not chosen: TanStack Start (its static build stands on a part its docs call experimental, and that part failed without a message in a spike), React Router (as a library its loaders rerun on every change of the query, and it has no preload), and a table of endpoints of our own.
 
