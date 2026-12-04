@@ -86,7 +86,7 @@ async function missingPages() {
 
 /** Runs in every frame: it has loaded, with its fonts, and if it is a story's page it shows the story, the docs or an error. */
 const loaded = () => {
-  const story = document.getElementById('turbobook-root');
+  const story = document.querySelector('#storybook-root, #turbobook-root');
   const shown = !story || story.hasChildNodes() || document.getElementById('storybook-docs')?.hasChildNodes() || /sb-show-(errordisplay|nopreview)/.test(document.body.className);
   return document.readyState === 'complete' && document.fonts.status === 'loaded' && shown;
 };
@@ -240,7 +240,7 @@ async function capture(browser, side, screen) {
   try {
     await page.goto(new URL(screen[side], base[side]).href, { waitUntil: 'load', timeout: 30_000 });
     // The real manager draws itself after the load event. Its frame, with its own page in it, is the sign that it has.
-    if (side === 'real') await page.frameLocator(realFrame).locator('#turbobook-root').waitFor({ state: 'attached', timeout: 10_000 }).catch(() => {});
+    if (side === 'real') await page.frameLocator(realFrame).locator('#storybook-root').waitFor({ state: 'attached', timeout: 10_000 }).catch(() => {});
     let shot = await settle(page, notes);
     for (const step of screen.steps ?? []) {
       const [[action, target]] = Object.entries(step);

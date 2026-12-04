@@ -7,7 +7,7 @@ import { countTags, DOCS_TAG, LOUD, readFilter, type Filter as Chosen, type Row 
 import type { Search } from '../../session.ts';
 import { DropdownMenu, DropdownMenuCheckboxItem, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from '../ui/dropdown-menu.tsx';
 
-/** The two kinds of page Storybook itself knows. Every other tag is one somebody wrote on a story. */
+/** The two kinds of page Turbobook itself knows. Every other tag is one somebody wrote on a story. */
 const BUILT_IN: [tag: string, label: string, icon: ReactNode][] = [
   [DOCS_TAG, 'Documentation', <DocumentIcon className="text-docs" />],
   ['play-fn', 'Play', <PlayHollowIcon className="text-story" />],

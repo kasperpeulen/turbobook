@@ -59,7 +59,7 @@ export function createAppRouter({ pages, panels }: Routes, page: Page) {
   const route = (parent: AnyRoute) => ({ path, module }: Routes['pages'][number]) =>
     createRoute({ getParentRoute: () => parent, path, loader: async (args) => void (await module.loader?.(args)), component: module.default });
 
-  /** Storybook's front page is its first page. */
+  /** Turbobook's front page is its first page. */
   const home = createRoute({
     getParentRoute: () => rootRoute,
     path: '/',

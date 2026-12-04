@@ -29,7 +29,7 @@ import { buildIndex, type Entry, type StoryEntry, type StoryIndex } from './stor
 
 type Options = {
   root: string;
-  /** Where Storybook is served, without a trailing slash. */
+  /** Where Turbobook is served, without a trailing slash. */
   base: string;
   stories: string[];
   declared: () => Promise<Declared>;

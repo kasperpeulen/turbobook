@@ -7,6 +7,7 @@ PORT=${PORT:-6700}
 mkdir -p ../node_modules/.cache && PIDFILE=$PWD/../node_modules/.cache/dev-$PORT.pid
 [ -f "$PIDFILE" ] && kill "$(cat "$PIDFILE")" 2>/dev/null && sleep 0.5
 # A new session, so the server outlives the shell (and the task) that started it.
-nohup perl -MPOSIX -e 'POSIX::setsid(); exec @ARGV' node node_modules/vite/bin/vite.js --port "$PORT" --strictPort --host 0.0.0.0 > "/tmp/turbobook-dev-$PORT.log" 2>&1 &
+# The repository's own Node, which pnpm installs from devEngines.runtime in package.json: not the shell's.
+nohup perl -MPOSIX -e 'POSIX::setsid(); exec @ARGV' ../node_modules/.bin/node node_modules/vite/bin/vite.js --port "$PORT" --strictPort --host 0.0.0.0 > "/tmp/turbobook-dev-$PORT.log" 2>&1 &
 echo $! > "$PIDFILE"
 echo "dev server: http://localhost:$PORT/__turbobook/ (pid $(cat "$PIDFILE"))"
