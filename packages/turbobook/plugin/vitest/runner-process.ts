@@ -48,7 +48,9 @@ const tests: Plugin = {
       // Only what a story page asks for: its own page, and files. Vitest's own pages stay Vitest's.
       if (!rest || (!path.extname(rest) && !rest.startsWith('/preview/'))) return next();
       req.url = rest;
-      files(req, res, next);
+      // A story page that is not in the build is not there, as on any file server. Left to Vite, it
+      // would be answered with the project's own `index.html`, and the project's app compiled for it.
+      files(req, res, () => (rest.startsWith('/preview/') ? void res.writeHead(404, { 'content-type': 'text/plain' }).end('Not found') : next()));
     });
   },
 };
@@ -80,7 +82,7 @@ try {
         },
       },
     },
-    { plugins: [tests], server: { watch: null }, cacheDir: path.join(start.root, 'node_modules/.cache/turbobook/runner'), logLevel: 'error' },
+    { plugins: [tests], appType: 'custom', server: { watch: null }, cacheDir: path.join(start.root, 'node_modules/.cache/turbobook/runner'), logLevel: 'error' },
   );
   await vitest.standalone();
   const project = vitest.projects[0];

@@ -49,7 +49,7 @@ export async function buildTurbobook(builder: ViteBuilder, { config, link, addon
 
   // The build's data. The runner is handed the folder of the build, and serves the story pages from it itself.
   let unavailable: string | undefined;
-  const runner = running && createRunner({ root: config.root, base: basename, dir: out, concurrency: running.concurrency ?? 8, quiet: true, onUnavailable: (reason) => void (unavailable = reason) });
+  const runner = running && createRunner({ root: config.root, base: basename, dir: out, concurrency: running.concurrency ?? 8, quiet: !process.env.TURBOBOOK_LOUD, onUnavailable: (reason) => void (unavailable = reason) });
   // A story's component is found the way the user's build finds it: their aliases, their resolve options.
   const resolve = createIdResolver(config);
   const { api, run } = createServerApi({
