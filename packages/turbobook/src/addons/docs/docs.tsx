@@ -168,7 +168,8 @@ export default function DocsPage() {
   return (
     <>
       <title>{`${title.split('/').at(-1)} - Docs ⋅ Turbobook`}</title>
-      <div className="bg-background min-h-0 flex-1 overflow-auto" data-testid="docs">
+      {/* `relative`, as the addon panel is: what the page positions by itself scrolls with it. */}
+      <div className="bg-background relative min-h-0 flex-1 overflow-auto" data-testid="docs">
         <article className="turbobook-prose mx-auto max-w-[1000px] px-5 py-16">
           {parts.map((part, i) => (
             <Part key={key(part, i)} part={part} at={`${docsId}:${i}`} />

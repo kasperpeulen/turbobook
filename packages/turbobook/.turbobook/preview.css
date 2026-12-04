@@ -1,0 +1,13 @@
+/* The manager's own stylesheet, compiled for a story page. The link names the folders of the
+   addons for the product (`plugin/link.ts`); here the project does, and adds its own story files. */
+@import '../src/manager/styles.css';
+
+@source '../../addon-*/src/**/*.tsx';
+@source './';
+
+/* A part of the manager stands on the page's background, except the sidebar, whose stories say so. */
+@layer base {
+  body {
+    @apply bg-background;
+  }
+}

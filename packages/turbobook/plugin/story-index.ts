@@ -33,7 +33,12 @@ export const toId = (text: string) =>
     .toLowerCase()
     .replace(/[^a-z0-9]+/g, '-')
     .replace(/^-+|-+$/g, '');
-const startCase = (name: string) => name.replace(/([a-z0-9])([A-Z])/g, '$1 $2').replace(/_/g, ' ');
+/** `WithAFoldedSection` is "With A Folded Section", and `HTMLOnly` is "HTML Only". */
+const startCase = (name: string) =>
+  name
+    .replace(/([a-z0-9])([A-Z])/g, '$1 $2')
+    .replace(/([A-Z])([A-Z][a-z])/g, '$1 $2')
+    .replace(/_/g, ' ');
 
 const unwrap = (node: Node): Node =>
   ['TSAsExpression', 'TSSatisfiesExpression', 'TSNonNullExpression', 'ParenthesizedExpression'].includes(node.type) ? unwrap(node.expression) : node;
@@ -169,10 +174,19 @@ export async function parseDocsFile(file: string, root: string, resolve: Resolve
 
 /** The index of a project: every story, the docs pages, and the sidebar rows. */
 export async function buildIndex(root: string, patterns: string[], resolve: Resolve, cache = new Map<string, Promise<Parsed>>(), blocks: string[] = []): Promise<StoryIndex> {
+  // Pattern by pattern, so the files of the first one come first. A file belongs to the first pattern that names it.
   const files: string[] = [];
-  // Files only: Vitest keeps the picture of a story in a folder named after the story's file, which a pattern matches too.
-  for await (const entry of glob(patterns, { cwd: root, withFileTypes: true, exclude: (entry) => entry.name === 'node_modules' })) if (entry.isFile()) files.push(path.join(entry.parentPath, entry.name));
-  files.sort();
+  const patternOf = new Map<string, number>();
+  for (const [index, pattern] of patterns.entries()) {
+    const found: string[] = [];
+    // Files only: Vitest keeps the picture of a story in a folder named after the story's file, which a pattern matches too.
+    for await (const entry of glob(pattern, { cwd: root, withFileTypes: true, exclude: (entry) => entry.name === 'node_modules' })) if (entry.isFile()) found.push(path.join(entry.parentPath, entry.name));
+    for (const file of found.sort()) {
+      if (patternOf.has(file)) continue;
+      patternOf.set(file, index);
+      files.push(file);
+    }
+  }
 
   const perFile = await Promise.all(
     files.map((file) => {
@@ -229,11 +243,20 @@ export async function buildIndex(root: string, patterns: string[], resolve: Reso
     list.push(story);
   }
 
-  // Rows in reading order: titles sorted, each path segment a branch, pages as leaves.
+  // Rows in reading order. The sections follow the patterns, in the order the project lists them:
+  // that is how a project says what comes first. A section is where the first pattern that has a
+  // page of it puts it. The sections of one pattern, and the titles of a section, are sorted.
+  // Each path segment is a branch, and the pages are leaves.
+  const rootOf = (title: string) => title.split('/')[0];
+  const placeOf = new Map<string, number>();
+  for (const [title, pages] of byTitle) {
+    for (const page of pages) placeOf.set(rootOf(title), Math.min(placeOf.get(rootOf(title)) ?? Infinity, patternOf.get(path.join(root, page.importPath)) ?? Infinity));
+  }
+  const inOrder = (a: string, b: string) => placeOf.get(rootOf(a))! - placeOf.get(rootOf(b))! || rootOf(a).localeCompare(rootOf(b)) || a.localeCompare(b);
   const entries = new Map<string, Entry>();
   const rows: Row[] = [];
   let open: string[] = [];
-  for (const title of [...byTitle.keys()].sort((a, b) => a.localeCompare(b))) {
+  for (const title of [...byTitle.keys()].sort(inOrder)) {
     const pages = byTitle.get(title)!;
     const parts = title.split('/');
     // A page on its own is a leaf at its own title; a component is a branch with its pages below.

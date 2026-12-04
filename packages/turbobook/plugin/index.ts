@@ -128,6 +128,7 @@ export function turbobook({ stories = ['src/**/*.stories.tsx', 'src/**/*.mdx'], 
     async config(userConfig, { command, mode }) {
       building = command === 'build' && mode === 'turbobook';
       const root = path.resolve(userConfig.root ?? process.cwd());
+      const leftToVite = !userConfig.optimizeDeps?.entries && !userConfig.build?.rolldownOptions?.input && !userConfig.build?.rollupOptions?.input;
       const storyFiles = building ? (await Array.fromAsync(glob(stories, { cwd: root, withFileTypes: true }))).filter((entry) => entry.isFile()).map((entry) => path.relative(root, path.join(entry.parentPath, entry.name))).sort() : [];
       return {
         // The story pages are the user's code and get the user's plugins: this is their client build under another name.
@@ -147,6 +148,11 @@ export function turbobook({ stories = ['src/**/*.stories.tsx', 'src/**/*.mdx'], 
         // The story page imports these before Vite's scanner could have seen it. Without the second
         // line the first story that plays would bring them in, and Vite would load its page again.
         optimizeDeps: {
+          // Vite looks for dependencies from the app's pages. With the story files next to those, what a
+          // story imports is found before its first run, and not by it: that would load its page again.
+          // Only for a project that leaves the entries to Vite. The first lines are what Vite looks at
+          // by itself (`computeEntries`), less the static build, which is a folder full of pages.
+          ...(leftToVite && { entries: ['**/*.html', '!**/__tests__/**', '!**/coverage/**', `!**/${outDir}/**`, ...stories.filter((pattern) => !pattern.endsWith('.mdx'))] }),
           include: [
             ...['react', 'react/jsx-runtime', 'react/jsx-dev-runtime', 'react-dom', 'react-dom/client'],
             ...['@testing-library/dom', '@testing-library/user-event', '@testing-library/jest-dom/matchers', '@vitest/expect', '@vitest/spy', '@vitest/utils/error', '@jridgewell/trace-mapping'].map((name) => `turbobook > ${name}`),

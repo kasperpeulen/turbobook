@@ -41,8 +41,6 @@ export type Running = {
   readonly done: boolean;
   /** Another run takes this one's place: it stops at its next step and says nothing more. */
   stop(): void;
-  /** The run failed with something it did not see itself: an error nobody caught. */
-  fail(reason: unknown): void;
   /** The same story with other args or globals: it is shown again, and nothing else of the run happens again. */
   update(state: Pick<PageState, 'args' | 'globals'>): void;
   /** Says how tall the story is, when that changed. */
@@ -61,6 +59,8 @@ let layout = '';
  * the console's; and an `AbortError` is a run being stopped.
  */
 let active: { fail(reason: unknown): void } | undefined;
+/** The run whose story is in this document. While the next one loads, that is the one before it. */
+let shown: unknown;
 let listening = false;
 const uncaught = (reason: unknown) => {
   if (!active || (reason as { name?: string } | null)?.name === 'AbortError') return;
@@ -94,12 +94,16 @@ export function runStory(story: Story, { canvas, state, name, signal: stopped, s
   let mounted = false;
   let failed = false;
   let done = false;
+  /** Another run took this one's place. A run that failed is not that: its story can still be on the page, and grow. */
+  let stopped = false;
+  /** The state the run shows: what it was given, and what it was told since. */
+  let current = { ...state };
   let measured: { height?: number; width?: number } = {};
 
   /** How tall the story is. A frame cannot size itself to its content, so the run says it. */
   const measure = () => {
     // Nothing to say before the story is there, or after another run took its place.
-    if (!mounted || signal.aborted) return;
+    if (!mounted || stopped) return;
     const style = getComputedStyle(body);
     const height = Math.ceil(canvas.getBoundingClientRect().height + parseFloat(style.paddingTop) + parseFloat(style.paddingBottom));
     const width = canvas.ownerDocument.documentElement.clientWidth;
@@ -128,6 +132,9 @@ export function runStory(story: Story, { canvas, state, name, signal: stopped, s
 
   const show = () => {
     if (!context) return;
+    // From here on what nobody caught is this run's: until now it may have been the story's that was on the page.
+    shown = self;
+    if (!done && !signal.aborted) active = self;
     const next = `turbobook-${story.composed.parameters.layout ?? 'padded'}`;
     if (next !== layout) {
       if (layout) body.classList.remove(layout);
@@ -140,7 +147,7 @@ export function runStory(story: Story, { canvas, state, name, signal: stopped, s
 
   async function execute() {
     // A host that shows the story to be read asks for the story, and not for its test (`SHOWN_ONLY`).
-    const shownOnly = state.globals[SHOWN_ONLY] === true;
+    const shownOnly = current.globals[SHOWN_ONLY] === true;
     // What a story is tested with, a story that has a test loads. It is on its way while the loaders run.
     const playing = story.tested && !shownOnly ? import('./play.ts') : undefined;
     playing?.catch(() => {});
@@ -155,10 +162,10 @@ export function runStory(story: Story, { canvas, state, name, signal: stopped, s
     for (const cleanup of cleanups.splice(0).reverse()) await cleanup();
     if (signal.aborted) return;
 
-    const globals = story.globals(withInitialGlobals(state.globals));
+    const globals = story.globals(withInitialGlobals(current.globals));
     context = {
-      storyId: state.storyId,
-      args: story.args(state.args, globals),
+      storyId: current.storyId,
+      args: story.args(current.args, globals),
       globals,
       argTypes: story.composed.argTypes,
       parameters: story.composed.parameters,
@@ -207,7 +214,8 @@ export function runStory(story: Story, { canvas, state, name, signal: stopped, s
   /** The run is over or replaced: what is uncaught from here on is not its. */
   const over = () => void (active === self && (active = undefined));
   signal.addEventListener('abort', over, { once: true });
-  active = self;
+  // With no story of another run in the document, what nobody caught is this run's from its start.
+  if (!shown) active = self;
   if (!listening) {
     listening = true;
     const view = canvas.ownerDocument.defaultView ?? window;
@@ -231,14 +239,16 @@ export function runStory(story: Story, { canvas, state, name, signal: stopped, s
     get done() {
       return done;
     },
-    stop: () => abort.abort(),
-    fail: self.fail,
+    stop() {
+      stopped = true;
+      abort.abort();
+    },
     update(next) {
       // A run that is still loading starts with these.
-      Object.assign(state, next);
+      current = { ...current, args: next.args, globals: next.globals };
       if (!context) return;
-      context.globals = story.globals(withInitialGlobals(next.globals));
-      context.args = story.args(next.args, context.globals);
+      context.globals = story.globals(withInitialGlobals(current.globals));
+      context.args = story.args(current.args, context.globals);
       if (mounted) show();
     },
     measure,

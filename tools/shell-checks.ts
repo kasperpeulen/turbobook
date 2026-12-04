@@ -159,7 +159,8 @@ if (!isStatic) {
   const page = await open();
   await page.goto(`${base}/story/nope--nope/controls`);
   expect('unknown story, the message', await page.getByRole('alert').innerText(), 'There is no story "nope--nope".');
-  await page.getByTestId('sidebar').getByRole('treeitem', { name: 'Button' }).click();
+  // The app's own Button: the shadcn/ui one is listed before it.
+  await page.getByTestId('sidebar').getByRole('treeitem', { name: 'Button' }).last().click();
   await page.getByTestId('sidebar').getByRole('treeitem', { name: 'Primary' }).click();
   await page.getByTestId('canvas').waitFor();
   expect('unknown story, hydration errors', await page.evaluate(() => window.__turbobookRecoverable), []);

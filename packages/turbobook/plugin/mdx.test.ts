@@ -194,10 +194,11 @@ test('a page with a title of its own is a leaf of the sidebar, and one without i
   assert.equal(entries.get('guides-welcome--docs')?.name, 'Welcome');
   assert.equal(entries.get('changelog--docs')?.title, 'Changelog');
   assert.deepEqual(rows.filter(([, , type]) => type === 'd' || type === 'r').map(([id, name, type, depth]) => [id, name, type, depth]), [
-    ['changelog--docs', 'Changelog', 'd', 0],
+    // The stories are the project's first pattern, the pages its second: a section is where the first pattern that has a page of it puts it.
     ['example', 'Example', 'r', 0],
     ['example-button--docs', 'Docs', 'd', 2],
     ['example-card--docs', 'Docs', 'd', 2],
+    ['changelog--docs', 'Changelog', 'd', 0],
     ['guides', 'Guides', 'r', 0],
     ['guides-welcome--docs', 'Welcome', 'd', 1],
   ]);

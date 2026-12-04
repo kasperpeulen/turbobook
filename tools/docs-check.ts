@@ -46,7 +46,9 @@ const generated = await html('example-button--docs');
 check('a generated page is made of the same blocks: title, description, the first story, controls, the other stories', ['<h1>Button</h1>', 'Primary UI component for user interaction', 'data-testid="docs-controls"', '<h2>Stories</h2>', '<h3 id="example-button--secondary">Secondary</h3>'].every((text) => generated.includes(text)));
 
 const rows = (await (await fetch(`${base}/api/sidebar.json`)).json()) as Row[];
-check('an inline story is not in the sidebar', !rows.some(([id]) => id.includes('-inline-')), rows.filter(([id]) => id.includes('inline')));
+// An inline story is the `n`th piece of JSX of a page: `inlineStoryId`. A story called "Inline Radio" is not one.
+const inlineRows = rows.filter(([id]) => /--docs-inline-\d+$/.test(id));
+check('an inline story is not in the sidebar', inlineRows.length === 0, inlineRows);
 check('the written page is the one docs page of its component', rows.filter(([id]) => id === 'example-header--docs').length === 1);
 
 // ───────────────────────────── in a browser ─────────────────────────────
