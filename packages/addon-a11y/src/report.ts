@@ -50,7 +50,7 @@ export type A11yResult = FactFields &
     /**
      * The page has shown the story with other args or globals since this check, and has not checked
      * it again: this is what was found in the story as it was before. Only a page that lives on
-     * says it; the server's browser runs every story in a page of its own.
+     * says it; a run through Vitest shows each story once, with its own args.
      */
     changed?: boolean;
   };

@@ -1,0 +1,35 @@
+name: Pictures
+# The pictures of the stories, made where they are compared: on CI's Linux. A picture depends on the
+# machine that made it (its fonts, how it draws them), so nobody makes them by hand. This runs every
+# story that is a test with `vitest run -u` and commits the pictures that changed to the branch.
+# Ask for it with the label `pictures` on a pull request, or `gh workflow run pictures.yml --ref <branch>`.
+# A commit pushed from here starts no other workflow (GitHub's rule): push again, or run `check` again.
+on:
+  workflow_dispatch:
+  pull_request:
+    types: [labeled]
+permissions:
+  contents: write
+concurrency:
+  group: ${{ github.workflow }}-${{ github.head_ref || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  pictures:
+    if: ${{ github.event_name == 'workflow_dispatch' || (github.event.label.name == 'pictures' && !github.event.pull_request.head.repo.fork) }}
+    runs-on: ubuntu-26.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.head_ref || github.ref_name }}
+      - uses: pnpm/setup@731dfb6463bbd11c11fd0ee11fe00ed0e36d48a1 # v3.2.0
+        with:
+          cache: true
+      - run: pnpm test:stories -u
+      - name: Commit the pictures that changed
+        run: |
+          git add --all -- '*/__screenshots__/*'
+          if git diff --cached --quiet; then echo "No picture changed."; exit 0; fi
+          git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit -m "Pictures of the stories, made on CI's Linux"
+          git push
