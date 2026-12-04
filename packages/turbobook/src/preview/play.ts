@@ -18,6 +18,7 @@ import {
 import { channel, report } from './channel.ts';
 import { runAfterEach, type PlayContext, type Story, type StoryContext } from './csf.ts';
 import { createExpect } from './expect.ts';
+import { lend } from './test.ts';
 import { callerOf, where, type Site } from './where.ts';
 
 type Options = {
@@ -42,7 +43,14 @@ export async function play(
 ): Promise<{ error: unknown; says: ErrorInfo } | undefined> {
   const signal = context.abortSignal;
   let shown = !mount;
-  const { playing, locate, group, steps, settled } = playContext(context, describe, () => {
+  const {
+    playing,
+    within: withinIt,
+    locate,
+    group,
+    steps,
+    settled,
+  } = playContext(context, describe, () => {
     if (!mount)
       throw new Error(
         'This story was shown before its play function ran. A play function that shows the story itself takes `mount` in its parameter: `play: async ({ mount }) => { … }`.',
@@ -79,19 +87,25 @@ export async function play(
       failure ??= { error, says };
     }
   };
-  await attempt(() => story.play?.(playing));
-  if (signal.aborted) return;
-  // A play function that took `mount` and is over without the story on the page: it threw before that, or never called it.
-  if (!shown) {
-    const error = new Error(
-      'The play function took `mount` and did not call it, so the story was never shown.',
-    );
-    failure ??= { error, says: describe(error) };
-  } else if (story.afterEach.test.length > 0) {
-    await attempt(() =>
-      group('afterEach', [], {}, () => runAfterEach(story.afterEach.test, playing)),
-    );
+  // What a story file imports from `turbobook/test` is this run's tools, while its test runs.
+  const release = lend({ ...playing, within: withinIt });
+  try {
+    await attempt(() => story.play?.(playing));
     if (signal.aborted) return;
+    // A play function that took `mount` and is over without the story on the page: it threw before that, or never called it.
+    if (!shown) {
+      const error = new Error(
+        'The play function took `mount` and did not call it, so the story was never shown.',
+      );
+      failure ??= { error, says: describe(error) };
+    } else if (story.afterEach.test.length > 0) {
+      await attempt(() =>
+        group('afterEach', [], {}, () => runAfterEach(story.afterEach.test, playing)),
+      );
+      if (signal.aborted) return;
+    }
+  } finally {
+    release();
   }
   // What a step that failed says comes a moment after it failed. The summary has all of it.
   await settled();
@@ -272,13 +286,19 @@ function playContext(context: StoryContext, describe: Options['describe'], mount
       },
       { site, waits: true },
     );
-  const canvas = recorded('canvas', within(context.canvasElement), (method) =>
-    method.startsWith('find'),
-  );
+  /** Testing Library's queries on an element, each a step that is named after `name`. A `find` query waits. */
+  const queries = (name: string, element: HTMLElement) =>
+    recorded(name, within(element), (method) => method.startsWith('find'));
+  const canvas = queries('canvas', context.canvasElement);
   // A menu, a tooltip or a dialog is drawn outside the story's element, on the page.
-  const screen = recorded('screen', within(context.canvasElement.ownerDocument.body), (method) =>
-    method.startsWith('find'),
-  );
+  const screen = queries('screen', context.canvasElement.ownerDocument.body);
+  /** `within` of `turbobook/test`: the story's element is the `canvas`, as in the play function's context. */
+  const withinIt = (element: HTMLElement) =>
+    element === context.canvasElement
+      ? canvas
+      : element === context.canvasElement.ownerDocument.body
+        ? screen
+        : queries('within', element);
   const step = (label: string, body: (context: PlayContext) => unknown) =>
     group('step', [label], callerOf(step), () => body(playing));
   const mountStory = () =>
@@ -334,6 +354,7 @@ function playContext(context: StoryContext, describe: Options['describe'], mount
   });
   return {
     playing,
+    within: withinIt,
     locate,
     group,
     steps: () => foldSteps(said),
