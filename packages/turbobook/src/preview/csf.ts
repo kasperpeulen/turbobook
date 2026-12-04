@@ -9,6 +9,7 @@ import {
   type DeclaredArgType,
   type GlobalType,
 } from '../shared/contracts.ts';
+import type { ToolbarParameters } from '../shared/contracts.ts';
 import { taken } from './takes.ts';
 
 export type Args = Record<string, any>;
@@ -20,7 +21,7 @@ export type CoreParameters = {
   layout?: 'padded' | 'centered' | 'fullscreen';
   /** The story shares its document with no other story: it gets a fresh page. */
   isolate?: boolean;
-};
+} & ToolbarParameters;
 /** What an addon adds to the types of a project that lists it in a preview file: the parameters it reads, by their key. */
 export type AddonTypes = { parameters?: object };
 /** `mapping` turns the value a control holds into the value the story gets. It never leaves the story page. */

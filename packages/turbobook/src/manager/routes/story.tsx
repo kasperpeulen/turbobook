@@ -4,6 +4,7 @@ import { Link, Outlet, useRouter } from '@tanstack/react-router';
 import { useEffect, type CSSProperties } from 'react';
 
 import { defineReport, reports, type FactFields } from '../../shared/contracts.ts';
+import { resolveViewport } from '../../shared/toolbar.ts';
 import { Resizer } from '../components/resizer.tsx';
 import { StoryFrame } from '../components/story-frame.tsx';
 import { Tool } from '../components/tool.tsx';
@@ -31,12 +32,11 @@ export default function StoryRoute() {
   // Two globals are about the frame and not about what is in it, so the canvas reads them: the size
   // of the frame and how far it is zoomed. The stylesheet does the rest. Every other global is the story's to read.
   const [zoom] = useGlobal<number>('zoom');
-  const [viewport] = useGlobal<{ width?: unknown; height?: unknown }>('viewport');
-  // A link can say anything. A viewport is one when it has both sizes.
-  const sized =
-    typeof viewport?.width === 'number' && typeof viewport.height === 'number'
-      ? viewport
-      : undefined;
+  const [viewport] = useGlobal('viewport');
+  // The key the global names, among the story's options as the server read them from the text.
+  const sized = story.parameters?.viewport?.disable
+    ? undefined
+    : resolveViewport(story.parameters?.viewport, viewport).size;
   const frame = {
     '--zoom': zoom,
     '--viewport-width': sized?.width,

@@ -484,6 +484,7 @@ export const core = createApi()
   /**
    * A story: its entry in the index, its revision, and what its last run reported about itself:
    * how it was composed (`prepared`), and the status and count of every fact that has one (`facts`).
+   * And the parameters the toolbar draws from, from the text (`StoryEntry.parameters`).
    * Not where its files are on this machine: an answer is also a file of a static build, for anyone to read.
    */
   .get(
@@ -507,6 +508,8 @@ export const core = createApi()
         prepared,
         status,
         reports: kept,
+        parameters,
+        problems,
       } = story;
       // What a tab shows of a fact, for every fact that says it (`FactFields`). The facts themselves are their panels' to ask for.
       const facts: Record<string, FactFields> = {};
@@ -553,6 +556,9 @@ export const core = createApi()
         prepared,
         status,
         facts,
+        // What the toolbar draws from, read from the text: so it is right before the story ran.
+        ...(parameters && { parameters }),
+        ...(problems && { problems }),
       });
     },
   )

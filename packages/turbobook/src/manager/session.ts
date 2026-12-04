@@ -7,7 +7,7 @@
 // server renders the page from it.
 //
 // The router is used in two places here: `useUrl` reads where it is, and `update` writes the query.
-import { useSuspenseQuery } from '@tanstack/react-query';
+import { useQuery, useSuspenseQuery } from '@tanstack/react-query';
 import { useLocation, useRouter, type AnyRouter } from '@tanstack/react-router';
 import { useSyncExternalStore } from 'react';
 
@@ -22,11 +22,13 @@ import {
   type Globals,
   type PageState,
   type SessionState,
+  type SourceProblem,
   type StoryId,
+  type ToolbarParameters,
 } from '../shared/contracts.ts';
 import type { ManagerTool } from './addon.ts';
 import { useManager } from './context.tsx';
-import { projectTools } from './read.ts';
+import { projectTools, story as storyAnswer } from './read.ts';
 
 /**
  * A query as the router has it: every value that is JSON is parsed, the rest is text. That is the
@@ -276,7 +278,7 @@ function toolsOf(list: ManagerTool[], initialGlobals: Globals) {
       ...initialGlobals,
       ...Object.fromEntries(
         all.flatMap((tool) =>
-          tool.reader === 'manager' && tool.default !== undefined
+          tool.reader === 'manager' && 'default' in tool && tool.default !== undefined
             ? [[tool.name, tool.default]]
             : [],
         ),
@@ -400,4 +402,23 @@ export function useLinkSearch(): (storyId?: StoryId) => Search {
   const bare = project(url.search, tab.session);
   return (storyId) =>
     storyId && tab.session.stories[storyId] ? project(url.search, tab.session, storyId) : bare;
+}
+
+/**
+ * The parameters the toolbar draws from: the open story's, or the preview file's where no story is
+ * open. The story's answer is the one its page's loader asked for, so it is there when this draws.
+ * `problems`: what of the story's could not be read from its text.
+ */
+export function useToolbarParameters(storyId?: StoryId): {
+  parameters: ToolbarParameters;
+  problems: SourceProblem[];
+} {
+  const { data: project } = useSuspenseQuery(projectTools);
+  const { data: story } = useQuery({
+    ...storyAnswer(storyId ?? ''),
+    enabled: storyId !== undefined,
+  });
+  return storyId !== undefined && story
+    ? { parameters: story.parameters ?? {}, problems: story.problems ?? [] }
+    : { parameters: project.parameters ?? {}, problems: [] };
 }

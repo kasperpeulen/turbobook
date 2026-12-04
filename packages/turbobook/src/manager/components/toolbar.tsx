@@ -16,13 +16,14 @@ import {
   type Json,
   type SourceProblem,
   type StoryId,
+  type Tool as DataTool,
 } from '../../shared/contracts.ts';
-import type { ManagerTool, ToolIcon } from '../addon.ts';
+import type { ToolIcon } from '../addon.ts';
 import { useManager } from '../context.tsx';
 import { toggle, toggleFullScreen } from '../layout.ts';
 import { cn } from '../lib/utils.ts';
 import { rerun } from '../rerun.ts';
-import { useGlobal, usePageState, useTools } from '../session.ts';
+import { useGlobal, usePageState, useToolbarParameters, useTools } from '../session.ts';
 import { iconOf } from './icons.ts';
 import { Tool } from './tool.tsx';
 import { Button } from './ui/button.tsx';
@@ -38,46 +39,78 @@ import {
 import { Tooltip, TooltipContent, TooltipTrigger } from './ui/tooltip.tsx';
 
 /** A tool as the toolbar draws it, and `own`: what its value is while the session does not hold it. */
-type Props = { tool: ManagerTool; own: unknown };
+type Props = { tool: DataTool<ToolIcon>; own: unknown };
 
 /** An icon a tool gives: a component of its own, or a name of the manager's icon set. A name it does not know has none. */
 const drawn = (icon: ToolIcon | undefined) =>
   typeof icon === 'string' || icon === undefined ? iconOf(icon) : icon;
 
-/** A tool without items: on or off. */
-function Switch({ tool, own }: Props) {
-  const [value, setGlobal] = useGlobal<boolean>(tool.name);
-  const Icon = drawn(tool.icon);
-  const on = Boolean(value);
+/** A switch in the toolbar, as it looks: on or off. */
+export function SwitchView({
+  title,
+  icon,
+  on,
+  onToggle,
+}: {
+  title: string;
+  icon?: ToolIcon;
+  on: boolean;
+  onToggle: () => void;
+}) {
+  const Icon = drawn(icon);
   return (
     <Tool
-      label={tool.title}
+      label={title}
       className={cn(on && 'bg-accent text-primary', !Icon && 'w-auto px-2 text-[12px] font-bold')}
     >
-      {/* The other state. Where that is the project's own, the session lets go of the global instead. */}
-      <button
-        type="button"
-        role="switch"
-        aria-checked={on}
-        onClick={() => setGlobal(on === Boolean(own) ? !on : undefined)}
-      >
-        {Icon ? <Icon /> : tool.title}
+      <button type="button" role="switch" aria-checked={on} onClick={onToggle}>
+        {Icon ? <Icon /> : title}
       </button>
     </Tool>
   );
 }
 
-/** A tool with items: a menu, and choosing an item sets the global to that item's value. */
-function Menu({ tool, own }: Props) {
-  const [value, setGlobal] = useGlobal<Json>(tool.name);
-  const items = tool.items ?? [];
-  const same = (item: { value: Json }, to: unknown) => sameArg(item.value, to);
-  const chosen = items.findIndex((item) => same(item, value));
-  const changed = !sameArg(value, own);
+/** An item of a menu: what it says, and its icon. It is known by its place in the list, so its value can be anything. */
+export type MenuItem = { title: string; icon?: ToolIcon };
+
+/**
+ * A menu in the toolbar, as it looks. `chosen` is the place of the item that is chosen, or -1.
+ * `changed`: the value is not the project's own. `onReset`, when there is a way back to the project's
+ * own that is no item. `unknown`: the value names nothing the menu offers, which the toolbar says
+ * where the tool is.
+ */
+export function MenuView({
+  title,
+  icon,
+  items,
+  chosen,
+  onChoose,
+  changed,
+  onReset,
+  dynamicTitle,
+  unknown,
+}: {
+  title: string;
+  icon?: ToolIcon;
+  items: MenuItem[];
+  chosen: number;
+  onChoose: (index: number) => void;
+  changed: boolean;
+  onReset?: () => void;
+  dynamicTitle?: boolean;
+  unknown?: string;
+}) {
   // `dynamicTitle`: the toolbar shows what is chosen, with that item's icon if it has one.
-  const shown = tool.dynamicTitle ? items[chosen] : undefined;
-  const Icon = drawn(shown?.icon ?? tool.icon);
-  const text = shown?.title ?? (!Icon && tool.title);
+  const shown = dynamicTitle ? items[chosen] : undefined;
+  const Icon = unknown !== undefined ? AlertIcon : drawn(shown?.icon ?? icon);
+  const text = shown?.title ?? (!Icon && title);
+  // What is on screen is part of the name: "Theme: Dark".
+  const label =
+    unknown !== undefined
+      ? `${title}: "${unknown}" is none of the options`
+      : shown
+        ? `${title}: ${shown.title}`
+        : title;
   return (
     <DropdownMenu>
       <Tooltip>
@@ -88,10 +121,13 @@ function Menu({ tool, own }: Props) {
                 <Button
                   variant="ghost"
                   size="icon-sm"
-                  // What is on screen is part of the name: "Theme: Dark".
-                  aria-label={shown ? `${tool.title}: ${shown.title}` : tool.title}
+                  aria-label={label}
                   className={cn(
-                    changed ? 'bg-accent text-primary' : 'text-muted-foreground',
+                    unknown !== undefined
+                      ? 'text-destructive'
+                      : changed
+                        ? 'bg-accent text-primary'
+                        : 'text-muted-foreground',
                     text && 'w-auto gap-1.5 px-2 text-[12px] font-bold',
                   )}
                 />
@@ -102,24 +138,19 @@ function Menu({ tool, own }: Props) {
           {Icon && <Icon />}
           {text}
         </TooltipTrigger>
-        <TooltipContent side="bottom">{tool.title}</TooltipContent>
+        <TooltipContent side="bottom">{unknown !== undefined ? label : title}</TooltipContent>
       </Tooltip>
       <DropdownMenuContent className="w-auto min-w-40">
-        {/* A menu in which no item is the project's own value needs another way back to it. */}
-        {!items.some((item) => same(item, own)) && (
+        {onReset && (
           <>
-            <DropdownMenuItem disabled={!changed} onClick={() => setGlobal(undefined)}>
+            <DropdownMenuItem disabled={!changed} onClick={onReset}>
               <RefreshIcon />
-              Reset {tool.title.toLowerCase()}
+              Reset {title.toLowerCase()}
             </DropdownMenuItem>
             <DropdownMenuSeparator />
           </>
         )}
-        {/* An item is known by its place in the list: its value can be anything JSON can say. */}
-        <DropdownMenuRadioGroup
-          value={chosen}
-          onValueChange={(index: number) => setGlobal(items[index].value)}
-        >
+        <DropdownMenuRadioGroup value={chosen} onValueChange={(index: number) => onChoose(index)}>
           {items.map((item, index) => {
             const ItemIcon = drawn(item.icon);
             return (
@@ -132,6 +163,42 @@ function Menu({ tool, own }: Props) {
         </DropdownMenuRadioGroup>
       </DropdownMenuContent>
     </DropdownMenu>
+  );
+}
+
+/** A tool without items: on or off. */
+function Switch({ tool, own }: Props) {
+  const [value, setGlobal] = useGlobal<boolean>(tool.name);
+  const on = Boolean(value);
+  return (
+    <SwitchView
+      title={tool.title}
+      icon={tool.icon}
+      on={on}
+      // The other state. Where that is the project's own, the session lets go of the global instead.
+      onToggle={() => setGlobal(on === Boolean(own) ? !on : undefined)}
+    />
+  );
+}
+
+/** A tool with items: a menu, and choosing an item sets the global to that item's value. */
+function Menu({ tool, own }: Props) {
+  const [value, setGlobal] = useGlobal<Json>(tool.name);
+  const items = tool.items ?? [];
+  return (
+    <MenuView
+      title={tool.title}
+      icon={tool.icon}
+      items={items}
+      chosen={items.findIndex((item) => sameArg(item.value, value))}
+      onChoose={(index) => setGlobal(items[index].value)}
+      changed={!sameArg(value, own)}
+      // A menu in which no item is the project's own value needs another way back to it.
+      onReset={
+        items.some((item) => sameArg(item.value, own)) ? undefined : () => setGlobal(undefined)
+      }
+      dynamicTitle={tool.dynamicTitle}
+    />
   );
 }
 
@@ -162,7 +229,9 @@ function OpenAlone({ storyId }: { storyId: StoryId }) {
  * only the browser knows.
  */
 export function Toolbar({ storyId }: { storyId?: StoryId }) {
-  const { tools, defaults, problems } = useTools();
+  const { tools, defaults, problems: project } = useTools();
+  // What of the open story's parameters the server could not read for the toolbar, with the preview file's.
+  const problems = [...project, ...useToolbarParameters(storyId).problems];
   return (
     <div className="turbobook-toolbar" role="toolbar" aria-label="Toolbar" data-testid="toolbar">
       <Tool label="Show sidebar" className="nav-hidden:wide:inline-flex hidden">
@@ -172,6 +241,7 @@ export function Toolbar({ storyId }: { storyId?: StoryId }) {
       </Tool>
       <span className="bg-border nav-hidden:wide:block mx-1 hidden h-5 w-px shrink-0" />
       {tools.map((tool) => {
+        if ('component' in tool) return <tool.component key={tool.name} storyId={storyId} />;
         const Drawn = tool.items ? Menu : Switch;
         return <Drawn key={tool.name} tool={tool} own={defaults[tool.name]} />;
       })}
@@ -225,7 +295,7 @@ function Unread({ problems }: { problems: SourceProblem[] }) {
         <AlertIcon />
       </TooltipTrigger>
       <TooltipContent side="bottom" className="max-w-96 whitespace-pre-wrap">
-        {`Left out of the toolbar: the server reads the toolbar from the preview file without running it, so what is there is a literal.\n${text}`}
+        {`Left out of the toolbar: the server reads the toolbar from the preview file and the story file without running them, so what is there is a literal.\n${text}`}
       </TooltipContent>
     </Tooltip>
   );

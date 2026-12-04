@@ -1,0 +1,88 @@
+// The core's two tools that a story sets through its parameters: the background with its grid,
+// and the viewport. They are code, as Storybook's are: what they offer is the open story's
+// `parameters.backgrounds` and `parameters.viewport`, which the server read from the text (merged
+// over the preview file's), or the preview file's own on a page that is not a story's. Their globals
+// are Storybook's: `backgrounds: { value, grid }` and `viewport: { value, isRotated }`, a key of the
+// options. `shared/toolbar.ts` says what a key stands for, here and on the story page alike.
+import {
+  BrowserIcon,
+  GridIcon,
+  GrowIcon,
+  MobileIcon,
+  PhotoIcon,
+  TabletIcon,
+} from '@storybook/icons';
+
+import type { StoryId, ViewportType } from '../../shared/contracts.ts';
+import { compact, resolveBackground, resolveViewport } from '../../shared/toolbar.ts';
+import { useGlobal, useToolbarParameters } from '../session.ts';
+import { MenuView, SwitchView } from './toolbar.tsx';
+
+/** A dot in the colour of a background, as Storybook marks its items. */
+const swatch =
+  (color: string) =>
+  ({ className }: { className?: string }) => (
+    <span
+      className={`${className ?? ''} inline-block size-3 shrink-0 rounded-full border border-black/10`}
+      style={{ background: color }}
+    />
+  );
+
+/** The background and the grid. `disable` takes both away, as in Storybook. */
+export function Backgrounds({ storyId }: { storyId?: StoryId }) {
+  const { parameters } = useToolbarParameters(storyId);
+  const [global, setGlobal] = useGlobal<{ value?: string; grid?: boolean }>('backgrounds');
+  if (parameters.backgrounds?.disable) return null;
+  const { options, key, unknown, grid } = resolveBackground(parameters.backgrounds, global);
+  const set = (value: string | undefined, grid: boolean) =>
+    setGlobal(compact({ value, grid }) as typeof global);
+  const entries = Object.entries(options);
+  return (
+    <>
+      <SwitchView title="Grid" icon={GridIcon} on={grid} onToggle={() => set(key, !grid)} />
+      <MenuView
+        title="Background"
+        icon={PhotoIcon}
+        items={entries.map(([, option]) => ({ title: option.name, icon: swatch(option.value) }))}
+        chosen={entries.findIndex(([name]) => name === key)}
+        onChoose={(index) => set(entries[index][0], grid)}
+        changed={key !== undefined}
+        onReset={() => set(undefined, grid)}
+        unknown={unknown ? key : undefined}
+      />
+    </>
+  );
+}
+
+const VIEWPORT_ICONS: Partial<Record<ViewportType, typeof MobileIcon>> = {
+  mobile: MobileIcon,
+  tablet: TabletIcon,
+  desktop: BrowserIcon,
+};
+
+/** The size of a story's frame. Only the manager reads it: the canvas gives the frame that size. */
+export function Viewport({ storyId }: { storyId?: StoryId }) {
+  const { parameters } = useToolbarParameters(storyId);
+  const [global, setGlobal] = useGlobal<{ value?: string; isRotated?: boolean }>('viewport');
+  if (parameters.viewport?.disable) return null;
+  const { options, key, unknown } = resolveViewport(parameters.viewport, global);
+  const entries = Object.entries(options);
+  const set = (value: string | undefined) =>
+    setGlobal(compact({ value, isRotated: global?.isRotated }) as typeof global);
+  return (
+    <MenuView
+      title="Viewport"
+      icon={GrowIcon}
+      dynamicTitle
+      items={entries.map(([, option]) => ({
+        title: option.name,
+        icon: option.type && VIEWPORT_ICONS[option.type],
+      }))}
+      chosen={entries.findIndex(([name]) => name === key)}
+      onChoose={(index) => set(entries[index][0])}
+      changed={key !== undefined}
+      onReset={() => set(undefined)}
+      unknown={unknown ? key : undefined}
+    />
+  );
+}

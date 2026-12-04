@@ -709,6 +709,13 @@ export type StoryEntry = {
   /** The doc comment above the story's export, from the text. */
   description?: string;
   component?: ComponentRef;
+  /**
+   * The parameters the toolbar draws from (`parameters.backgrounds` and `parameters.viewport`), of
+   * the preview file, the meta and the story, merged as Storybook merges parameters. From the text,
+   * so the toolbar has them before the story ran. `problems`: what of them is not a literal there.
+   */
+  parameters?: ToolbarParameters;
+  problems?: SourceProblem[];
 };
 export type DocsEntry = {
   type: 'docs';
@@ -1026,6 +1033,27 @@ export type Tool<TIcon = IconName> = {
     | { reader: 'manager'; default?: Json }
   );
 
+/**
+ * The core's two tools that a project, a component and a story set through `parameters`, in
+ * Storybook's names and shapes (`shared/toolbar.ts` resolves them). A global names an option by its
+ * key: `globals: { backgrounds: { value: 'dark', grid: true } }`, `globals: { viewport: { value:
+ * 'mobile1', isRotated: true } }`.
+ */
+export type Background = { name: string; value: string };
+export type BackgroundsParameter = { options?: Record<string, Background>; disable?: boolean };
+export type ViewportType = 'desktop' | 'mobile' | 'tablet' | 'watch' | 'other';
+export type Viewport = {
+  name: string;
+  styles: { width: string; height: string };
+  type?: ViewportType;
+};
+export type ViewportParameter = { options?: Record<string, Viewport>; disable?: boolean };
+/** The parameters the toolbar draws from. Each level merges over the one before: the preview file's, the meta's, the story's. */
+export type ToolbarParameters = {
+  backgrounds?: BackgroundsParameter;
+  viewport?: ViewportParameter;
+};
+
 /** Where in a file the server could not read something, and why. Shown on the page, with the line. */
 export type SourceProblem = { file: string; line: number; message: string };
 
@@ -1039,6 +1067,8 @@ export type ProjectTools = {
   tools: Tool[];
   initialGlobals: Record<string, Json>;
   problems: SourceProblem[];
+  /** The preview file's `parameters.backgrounds` and `parameters.viewport`: the menus of a page that is not a story's. */
+  parameters?: ToolbarParameters;
 };
 
 // ───────────────────────────── 6. The change signal ─────────────────────────────
