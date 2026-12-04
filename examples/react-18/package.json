@@ -16,6 +16,7 @@
     "@turbobook/addon-a11y": "workspace:*",
     "@turbobook/addon-outline": "workspace:*",
     "@turbobook/react": "workspace:*",
+    "@types/react": "^18.3.27",
     "@types/react-dom": "^18.3.7",
     "@vitejs/plugin-react": "^6.3.1",
     "@vitest/browser-playwright": "5.1.2",

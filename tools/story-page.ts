@@ -31,7 +31,7 @@ import {
   type TestRun,
 } from '../packages/turbobook/src/shared/contracts.ts';
 import { reportsOf, valuesOf, type Heard, type Notes, type Whole } from './heard.ts';
-import { hasStory, placeOf, project, projectFile } from './project.ts';
+import { placeOf, project, PROJECT, projectFile } from './project.ts';
 
 /** The summary of a test, as a check reads it. */
 type Test = Omit<Whole<TestFact>, 'steps'> & { steps: Whole<Step>[] };
@@ -336,7 +336,7 @@ if (only.includes('alone')) {
     // new document, the next story of it stays there (also one of another package, which names
     // the same file by another path), and the way back is a new document without that reset.
     // Only the host has the manager's own stories, made with its second preview file.
-    if (await hasStory(base, 'shell-tool--default')) {
+    if (PROJECT === 'host') {
       const played = (storyId: string) =>
         page.waitForFunction(
           (storyId) =>
@@ -839,9 +839,10 @@ if (only.includes('play')) {
   check(
     'fails: the story stays, and the page says why under it',
     play.fails.storyStays &&
-      /^expect\(element\)\.toHaveTextContent\(\) \| Expected element .* \| at \/\S*\/?src\/stories\/Subscribe\.stories\.tsx?:\d+:\d+$/s.test(
+      /^expect\(element\)\.toHaveTextContent\(\) \| Expected element .* \| at \S+:\d+:\d+$/s.test(
         play.fails.page,
-      ),
+      ) &&
+      play.fails.page.includes(` | at ${placeOf(stories, !isStatic)}:`),
     play.fails.page,
   );
   await page
@@ -1488,7 +1489,8 @@ if (only.includes('play')) {
         failed.during === 'play' &&
         /Expected element to have text content/.test(failed.error.message) &&
         // A file outside the project's folder is named by its place on disk in a run of Vitest.
-        [placeOf(stories, true), path.join(project, stories)].includes(failed.error.at?.file ?? ''),
+        failed.error.at?.file ===
+          (stories.startsWith('..') ? path.join(project, stories) : placeOf(stories, true)),
       play.server,
     );
     check(
@@ -1685,7 +1687,9 @@ if (only.includes('manager')) {
     'manager assertion: the shell says the run failed, with the message',
     /Expected element to have text content/.test(manager.assertion.title) &&
       manager.assertion.storyStays &&
-      /at \/\S*\/?src\/stories\/Subscribe\.stories\.tsx?:\d+:\d+/.test(manager.assertion.frame),
+      manager.assertion.frame.includes(
+        `at ${placeOf(projectFile('src/stories/Subscribe.stories'), !isStatic)}:`,
+      ),
     manager.assertion,
   );
   await page

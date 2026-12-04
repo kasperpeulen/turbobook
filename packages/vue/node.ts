@@ -41,22 +41,33 @@ function checkerOf(root: string) {
     );
     checkers.set(root, (found = { checker, seen: new Map() }));
   }
-  // What changed on disk since the checker read it.
+  // What changed on disk since the checker read it, inside the project's folder or outside it.
+  // What is in `node_modules` (TypeScript's and Vue's own types) does not change.
   for (const file of found.checker.getProgram()?.getSourceFiles() ?? []) {
     const name = file.fileName.replace(/\.vue\.(ts|tsx|js)$/, '.vue');
-    const inProject = path.relative(root, name);
-    if (inProject.startsWith('..') || inProject.split(path.sep).includes('node_modules')) continue;
-    let time: number;
-    try {
-      time = statSync(name).mtimeMs;
-    } catch {
-      continue;
-    }
-    if (found.seen.has(name) && found.seen.get(name) !== time)
-      found.checker.updateFile(name, readFileSync(name, 'utf8'));
-    found.seen.set(name, time);
+    if (!path.relative(root, name).split(path.sep).includes('node_modules')) refresh(found, name);
   }
-  return found.checker;
+  return found;
+}
+
+/**
+ * Hands the checker a file's text when its time on disk is not the one it was read at, or when
+ * `add`: a file the checker has not read. A file it read by itself is taken as read now.
+ */
+function refresh(
+  found: { checker: Checker; seen: Map<string, number> },
+  file: string,
+  add = false,
+) {
+  let time: number;
+  try {
+    time = statSync(file).mtimeMs;
+  } catch {
+    return;
+  }
+  if (add || (found.seen.has(file) && found.seen.get(file) !== time))
+    found.checker.updateFile(file, readFileSync(file, 'utf8'));
+  found.seen.set(file, time);
 }
 
 const unquote = (text: string) => text.replace(/^"(.*)"$/, '$1');
@@ -84,10 +95,10 @@ const withoutUndefined = (type: string) => type.replace(/ \| undefined$/, '');
 
 export default {
   async component(file, exportName, root) {
-    const checker = checkerOf(root);
-    // A file made since the checker started is not in its program yet.
-    if (!checker.getProgram()?.getSourceFile(file))
-      checker.updateFile(file, readFileSync(file, 'utf8'));
+    const found = checkerOf(root);
+    const { checker } = found;
+    // A file made since the checker started, or one outside the project's folder, is not in its program yet.
+    if (!checker.getProgram()?.getSourceFile(file)) refresh(found, file, true);
     const meta = checker.getComponentMeta(file, exportName);
     const props: Prop[] = meta.props
       // `key`, `ref`, `class` and the like: every component has them.

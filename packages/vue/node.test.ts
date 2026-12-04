@@ -92,3 +92,32 @@ test(
     );
   },
 );
+
+test(
+  'a component made after the first question, and one outside the folder, are read again when they change',
+  { timeout: 30_000 },
+  async () => {
+    const cache = path.join(import.meta.dirname, 'node_modules/.cache');
+    mkdirSync(cache, { recursive: true });
+    const base = mkdtempSync(path.join(cache, 'test-'));
+    onTestFinished(() => rmSync(base, { recursive: true, force: true }));
+    const root = path.join(base, 'app');
+    mkdirSync(root);
+    writeFileSync(path.join(root, 'First.vue'), component('label: string'));
+    await vue.component(path.join(root, 'First.vue'), 'default', root);
+
+    for (const file of [path.join(root, 'Later.vue'), path.join(base, 'Outside.vue')]) {
+      writeFileSync(file, component('label: string'));
+      assert.deepEqual(
+        (await vue.component(file, 'default', root)).props.map((prop) => prop.name),
+        ['label', 'onClick'],
+      );
+      writeFileSync(file, component('label: string; count?: number'));
+      utimesSync(file, new Date(), new Date(Date.now() + 1000));
+      assert.deepEqual(
+        (await vue.component(file, 'default', root)).props.map((prop) => prop.name),
+        ['label', 'count', 'onClick'],
+      );
+    }
+  },
+);

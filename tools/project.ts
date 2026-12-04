@@ -19,7 +19,11 @@ export const project = path.join(import.meta.dirname, '..', PROJECT);
  */
 export function projectFile(name: string): string {
   // The React 18 app shows the host's stories: what it does not have itself is the host's, from its folder.
-  for (const folder of [project, path.join(import.meta.dirname, '../host')]) {
+  const folders =
+    PROJECT === 'examples/react-18'
+      ? [project, path.join(import.meta.dirname, '../host')]
+      : [project];
+  for (const folder of folders) {
     const extension = ['', '.tsx', '.ts', '.vue'].find(
       (extension) =>
         existsSync(path.join(folder, name + extension)) && (extension || path.extname(name)),
@@ -30,10 +34,6 @@ export function projectFile(name: string): string {
     `${PROJECT} has no file ${name}${path.extname(name) ? '' : ' (.tsx, .ts or .vue)'}.`,
   );
 }
-
-/** Whether the project at `base` has a story: only the host has the stories of the manager's own parts. */
-export const hasStory = async (base: string, storyId: string) =>
-  (await fetch(`${base}/api/story/${storyId}.json`)).ok;
 
 /**
  * A file of the project as the place of a failure names it (`at /src/stories/…`): from the
