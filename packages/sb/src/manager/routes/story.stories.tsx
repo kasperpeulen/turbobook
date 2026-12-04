@@ -29,12 +29,16 @@ export const Default = meta.story({
   },
 });
 
-/** A tab says how its panel's fact went, before the panel is opened: how many, in the colour of the status. */
+/**
+ * A tab says how its panel's fact went, before the panel is opened: how many, in the colour of the
+ * status. The facts are of kinds the story page in the frame does not report itself: what it does
+ * report takes the place of what the server said.
+ */
 export const TabsWithFacts = meta.story({
   parameters: page({
-    panels: [...PANELS, { path: 'accessibility', title: 'Accessibility', fact: 'a11y/result' }, { path: 'coverage', title: 'Coverage', fact: 'coverage/result' }, { path: 'design', title: 'Design', fact: 'design/result' }],
+    panels: [...PANELS, { path: 'contrast', title: 'Contrast', fact: 'fixture/contrast' }, { path: 'coverage', title: 'Coverage', fact: 'fixture/coverage' }, { path: 'design', title: 'Design', fact: 'fixture/design' }],
     answers: {
-      [`story/${SHOWN}`]: story(SHOWN, { title: 'Kit/Button', name: 'Variants', facts: { 'core/test': { status: 'success', count: 12 }, 'a11y/result': { status: 'warning', count: 2 }, 'coverage/result': { status: 'error', count: 1 }, 'design/result': { status: 'pending' } } }),
+      [`story/${SHOWN}`]: story(SHOWN, { title: 'Kit/Button', name: 'Variants', facts: { 'core/test': { status: 'success', count: 12 }, 'fixture/contrast': { status: 'warning', count: 2 }, 'fixture/coverage': { status: 'error', count: 1 }, 'fixture/design': { status: 'pending' } } }),
     },
   }),
   play: ({ canvas, expect }) => {
