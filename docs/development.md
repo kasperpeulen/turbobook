@@ -19,6 +19,8 @@ pnpm build                    # the static build, into host/turbobook-static
 pnpm serve                    # serves it on http://localhost:6701/ with a plain file server
 ```
 
+**From a terminal, or as an agent**: `cd host && pnpm exec turbobook` lists what there is to ask, and `pnpm exec turbobook component/example-button` asks one thing. It asks this checkout's dev server when one runs, and otherwise starts the project in its own process. See [The command line and the Node SDK](reference.md#the-command-line-and-the-node-sdk).
+
 To keep servers running after the shell is gone, use `pnpm node tools/dev.ts` and `pnpm node tools/static.ts` instead: they start detached, on all interfaces, and restart what already runs.
 
 **Working in a second checkout?** Give it its own ports: `PORT=6710 pnpm dev`, `STATIC_PORT=6711 pnpm serve`, and the same variables for the two scripts. Ports 6700 and 6701 belong to the main checkout.

@@ -71,7 +71,7 @@ export type Revisions = ReturnType<typeof createRevisions>;
 
 /** `seed` is part of every revision. `client` is the environment that serves the story pages. */
 export function createRevisions(client: DevEnvironment, seed: string | Promise<string>) {
-  /** One digest per thing Vite compiled: of the module's URL and its code. */
+  /** One digest per thing Vite compiled: of the module's id and its code. */
   const compiled = new WeakMap<TransformResult, Digest>();
   /** Per root that was asked for: the revision it was last given. */
   const given = new Map<string, string>();
@@ -81,7 +81,12 @@ export function createRevisions(client: DevEnvironment, seed: string | Promise<s
   const digestOf = (node: EnvironmentModuleNode, result: TransformResult) => {
     // The same code after a restart: without the cache keys Vite adds to the imports in it.
     if (!compiled.has(result))
-      compiled.set(result, digest(`${node.url}\n${result.code.replace(/[?&][tv]=[\w-]+/g, '')}`));
+      // By the module's id, not its URL: one module can be reached at two URLs (`/@fs/…` and
+      // `/@fs//…`), and the one it has is whichever importer asked first.
+      compiled.set(
+        result,
+        digest(`${node.id ?? node.url}\n${result.code.replace(/[?&][tv]=[\w-]+/g, '')}`),
+      );
     return compiled.get(result)!;
   };
   /** A module that does not compile is still part of what the page loads: it counts as that. */
