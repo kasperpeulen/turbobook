@@ -213,6 +213,8 @@ function playContext(context: StoryContext, describe: Options['describe'], mount
       { site, waits: true },
     );
   const canvas = recorded('canvas', within(context.canvasElement), (method) => method.startsWith('find'));
+  // A menu, a tooltip or a dialog is drawn outside the story's element, on the page.
+  const screen = recorded('screen', within(context.canvasElement.ownerDocument.body), (method) => method.startsWith('find'));
   const step = (label: string, body: (context: PlayContext) => unknown) => group('step', [label], callerOf(step), () => body(playing));
   const mountStory = () => record('mount', [], async () => (mount(), canvas), { site: callerOf(mountStory), waits: true });
 
@@ -251,6 +253,6 @@ function playContext(context: StoryContext, describe: Options['describe'], mount
 
   const spyOnIt = ((...args: Parameters<typeof record>[1]) => record('spyOn', args, () => (spyOn as (...args: unknown[]) => unknown)(...args), { site: callerOf(spyOnIt) })) as typeof spyOn;
 
-  const playing: PlayContext = Object.assign(context, { canvas, userEvent: user(userEvent.setup()), expect: createExpect(record), step, mount: mountStory, waitFor: waitForIt, spyOn: spyOnIt });
+  const playing: PlayContext = Object.assign(context, { canvas, screen, userEvent: user(userEvent.setup()), expect: createExpect(record), step, mount: mountStory, waitFor: waitForIt, spyOn: spyOnIt });
   return { playing, locate, group, steps: () => foldSteps(said), settled: () => Promise.all(saying) };
 }

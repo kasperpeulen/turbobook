@@ -382,7 +382,7 @@ function ObjectControl({ label, value, onChange, disabled }: ControlProps) {
     <div className="flex items-start gap-2">
       <div className="min-w-0 flex-1">{tree ? <Node path={label} value={value} onChange={onChange} disabled={disabled} /> : <RawJson label={label} value={value} onChange={onChange} disabled={disabled} />}</div>
       {isContainer(value) && (
-        <Button variant="outline" size="xs" className="text-[10px] font-bold tracking-wider" aria-pressed={raw} aria-label={`${label} as JSON`} onClick={() => setRaw(!raw)}>
+        <Button variant="outline" size="xs" className="text-[10px] font-bold tracking-wider" aria-pressed={raw} aria-label={`${label} as raw JSON`} onClick={() => setRaw(!raw)}>
           RAW
         </Button>
       )}

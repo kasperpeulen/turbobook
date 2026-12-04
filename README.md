@@ -1,6 +1,6 @@
 # Turbobook
 
-**Live demo: [turbobook.vercel.app](https://turbobook.vercel.app)**
+**Live demo: [turbobook.vercel.app](https://turbobook.vercel.app).** It is Turbobook's own Turbobook: every shadcn/ui component the manager has, the manager's own parts, the panels of the addons, and the examples and fixtures, as the static build of `main`.
 
 A prototype of what Storybook could look like if it were designed today. It is a design exploration, not planned work: its value is what it proves and what it costs. The findings are in [REPORT.md](REPORT.md).
 
@@ -44,9 +44,10 @@ Things that will bite you otherwise:
 
 | Path | What |
 | -- | -- |
-| `host/` | The user's app: Vite 8, React 18.3.1, `@vitejs/plugin-react`. `turbobook()` is one line in its `vite.config.ts`. Stories are CSF4. |
+| `host/` | The app of this repository, and its one Turbobook: Vite 8, React 19, `@vitejs/plugin-react`. `turbobook()` is one line in its `vite.config.ts`. It shows its own examples and fixtures and the stories of the packages. Stories are CSF4. See [One Turbobook for the repository](#one-turbobook-for-the-repository). |
 | `packages/turbobook/plugin/` | The Vite plugin: the link of the manager (`link.ts`), dev middleware, story index, static build, and the reports (`collector.ts`, `revisions.ts`, `reports.ts`, `signal.ts`). Runs on the user's machine. |
 | `packages/turbobook/src/manager/` | The manager core: React 19, TanStack Router and TanStack Query as libraries, shadcn/ui on Base UI. Plain source with normal dependencies; linked by `plugin/link.ts`. `router.tsx` is the route table, `read.ts` the typed client, `server.tsx` and `client.tsx` the two sides. |
+| `packages/turbobook/.turbobook/`, `packages/*/src/**/*.stories.tsx` | The stories of the manager's own parts, and the preview file they are made with. |
 | `packages/turbobook/src/server/api.ts` | The JSON API: the core's endpoints, and what an addon's server file imports as `turbobook/server`. A Hono app. See [The manager's data](#the-managers-data). |
 | `packages/turbobook/src/manager/components/sidebar/` | The sidebar's parts: the tree, the search, the tag filter, the settings menu. `shared/tree.ts` holds what the server and the browser both do with the rows. |
 | `packages/turbobook/src/manager/shortcuts.ts` | The keyboard shortcuts: one table, one key listener. A component supplies what its shortcuts do. |
@@ -58,7 +59,7 @@ Things that will bite you otherwise:
 | `outside-addon/` | An addon that is not a workspace package: no `package.json`, no dependencies, no build, its own CSS file. It proves the addon contract. |
 | `packages/component-meta/` | The seam around Storybook's own React component meta extractor. |
 | `real/` | The real Storybook over the host's story files: the other side of `pnpm compare`. |
-| `tools/` | Measurements: `measure.mjs`, `profile.mjs`, `shift.mjs`, `docs-measure.mjs`, `e2e.mjs`, `state-checks.mjs`, `sidebar-checks.mjs`, `shell-checks.mjs`, `sidebar-scale.mjs`, `outside-addon.mjs`, `link-time.mjs`, `save-to-seen.mjs`, `generate.mjs`. The UI comparison: `compare.mjs`, `screens.mjs`. |
+| `tools/` | Every story as the server last ran it, and one story page alone: `stories-report.ts`, `story-run.ts`. Measurements: `measure.mjs`, `profile.mjs`, `shift.mjs`, `docs-measure.mjs`, `e2e.mjs`, `state-checks.mjs`, `sidebar-checks.mjs`, `shell-checks.mjs`, `sidebar-scale.mjs`, `outside-addon.mjs`, `link-time.mjs`, `save-to-seen.mjs`, `generate.mjs`. The UI comparison: `compare.mjs`, `screens.mjs`. |
 
 ## The manager's data
 
@@ -258,6 +259,75 @@ How it fits together:
 
 Not there: a tool's shortcut (`keys`), a tool that is locked because the story sets its global itself, globals of one story, zoom in and out by steps, and the size fields of the viewport.
 
+## One Turbobook for the repository
+
+There is one project, `host/`, and everything that has a story is in it. Its `vite.config.ts` lists the stories of the packages before its own:
+
+```ts
+stories: ['../packages/turbobook/src/manager/components/ui/*.stories.tsx', '../packages/*/src/**/*.stories.tsx', 'src/**/*.stories.tsx', 'src/**/*.docs.md'],
+```
+
+**The order of the patterns is the order of the sidebar.** A section is placed by the first pattern that has a story of it. The sections of one pattern, and what is in a section, are sorted by name. A file belongs to the first pattern that names it, so a narrower pattern in front puts its section first.
+
+| Section | What | Where the stories are |
+| -- | -- | -- |
+| Shadcn | The shadcn/ui components the manager has, every variant and state, each with a docs page | `packages/turbobook/src/manager/components/ui/*.stories.tsx` |
+| Pages | A docs page | `packages/addon-docs/src/docs.stories.tsx` |
+| Panels | Controls (every control type, the table, the wired panel), Actions, Interactions (the panel, and a call as it is written) | `packages/addon-*/src/*.stories.tsx` |
+| Shell | The whole shell, the brand, a tool, the toolbar, the resizer, the story frame, a story's page, the settings pages (About, Keyboard shortcuts), the error page | `packages/turbobook/src/manager/components/*.stories.tsx`, `src/manager/routes/*.stories.tsx` |
+| Sidebar | The whole sidebar, the tree, the search, the tag filter, the settings menu | `packages/turbobook/src/manager/components/sidebar*` |
+| Example, Fixture, Introduction | The app's own: Storybook's example components, and the stories the checks in `tools/` run against | `host/src/stories` |
+
+**Two preview files, and a document for each.** The app's stories are made with `host/.turbobook/preview.tsx`, the manager's with `packages/turbobook/.turbobook/preview.tsx`, which brings the manager's stylesheet (Tailwind, with its reset) and a manager for the story to live in. A story page holds the stories of one preview file: going to a story of the other one loads a fresh document (`src/preview/page.ts`), so an example is never shown with the manager's reset on it. In CSF4 that takes no setting: a story file imports its preview.
+
+**One React.** A project has one, and the manager's parts need React 19, so `host/` is React 19 too. That a React 18 project works is no longer shown by anything in this repository.
+
+**A story of the manager renders the real component, in a manager of its own.** A part of the manager reads three things from the world around it: where the router is, what the server answers, and what the story pages of the tab reported. A story says those three, and gets the real ones (`packages/turbobook/.turbobook/in-manager.tsx`): the manager's router on a history in memory, its cache with the answers in it, its store of reports. Nothing of the component is stood in for.
+
+```tsx
+import preview from '#turbobook';
+import { at, inManager } from '../../../.turbobook/in-manager.tsx';
+
+const meta = preview.meta({
+  title: 'Panels/Controls/Panel',
+  component: ControlsPanel,
+  parameters: inManager({
+    path: 'story/$storyId/controls',                  // the route, as an addon's manifest writes it: `useParams()` has `storyId`
+    url: '/story/example-button--primary/controls',   // where the router is; `at(url, { globals: { theme: 'dark' } })` adds a query
+    answers: { 'controls/example-button--primary': { rows, args, props: [] } },   // what the server answers, by address; any other address answers 404
+    reports: [{ def: reports.render, storyId, value: { phase: 'played', ms: 12 } }],   // what a story page reported
+  }),
+});
+
+export const Default = meta.story({
+  play: async ({ canvas, userEvent, expect, waitFor, loaded }) => {
+    await userEvent.type(canvas.getByRole('textbox', { name: 'Set label' }), '!');
+    // The story's own router: a control changed the session, and the URL followed.
+    await waitFor(() => expect(loaded.manager.router.state.location.search.args).toEqual({ label: 'Button!' }));
+  },
+});
+```
+
+- **`#turbobook`** is the manager's preview file, by Node's own subpath imports (`imports` in `packages/turbobook/package.json`). The addons are other packages, so their stories name it by its path: `../../turbobook/.turbobook/preview.tsx`.
+- **`inManager()` is said whole.** Parameters are merged key by key all the way down, which suits settings and not data: a story's answer would keep the fields its meta's answer has. So what `inManager` returns is not a plain object, which a merge replaces.
+- **A story of a route** hands over the route's `loader` too (`inManager({ loader })`): it asks before the component reads, and a problem it meets is shown as the manager shows it. A story with an `<Outlet />` in it, the shell, says what is inside (`inManager({ page })`).
+- **A frame in a story shows a real story page**, one of this Turbobook itself (`SHOWN` in `.turbobook/fixtures.ts`). Such a story keeps the accessibility check out of the frame (`NOT_IN_FRAMES`): what is in it is checked as its own story.
+- **The theme menu** of the toolbar sets `data-theme` on the story page's root element. The manager's palette is `light-dark()` pairs on `color-scheme`, which follows the system and which an element with `data-theme` overrides (`src/manager/styles.css`), so no story depends on the system's setting.
+- **A story page has a storage of its own** while a story of the manager is shown (`ownStorage` in the preview file). A story page is on the origin of the manager that shows it, and here both are a manager: a story that resizes a sidebar would otherwise resize the real one.
+- **The accessibility check waits for animations to end** (`settled` in the preview file, an `afterEach` that runs before the addon's): a menu that is half faded in fails on contrast.
+- **For a screenshot**: nothing on screen comes from a clock or a random value. Two things still follow the machine: the browser's own file and date fields are written in its language, and a font that is not there yet is not swapped in.
+
+```sh
+pnpm node tools/stories-report.ts http://localhost:6700/__turbobook                        # every story as the server last ran it; the first of `pnpm check`
+pnpm node tools/story-run.ts http://localhost:6700/__turbobook shadcn-button--default      # one story page alone: its steps, its failure, its violations
+```
+
+The report fails on a story that did not run, and on one that failed and is not under `Fixture`: some of those are there to fail.
+
+**The demo** is the static build of this project. Until CI does it (SB-2685), by hand: `pnpm build`, copy `host/turbobook-static` to a folder outside the repository, add a `vercel.json` that marks `/assets/(.*)` as immutable for a year, `vercel link --yes --project turbobook --scope kasper-peulens-projects`, `vercel deploy --prod --yes --archive=tgz`. The project is not connected to Git: Vercel serves the files and builds nothing, because the build runs every story in a browser.
+
+Not there: a story of the document the root renders (a story lives inside a document), a test of the drawers of the narrow shell and of a drag of the resizer (a story cannot ask for a viewport of its own, and a play function's pointer is not a real one), and stories of the outside addon. The Accessibility panel gets its stories with the piece that builds it.
+
 ## Check it
 
 ```sh
@@ -323,7 +393,7 @@ A story is a page: `<base>/preview/<story id>/?args=…&globals=…`. Its URL is
 | `src/preview/channel.ts` | Everything the page says, as one `postMessage` to its host: reports, proposals, keys. |
 | `src/preview/api.ts` | What story code imports as `turbobook/preview`: `updateArgs`, `updateGlobals`, `showStory`, and `channel` for an addon's preview half. |
 | `src/preview/csf.ts`, `react.tsx` | What a CSF4 story is made of (its preview, its meta, itself) and its lifecycle; how React shows one. `csf.test.ts` holds the rules. |
-| `src/preview/play.ts`, `expect.ts`, `where.ts`, `takes.ts` | What a story does once it can be shown: its play function with `canvas`, `userEvent`, `expect`, `step`, `mount`, `waitFor` and `spyOn`, then `afterEach`, each call reported as a step. Only a story that plays loads these. |
+| `src/preview/play.ts`, `expect.ts`, `where.ts`, `takes.ts` | What a story does once it can be shown: its play function with `canvas`, `screen`, `userEvent`, `expect`, `step`, `mount`, `waitFor` and `spyOn`, then `afterEach`, each call reported as a step. Only a story that plays loads these. |
 | `src/preview/test.ts` | What story code imports as `turbobook/test`: `fn()`, a spy. |
 | `src/preview/fail.js` | The page's first script, inline: it reports what fails before the page's own script runs. |
 | `src/shared/navigate.ts` | The way down, for any host: `showPage(window, url)` and `rerunPage(window, url)`. |
@@ -331,7 +401,7 @@ A story is a page: `<base>/preview/<story id>/?args=…&globals=…`. Its URL is
 | `src/manager/components/story-frame.tsx` | The one frame, for the canvas and for docs. |
 | `src/manager/reports.ts` | What the story pages of this tab reported: `useReport(def, storyId)` for a fact, `useStream(def, storyId)` for a log. |
 
-**A frame is not tied to a story.** It is created with its first URL and lives on. Another story, other args and other globals are all a navigation of the page inside it, which that page takes without loading again. When it cannot, the browser loads a fresh page, and that works too: the page is broken or still loading, it is on another origin, the browser has no Navigation API, the story has `parameters.isolate`, or the story before it has not stopped 100 ms after it was told to (a play function in a long wait). The canvas is one such frame. On a docs page the frames are a pool by their keys: the nth frame of one page is the nth of the next.
+**A frame is not tied to a story.** It is created with its first URL and lives on. Another story, other args and other globals are all a navigation of the page inside it, which that page takes without loading again. When it cannot, the browser loads a fresh page, and that works too: the page is broken or still loading, it is on another origin, the browser has no Navigation API, the story has `parameters.isolate`, the story was made with another preview file than the one before it, or the story before it has not stopped 100 ms after it was told to (a play function in a long wait). The canvas is one such frame. On a docs page the frames are a pool by their keys: the nth frame of one page is the nth of the next.
 
 **While the next story is on its way, the one before it stays on the page**, so the canvas is never empty. It takes no input in that time (`inert`), and what it still asks for or throws is not taken for the next story's.
 
@@ -353,7 +423,7 @@ A story is a page: `<base>/preview/<story id>/?args=…&globals=…`. Its URL is
 | `beforeEach`: in order, and what each returns runs, last first, before the next story starts | `argsEnhancers`, `argTypesEnhancers` (the server merges argTypes with component meta) |
 | Decorators: the story's own closest to the component | Mocking a module |
 | `addons` in `definePreview`: each is a level of annotations outside the preview file's own | |
-| `play` with `canvas` (Testing Library, bound to the story), `userEvent`, `expect`, `step`, `mount`, and an `abortSignal` | |
+| `play` with `canvas` (Testing Library, bound to the story), `screen` (the same, bound to the page: a menu, a tooltip and a dialog are drawn outside the story), `userEvent`, `expect`, `step`, `mount`, and an `abortSignal` | |
 | `mount`: a play function that takes it in its parameter runs before the story is shown, and shows it itself | |
 | `afterEach`: after the play function, the story's own first, every hook also after one that threw. Unlike Storybook's, also after a play function that failed | |
 | A story that changes ends the run before it: every tool of the play context throws from then on | |
@@ -364,7 +434,7 @@ A story is a page: `<base>/preview/<story id>/?args=…&globals=…`. Its URL is
 
 ## A play function is a test
 
-Everything a play function tests with arrives in its context, and belongs to that one run: `canvas`, `userEvent`, `expect`, `step`, `mount`, `waitFor`, `spyOn`. `turbobook/test` has one export, `fn()`, because a spy is made where the args are written.
+Everything a play function tests with arrives in its context, and belongs to that one run: `canvas`, `screen`, `userEvent`, `expect`, `step`, `mount`, `waitFor`, `spyOn`. `turbobook/test` has one export, `fn()`, because a spy is made where the args are written.
 
 ```tsx
 // Subscribe.stories.tsx
@@ -413,7 +483,7 @@ beforeEach() {
 },
 ```
 
-**The libraries.** `expect` is Vitest's (`@vitest/expect`: Jest's matchers on Chai) with Testing Library's matchers for the DOM (`@testing-library/jest-dom`). `fn()` is Vitest's spy (`@vitest/spy`), which also reports each call to the Actions panel. `canvas`, `userEvent` and `waitFor` are Testing Library's, `spyOn` is Vitest's. Ours is the glue `@vitest/expect` asks for, and the stand-ins below.
+**The libraries.** `expect` is Vitest's (`@vitest/expect`: Jest's matchers on Chai) with Testing Library's matchers for the DOM (`@testing-library/jest-dom`). `fn()` is Vitest's spy (`@vitest/spy`), which also reports each call to the Actions panel. `canvas`, `screen`, `userEvent` and `waitFor` are Testing Library's, `spyOn` is Vitest's. Ours is the glue `@vitest/expect` asks for, and the stand-ins below.
 
 **Steps.** Nothing is patched to learn what a play function did. The page hands out the tools, and what it hands out stands in front of the library: a call goes through it, and is reported as a step of the run. That is the stream `core/steps` (`StepEntry` in the contracts). A step has two entries with the same `id`, one when it starts and one when it ends. From `FailsAnAssertion`:
 

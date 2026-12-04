@@ -84,7 +84,7 @@ await expect('a Date reaches the story as a Date', text(detail('Ends')), '2027-0
 // object: a value in the tree, then the raw JSON
 await page.getByLabel('Set speaker.name').fill('"John Roe"');
 await expect('object, edited in the tree', text(detail('Speaker')), 'John Roe, Engineer (React, Vite)');
-await page.getByRole('button', { name: 'Set speaker as JSON' }).click();
+await page.getByRole('button', { name: 'Set speaker as raw JSON' }).click();
 await page.getByLabel('Set speaker', { exact: true }).fill('{"name":"Ann","role":"Designer","topics":["CSS"]}');
 await expect('object, edited as JSON', text(detail('Speaker')), 'Ann, Designer (CSS)');
 await page.getByLabel('Set speaker', { exact: true }).fill('{"name":');

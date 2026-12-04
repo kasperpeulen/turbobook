@@ -325,7 +325,8 @@ export const MANAGER_GAP_MS = 125;
 //   different origins. So a fresh page is the fallback of the platform, not a second code path of ours.
 //   A story that must not share a document (`parameters.isolate`), on either side of a switch:
 //   the page calls `location.reload()` once the new URL is committed. It has no mark, so it is a
-//   fresh document.
+//   fresh document. The same when the story was made with another preview file than the one before
+//   it: a document holds the stories of one preview file.
 //   Never set `iframe.src` for any of this: it adds an entry to the top page's history.
 //   A story page that has no host navigates itself in the same two ways, with the same mark:
 //       navigation.navigate(url, { history, info: { turbobook: 2 } })      navigation.reload({ info: { turbobook: 2 } })

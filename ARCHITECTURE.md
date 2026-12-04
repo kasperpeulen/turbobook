@@ -74,7 +74,7 @@ A static build is the server frozen as files. The collector, a test run and a vi
 - It intercepts with `focusReset: 'manual', scroll: 'manual'`. With the defaults, one args change moved a scrolled story from 1200 px to the top and took the focus from an input to `body`. [review ran]
 - A navigation without the mark is the story's own and stays the browser's: `history.pushState`, a link to `#section`, a form, `location.reload()`. Under the first rule, which intercepted everything, each of those reran the story with its args gone, and `location.reload()`, which is Vite's full reload, did nothing. [review ran]
 - If the page does not intercept, the browser loads a fresh document. That happens when the page is broken, and always across origins or without the Navigation API, where the manager falls back to `location.replace(url)`.
-- A story with `parameters.isolate` reloads itself with `location.reload()`. That has no mark, so it is a fresh document.
+- A story with `parameters.isolate` reloads itself with `location.reload()`. That has no mark, so it is a fresh document. So does a story that was made with another preview file than the one before it: what a preview file brings (a stylesheet, an addon's half) is the document's for good, so a document holds the stories of one preview file.
 - The story's module is found from its URL: `<story page>/entry.js`. So nobody has to tell a page where the next story's code is.
 - **The manager sends at most 15 navigations a second to a frame, and always the last one.** A browser allows a window 200 navigations in 10 seconds and drops the rest. So a control that is dragged updates the story 15 times a second, not 60. Every frame has a limit of its own: four frames at 15 a second each all arrived. [review ran]
 

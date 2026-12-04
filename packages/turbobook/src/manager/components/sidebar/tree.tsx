@@ -62,8 +62,10 @@ export const PLACED = 'turbobook-tree-placed';
  * layout that gives the tree a box. A resize observer hears of that layout before it is painted,
  * and nothing is laid out twice. A tree whose sidebar is hidden gets its box, and its place, when
  * the sidebar is shown. (CSS can say the same, `scroll-initial-target`, but only Chromium knows it.)
+ * It scrolls the tree and nothing else: `scrollIntoView` goes on to everything around the tree
+ * that can scroll, and a row near the end of a long tree moved the whole page with it.
  */
-const PLACE = `(t=>new ResizeObserver((e,o)=>{if(t.clientHeight){o.disconnect();t.querySelector('${SELECTED}')?.scrollIntoView({block:'center'})}}).observe(t))(document.currentScript.previousElementSibling)`;
+const PLACE = `(t=>new ResizeObserver((e,o)=>{if(t.clientHeight){o.disconnect();const r=t.querySelector('${SELECTED}')?.getBoundingClientRect();if(r)t.scrollTop+=r.top+r.height/2-t.getBoundingClientRect().top-t.clientHeight/2}}).observe(t))(document.currentScript.previousElementSibling)`;
 
 const levelOf = (row: Element) => Number(row.getAttribute('aria-level'));
 

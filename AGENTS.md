@@ -87,6 +87,8 @@ The program knows the names `main` had. A name the branch made up itself (a scri
 
 ## Where things are
 
+* One Turbobook for the repository: `host/` is the project, and it shows the stories of the packages too (the shadcn/ui components, the manager's own parts, the panels of the addons) before its own examples and fixtures. A new component of the manager gets a story next to it, made with `packages/turbobook/.turbobook/preview.tsx`. The README says how.
+* The public demo, `https://turbobook.vercel.app`, is the static build of `main`. Until CI deploys it (SB-2685) a builder that changes what it shows deploys it by hand after the merge: the README says how.
 * The real Storybook, to compare against: a static build at `http://localhost:6740`. Its source is the monorepo at `/Users/kasperpeulen/.t3/worktrees/storybook/t3-ea514331-11956236b9909aad` (read only).
 * Playwright is installed in that monorepo; launch with `channel: 'chrome'`. Wait for `load`, not `networkidle`, against the dev server.
 * Several builders running browsers at once make each other's checks time out and their measurements noisy.

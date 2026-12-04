@@ -166,7 +166,7 @@ const ICON = {
   passed: <CheckIcon className="text-positive" aria-label="passed" />,
   failed: <StopAltIcon className="text-destructive" aria-label="failed" />,
   running: <PlayIcon className="text-primary" aria-label="running" />,
-  waiting: <span className="bg-muted-foreground/40 mx-auto block size-1.5 rounded-full" aria-label="not run yet" />,
+  waiting: <span className="bg-muted-foreground/40 mx-auto block size-1.5 rounded-full" role="img" aria-label="not run yet" />,
 };
 
 /**

@@ -8,8 +8,17 @@
 
 @source './';
 
-/* The theme follows the system. No script decides it, so there is nothing to flash. */
-@custom-variant dark (@media (prefers-color-scheme: dark));
+/* The dark theme: the system's, unless an element says which one it is (see the palette below). */
+@custom-variant dark {
+  @media (prefers-color-scheme: dark) {
+    &:not(:where([data-theme='light'], [data-theme='light'] *)) {
+      @slot;
+    }
+  }
+  &:where([data-theme='dark'], [data-theme='dark'] *) {
+    @slot;
+  }
+}
 
 /* The layout a browser remembers. The root element holds it (see layout.ts), so these are plain selectors. */
 @custom-variant nav-hidden (:root[data-nav='hidden'] &);
@@ -74,76 +83,56 @@
   --radius-xl: 6px;
 }
 
-/* Storybook's own palette, read from the current manager. */
+/*
+ * Storybook's own palette, read from the current manager: every colour as its light and its dark
+ * value. The browser picks one where the colour is used, by the `color-scheme` of that element.
+ * That follows the system, so no script decides it and nothing can flash. An element with
+ * `data-theme` says otherwise for everything inside it.
+ */
 :root {
+  color-scheme: light dark;
   --radius: 4px;
-  --background: #ffffff;
-  --foreground: #2e3338;
-  --card: #ffffff;
-  --card-foreground: #2e3338;
-  --popover: #ffffff;
-  --popover-foreground: #2e3338;
-  --primary: #006deb;
+  --background: light-dark(#ffffff, #222325);
+  --foreground: light-dark(#2e3338, #c9cccf);
+  --card: light-dark(#ffffff, #222325);
+  --card-foreground: light-dark(#2e3338, #c9cccf);
+  --popover: light-dark(#ffffff, #292b2e);
+  --popover-foreground: light-dark(#2e3338, #c9cccf);
+  --primary: light-dark(#006deb, #0079ff);
   --primary-foreground: #ffffff;
-  --secondary: #eef3f8;
-  --secondary-foreground: #2e3338;
-  --muted: #f6f9fc;
-  --muted-foreground: #5c6570;
-  --accent: #e3f3ff;
-  --accent-foreground: #2e3338;
-  --destructive: #c23400;
+  --secondary: light-dark(#eef3f8, #2c2e31);
+  --secondary-foreground: light-dark(#2e3338, #c9cccf);
+  --muted: light-dark(#f6f9fc, #1b1c1d);
+  --muted-foreground: light-dark(#5c6570, #95999d);
+  --accent: light-dark(#e3f3ff, #20334b);
+  --accent-foreground: light-dark(#2e3338, #c9cccf);
+  --destructive: light-dark(#c23400, #ff6d5c);
   /* How a run went: Storybook's green and orange, and the darker of each for text. */
   --positive: #66bf3c;
-  --positive-foreground: #427c27;
+  --positive-foreground: light-dark(#427c27, #86ce64);
   --warning: #e69d00;
-  --warning-foreground: #955b1e;
-  --border: rgb(38 74 115 / 0.15);
-  --input: rgb(38 74 115 / 0.3);
-  --ring: #006deb;
-  --sidebar: #f6f9fc;
+  --warning-foreground: light-dark(#955b1e, #ffad33);
+  --border: light-dark(rgb(38 74 115 / 0.15), rgb(255 255 255 / 0.1));
+  --input: light-dark(rgb(38 74 115 / 0.3), rgb(255 255 255 / 0.2));
+  --ring: light-dark(#006deb, #479dff);
+  --sidebar: light-dark(#f6f9fc, #1b1c1d);
   --canvas: #ffffff;
-  --docs: #ff8300;
+  --docs: light-dark(#ff8300, #ff9e2a);
   --story: #37d5d3;
-  --component: #006deb;
-  --group: #2a0481;
-  --hover: #dbecff;
-  --hover-foreground: #005cc7;
+  --component: light-dark(#006deb, #479dff);
+  --group: light-dark(#2a0481, #ff4785);
+  --hover: light-dark(#dbecff, #233952);
+  --hover-foreground: light-dark(#005cc7, #70b3ff);
   /* The sizes a drag changes. */
   --nav-width: 300px;
   --panel-height: 300px;
   --panel-width: 400px;
 }
-
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #222325;
-    --foreground: #c9cccf;
-    --card: #222325;
-    --card-foreground: #c9cccf;
-    --popover: #292b2e;
-    --popover-foreground: #c9cccf;
-    --primary: #0079ff;
-    --primary-foreground: #ffffff;
-    --secondary: #2c2e31;
-    --secondary-foreground: #c9cccf;
-    --muted: #1b1c1d;
-    --muted-foreground: #95999d;
-    --accent: #20334b;
-    --accent-foreground: #c9cccf;
-    --destructive: #ff6d5c;
-    --positive-foreground: #86ce64;
-    --warning-foreground: #ffad33;
-    --border: rgb(255 255 255 / 0.1);
-    --input: rgb(255 255 255 / 0.2);
-    --ring: #479dff;
-    --sidebar: #1b1c1d;
-    --docs: #ff9e2a;
-    --story: #37d5d3;
-    --component: #479dff;
-    --group: #ff4785;
-    --hover: #233952;
-    --hover-foreground: #70b3ff;
-  }
+[data-theme='light'] {
+  color-scheme: light;
+}
+[data-theme='dark'] {
+  color-scheme: dark;
 }
 
 @layer base {
@@ -206,14 +195,15 @@
   .turbobook-fact:empty[data-status]::before {
     @apply size-2 rounded-full bg-current content-[''];
   }
+  /* Light enough for the text on it: 11 px type needs a contrast of 4.5. */
   .turbobook-fact[data-status='success'] {
-    @apply bg-positive/15 text-positive-foreground;
+    @apply bg-positive/10 text-positive-foreground;
   }
   .turbobook-fact[data-status='warning'] {
     @apply bg-warning/20 text-warning-foreground;
   }
   .turbobook-fact[data-status='error'] {
-    @apply bg-destructive/15 text-destructive;
+    @apply bg-destructive/10 text-destructive;
   }
 
   .turbobook-prose h1 { @apply mt-0 mb-4 text-[32px] leading-10 font-bold; }

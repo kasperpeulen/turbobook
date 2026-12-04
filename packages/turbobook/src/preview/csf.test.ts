@@ -160,3 +160,12 @@ test('a spy among the args is named after its arg, and a run starts with it neve
   await story.beforeEach(context(), []);
   assert.equal(cleared, 1);
 });
+
+test('a story names its preview file: the same object for every story made with it, with or without addons', () => {
+  const addon = { parameters: { a11y: {} } };
+  const preview = { parameters: { layout: 'padded' } };
+  const other = { parameters: { layout: 'padded' } };
+  assert.equal(compose([addon, preview, { args: { a: 1 } }, {}], 2).preview, preview);
+  assert.equal(compose([addon, preview, {}], 2).preview, compose([addon, preview, { args: { b: 2 } }], 2).preview);
+  assert.notEqual(compose([preview, {}]).preview, compose([other, {}]).preview);
+});

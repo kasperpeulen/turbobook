@@ -317,7 +317,8 @@ const playing = filterByTags(all, ['play-fn']);
 out.tags = { play: (await expectTree('only the branches with a story that plays are left', {}, { tags: ['play-fn'] })).map(([name]) => name) };
 await page.reload();
 await ready(page);
-await expectTree('the server renders the filtered tree', leadingTo(playing, currentId()), { tags: ['play-fn'] });
+// A static build has one page per address, whatever its query: the way to its page is open in it, also when the filter hides that page.
+await expectTree('the server renders the filtered tree', leadingTo(process.argv.includes('--static') ? all : playing, currentId()), { tags: ['play-fn'] });
 await shot('tag-filtered');
 // The page that is open may not be in the filtered tree. Next story then goes to the first page that is.
 await page.locator('body').click({ position: { x: 700, y: 450 } });
