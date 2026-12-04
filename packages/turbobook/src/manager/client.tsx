@@ -13,6 +13,13 @@ import { createAppRouter, type Routes } from './router.tsx';
 declare global {
   interface Window {
     __turbobook: Page;
+    // For the checks in `tools/`, which are typed by these.
+    /** The page has come to life. */
+    __turbobookHydrated?: true;
+    __turbobookRouter: ReturnType<typeof createAppRouter>['router'];
+    __turbobookQueries: ReturnType<typeof createAppRouter>['queryClient'];
+    /** The errors React recovered from while it brought the server's page to life. */
+    __turbobookRecoverable: string[];
   }
 }
 
@@ -28,7 +35,7 @@ export function start(routes: Routes) {
   function Hydrated() {
     useEffect(() => {
       // For the checks in `tools/`: the page has come to life.
-      Object.assign(window, { __turbobookHydrated: true });
+      window.__turbobookHydrated = true;
       if (location.pathname + location.search + location.hash !== actual) void router.navigate({ href: actual, replace: true });
       if (!live) return;
       // The change signal names the answers that changed. The ones this tab holds are asked for
@@ -88,8 +95,9 @@ export function start(routes: Routes) {
     return null;
   }
 
-  const recoverable: string[] = [];
-  Object.assign(window, { __turbobookRouter: router, __turbobookQueries: queryClient, __turbobookRecoverable: recoverable });
+  const recoverable: string[] = (window.__turbobookRecoverable = []);
+  window.__turbobookRouter = router;
+  window.__turbobookQueries = queryClient;
   // Inside the router, so its effect runs when the page the server made has come to life, and not while it waits for its modules.
   router.options.InnerWrap = ({ children }) => (
     <>

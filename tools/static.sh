@@ -8,6 +8,6 @@ PORT=${STATIC_PORT:-6701}
 mkdir -p node_modules/.cache && PIDFILE=$PWD/node_modules/.cache/static-$PORT.pid
 [ -f "$PIDFILE" ] && kill "$(cat "$PIDFILE")" 2>/dev/null && sleep 0.5
 # The repository's own Node, which pnpm installs from devEngines.runtime in package.json: not the shell's.
-nohup perl -MPOSIX -e 'POSIX::setsid(); exec @ARGV' node_modules/.bin/node tools/serve.mjs "${1:-host/turbobook-static}" "$PORT" > "/tmp/turbobook-static-$PORT.log" 2>&1 &
+nohup perl -MPOSIX -e 'POSIX::setsid(); exec @ARGV' node_modules/.bin/node tools/serve.ts "${1:-host/turbobook-static}" "$PORT" > "/tmp/turbobook-static-$PORT.log" 2>&1 &
 echo $! > "$PIDFILE"
 echo "static build: http://localhost:$PORT/ (pid $(cat "$PIDFILE"))"
