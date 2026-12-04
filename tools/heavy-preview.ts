@@ -33,10 +33,10 @@ for (let n = 0; n < 20; n++) tokens['m${i}-' + n] = '#' + ((${i} * 2654435761 + 
   );
 }
 writeFileSync(
-  path.join(out, '.turbobook/preview.ts'),
-  `${readFileSync(path.join(root, 'host/.turbobook/preview.ts'), 'utf8')}
+  path.join(out, '.turbobook/preview.tsx'),
+  `${readFileSync(path.join(root, 'host/.turbobook/preview.tsx'), 'utf8')}
 import { tokens } from './heavy/m0';
-(globalThis as any).__tokens = tokens;
+Object.assign(globalThis, { __tokens: tokens });
 `,
 );
 console.log(`generated a preview file with ${modules} modules behind it in ${path.relative(root, out)}`);

@@ -5,17 +5,20 @@ import { mkdtempSync, readdirSync, rmSync, statSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 
+// The plugin's own Vite: the root of the repository has none.
+import { version } from '../packages/turbobook/node_modules/vite/dist/node/index.js';
+import { link } from '../packages/turbobook/plugin/link.ts';
+import { addonFile, clientEntryModule, collectAddons, serverEntryModule } from '../packages/turbobook/plugin/routes.ts';
+
 const repo = path.join(import.meta.dirname, '..');
-const { link } = await import(path.join(repo, 'packages/turbobook/plugin/link.ts'));
-const { addonFile, clientEntryModule, collectRoutes, serverEntryModule } = await import(path.join(repo, 'packages/turbobook/plugin/routes.ts'));
-const { version } = await import(path.join(repo, 'packages/turbobook/node_modules/vite/dist/node/index.js'));
 
 const [runs = '5', ...extra] = process.argv.slice(2);
 const root = path.join(repo, 'host');
-const addons = ['turbobook-addon-controls', 'turbobook-addon-actions', 'turbobook-addon-docs', '../outside-addon/addon.ts', ...extra.map((file) => path.relative(root, path.resolve(file)).replace(/^(?!\.)/, './'))];
-const routes = await collectRoutes(root, addons);
-const times = [];
-let out;
+// The addons of `host/vite.config.ts`.
+const addons = ['turbobook-addon-controls', 'turbobook-addon-actions', 'turbobook-addon-interactions', 'turbobook-addon-docs', 'turbobook-addon-outline', 'turbobook-addon-a11y', '../outside-addon/addon.ts', ...extra.map((file) => path.relative(root, path.resolve(file)).replace(/^(?!\.)/, './'))];
+const found = await collectAddons(root, addons);
+const times: number[] = [];
+let out: { files: number; clientKB: number; serverKB: number } | undefined;
 for (let run = 0; run < Number(runs); run++) {
   const workDir = mkdtempSync(path.join(tmpdir(), 'turbobook-link-'));
   const started = performance.now();
@@ -23,10 +26,12 @@ for (let run = 0; run < Number(runs); run++) {
     pkgDir: path.join(repo, 'packages/turbobook'),
     workDir,
     outDir: path.join(workDir, 'client'),
-    client: clientEntryModule(routes),
-    server: serverEntryModule(routes, ''),
+    client: clientEntryModule(found),
+    server: serverEntryModule(found, ''),
     sources: addons.map((addon) => path.dirname(addonFile(root, addon))),
     base: '',
+    // Nothing is served here: the server's module is loaded, which is part of what a link takes.
+    start: (exported: unknown) => exported,
   });
   await linked.server();
   times.push(Math.round(performance.now() - started));

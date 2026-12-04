@@ -160,7 +160,7 @@ const cold: Section = (out.coldStart = { viteReadyMs: Number((await server.ready
   const leaf = execFileSync('find', [path.join(project, 'src'), '-name', '*.tsx', '-not', '-name', '*.stories.tsx', '-not', '-name', 'main.tsx']).toString().trim().split('\n').sort()[0];
   const saves: [string, string, (source: string) => string][] = [
     ['oneComponent', leaf, (source) => source.replace('borderRadius: 999', 'borderRadius: 998').replace('border-radius: 3em', 'border-radius: 2.9em')],
-    ['previewFile', path.join(project, '.turbobook/preview.ts'), (source) => source.replace("layout: 'padded'", "layout: 'padded', measured: true")],
+    ['previewFile', path.join(project, '.turbobook/preview.tsx'), (source) => source.replace("layout: 'padded'", "layout: 'padded', measured: true")],
   ];
   for (const [name, file, change] of saves) {
     const mark = signal.events.length;
