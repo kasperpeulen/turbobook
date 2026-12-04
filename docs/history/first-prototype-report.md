@@ -1,5 +1,7 @@
 # Report: a Storybook manager designed from scratch
 
+> **Kept as history.** This is the report of the first prototype, from before the manager's data moved to TanStack Router, TanStack Query and Hono, before the story page got its protocol, and before the name Turbobook. It is kept for its measurements and its reasons. It is not kept up to date: the numbers of today are in the [README](../../README.md), and where the two differ the README is right.
+
 Every statement is marked: **[V]** verified by running it, **[D]** read in docs or source, **[J]** my judgement.
 
 Measured on an Apple M5 Pro with Chrome 158.0.8127.89, medians of 5 to 7 cold-cache runs. Other agents were using the machine, so read small differences as noise. The raw results are in `tools/results/`.
@@ -247,9 +249,9 @@ About 1,850 lines, without the UI components, the routes and the addons.
 
 | | Prototype | Current Storybook |
 | -- | -- | -- |
-| Story, light | ![](shots/proto-story-light.png) | ![](shots/real-story-light.png) |
-| Story, dark | ![](shots/proto-story-dark.png) | ![](shots/real-story-dark.png) |
-| Docs, light | ![](shots/proto-docs-light.png) | ![](shots/real-docs-light.png) |
-| Docs, dark | ![](shots/proto-docs-dark.png) | ![](shots/real-docs-dark.png) |
+| Story, light | ![](../../shots/proto-story-light.png) | ![](../../shots/real-story-light.png) |
+| Story, dark | ![](../../shots/proto-story-dark.png) | ![](../../shots/real-story-dark.png) |
+| Docs, light | ![](../../shots/proto-docs-light.png) | ![](../../shots/real-docs-light.png) |
+| Docs, dark | ![](../../shots/proto-docs-dark.png) | ![](../../shots/real-docs-dark.png) |
 
-JavaScript disabled, static build: [deep story URL](shots/static-nojs-light.png), [dark](shots/static-nojs-dark.png), [docs](shots/static-docs-nojs-light.png), [canvas settings from the URL](shots/proto-toolbar-state-nojs.png). The hand-written docs page: [shots/proto-docs-handwritten.png](shots/proto-docs-handwritten.png).
+JavaScript disabled, static build: [deep story URL](../../shots/static-nojs-light.png), [dark](../../shots/static-nojs-dark.png), [docs](../../shots/static-docs-nojs-light.png), [canvas settings from the URL](../../shots/proto-toolbar-state-nojs.png). The hand-written docs page: [shots/proto-docs-handwritten.png](../../shots/proto-docs-handwritten.png).
