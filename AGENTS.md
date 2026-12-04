@@ -62,7 +62,7 @@ pnpm check:static                # and against the static build
 pnpm compare                     # screens of the real Storybook next to Turbobook's
 ```
 
-`tools/dev.sh` and `tools/static.sh` start the same two servers detached from the shell, and restart what already runs.
+`pnpm node tools/dev.ts` and `pnpm node tools/static.ts` start the same two servers detached from the shell, and restart what already runs.
 
 ## The documents
 
@@ -87,7 +87,7 @@ Its piece, end to end: the solution, the build, a draft pull request against `ma
 * Before merging, `pnpm check` and `pnpm check:static` pass, by hand: CI runs the type check, the unit tests and the static build (the next section), and not yet these checks in a browser. The type check is also what keeps JavaScript out.
 * Before merging, the whole diff and the pull request description are reviewed by one fresh subagent on Fable at high effort, given the diff and the goal, not the builder's conclusions.
 * Builders merge into `main` themselves, as the next section says, and rebase with care for each other's work.
-* The product owner looks at two servers that run from the main checkout: dev on `http://localhost:6700/__turbobook/` and the static build on `http://localhost:6701/`. After a merge the builder brings them to the new `main`: `git pull --ff-only origin main`, `pnpm install --frozen-lockfile`, `tools/dev.sh`, `pnpm build`, `tools/static.sh`. For its own work a builder picks other ports and leaves 6700, 6701 and 6740 alone.
+* The product owner looks at two servers that run from the main checkout: dev on `http://localhost:6700/__turbobook/` and the static build on `http://localhost:6701/`. After a merge the builder brings them to the new `main`: `git pull --ff-only origin main`, `pnpm install --frozen-lockfile`, `pnpm node tools/dev.ts`, `pnpm build`, `pnpm node tools/static.ts`. For its own work a builder picks other ports and leaves 6700, 6701 and 6740 alone.
 * Screenshots of every new or changed screen, in the pull request and in the final report as absolute file paths, kept outside the worktree.
 * Commit messages end with `Co-Authored-By: Claude Fable 5.2 <noreply@anthropic.com>`. Pull request descriptions end with `🤖 Generated with [Claude Code](https://claude.com/claude-code)`.
 
