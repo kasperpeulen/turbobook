@@ -601,16 +601,16 @@ Not there: the panel, a tool that switches the check off for a session, simulati
 
 **A static build** has all of it but the editor: the list and the tab are in the HTML, from the run the build made, and the debugger works, because the story page it talks to is a set of files and its only input is a URL.
 
-**What it costs.** The panel is linked with the rest of the manager, like every panel, so every story URL carries its code, whether its story has a test or not. Of the static build, against the commit before:
+**What it costs.** The panel is linked with the rest of the manager, like every panel, so every story URL carries its code, whether its story has a test or not. Of the static build, against `main` before this:
 
 | On a story URL | Before | Now |
 | -- | -- | -- |
-| The manager's JavaScript | 230.5 KB gzip, 4 scripts | 234.0 KB, 4 scripts |
-| The manager's stylesheet | 13.4 KB | 14.1 KB |
-| The page of a story without a test, on Controls | 12.54 KB | 12.58 KB: the tab's fact rides in the story's answer |
-| The page of `Subscribes`, on Interactions | | 12.2 KB, with its 16 steps |
+| The manager's JavaScript | 230.6 KB gzip, 4 scripts | 234.2 KB, 4 scripts |
+| The manager's stylesheet | 13.4 KB | 14.2 KB |
+| The page of a story without a test, on Controls | 12.56 KB | 12.61 KB: the tab's fact rides in the story's answer |
+| The page of `Subscribes`, on Interactions | | 12.3 KB, with its 16 steps |
 
-So the panel is 3.5 KB of JavaScript, the same on every URL. A story that does not play pays that and nothing else: no request, and no step in its HTML. The steps of a story are in a page only when the Interactions panel is the one that is open.
+So the panel is 3.7 KB of JavaScript, the same on every URL. A story that does not play pays that and nothing else: no request, and no step in its HTML. The steps of a story are in a page only when the Interactions panel is the one that is open.
 
 Not there: collapsing a group, a button that scrolls to the end or to the error, the note that a story changed while it was debugged, and `PAUSED` in the tab (a tab shows a fact, and a hold is not one).
 
