@@ -91,7 +91,8 @@ const OTHER = 'example-header--logged-in';
     await new Promise((resolve) => setTimeout(resolve, 300));
     const keys = signal.events.slice(mark).map((event) => event.key);
     out.signalledByFixtureEdit = [...new Set(keys)];
-    check('only the stories of the file that imports the fixture are signalled', keys.every((key) => key.startsWith('story:example-button--') || key.startsWith('component:')), keys);
+    // A story whose reports are other ones now can have another status for a moment: `statuses` says so, and names no story.
+    check('only the stories of the file that imports the fixture are signalled', keys.every((key) => key.startsWith('story:example-button--') || key.startsWith('component:') || key === 'statuses'), keys);
     const named = (key: string) => signal.events.slice(mark).find((event) => event.key.startsWith(key))?.paths ?? [];
     out.answersOfTheStory = named(`story:${FIXTURE}`);
     check('the signal names the answers that were computed from the story', [`story/${FIXTURE}`, `controls/${FIXTURE}`].every((address) => named(`story:${FIXTURE}`).includes(address)), named(`story:${FIXTURE}`));

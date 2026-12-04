@@ -4,6 +4,7 @@
 //  3. Static build: a story page opened on its own renders, and nothing throws.
 import { chromium, type Page } from 'playwright-core';
 
+import { storyPageUrl } from '../packages/turbobook/src/shared/contracts.ts';
 import type { Notes } from './heard.ts';
 
 /** What this script keeps on the manager's page: every value the control showed. */
@@ -80,7 +81,9 @@ if (isStatic) {
   const problems: string[] = [];
   page.on('pageerror', (error) => problems.push(error.message));
   page.on('console', (message) => message.type() === 'error' && problems.push(message.text()));
-  await page.goto(`${base}/preview/example-button--primary?args=${encodeURIComponent(JSON.stringify({ label: 'On its own' }))}`, { waitUntil: 'networkidle' });
+  // The contract's URL. Written here by hand it had no slash after the story's id, and the page asked for an `entry.js` that is not there.
+  const { origin, pathname } = new URL(base);
+  await page.goto(origin + storyPageUrl(pathname.replace(/\/$/, ''), { storyId: 'example-button--primary', args: { label: 'On its own' }, globals: {} }), { waitUntil: 'networkidle' });
   out.storyPageOnItsOwn = { renders: await page.getByRole('button').innerText(), title: await page.title(), frames: page.frames().length, problems };
   await page.getByRole('button').click();
   out.storyPageOnItsOwn.problemsAfterClick = problems;

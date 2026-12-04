@@ -26,7 +26,7 @@ His taste: simple systems, software that feels obvious, YAGNI.
 
 ## Rules of the repository, set on 4 December 2026
 
-* **TypeScript only. No JavaScript files**, also not for scripts, tools, configs or checks. "And please don't use JS / My god / In which age do you live / I ask for the ideal architecture / Node can run TS files for a long time". The `.mjs` tools and the one `.js` file that are still here are being converted (SB-2689): add none.
+* **TypeScript only. No JavaScript files**, also not for scripts, tools, configs or checks. "And please don't use JS / My god / In which age do you live / I ask for the ideal architecture / Node can run TS files for a long time". `pnpm typecheck` fails on a JavaScript file, tracked or new (`tools/no-javascript.ts`). What a build writes is in `.gitignore` and does not count.
 * **Node 26.** It is declared in one place, `devEngines.runtime` in the root `package.json`. `pnpm install` downloads that Node into `node_modules` and pins its exact version in the lockfile, so no version manager is needed: the Node of your shell only has to run pnpm. Everything started through pnpm runs on Node 26: `pnpm dev`, `pnpm test`, and `pnpm node tools/<script>` for a tool by hand. A bare `node` is the Node of your shell, so do not start a tool that way.
 * **The name is Turbobook**, everywhere, also inside the code, and never shorter: no `sb`, no `tb`. "Storybook" means the real Storybook, the product this is compared against.
 * **How it is built matters more than that it is built.** "Het gaat niet alleen om dat je het bouwt, het gaat erom vooral om hoe je het bouwt." A piece that sets architecture starts from a design weighed against prior art, with current documentation read, and gets a second opinion on the design, not only a code review of the diff.
@@ -51,7 +51,7 @@ What keeps Storybook's name, because it is Storybook's: the packages `@storybook
 
 ```sh
 pnpm install --frozen-lockfile   # also installs Node 26
-pnpm typecheck
+pnpm typecheck                   # no JavaScript file, and the core, the addons and tools/ in one program
 pnpm test                        # the unit tests, node --test
 pnpm dev                         # http://localhost:6700/__turbobook/ (PORT for another port)
 pnpm build                       # the static build, into host/turbobook-static
@@ -63,6 +63,14 @@ pnpm compare                     # screens of the real Storybook next to Turbobo
 
 `tools/dev.sh` and `tools/static.sh` start the same two servers detached from the shell, and restart what already runs.
 
+## A check or a tool
+
+A script in `tools/` is a `.ts` file that Node 26 runs as it is: `pnpm node tools/<script>.ts`. There is no build step and no flag. Node only takes the types out, so: imports name the file with `.ts`, a type is imported with `import type`, and there is no `enum`, `namespace` or parameter property (`pnpm typecheck` says so).
+
+* **It is typed by what it checks**, so a contract that changes breaks the check when it is compiled, not when it runs. URLs come from the functions of `contracts.ts` (`storyPageUrl`, `parseManagerHref`). What a story page says is a `Heard` of `tools/heard.ts` (the contract's `Up`), and `valuesOf(messages, reports.render)` gives the facts of one kind as their definition types them. An answer of the API has the type its endpoint returns (`Row`, `Declared`, `ReturnType<typeof controlsOf>`). What the manager puts on `window` for the checks is declared where it is set (`manager/client.tsx`).
+* **What a script keeps on a page** (`window.__seen`) it declares for itself, at its top: `declare const window: Window & typeof globalThis & { __seen: string[] }`. Not `declare global`: the tools and the product are one program, and the product should not see it.
+* No `any`. The one exception is `Notes`, what the eleven browser checks of `pnpm check` print: they become Playwright Test specs (SB-2685), which replaces their own reporting.
+
 ## What a builder owns
 
 Its piece, end to end: the solution, the build, a draft pull request against `main`, a review, the merge, and the check afterwards that `main` still works.
@@ -72,6 +80,14 @@ Its piece, end to end: the solution, the build, a draft pull request against `ma
 * The product owner looks at two servers that run from the main checkout: dev on `http://localhost:6700/__turbobook/` and the static build on `http://localhost:6701/`. After a merge the builder brings them to the new `main`: `git pull --ff-only origin main`, `pnpm install --frozen-lockfile`, `tools/dev.sh`, `pnpm build`, `tools/static.sh`. For its own work a builder picks other ports and leaves 6700, 6701 and 6740 alone.
 * Screenshots of every new or changed screen, in the pull request and in the final report as absolute file paths, kept outside the worktree.
 * Commit messages end with `Co-Authored-By: Claude Fable 5.2 <noreply@anthropic.com>`. Pull request descriptions end with `🤖 Generated with [Claude Code](https://claude.com/claude-code)`.
+
+## A branch with scripts from before TypeScript only
+
+`main` renamed every `tools/*.mjs` to `.ts` and typed it (SB-2689). After merging `main` into such a branch:
+
+1. A script the branch changed: git follows the rename, so its changes arrive in the `.ts` file. In a conflict, `main`'s side is the same code with types: keep what the branch's side does, with the types of `main`'s. For the long `check` lines of `package.json`, take `main`'s line and add the branch's own script to it.
+2. A script the branch added: `git mv tools/<script>.mjs tools/<script>.ts`, and change `.mjs` to `.ts` where it is named (`package.json`, the README, its own usage line).
+3. `pnpm typecheck`, and type what it reports as the section above says. A check that turns out unable to fail (a comparison the types say is always false, a promise that is not awaited) is a finding: repair it and say so in the report.
 
 ## A branch from before the rename
 

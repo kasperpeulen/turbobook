@@ -14,7 +14,7 @@
     "dev": "pnpm --dir host dev",
     "build": "pnpm --dir host build-turbobook",
     "serve": "node tools/serve.ts host/turbobook-static ${STATIC_PORT:-6701}",
-    "typecheck": "pnpm --dir packages/turbobook exec tsc --noEmit -p .",
+    "typecheck": "node tools/no-javascript.ts && pnpm --dir packages/turbobook exec tsc --noEmit -p .",
     "test": "node --test \"packages/**/*.test.ts\"",
     "compare": "node tools/compare.ts",
     "check": "node tools/e2e.ts http://localhost:${PORT:-6700}/__turbobook && node tools/state-checks.ts http://localhost:${PORT:-6700}/__turbobook && node tools/sidebar-checks.ts http://localhost:${PORT:-6700}/__turbobook && node tools/shell-checks.ts http://localhost:${PORT:-6700}/__turbobook && node tools/outside-addon.ts http://localhost:${PORT:-6700}/__turbobook && node tools/controls-check.ts http://localhost:${PORT:-6700}/__turbobook && node tools/session-check.ts http://localhost:${PORT:-6700}/__turbobook && node tools/toolbar-check.ts http://localhost:${PORT:-6700}/__turbobook && node tools/story-page.ts http://localhost:${PORT:-6700}/__turbobook && node tools/interactions-check.ts http://localhost:${PORT:-6700}/__turbobook && node tools/a11y-check.ts http://localhost:${PORT:-6700}/__turbobook",

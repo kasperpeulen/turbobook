@@ -112,6 +112,11 @@ export function turbobook({ stories = ['src/**/*.stories.tsx'], addons = [], bas
             ...['@testing-library/dom', '@testing-library/user-event', '@testing-library/jest-dom/matchers', '@vitest/expect', '@vitest/spy', '@vitest/utils/error', '@jridgewell/trace-mapping'].map((name) => `turbobook > ${name}`),
           ],
         },
+        // The dev server watches the project's folder, and the static build is written into it. Vite
+        // leaves out its own `build.outDir`, which in dev is not this one: a build next to a running
+        // dev server made it load every open page again, once per page the build wrote.
+        // (`watch: null` is a user who switched watching off, and stays that.)
+        ...(command === 'serve' && userConfig.server?.watch !== null && { server: { watch: { ignored: [(file: string) => file === path.join(root, outDir) || file.startsWith(path.join(root, outDir) + path.sep)] } } }),
         ...(building && {
           builder: {
             buildApp: (builder) =>

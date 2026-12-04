@@ -283,7 +283,7 @@ pnpm node tools/interactions-check.ts http://localhost:6700/__turbobook   # the 
 
 The sidebar checks work out what the tree should show from the story index, so adding a story to `host/` does not break them. They run in system Chrome, or with `--browser` in Playwright's WebKit or Firefox (`pnpm exec playwright-core install webkit firefox`).
 
-`pnpm typecheck` covers the core and the addons, the one outside the workspace too: the paths in `packages/turbobook/tsconfig.json` are how that folder finds `turbobook` and `react`. `pnpm check` takes `PORT` and runs the controls, session and toolbar checks too. The scripts print JSON; `problems` and `failed` should be empty, `jumpedBack` false, and `shift.ts` should report no layout shifts and no blank periods.
+`pnpm typecheck` covers the core, the addons (the one outside the workspace too: the paths in `packages/turbobook/tsconfig.json` are how that folder finds `turbobook` and `react`) and the scripts in `tools/`, as one program. Before that it fails on any JavaScript file (`tools/no-javascript.ts`): the scripts are TypeScript that Node runs as it is, typed by the contracts they check. `AGENTS.md` says how one is written. `pnpm check` takes `PORT` and runs the controls, session and toolbar checks too. The scripts print JSON; `problems` and `failed` should be empty, `jumpedBack` false, and `shift.ts` should report no layout shifts and no blank periods.
 
 ## Controls
 
