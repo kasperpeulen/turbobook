@@ -258,6 +258,45 @@ await page.getByRole('treeitem', { name: 'Subscribes' }).click();
 await page.waitForURL(/fixture-subscribe--subscribes/);
 await expect('another story and back: the hold is gone, and the story plays', async () => [await sent(), await form()], [null, ['ada@example.com', 1]]);
 
+// ───────────── A server that knows nothing of a story's run ─────────────
+
+// What dev has before a run was remembered, and any machine without Chrome: no steps, no summary,
+// not even whether the story has a test. The story page of the tab says all of it as it plays.
+// What arrives may only be added: nothing that is on the page moves for it.
+await page.context().close();
+page = await open();
+await page.route('**/api/interactions/*.json', (route) => route.fulfill({ json: { test: null, error: null } }));
+await page.route(`**/api/story/${SUBSCRIBES}.json`, async (route) => {
+  const { prepared, status, ...story } = await (await route.fetch()).json();
+  await route.fulfill({ json: { ...story, facts: {} } });
+});
+await go('example-button--primary');
+await page.evaluate(() => {
+  window.__moved = [];
+  window.__said = new Set();
+  const first = new Map();
+  const look = () => {
+    const status = document.querySelector('[data-testid=interactions]')?.dataset.status;
+    if (status) window.__said.add(status);
+    // Every step, the debugger's bar and every tab: where each was when it was first seen, and whether it is still there.
+    for (const part of document.querySelectorAll('[data-testid=step], [role=toolbar][aria-label="Test playback controls"], a.sb-tab')) {
+      const key = part.dataset.step ?? part.getAttribute('aria-label') ?? part.getAttribute('href');
+      const { x, y, height } = part.getBoundingClientRect();
+      const box = [x, y, height].map(Math.round).join();
+      if (!first.has(key)) first.set(key, box);
+      else if (first.get(key) !== box) window.__moved.push(`${key}: ${first.get(key)} -> ${box}`);
+    }
+    requestAnimationFrame(look);
+  };
+  look();
+});
+await page.getByRole('treeitem', { name: 'Subscribe', exact: true }).click();
+await page.getByRole('treeitem', { name: 'Subscribes', exact: true }).click();
+await page.waitForFunction((id) => window.__ended.includes(id), SUBSCRIBES);
+await expect('nothing known of a story: its steps arrive as it plays, and the panel and the tab end as they do with a server that knew', async () => [(await rows()).map(([id, , call]) => [id, call]), counts(await statuses()), await badge(), await tabSays()], [CALLS, { passed: 16 }, 'PASS', ['16', 'success']]);
+await expect('that run was shown as a run, since there was nothing else to show', () => page.evaluate(() => [...window.__said].sort()), ['pass', 'runs']);
+await expect('and nothing that was on the page moved for it: no step, not the debugger’s bar, no tab', () => page.evaluate(() => window.__moved), []);
+
 console.log(JSON.stringify({ base, browser: browserName, live, passed: passed.length, failed, problems }, null, 2));
 await browser.close();
 process.exit(failed.length + problems.length > 0 ? 1 : 0);

@@ -195,12 +195,16 @@
   .sb-tab[aria-current='page'] {
     @apply border-primary text-primary;
   }
-  /* A fact in a tab: a count in a pill, in the colour of its status. Without a count it is a dot. */
+  /* A fact in a tab: a count in a pill, in the colour of its status. Its place is kept while there is nothing to say. */
   .sb-fact {
-    @apply bg-secondary text-muted-foreground inline-flex h-4 min-w-4 items-center justify-center rounded-full px-1.5 text-[11px] leading-none font-bold;
+    @apply bg-secondary text-muted-foreground inline-flex h-4 min-w-[26px] items-center justify-center rounded-full px-1.5 text-[11px] leading-none font-bold;
   }
-  .sb-fact:empty {
-    @apply size-2 min-w-0 p-0;
+  .sb-fact:empty:not([data-status]) {
+    visibility: hidden;
+  }
+  /* A status without a count is a dot. */
+  .sb-fact:empty[data-status]::before {
+    @apply size-2 rounded-full bg-current content-[''];
   }
   .sb-fact[data-status='success'] {
     @apply bg-positive/15 text-positive-foreground;

@@ -582,11 +582,13 @@ Not there: the panel, a tool that switches the check off for a session, simulati
 
 **The list does not start empty and grow.** A page arrives with the steps of the server's run, and the story page of the tab then runs the story itself. That run confirms what the page came with: each row becomes what the run says of it when the run gets there, the rows it has not come to stay as they ended last time, and the status keeps saying how the last finished run went. So for a test that goes the way it went on the server, the first paint is the last one: the only thing that changes is the icon of the step that is running. A run somebody is watching is shown as a run: after any button of the debugger, the status says `RUNS` or `PAUSED` and the steps still to come are dimmed. A run that is over shows its own steps and nothing else.
 
+**When the server knows nothing of a story's run**, the panel starts empty and the story page of the tab says all of it as it plays: whether the story has a test, then each step, then how it went. That is any machine without Chrome, and a dev server that has not run the story yet. What arrives is only added: the debugger's bar when the story turns out to have a test, the steps under one another, and the count in the tab, whose place is kept from the first paint. Nothing that is on the page moves for it, and that run is shown as a run (`RUNS`), since there is no last one to show instead.
+
 **A step reads as it was written.** An element is `<button#save.primary>`, a spy has the name of its arg, a pattern is `/subscribe/i`, a class is its name. A `step` is the name the author gave it, with its steps indented under it. Two things were added to the contracts' encoding for this: a spy is named by its mock name, and a regular expression by its source.
 
 **A failure** is on the step that failed: the library's message, a diff coloured by side where two values were compared, and the place in the author's file. With a dev server the place is a button that opens the file in the editor, at that line (`useOpenInEditor`, which asks Vite's own `/__open-in-editor`). What a play function threw outside every step is under the list. The endpoint leaves the stack of an error out: it names files as they are on the machine that ran the story, and an answer is for anyone to read.
 
-**The tab** says `16` in green or `11` in red on every panel of the story, from the first HTML.
+**The tab** says `16` in green or `11` in red on every panel of the story, from the first HTML when the server has the run.
 
 **The debugger** is five buttons, as in Storybook: to the start, back, forward, to the end, and run again. A row is a button too: it holds the story before that step. All of them set the story's `pauseAfter` and, to go back, run the story again; the story page is never sent a message.
 
