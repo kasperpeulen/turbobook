@@ -1,5 +1,6 @@
 import { CloseIcon } from '@storybook/icons';
 import type { ReactNode } from 'react';
+import { Link } from 'react-router';
 
 import { closeDrawer } from '../layout.ts';
 import { Tool } from './tool.tsx';
@@ -24,7 +25,9 @@ export const Logo = ({ className = 'h-[22px]' }: { className?: string }) => (
 export function Brand({ children }: { children?: ReactNode }) {
   return (
     <div className="flex h-[74px] shrink-0 items-center gap-1 pr-3 pl-5">
-      <Logo />
+      <Link to="/" className="focus-visible:ring-ring rounded-sm outline-none focus-visible:ring-2">
+        <Logo />
+      </Link>
       <div className="ml-auto flex items-center gap-1">
         {children}
         {/* On a narrow screen the sidebar is a drawer, and this closes it. */}

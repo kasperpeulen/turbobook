@@ -113,7 +113,7 @@ const laterRows = ['date', 'file', 'inlineRadio', 'inlineCheck', 'multiSelect'];
  */
 export const screens = [
   { name: 'shell-story', ...story(button) },
-  { name: 'shell-full-screen', ...story(button, { real: '&full=1', proto: '?full=1' }) },
+  { name: 'shell-full-screen', ...story(button), steps: [{ press: 'Alt+KeyF' }] },
   { name: 'shell-not-found', ...story('nope--nope') },
   { name: 'shell-tablet', ...story(button), width: 768, height: 1024 },
   { name: 'shell-narrow', ...story(button), ...narrow },
