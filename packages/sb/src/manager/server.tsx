@@ -78,6 +78,8 @@ export function createHandler({ routes, panels, basename }: Options) {
         // arrives in pieces would show the tree at its top first. A browser that does not know this
         // link paints as it likes.
         `<link rel="expect" blocking="render" href="#${PLACED}">`,
+        // A story page in a frame can report before this page's own script runs. Nothing it says is lost (`reports.ts`).
+        `<script>__sbEarly=[];addEventListener('message',__sbEarly.hear=function(event){__sbEarly.push(event)})</script>`,
         `<link rel="icon" href="${FAVICON}">`,
         ...styles.map((href) => `<link rel="stylesheet" href="${escapeAttribute(href)}">`),
         ...fonts.map((href) => `<link rel="preload" as="font" type="font/woff2" crossorigin href="${escapeAttribute(href)}">`),

@@ -115,6 +115,11 @@ function BlockView({ block }: { block: DocsBlock }) {
 
 export default function DocsPage() {
   const { title, blocks } = useLoaderData() as DocsData;
+  // The frames are a pool. The nth frame of this page is the nth frame of the next: it stays, and
+  // is shown another story, which a story page that is alive does without loading again. Everything
+  // else is new on every page, so React never has a reason to move a frame (which would reload it).
+  let frames = 0;
+  const key = (block: DocsBlock, i: number) => (block.type === 'story' ? `frame-${frames++}` : `${title}:${i}`);
   return (
     <>
       <title>{`${title.split('/').at(-1)} - Docs ⋅ Storybook`}</title>
@@ -122,7 +127,7 @@ export default function DocsPage() {
       <div className="bg-background min-h-0 flex-1 overflow-auto" data-testid="docs">
         <article className="sb-prose mx-auto max-w-[1000px] px-5 py-16">
           {blocks.map((block, i) => (
-            <BlockView key={i} block={block} />
+            <BlockView key={key(block, i)} block={block} />
           ))}
         </article>
       </div>

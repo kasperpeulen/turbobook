@@ -1,0 +1,8 @@
+{
+  "base": "http://localhost:6792/__storybook",
+  "mode": "fresh document for every frame",
+  "docsPageSwitches": 10,
+  "framesPerPage": 2,
+  "medianMs": 796,
+  "slowestMs": 1224
+}

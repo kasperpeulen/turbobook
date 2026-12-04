@@ -45,7 +45,7 @@ const sidebar = page.getByTestId('sidebar');
 const tree = page.getByRole('tree', { name: 'Stories' });
 const search = page.getByRole('combobox', { name: 'Find components' });
 const searchHasFocus = () => search.evaluate((el) => el === document.activeElement);
-const frame = () => page.frameLocator('[data-testid="canvas"] iframe:not([data-loading])');
+const frame = () => page.frameLocator('[data-testid="canvas"] iframe');
 /** Where the page is, from the manager's root on: `/story/<id>/<panel>`. */
 const pathname = () => new URL(page.url()).pathname.slice(new URL(origin).pathname.replace(/\/$/, '').length);
 const currentId = () => pathname().split('/')[2];

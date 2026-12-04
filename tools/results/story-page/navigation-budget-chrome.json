@@ -1,0 +1,86 @@
+{
+  "browser": "chrome 158.0.8127.108",
+  "seconds": 15,
+  "frameGapMs": 66,
+  "topGapMs": 125,
+  "runs": [
+    {
+      "label": "one frame, and the top page writes its URL",
+      "frames": 1,
+      "allArrived": true,
+      "topWrites": 120,
+      "topThrew": 0,
+      "frameNavigations": 227,
+      "frameThrew": 0,
+      "frameRejected": 0,
+      "sent": 227,
+      "lastSent": "Hi, value 227!",
+      "framesShow": [
+        "Hi, value 227!"
+      ],
+      "statesShownPerFrame": [
+        227
+      ],
+      "frameUrls": [
+        "?args={\"name\":\"value 227\"}"
+      ],
+      "topUrl": "?after=1",
+      "topWriteRightAfter": "ok",
+      "pageErrors": []
+    },
+    {
+      "label": "three frames at once, and the top page writes its URL",
+      "frames": 3,
+      "allArrived": true,
+      "topWrites": 120,
+      "topThrew": 0,
+      "frameNavigations": 681,
+      "frameThrew": 0,
+      "frameRejected": 0,
+      "sent": 227,
+      "lastSent": "Hi, value 227!",
+      "framesShow": [
+        "Hi, value 227!",
+        "Hi, value 227!",
+        "Hi, value 227!"
+      ],
+      "statesShownPerFrame": [
+        227,
+        227,
+        227
+      ],
+      "frameUrls": [
+        "?args={\"name\":\"value 227\"}",
+        "?args={\"name\":\"value 227\"}",
+        "?args={\"name\":\"value 227\"}"
+      ],
+      "topUrl": "?after=1",
+      "topWriteRightAfter": "ok",
+      "pageErrors": []
+    },
+    {
+      "label": "one frame, the top page writes nothing",
+      "frames": 1,
+      "allArrived": true,
+      "topWrites": 0,
+      "topThrew": 0,
+      "frameNavigations": 227,
+      "frameThrew": 0,
+      "frameRejected": 0,
+      "sent": 227,
+      "lastSent": "Hi, value 227!",
+      "framesShow": [
+        "Hi, value 227!"
+      ],
+      "statesShownPerFrame": [
+        227
+      ],
+      "frameUrls": [
+        "?args={\"name\":\"value 227\"}"
+      ],
+      "topUrl": "?after=1",
+      "topWriteRightAfter": "ok",
+      "pageErrors": []
+    }
+  ]
+}

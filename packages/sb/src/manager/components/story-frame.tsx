@@ -1,22 +1,22 @@
 import { useEffect, useRef, useState } from 'react';
+import { useLocation, useNavigate } from 'react-router';
 
-import { storyPageUrl } from '../../shared/contracts.ts';
+import { decodeValue, FRAME_GAP_MS, reports, storyPageUrl, type Args, type Up } from '../../shared/contracts.ts';
+import { rerunPage, showPage } from '../../shared/navigate.ts';
 import { useManager } from '../context.tsx';
-import { record, resetFrame, type PreviewMessage } from '../preview-store.ts';
-import { usePageState } from '../session.ts';
+import { listen, record, useReport } from '../reports.ts';
+import { useArgs, useLinkSearch, usePageState, useSetGlobals } from '../session.ts';
 
 type Props = {
   storyId: string;
   title: string;
+  /** How often the story was asked to run again as it is. A higher number runs it again. */
+  reruns?: number;
   /**
    * The frame is as tall as its story (docs). The value is the height the server knows, if any.
    * Without this prop the frame fills its container (canvas).
    */
   height?: number | 'unknown';
-  /** Called once the story has painted, or has failed to. */
-  onReady?: () => void;
-  /** The frame loads out of sight, behind the story that is on screen. */
-  loading?: boolean;
   className?: string;
 };
 
@@ -24,73 +24,147 @@ type Props = {
 const DEFAULT_HEIGHT = 120;
 /** Heights measured in this session. They are newer than what the server said when it rendered the page. */
 const measured = new Map<string, number>();
+/** A page that loaded and has not reported after this long is not a story page that works. */
+const SILENT_AFTER_MS = 2000;
+
+const isBlank = (page: Window) => {
+  try {
+    return page.location.href === 'about:blank';
+  } catch {
+    // A page on another origin: something has loaded.
+    return false;
+  }
+};
 
 /**
- * A story is a page, and this is the frame around that page. The frame is loaded once per story;
- * after that, new args and globals are sent to the page as its next URL, so typing does not reload it.
+ * The one frame around a story page, for the canvas and for docs. It is created with the URL of its
+ * first state and lives on: every later state (other args, other globals, another story) is a
+ * navigation of the page inside it, which that page takes without loading again when it can.
+ * So a frame is not tied to a story. Give it another `storyId` and it shows that story: a list of
+ * frames that keeps its keys while its stories change is a pool.
  */
-export function StoryFrame({ storyId, title, height: known, onReady, loading, className }: Props) {
+export function StoryFrame({ storyId, title, reruns = 0, height: known, className }: Props) {
   const { basename } = useManager();
   const frame = useRef<HTMLIFrameElement>(null);
   // The story page's URL is its whole input: the session's globals, and the args it holds for this story.
   const url = storyPageUrl(basename, usePageState(storyId));
-  // The `src` the frame was created with. It only changes with the story.
-  const created = useRef({ storyId, url });
-  if (created.current.storyId !== storyId) created.current = { storyId, url };
-  const sent = useRef(created.current.url);
-  const [height, setHeight] = useState(() => (known === undefined ? undefined : (measured.get(storyId) ?? (known === 'unknown' ? DEFAULT_HEIGHT : known))));
-  const ready = useRef(onReady);
-  ready.current = onReady;
-
-  const send = (next: string) => {
-    if (sent.current === next) return;
-    sent.current = next;
-    frame.current?.contentWindow?.postMessage({ sb: 1, type: 'url', url: next }, location.origin);
-  };
+  const [src, setSrc] = useState(url);
+  const sent = useRef({ url, reruns, storyId, at: 0 });
+  const heard = useRef<ReturnType<typeof listen>>(undefined);
+  const propose = useProposals(storyId);
+  const proposeLatest = useRef(propose);
+  proposeLatest.current = propose;
 
   useEffect(() => {
-    sent.current = created.current.url;
-    const onMessage = (event: MessageEvent<PreviewMessage & { sb?: number }>) => {
-      const element = frame.current;
-      if (!element || event.source !== element.contentWindow || event.data?.sb !== 1) return;
-      const message = event.data;
-      // A key pressed in the story is pressed again here, where the shortcuts listen.
-      if (message.type === 'key') return void window.dispatchEvent(new KeyboardEvent('keydown', message));
-      if (message.type !== 'height') {
-        record(storyId, message);
-        if (message.type === 'rendered' || message.type === 'error') ready.current?.();
+    const element = frame.current!;
+    const page = element.contentWindow!;
+    const joined = (heard.current = listen(page, storyId, (message) => {
+      if (message.type === 'propose') proposeLatest.current(message);
+    }));
+
+    // A document that loads is owed a report. One that stays silent is not a story page that works:
+    // the story navigated itself away and was reloaded there, or the server answered with something
+    // else. The frame is sent to the story once more, and then the story has failed.
+    let retried = false;
+    let timer: ReturnType<typeof setTimeout>;
+    const loaded = () => {
+      clearTimeout(timer);
+      // The id a story page gives its document (`fail.js`). A page that is no story page has none,
+      // and need not be waited for. A page on another origin cannot be asked.
+      let doc: string | undefined;
+      try {
+        doc = (page as Window & { __sbPage?: { doc: string } }).__sbPage?.doc;
+      } catch {
         return;
       }
-      if (known === undefined) return;
-      measured.set(storyId, message.height);
-      // What is on screen does not move. A frame that was never seen (it is below the viewport) can still become right.
-      if (element.getBoundingClientRect().top >= window.innerHeight) setHeight(message.height);
+      timer = setTimeout(
+        () => {
+          if (doc && joined.doc() === doc) return void (retried = false);
+          if (retried) return record(reports.render, sent.current.storyId, { phase: 'failed', status: 'error', error: { message: 'The story page loaded, and reported nothing.' } });
+          retried = true;
+          page.location.replace(sent.current.url);
+        },
+        doc ? SILENT_AFTER_MS : 0,
+      );
     };
-    window.addEventListener('message', onMessage);
+    element.addEventListener('load', loaded);
+    // The page may have loaded before this script did.
+    if (!isBlank(page) && element.contentDocument?.readyState === 'complete') loaded();
     return () => {
-      window.removeEventListener('message', onMessage);
-      resetFrame(storyId);
+      clearTimeout(timer);
+      element.removeEventListener('load', loaded);
+      joined.leave();
     };
-  }, [storyId]);
+  }, []);
 
-  useEffect(() => send(url), [url]);
+  // A browser drops navigations of a window past 200 in ten seconds, and says nothing. So a frame is
+  // navigated at most once per gap, and the last state always goes: a slider that is dragged is
+  // thinned out, and keys typed by hand are further apart than a gap, so none of them waits.
+  useEffect(() => {
+    if (sent.current.url === url && sent.current.reruns === reruns) return;
+    let timer: ReturnType<typeof setTimeout>;
+    const go = () => {
+      const page = frame.current?.contentWindow;
+      if (!page) return;
+      heard.current?.shows(storyId);
+      const last = sent.current;
+      // A frame that has not loaded anything yet (it is lazy, and out of sight) just gets another address to load.
+      if (isBlank(page)) setSrc(url);
+      else if (last.url !== url) showPage(page, url);
+      else rerunPage(page, url);
+      // Another state of the same story and a rerun, asked for in one gap: the rerun follows a gap later.
+      const owed = last.url !== url && last.storyId === storyId && !isBlank(page) && last.reruns !== reruns;
+      sent.current = { url, reruns: owed ? last.reruns : reruns, storyId, at: performance.now() };
+      if (owed) timer = setTimeout(go, FRAME_GAP_MS);
+    };
+    const wait = sent.current.at + FRAME_GAP_MS - performance.now();
+    if (wait <= 0) go();
+    // Another state before this fires takes its place.
+    else timer = setTimeout(go, wait);
+    return () => clearTimeout(timer);
+  }, [url, reruns]);
 
-  return (
-    <iframe
-      ref={frame}
-      key={storyId}
-      title={title}
-      src={created.current.url}
-      // The story may still be loading when the first edit arrives, and a page that is loading does not listen yet.
-      // What has loaded is the URL the frame was created with; from there it gets the latest one.
-      onLoad={() => {
-        sent.current = created.current.url;
-        send(url);
-      }}
-      className={className}
-      data-story-frame={storyId}
-      data-loading={loading || undefined}
-      {...(height !== undefined && { loading: 'lazy' as const, height })}
-    />
-  );
+  // Docs: the frame is as tall as its story.
+  const reported = useReport(reports.height, storyId)?.height;
+  const start = () => (known === undefined ? undefined : (measured.get(storyId) ?? (known === 'unknown' ? DEFAULT_HEIGHT : known)));
+  let [sized, setSized] = useState(() => ({ storyId, height: start() }));
+  // The frame was given another story: it starts at that story's height.
+  if (sized.storyId !== storyId) setSized((sized = { storyId, height: start() }));
+  const { height } = sized;
+  useEffect(() => {
+    if (known === undefined || reported === undefined) return;
+    measured.set(storyId, reported);
+    // What is on screen does not move. A frame that was never seen (it is below the viewport) can still become right.
+    if (frame.current!.getBoundingClientRect().top >= window.innerHeight) setSized({ storyId, height: reported });
+  }, [storyId, reported]);
+
+  return <iframe ref={frame} title={title} src={src} className={className} data-story-frame={storyId} {...(height !== undefined && { loading: 'lazy' as const, height })} />;
+}
+
+/**
+ * What a story page asks for goes to the session, which holds it, and comes back to the page as
+ * its next URL. A link to another story is a navigation of the manager. The router is used here
+ * and nowhere else in this file.
+ */
+function useProposals(storyId: string) {
+  const navigate = useNavigate();
+  const { pathname } = useLocation();
+  const linkSearch = useLinkSearch();
+  const [args, setArgs, resetArgs] = useArgs(storyId);
+  const setGlobals = useSetGlobals();
+  return ({ state, history }: Extract<Up, { type: 'propose' }>) => {
+    if (state.storyId && state.storyId !== storyId) {
+      // On a story, the panel that is open stays open.
+      const next = pathname.startsWith(`/story/${storyId}`) ? pathname.replace(`/story/${storyId}`, `/story/${state.storyId}`) : `/story/${state.storyId}`;
+      return navigate({ pathname: next, search: linkSearch(state.storyId) }, { replace: history === 'replace' });
+    }
+    if (state.globals) setGlobals(decodeValue(state.globals) as Args);
+    if (state.args) {
+      // A story's args come whole: what is not among them is dropped.
+      const asked = decodeValue(state.args) as Args;
+      const dropped = Object.keys(args).filter((name) => !(name in asked));
+      if (dropped.length > 0) resetArgs(dropped);
+      setArgs(asked);
+    }
+  };
 }

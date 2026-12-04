@@ -151,10 +151,14 @@ export function useArgs(storyId: StoryId): [args: Args, setArgs: (patch: Args) =
 /** One global. Setting it to `undefined` takes it out of the session, which leaves the project's own value. */
 export function useGlobal<T>(key: string): [value: T | undefined, setGlobal: (value: T | undefined) => void] {
   const { globals } = useSession();
+  const setGlobals = useSetGlobals();
+  return [globals[key] as T | undefined, (value) => setGlobals({ [key]: value })];
+}
+
+/** Several globals at once, by key, as a story page asks for them. `undefined` takes a key out. */
+export function useSetGlobals(): (patch: Globals) => void {
   const navigate = useNavigate();
-  const set = (value: T | undefined) =>
-    update(({ globals: { [key]: _, ...rest }, ...session }) => ({ ...session, globals: value === undefined ? rest : { ...rest, [key]: value } }), navigate);
-  return [globals[key] as T | undefined, set];
+  return (patch) => update(({ globals, ...session }) => ({ ...session, globals: Object.fromEntries(Object.entries({ ...globals, ...patch }).filter(([, value]) => value !== undefined)) }), navigate);
 }
 
 /**

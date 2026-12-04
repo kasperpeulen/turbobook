@@ -9,7 +9,7 @@
     "./vite": "./plugin/index.ts",
     "./react": "./src/preview/react.tsx",
     "./test": "./src/preview/test.ts",
-    "./preview": "./src/preview/page.ts",
+    "./preview": "./src/preview/api.ts",
     "./manager": "./src/manager/api.ts",
     "./package.json": "./package.json"
   },
@@ -17,6 +17,8 @@
     "@base-ui/react": "^1.9.0",
     "@storybook/icons": "^2.2.0",
     "@tailwindcss/vite": "^4.3.5",
+    "@testing-library/dom": "^10.4.2",
+    "@testing-library/user-event": "^14.6.14",
     "class-variance-authority": "^0.7.1",
     "clsx": "^2.1.1",
     "cn": "^0.5.2",

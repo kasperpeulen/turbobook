@@ -10,4 +10,11 @@ export default definePreview({
   parameters: {
     layout: 'padded',
   },
+  globalTypes: {
+    theme: {
+      description: 'The theme a story is shown in',
+      toolbar: { title: 'Theme', icon: 'paintbrush', items: [{ value: 'light', title: 'Light' }, { value: 'dark', title: 'Dark' }], dynamicTitle: true },
+    },
+  },
+  initialGlobals: { theme: 'light' },
 });

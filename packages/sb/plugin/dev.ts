@@ -7,11 +7,10 @@ import type { Handler } from '../src/manager/server.tsx';
 import { eventsUrl } from '../src/shared/contracts.ts';
 import { LIVE_HEADER, type Live } from '../src/shared/server-api.ts';
 import type { Link } from './link.ts';
-import { createImportClosure } from './preload.ts';
 import { componentsOf, type Route } from './routes.ts';
 import type { createServerApi } from './server-api.ts';
 import type { Signal } from './signal.ts';
-import { STORY, storyPage } from './story-page.ts';
+import { createStoryPages } from './story-page.ts';
 
 type Options = {
   /** `/__storybook`, without a trailing slash. */
@@ -28,7 +27,7 @@ export function createDevMiddleware(server: ViteDevServer, { base, state, signal
   const { api } = state;
   // The link's files have a hash of their content in their name, so a browser never has to ask twice.
   const files = sirv(managerDir, { dev: true, setHeaders: (res) => res.setHeader('cache-control', 'public, max-age=31536000, immutable') });
-  const storyImports = createImportClosure(server.environments.client);
+  const storyPages = createStoryPages(server, base, api);
 
   const assets = async (routeIds: string[]) => (await manager).assets(componentsOf(await routes(), routeIds));
 
@@ -48,23 +47,7 @@ export function createDevMiddleware(server: ViteDevServer, { base, state, signal
         return files(req, res, () => send(res, 404, 'text/plain', 'Not found'));
       }
       if (url.pathname === eventsUrl(base)) return signal.connect(req, res);
-      const preview = /^\/preview\/([^/]+)\/?$/.exec(pathname);
-      if (preview) {
-        // The same list as for the manager: every module the story page will ask for, known up front,
-        // so the browser fetches the user's unbundled modules in one go instead of one import at a time.
-        let head = '';
-        const scriptUrl = (importPath: string) => `/@id/__x00__${STORY}${importPath}`;
-        const story = (await api.index()).entries.get(decodeURIComponent(preview[1]));
-        if (story?.type === 'story') {
-          // A story file that does not compile still gets its page: the page's own script then fails, and the page says so.
-          const [, ...imports] = await storyImports(scriptUrl(story.importPath)).catch(() => []);
-          head = imports.map((href) => `<link rel="modulepreload" href="${href}">`).join('\n');
-        }
-        const page = await storyPage(api, decodeURIComponent(preview[1]), scriptUrl, head);
-        if (!page) return send(res, 404, 'text/plain', `There is no story "${preview[1]}".`);
-        // The story page is the user's code, so the user's plugins add what they need: Fast Refresh, the HMR client.
-        return send(res, 200, 'text/html; charset=utf-8', await server.transformIndexHtml(req.url, page));
-      }
+      if (pathname.startsWith('/preview/')) return await storyPages(pathname, req, res, next);
       const handler = await (await manager).server();
       // An answer says which keys of the change signal it was computed from, and at which versions.
       // A manager asks again when a signal overtakes one of them, and for nothing else.

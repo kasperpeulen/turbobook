@@ -10,8 +10,8 @@ export { useManager } from './context.tsx';
 export { StoryFrame } from './components/story-frame.tsx';
 export { Tool } from './components/tool.tsx';
 export { Toolbar } from './components/toolbar.tsx';
-export { clearActions, previewState } from './preview-store.ts';
-export type { ActionEvent, FrameState } from './preview-store.ts';
+export { clearStream, useReport, useStream } from './reports.ts';
+export { actionCalls } from '../shared/actions.ts';
 export type { ClientLoaderArgs } from './client.tsx';
 export type { AddonDefinition, Block, Inline, LoaderArgs, Prop, RouteDefinition, ServerApi, StoryEntry } from '../shared/server-api.ts';
 

@@ -1,6 +1,7 @@
 // The real Storybook, built from the host's own story files, so that both sides of the comparison
-// show the same stories. A story file imports two things that name the prototype: its preview file
-// and the prototype's test module. Here both resolve to this Storybook's own.
+// show the same stories. A story file imports three things that name the prototype: its preview
+// file, the prototype's test module, and what a story asks of its page. Here all resolve to this
+// Storybook's own.
 import { fileURLToPath } from 'node:url';
 
 import { defineMain } from '@storybook/react-vite/node';
@@ -19,6 +20,7 @@ export default defineMain({
         alias: [
           { find: /^(\.\.\/)+\.storybook\/preview$/, replacement: here('./preview.ts') },
           { find: 'sb/test', replacement: here('./test.ts') },
+          { find: 'sb/preview', replacement: here('./page.ts') },
         ],
       },
     }),

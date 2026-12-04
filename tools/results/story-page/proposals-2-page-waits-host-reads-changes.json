@@ -1,0 +1,110 @@
+{
+  "base": "http://localhost:6790/__storybook",
+  "controlled": {
+    "inTheManager": {
+      "speeds": [
+        {
+          "msPerKey": 150,
+          "typed": 30,
+          "arrived": 30,
+          "lost": 0,
+          "intact": true,
+          "jumpedBack": false,
+          "finalValue": "The quick brown fox jumps over"
+        },
+        {
+          "msPerKey": 80,
+          "typed": 30,
+          "arrived": 30,
+          "lost": 0,
+          "intact": true,
+          "jumpedBack": false,
+          "finalValue": "The quick brown fox jumps over"
+        },
+        {
+          "msPerKey": 40,
+          "typed": 30,
+          "arrived": 19,
+          "lost": 11,
+          "intact": false,
+          "jumpedBack": false,
+          "finalValue": "Theqik ron o jms vr"
+        }
+      ],
+      "caret": {
+        "typedInTheMiddleOf": "abcdef",
+        "expected": "abcXYZdef",
+        "got": "abcXdefYZ",
+        "caretAt": 9,
+        "caretExpected": 6
+      }
+    },
+    "alone": {
+      "speeds": [
+        {
+          "msPerKey": 150,
+          "typed": 30,
+          "arrived": 30,
+          "lost": 0,
+          "intact": true,
+          "jumpedBack": false,
+          "finalValue": "The quick brown fox jumps over"
+        },
+        {
+          "msPerKey": 80,
+          "typed": 30,
+          "arrived": 30,
+          "lost": 0,
+          "intact": true,
+          "jumpedBack": false,
+          "finalValue": "The quick brown fox jumps over"
+        },
+        {
+          "msPerKey": 40,
+          "typed": 30,
+          "arrived": 30,
+          "lost": 0,
+          "intact": true,
+          "jumpedBack": false,
+          "finalValue": "The quick brown fox jumps over"
+        }
+      ],
+      "caret": {
+        "typedInTheMiddleOf": "abcdef",
+        "expected": "abcXYZdef",
+        "got": "abcXYZdef",
+        "caretAt": 6,
+        "caretExpected": 6
+      }
+    }
+  },
+  "overwrite": {
+    "rounds": 10,
+    "newerValueLost": 0,
+    "sample": [
+      {
+        "expected": "second 0",
+        "inManager": "second 0",
+        "inStory": "second 0"
+      },
+      {
+        "expected": "second 1",
+        "inManager": "second 1",
+        "inStory": "second 1"
+      },
+      {
+        "expected": "second 2",
+        "inManager": "second 2",
+        "inStory": "second 2"
+      }
+    ]
+  },
+  "drag": {
+    "seconds": 3.8,
+    "changesFromTheControl": 95,
+    "statesTheStoryShowed": 56,
+    "perSecond": 14.7,
+    "medianMsBetweenStates": 67,
+    "lastValueArrived": true
+  }
+}
