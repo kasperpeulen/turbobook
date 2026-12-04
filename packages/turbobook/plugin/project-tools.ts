@@ -62,9 +62,8 @@ function previewObject(program: Node): Node | undefined {
 type Item = { value: Json; title?: string; icon?: Tool['icon'] };
 
 /**
- * The tools of a preview file, from its text. `file` is where the text is from, for the problems.
- * Every global type with a `toolbar` is a tool that a story reads; its default is the project's
- * initial global of that name.
+ * The tools of a preview file, from its text, and where its globals start. `file` is where the text
+ * is from, for the problems. Every global type with a `toolbar` is a tool that a story reads.
  */
 export function readProjectTools(file: string, code: string, root: string): ProjectTools {
   const problems: SourceProblem[] = [];
@@ -72,16 +71,28 @@ export function readProjectTools(file: string, code: string, root: string): Proj
   const name = path.relative(root, file);
   const problem = (node: Node, what: string) => void problems.push({ file: name, line: lineOf(node.start), message: `this is ${what}` });
   const { program, errors } = parseSync(file, code, { lang: path.extname(file).slice(1) as 'ts' | 'tsx' | 'js' | 'jsx' });
-  if (errors.length > 0) return { tools: [], problems: [{ file: name, line: 1, message: `it does not parse: ${errors[0].message}` }] };
+  if (errors.length > 0) return { tools: [], initialGlobals: {}, problems: [{ file: name, line: 1, message: `it does not parse: ${errors[0].message}` }] };
   const preview = previewObject(program as unknown as Node);
-  if (!preview) return { tools: [], problems: [] };
+  if (!preview) return { tools: [], initialGlobals: {}, problems: [] };
   const property = (key: string) => preview.properties.find((p: Node) => p.type === 'Property' && !p.computed && (p.key.name ?? p.key.value) === key)?.value as Node | undefined;
 
+  // One value that cannot be read leaves the others theirs, here and in the global types.
+  const initialGlobals: Record<string, Json> = {};
   const initialNode = property('initialGlobals');
-  const initial = (initialNode && literal(initialNode, problem)) as Record<string, Json> | undefined;
+  if (initialNode?.type === 'ObjectExpression') {
+    for (const entry of initialNode.properties as Node[]) {
+      const key = entry.type === 'Property' && !entry.computed ? (entry.key.name ?? entry.key.value) : undefined;
+      if (typeof key !== 'string') {
+        problem(entry, 'a spread or a computed key');
+        continue;
+      }
+      const value = literal(entry.value, problem);
+      if (value !== undefined) initialGlobals[key] = value;
+    }
+  } else if (initialNode) problem(initialNode, 'not a literal');
   const typesNode = property('globalTypes');
-  if (!typesNode) return { tools: [], problems };
-  if (typesNode.type !== 'ObjectExpression') return problem(typesNode, 'not a literal'), { tools: [], problems };
+  if (!typesNode) return { tools: [], initialGlobals, problems };
+  if (typesNode.type !== 'ObjectExpression') return problem(typesNode, 'not a literal'), { tools: [], initialGlobals, problems };
 
   const tools: Tool[] = [];
   for (const entry of typesNode.properties as Node[]) {
@@ -102,8 +113,7 @@ export function readProjectTools(file: string, code: string, root: string): Proj
       // Storybook lets an item be its value alone.
       ...(items && { items: items.map((item) => (item !== null && typeof item === 'object' && !Array.isArray(item) && 'value' in item ? { value: item.value as Json, title: String(item.title ?? item.value), ...(item.icon && { icon: item.icon as Tool['icon'] }) } : { value: item as Json, title: String(item) })) }),
       ...(dynamicTitle !== undefined && { dynamicTitle }),
-      ...(initial && key in initial && { default: initial[key] }),
     });
   }
-  return { tools, problems };
+  return { tools, initialGlobals, problems };
 }

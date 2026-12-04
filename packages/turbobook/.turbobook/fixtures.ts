@@ -43,13 +43,13 @@ export const PROJECT_TOOLS: ProjectTools = {
       title: 'Theme',
       icon: 'paintbrush',
       dynamicTitle: true,
-      default: 'light',
       items: [
         { value: 'light', title: 'Light', icon: 'sun' },
         { value: 'dark', title: 'Dark', icon: 'moon' },
       ],
     },
   ],
+  initialGlobals: { theme: 'light' },
   problems: [],
 };
 

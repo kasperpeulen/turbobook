@@ -14,15 +14,14 @@ import { Button } from './ui/button.tsx';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuSeparator, DropdownMenuTrigger } from './ui/dropdown-menu.tsx';
 import { Tooltip, TooltipContent, TooltipTrigger } from './ui/tooltip.tsx';
 
-/** A tool as the toolbar draws it. Its `default` is what its value is while the session does not hold it. */
-type Props = { tool: ManagerTool };
+/** A tool as the toolbar draws it, and `own`: what its value is while the session does not hold it. */
+type Props = { tool: ManagerTool; own: unknown };
 
 /** An icon a tool gives: a component of its own, or a name of the manager's icon set. A name it does not know has none. */
 const drawn = (icon: ToolIcon | undefined) => (typeof icon === 'string' || icon === undefined ? iconOf(icon) : icon);
 
 /** A tool without items: on or off. */
-function Switch({ tool }: Props) {
-  const own = tool.default;
+function Switch({ tool, own }: Props) {
   const [value, setGlobal] = useGlobal<boolean>(tool.name);
   const Icon = drawn(tool.icon);
   const on = Boolean(value);
@@ -37,11 +36,10 @@ function Switch({ tool }: Props) {
 }
 
 /** A tool with items: a menu, and choosing an item sets the global to that item's value. */
-function Menu({ tool }: Props) {
-  const own = tool.default;
+function Menu({ tool, own }: Props) {
   const [value, setGlobal] = useGlobal<Json>(tool.name);
   const items = tool.items ?? [];
-  const same = (item: { value: Json }, to: Json | undefined) => sameArg(item.value, to);
+  const same = (item: { value: Json }, to: unknown) => sameArg(item.value, to);
   const chosen = items.findIndex((item) => same(item, value));
   const changed = !sameArg(value, own);
   // `dynamicTitle`: the toolbar shows what is chosen, with that item's icon if it has one.
@@ -126,7 +124,7 @@ function OpenAlone({ storyId }: { storyId: StoryId }) {
  * only the browser knows.
  */
 export function Toolbar({ storyId }: { storyId?: StoryId }) {
-  const { tools, problems } = useTools();
+  const { tools, defaults, problems } = useTools();
   return (
     <div className="turbobook-toolbar" role="toolbar" aria-label="Toolbar" data-testid="toolbar">
       <Tool label="Show sidebar" className="nav-hidden:wide:inline-flex hidden">
@@ -137,7 +135,7 @@ export function Toolbar({ storyId }: { storyId?: StoryId }) {
       <span className="bg-border nav-hidden:wide:block mx-1 hidden h-5 w-px shrink-0" />
       {tools.map((tool) => {
         const Drawn = tool.items ? Menu : Switch;
-        return <Drawn key={tool.name} tool={tool} />;
+        return <Drawn key={tool.name} tool={tool} own={defaults[tool.name]} />;
       })}
       {problems.length > 0 && <Unread problems={problems} />}
       <div className="ml-auto flex items-center gap-1 pl-2">
@@ -180,7 +178,7 @@ function Unread({ problems }: { problems: SourceProblem[] }) {
         <AlertIcon />
       </TooltipTrigger>
       <TooltipContent side="bottom" className="max-w-96 whitespace-pre-wrap">
-        {`Not in the toolbar: the server reads the preview file without running it, so a tool there is a literal.\n${text}`}
+        {`Left out of the toolbar: the server reads the toolbar from the preview file without running it, so what is there is a literal.\n${text}`}
       </TooltipContent>
     </Tooltip>
   );

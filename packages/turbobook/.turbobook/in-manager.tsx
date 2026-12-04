@@ -69,7 +69,7 @@ export const at = (pathname: string, search: Record<string, unknown>) => `${path
 export type Loaded = { router: AnyRouter; queryClient: QueryClient };
 
 /** No tools of the project's own. A story of the toolbar answers with its own. */
-const PROJECT_TOOLS: ProjectTools = { tools: [], problems: [] };
+const PROJECT_TOOLS: ProjectTools = { tools: [], initialGlobals: {}, problems: [] };
 /** Nobody has asked for a run, and nothing was found. A story of the test widget answers with its own. */
 const TESTS: TestRun = { total: 0, done: 0, running: false, watching: false };
 const FOUND: Found = {};

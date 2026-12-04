@@ -59,7 +59,8 @@ test('the project’s tools are read from its preview file, without a run, and a
   const { root, state, ran, signal, bumped } = start();
   mkdirSync(path.join(root, '.turbobook'));
   writeFileSync(path.join(root, '.turbobook/preview.tsx'), `export default definePreview({ globalTypes: { theme: { toolbar: { title: 'Theme', items: ['light', 'dark'] } } }, initialGlobals: { theme: 'light' } });\n`);
-  assert.deepEqual((await state.answering('tools').tools()).tools, [{ name: 'theme', reader: 'story', title: 'Theme', items: [{ value: 'light', title: 'light' }, { value: 'dark', title: 'dark' }], default: 'light' }]);
+  const { tools, initialGlobals } = await state.answering('tools').tools();
+  assert.deepEqual([tools, initialGlobals], [[{ name: 'theme', reader: 'story', title: 'Theme', items: [{ value: 'light', title: 'light' }, { value: 'dark', title: 'dark' }] }], { theme: 'light' }]);
   assert.deepEqual([ran, bumped], [[], []]);
   assert.deepEqual(named(signal, 'project'), ['tools']);
   for (const key of ['index', 'statuses'] as const) assert.deepEqual(named(signal, key), []);
@@ -91,7 +92,7 @@ test('without a browser a story is served without what it would report', async (
   const story = (await bare.api.story('thing--one'))!;
   assert.equal(story.prepared, undefined);
   assert.deepEqual(story.reports, {});
-  assert.deepEqual(await bare.api.tools(), { tools: [], problems: [] });
+  assert.deepEqual(await bare.api.tools(), { tools: [], initialGlobals: {}, problems: [] });
 });
 
 test('nothing runs until someone asks, and a run someone asked for runs every story again, whatever is kept', async () => {

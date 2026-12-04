@@ -796,31 +796,38 @@ export type IconName =
 export type Tool<TIcon = IconName> = {
   /** The name of the value. Of a tool a story reads, the name of the global. */
   name: string;
-  reader: 'story' | 'manager';
   title: string;
   icon?: TIcon;
   items?: { value: Json; title: string; icon?: TIcon }[];
   /** Show the chosen item's title in the toolbar. */
   dynamicTitle?: boolean;
-  /** What the value is while the session does not hold it. The session and both URLs hold only what differs from it, as they do for args. */
-  default?: Json;
-};
+} & (
+  /**
+   * A global, which a story reads. What it is while the session does not hold it is the preview
+   * file's `initialGlobals`, which the story page starts with and the server reads from the same
+   * file: so the toolbar and the story start from one value, and the tool has no default of its own.
+   */
+  | { reader: 'story' }
+  /** A value only the manager reads, and what it is while the session does not hold it. The session and both URLs hold only what differs from it, as they do for args. */
+  | { reader: 'manager'; default?: Json }
+);
 
 /** Where in a file the server could not read something, and why. Shown on the page, with the line. */
 export type SourceProblem = { file: string; line: number; message: string };
 
 /**
- * The project's own tools: the `globalTypes` with a `toolbar` of its preview file, with their
- * defaults from its `initialGlobals`, read from the source without running it. `problems`: what the
- * server could not read there, because it is not a literal.
+ * What the toolbar takes from the project's preview file, read from its source without running it:
+ * the `globalTypes` that have a `toolbar`, and the `initialGlobals`, which are where every global
+ * starts, a tool's of the core or an addon too. `problems`: what the server could not read there,
+ * because it is not a literal; it leaves that part out and reads the rest.
  */
-export type ProjectTools = { tools: Tool[]; problems: SourceProblem[] };
+export type ProjectTools = { tools: Tool[]; initialGlobals: Record<string, Json>; problems: SourceProblem[] };
 
 // ───────────────────────────── 6. The change signal ─────────────────────────────
 
 /**
  *   index              the list changed
- *   project            the preview file's revision or the project fact changed
+ *   project            the preview file changed
  *   story:<id>         that story's revision, or one of its server reports, changed
  *   docs:<id>          the file of that docs page changed: its parts may be other ones
  *   statuses           the status of some story changed (`Statuses`, `Found`)

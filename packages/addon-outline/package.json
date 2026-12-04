@@ -6,6 +6,7 @@
   "exports": {
     ".": "./addon.ts",
     "./preview": "./src/preview.ts",
+    "./manager": "./src/manager.tsx",
     "./package.json": "./package.json"
   },
   "peerDependencies": {

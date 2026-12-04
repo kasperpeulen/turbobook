@@ -39,7 +39,7 @@ export type Meta<TComponent extends ComponentType<any>, TTypes extends AddonType
 /** An addon's preview entry, for React: it may have decorators. One without needs no renderer, and is made with `definePreviewAddon` of `turbobook/preview`. */
 export type PreviewAddon<TTypes extends AddonTypes = AddonTypes> = Annotations & BasePreviewAddon<TTypes>;
 /** `definePreviewAddon` of `turbobook/preview`, for a preview entry that has a decorator or a `render`. */
-export const definePreviewAddon = <TTypes extends AddonTypes = {}>(annotations: Annotations & ProjectAnnotations): PreviewAddon<TTypes> => annotations;
+export const definePreviewAddon = <TTypes extends AddonTypes = {}>(annotations: Annotations): PreviewAddon<TTypes> => annotations;
 
 export type PreviewInput<TAddons extends readonly PreviewAddon<any>[] = PreviewAddon[]> = Annotations<Args, TypesOf<TAddons>> &
   ProjectAnnotations & {

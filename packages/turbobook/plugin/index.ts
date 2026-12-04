@@ -7,8 +7,8 @@ import { normalizePath, type Plugin, type ResolvedConfig } from 'vite';
 
 import { createApp, type App } from '../src/server/app.ts';
 import { storyPageUrl, type TurbobookOptions } from '../src/shared/contracts.ts';
-import { clientEntryModule, collectAddons, serverEntryModule, type Addons } from './addons.ts';
-import { loadApi, loadApis, type Api } from './apis.ts';
+import { clientEntryModule, collectAddons, serverEntryModule, type Addons, type Half } from './addons.ts';
+import { loadApi, loadApis } from './apis.ts';
 import { buildTurbobook } from './build.ts';
 import { BUILT_IN } from './builtin.ts';
 import { createCollector } from './collector.ts';
@@ -203,8 +203,8 @@ export function turbobook({ stories = ['src/**/*.stories.tsx', 'src/**/*.mdx'], 
         root: config.root,
         base: basename(),
         stories,
-            previewFile: preview,
-        onProblems: (problems) => problems.forEach(({ file, line, message }) => server.config.logger.warn(`Turbobook: ${file}:${line}: ${message}, so that tool is not in the toolbar. The server reads the toolbar from the preview file without running it: a tool there is a literal.`)),
+        previewFile: preview,
+        onProblems: (problems) => problems.forEach(({ file, line, message }) => server.config.logger.warn(`Turbobook: ${file}:${line}: ${message}, so the toolbar leaves it out. The server reads the toolbar from the preview file without running it: what is there is a literal.`)),
         resolve: async (source, importer) => (await client.pluginContainer.resolveId(source, importer))?.id,
         rev,
         signal,
@@ -216,19 +216,29 @@ export function turbobook({ stories = ['src/**/*.stories.tsx', 'src/**/*.mdx'], 
       // The API runs here, in this process: the core's endpoints and those the addons name, loaded
       // as the modules they are. When a file one of them was made from changes, that one is loaded
       // again, and the open pages load again too, as for a change to the manager.
-      const loaded = await loadApis(getAddons().apis, config.root);
-      let app: App = createApp(loaded, state.answering);
-      const reload = async (api: Api) => {
-        const next = await loadApi({ addon: api.name, file: api.files[0] }, config.root);
-        loaded.splice(loaded.indexOf(api), 1, next);
-        app = createApp(loaded, state.answering);
-        server.watcher.add(next.files);
-        signal.bump('link');
-      };
-      server.watcher.add(loaded.flatMap((api) => api.files));
+      // By the addon's name, in the order of the list, one load after the other: two saves in a row
+      // load twice, and the later one wins. A load that fails, or an app that breaks a rule of the
+      // API, changes nothing: the endpoints before stay.
+      const loaded = new Map((await loadApis(getAddons().apis, config.root)).map((api) => [api.name, api]));
+      let app: App = createApp([...loaded.values()], state.answering);
+      let reloading = Promise.resolve();
+      const reload = (half: Half) =>
+        (reloading = reloading.then(async () => {
+          try {
+            const next = await loadApi(half, config.root);
+            const apis = new Map(loaded).set(half.addon, next);
+            app = createApp([...apis.values()], state.answering);
+            loaded.set(half.addon, next);
+            server.watcher.add(next.files);
+            signal.bump('link');
+          } catch (error) {
+            server.config.logger.error(`Turbobook: the endpoints of the addon "${half.addon}" could not be loaded again. The ones before stay.\n${(error as Error)?.stack ?? error}`);
+          }
+        }));
+      server.watcher.add([...loaded.values()].flatMap((api) => api.files));
       server.watcher.on('change', (file) => {
-        const api = loaded.find((api) => api.files.includes(file));
-        if (api) reload(api).catch((error) => server.config.logger.error(`Turbobook: the endpoints of the addon "${api.name}" could not be loaded again. The ones before stay.\n${error?.stack ?? error}`));
+        const half = getAddons().apis.find((half) => loaded.get(half.addon)?.files.includes(file));
+        if (half) void reload(half);
       });
       // Linked once now, and again whenever a file of the manager's graph changes. The manager has no
       // hot module replacement, so a browser loads the new files by loading the page again.

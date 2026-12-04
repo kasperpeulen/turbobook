@@ -283,11 +283,12 @@ export function createServerApi({ root, base, stories, previewFile, onProblems, 
       stop: tests.stop,
       watch: tests.watch,
       async tools() {
-        // A change to the preview file is a change of the key `project`.
+        // A change to the preview file is a change of the key `project`: its revision is asked for, so the server watches it.
         touch('project');
+        await rev(null);
         const code = previewFile ? await readFile(previewFile, 'utf8').catch(() => '') : '';
         if (tools?.code !== code) {
-          tools = { code, read: previewFile && code ? readProjectTools(previewFile, code, root) : { tools: [], problems: [] } };
+          tools = { code, read: previewFile && code ? readProjectTools(previewFile, code, root) : { tools: [], initialGlobals: {}, problems: [] } };
           if (tools.read.problems.length > 0) onProblems?.(tools.read.problems);
         }
         return tools.read;

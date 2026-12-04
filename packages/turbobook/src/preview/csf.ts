@@ -109,10 +109,12 @@ type AfterEach<TArgs = Args> = (context: PlayContext<TArgs>) => unknown;
 export type ProjectAnnotations = Annotations & { globalTypes?: Record<string, GlobalType>; initialGlobals?: Globals };
 /**
  * An addon's preview entry: annotations like those of a preview file, which a preview file lists
- * in `addons`. They are the outermost level: the preview file's own go over them. `TTypes` is what
- * the addon adds to the project's types; it is for the type checker only, and nothing sets `types`.
+ * in `addons`. They are the outermost level: the preview file's own go over them. Its tools are not
+ * here but in its manager entry, and where a global starts is the project's to say: so no
+ * `globalTypes` and no `initialGlobals`. `TTypes` is what the addon adds to the project's types; it
+ * is for the type checker only, and nothing sets `types`.
  */
-export type PreviewAddon<TTypes extends AddonTypes = AddonTypes> = ProjectAnnotations & { readonly types?: TTypes };
+export type PreviewAddon<TTypes extends AddonTypes = AddonTypes> = Annotations & { readonly types?: TTypes };
 
 /**
  * How an addon makes its preview entry, with the types it brings. The name and the shape are
@@ -124,7 +126,7 @@ export type PreviewAddon<TTypes extends AddonTypes = AddonTypes> = ProjectAnnota
  * is checked there, in every `preview.meta()` and in every `meta.story()`. This one needs no
  * renderer; a preview entry with a decorator uses the one of the renderer, `turbobook/react`.
  */
-export const definePreviewAddon = <TTypes extends AddonTypes = {}>(annotations: ProjectAnnotations): PreviewAddon<TTypes> => annotations;
+export const definePreviewAddon = <TTypes extends AddonTypes = {}>(annotations: Annotations): PreviewAddon<TTypes> => annotations;
 
 type Intersect<U> = (U extends unknown ? (value: U) => void : never) extends (value: infer I) => void ? I : never;
 /** The types the addons of a list add, as one. */

@@ -101,13 +101,13 @@ export const FullScreen = meta.story({
 /** A tool whose icon the manager does not have shows its title: a project's is read from its preview file, which nothing checked against the icon set. */
 export const AToolWithoutAnIcon = meta.story({
   parameters: inManager({
-    answers: { tools: { tools: [{ name: 'measure', reader: 'story', title: 'Measure' }, { name: 'locale', reader: 'story', title: 'Locale', icon: 'no-such-icon', default: 'en', items: [{ value: 'en', title: 'English' }, { value: 'nl', title: 'Nederlands' }] }], problems: [] } },
+    answers: { tools: { tools: [{ name: 'measure', reader: 'story', title: 'Measure' }, { name: 'locale', reader: 'story', title: 'Locale', icon: 'no-such-icon', items: [{ value: 'en', title: 'English' }, { value: 'nl', title: 'Nederlands' }] }], initialGlobals: { locale: 'en' }, problems: [] } },
   }),
 });
 
 /** A tool of the preview file that is not a literal is not drawn: the toolbar says where it is. */
 export const ToolsNotRead = meta.story({
-  parameters: inManager({ tools: TOOLS, answers: { tools: { tools: [], problems: [{ file: '.turbobook/preview.tsx', line: 12, message: 'this is not a literal' }] } } }),
+  parameters: inManager({ tools: TOOLS, answers: { tools: { tools: [], initialGlobals: {}, problems: [{ file: '.turbobook/preview.tsx', line: 12, message: 'this is not a literal' }] } } }),
   play: ({ canvas, expect }) => {
     expect(canvas.getByRole('img', { name: /Tools not shown\. \.turbobook\/preview\.tsx:12/ })).toBeVisible();
   },

@@ -188,8 +188,10 @@ const withoutKeys = (record: Globals, keys: string[]): Globals => (keys.some((ke
  * The toolbar's tools, as one list: those of the core and the addons, from their manager entries,
  * then the project's own, read from its preview file. A tool of the project takes the place of the
  * one it names, where that stood: that is how a project gives `background` its own colours.
- * With them what each value is while the session does not hold it (`defaults`), which of them only
- * the manager reads (`mine`), and what of the preview file could not be read (`problems`). The
+ * With them what each value is while the session does not hold it (`defaults`: the preview file's
+ * `initialGlobals`, which a story page starts with too, and the defaults of what only the manager
+ * reads), which of them only the manager reads (`mine`), and what of the preview file could not be
+ * read (`problems`). The
  * root's loader has asked for the project's, and everything that reads a value is drawn under the root.
  */
 export function useTools() {
@@ -202,13 +204,13 @@ export function useTools() {
     return {
       tools: all,
       problems: data.problems,
-      defaults: Object.fromEntries(all.flatMap((tool) => (tool.default === undefined ? [] : [[tool.name, tool.default]]))) as Globals,
+      defaults: { ...data.initialGlobals, ...Object.fromEntries(all.flatMap((tool) => (tool.reader === 'manager' && tool.default !== undefined ? [[tool.name, tool.default]] : []))) } as Globals,
       mine: all.filter((tool) => tool.reader === 'manager').map((tool) => tool.name),
     };
   }, [tools, data]);
 }
 
-/** What a value is while the session does not hold it: its tool's default. */
+/** What a value is while the session does not hold it. */
 const useInitialGlobals = (): Globals => useTools().defaults;
 
 /**

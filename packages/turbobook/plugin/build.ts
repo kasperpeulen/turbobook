@@ -97,7 +97,7 @@ export async function buildTurbobook(builder: ViteBuilder, { config, link, addon
     base: basename,
     stories,
     previewFile,
-    onProblems: (problems) => problems.forEach(({ file, line, message }) => config.logger.warn(`Turbobook: ${file}:${line}: ${message}, so that tool is not in the toolbar. The server reads the toolbar from the preview file without running it: a tool there is a literal.`)),
+    onProblems: (problems) => problems.forEach(({ file, line, message }) => config.logger.warn(`Turbobook: ${file}:${line}: ${message}, so the toolbar leaves it out. The server reads the toolbar from the preview file without running it: what is there is a literal.`)),
     resolve: (source, importer) => resolve(builder.environments[previewName], source, importer),
     // Every report of a build is collected from that build, so there is one revision.
     rev: async () => 'build',
