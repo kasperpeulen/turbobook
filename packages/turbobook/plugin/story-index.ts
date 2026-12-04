@@ -210,15 +210,12 @@ export async function buildIndex(root: string, patterns: string[], resolve: Reso
   }
 
   const perFile = await Promise.all(
-    files.map((file) => {
-      if (!cache.has(file)) cache.set(file, file.endsWith('.mdx') ? parseDocsFile(file, root, resolve, modules) : parseStoryFile(file, root, resolve));
-      return cache.get(file)!;
-    }),
+    files.map((file) => cache.getOrInsertComputed(file, () => (file.endsWith('.mdx') ? parseDocsFile(file, root, resolve, modules) : parseStoryFile(file, root, resolve)))),
   );
   for (const file of cache.keys()) if (!files.includes(file)) cache.delete(file);
 
   const byTitle = new Map<string, Entry[]>();
-  const under = (title: string) => byTitle.get(title) ?? byTitle.set(title, []).get(title)!;
+  const under = (title: string) => byTitle.getOrInsertComputed(title, () => []);
   const stories = perFile.filter((parsed): parsed is StoryEntry[] => Array.isArray(parsed)).flat();
 
   // A prop that names an import names a story or a story file, where the import is one.

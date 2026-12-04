@@ -308,8 +308,9 @@ export function turbobook({ stories = ['src/**/*.stories.{ts,tsx,js,jsx}', 'src/
       if (type === 'delete' && stories.some((pattern) => path.matchesGlob(path.relative(config.root, file), pattern))) return [];
     },
 
-    // The dev server is closing (or restarting): stop watching the manager's files, write the reports, close the browser.
-    async closeBundle() {
+    // The dev server has closed, or is restarting: stop watching the manager's files, write the reports, close the browser.
+    // (Not `closeBundle`: Vite also calls that one after every build, and once per environment of a server.)
+    async closeServer() {
       const closing = manager;
       manager = undefined;
       await Promise.all([closeReports?.(), closing?.then((linked) => linked.close(), () => undefined)]);

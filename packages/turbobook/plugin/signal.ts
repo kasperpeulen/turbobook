@@ -35,9 +35,7 @@ export function createSignal() {
 
     /** The answer at this address is computed from what is behind this key. */
     depends(key: ChangeKey, path: string) {
-      let paths = answers.get(key);
-      if (!paths) answers.set(key, (paths = new Set()));
-      paths.add(path);
+      answers.getOrInsertComputed(key, () => new Set()).add(path);
     },
 
     /** Something behind this key changed. Every open manager hears it. */

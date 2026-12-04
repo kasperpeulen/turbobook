@@ -342,8 +342,8 @@ await page.evaluate(() => {
       const key = part.dataset.step ?? part.getAttribute('aria-label') ?? part.getAttribute('href');
       const { x, y, height } = part.getBoundingClientRect();
       const box = [x, y, height].map(Math.round).join();
-      if (!first.has(key)) first.set(key, box);
-      else if (first.get(key) !== box) window.__moved.push(`${key}: ${first.get(key)} -> ${box}`);
+      const before = first.getOrInsert(key, box);
+      if (before !== box) window.__moved.push(`${key}: ${before} -> ${box}`);
     }
     requestAnimationFrame(look);
   };
