@@ -1,7 +1,7 @@
 // Do a page and its frames share one budget of navigations? The real case, measured:
 // the top page writes its own URL with `history.replaceState` every 125 ms, while its story frames
 // each get a marked `navigation.navigate` every 66 ms, for 15 seconds. With one frame, then three.
-// Usage: node tools/navigation-budget.mjs [base] [--browser chrome|webkit] [--seconds 15] [--frame-gap 66] [--top-gap 125]
+// Usage: node tools/navigation-budget.ts [base] [--browser chrome|webkit] [--seconds 15] [--frame-gap 66] [--top-gap 125]
 import { chromium, webkit } from 'playwright-core';
 
 const args = process.argv.slice(2);

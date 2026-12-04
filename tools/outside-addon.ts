@@ -1,6 +1,6 @@
 // The addon in `outside-addon/` is a folder with no package.json, no dependencies and no build.
 // This checks that it works as plain imports of `react` and `turbobook/manager`, styles included.
-// Usage: node tools/outside-addon.mjs [origin]   against the dev server or the static build.
+// Usage: node tools/outside-addon.ts [origin]   against the dev server or the static build.
 import { chromium } from 'playwright-core';
 
 const origin = process.argv[2] ?? 'http://localhost:6700/__turbobook';

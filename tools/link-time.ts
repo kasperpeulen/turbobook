@@ -1,6 +1,6 @@
 // How long the manager takes to link: the host's manager, linked from scratch a few times into a
 // temporary folder, with the same code and the same Vite as the dev server and the static build.
-// Usage: node tools/link-time.mjs [runs] [extra addon definition file ...]
+// Usage: node tools/link-time.ts [runs] [extra addon definition file ...]
 import { mkdtempSync, readdirSync, rmSync, statSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';

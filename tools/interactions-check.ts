@@ -1,6 +1,6 @@
 // The Interactions panel: the steps of a run in the first HTML and as they happen, how a value and
 // a failure read, the tab, and the step debugger against the story it holds.
-// Usage: node tools/interactions-check.mjs [base] [--static] [--browser chrome|webkit]      base: http://localhost:6700/__turbobook (dev) or http://localhost:6701 (static)
+// Usage: node tools/interactions-check.ts [base] [--static] [--browser chrome|webkit]      base: http://localhost:6700/__turbobook (dev) or http://localhost:6701 (static)
 // Prints JSON. `failed` and `problems` should be empty.
 import { chromium, webkit } from 'playwright-core';
 

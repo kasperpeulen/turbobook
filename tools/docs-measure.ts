@@ -1,4 +1,4 @@
-// A docs page with many story frames. Usage: node tools/docs-measure.mjs <base> [route=/docs/example-swatch--docs] [--runs 5]
+// A docs page with many story frames. Usage: node tools/docs-measure.ts <base> [route=/docs/example-swatch--docs] [--runs 5]
 // Reports: when the article is visible, when the stories in view are painted, how many frames were
 // loaded at that point, and the JavaScript heap before and after every frame is loaded.
 import { chromium } from 'playwright-core';

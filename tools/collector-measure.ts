@@ -1,6 +1,6 @@
 // What the server's background browser costs. It starts the dev server of a project itself, so the
 // project must not have one running.
-// Usage: node tools/generate.mjs 2000 && node tools/collector-measure.mjs generated/large 6790
+// Usage: node tools/generate.ts 2000 && node tools/collector-measure.ts generated/large 6790
 import { execFileSync, spawn } from 'node:child_process';
 import { readFileSync, rmSync, writeFileSync } from 'node:fs';
 import path from 'node:path';

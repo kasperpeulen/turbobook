@@ -1,4 +1,4 @@
-// Checks on the shell. Usage: node tools/shell-checks.mjs <base> [--static]
+// Checks on the shell. Usage: node tools/shell-checks.ts <base> [--static]
 //  1. The layout a browser remembers is there before the manager's JavaScript runs, and nothing moves when it does.
 //  2. Shortcuts hide and show the sidebar, the panel and the toolbar, and move the panel.
 //  3. A drag changes a size, and a reload keeps it.

@@ -1,4 +1,4 @@
-// Checks on the state model. Usage: node tools/state-checks.mjs <base> [--static]
+// Checks on the state model. Usage: node tools/state-checks.ts <base> [--static]
 //  1. Typing fast in a control while every answer from the server is 200 ms late: no value may jump back.
 //  2. Static build: changing args and the toolbar's tools makes no request at all.
 //  3. Static build: a story page opened on its own renders, and nothing throws.

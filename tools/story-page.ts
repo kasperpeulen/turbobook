@@ -1,5 +1,5 @@
 // Checks on the story page and its protocol.
-// Usage: node tools/story-page.mjs [base] [--static] [--browser chrome|firefox|webkit] [--only alone,play,manager,hot] [--no-navigation]
+// Usage: node tools/story-page.ts [base] [--static] [--browser chrome|firefox|webkit] [--only alone,play,manager,hot] [--no-navigation]
 //   --no-navigation   takes the Navigation API away, to see what a browser without it gets: a fresh page for every change.
 //
 //   alone      the page as a host that is not the manager meets it (the server's collector, a test

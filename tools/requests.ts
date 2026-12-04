@@ -1,4 +1,4 @@
-// Usage: node tools/requests.mjs <url>   Lists every request of a page load with its status and frame.
+// Usage: node tools/requests.ts <url>   Lists every request of a page load with its status and frame.
 import { chromium } from 'playwright-core';
 const browser = await chromium.launch({ channel: 'chrome' });
 const page = await (await browser.newContext({ viewport: { width: 1440, height: 900 } })).newPage();

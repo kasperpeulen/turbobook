@@ -1,5 +1,5 @@
 // What a story gets when it changes its own args, measured.
-// Usage: node tools/story-proposals.mjs [base] [--video <dir>]
+// Usage: node tools/story-proposals.ts [base] [--video <dir>]
 //
 //   controlled   a story whose input shows an arg and calls `updateArgs` on every key: each key is a
 //                proposal to the host, and the value comes back as a navigation, at most one per gap.

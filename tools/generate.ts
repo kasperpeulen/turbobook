@@ -1,5 +1,5 @@
 // Generates a project with many stories, to see what the design does at scale.
-// Usage: node tools/generate.mjs [stories=2000]   ->  generated/large  (10 stories per component, 20 components per section)
+// Usage: node tools/generate.ts [stories=2000]   ->  generated/large  (10 stories per component, 20 components per section)
 import { cpSync, mkdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 

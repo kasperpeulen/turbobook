@@ -1,6 +1,6 @@
 // What a run of a story costs, on a static build: the JavaScript a story page loads, when the story
 // is on the screen, when its run is over, and how long the server's own browser takes for every story.
-// Usage: node tools/run-cost.mjs <static dir> [--stories id,id,…] [--times 9] [--concurrency 8,1] [--same-as <other static dir>] [--out file.json]
+// Usage: node tools/run-cost.ts <static dir> [--stories id,id,…] [--times 9] [--concurrency 8,1] [--same-as <other static dir>] [--out file.json]
 //   --same-as   the server's browser runs only the stories the other build has too, so two builds are compared over the same stories
 //
 // It serves the folder itself, to a browser that has no cache, and prints JSON. Run it on two builds

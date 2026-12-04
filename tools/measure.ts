@@ -1,4 +1,4 @@
-// Usage: node tools/measure.mjs <base> <label>    e.g. http://localhost:6700/__turbobook dev
+// Usage: node tools/measure.ts <base> <label>    e.g. http://localhost:6700/__turbobook dev
 // Loads a deep URL in system Chrome and reports, the same way the earlier router spikes did:
 // what the HTML contains with JavaScript off, whether hydration was clean, the request waves,
 // and the JavaScript bytes by kind.

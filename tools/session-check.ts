@@ -1,5 +1,5 @@
 // The session: args per story, globals, and both URLs, checked against the contract's own URL functions.
-// Usage: node tools/session-check.mjs [base] [--static]      base: http://localhost:6700/__turbobook (dev) or http://localhost:6701 (static)
+// Usage: node tools/session-check.ts [base] [--static]      base: http://localhost:6700/__turbobook (dev) or http://localhost:6701 (static)
 // Prints JSON. `failed` and `problems` should be empty.
 import { chromium, webkit } from 'playwright-core';
 

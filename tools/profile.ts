@@ -1,4 +1,4 @@
-// Usage: node tools/profile.mjs <url> --label <name> [--runs 7] [--net fast4g] [--cpu 4] [--out dir]
+// Usage: node tools/profile.ts <url> --label <name> [--runs 7] [--net fast4g] [--cpu 4] [--out dir]
 // Loads a Storybook URL with a cold cache per run and reports the load milestones, as medians.
 // The method is the one the baseline of the current Storybook was measured with: "story painted"
 // is one frame after the story's root element got its first child, inside the preview frame.

@@ -1,4 +1,4 @@
-// Usage: node tools/shot.mjs <url> <out.png> [--dark] [--nojs] [--width 1440] [--height 900] [--wait ms] [--full]
+// Usage: node tools/shot.ts <url> <out.png> [--dark] [--nojs] [--width 1440] [--height 900] [--wait ms] [--full]
 import { chromium } from 'playwright-core';
 
 const [url, out, ...flags] = process.argv.slice(2);

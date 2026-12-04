@@ -1,5 +1,5 @@
 // The toolbar: one list of tools on every page, and what a tool does to the story, the session and both URLs.
-// Usage: node tools/toolbar-check.mjs [base] [--static]      base: http://localhost:6700/__turbobook (dev) or http://localhost:6701 (static)
+// Usage: node tools/toolbar-check.ts [base] [--static]      base: http://localhost:6700/__turbobook (dev) or http://localhost:6701 (static)
 // Prints JSON. `failed` and `problems` should be empty.
 import { chromium } from 'playwright-core';
 

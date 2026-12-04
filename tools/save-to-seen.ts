@@ -1,5 +1,5 @@
 // How long from saving an addon's source file until the open manager shows the change.
-// Usage: node tools/save-to-seen.mjs [origin] [runs]   against the dev server.
+// Usage: node tools/save-to-seen.ts [origin] [runs]   against the dev server.
 import { readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { chromium } from 'playwright-core';

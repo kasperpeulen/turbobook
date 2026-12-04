@@ -1,5 +1,5 @@
 // Every control of the Controls panel, used as a person would, against the story it changes.
-// Usage: node tools/controls-check.mjs [base]      base: http://localhost:6700/__turbobook (dev) or http://localhost:6701 (static)
+// Usage: node tools/controls-check.ts [base]      base: http://localhost:6700/__turbobook (dev) or http://localhost:6701 (static)
 // Prints JSON. `failed` and `problems` should be empty.
 import { chromium } from 'playwright-core';
 
@@ -143,8 +143,8 @@ await expect('reset: the object tree', () => page.getByLabel('Set speaker.name')
 await expect('reset: the file field', () => page.getByLabel('Set images').evaluate((input) => input.files.length), 0);
 await expect('reset: nothing left to reset', () => page.getByRole('button', { name: 'Reset controls' }).isDisabled(), true);
 
-// Typing in a table of many rows: from the key press until the story has painted the new title, measured as `e2e.mjs` does.
-// (Whether a value jumps back while typing is checked by `state-checks.mjs`.)
+// Typing in a table of many rows: from the key press until the story has painted the new title, measured as `e2e.ts` does.
+// (Whether a value jumps back while typing is checked by `state-checks.ts`.)
 const title = page.getByLabel('Set title');
 await title.fill('');
 await story.locator('body').evaluate(() => {

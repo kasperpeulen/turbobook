@@ -1,5 +1,5 @@
 // Checks on the accessibility addon: its half for the story page (`packages/addon-a11y/src/preview.ts`).
-// Usage: node tools/a11y-check.mjs [base] [--browser chrome|webkit]
+// Usage: node tools/a11y-check.ts [base] [--browser chrome|webkit]
 //   base   http://localhost:6700/__turbobook for the dev server, http://localhost:6701 for a static build
 //
 // A story page is opened as a host that is not the manager meets it: alone, heard through a
@@ -102,7 +102,7 @@ out.timing = await page.evaluate((AXE) => {
   return { rendered: Math.round(window.__renderedAt[1]), axeAskedFor: axe && Math.round(axe), firstPaint: paint && Math.round(paint), checkStarted: Math.round(window.__checkStarted[1]), frameBetween: window.__paintedFirst(1) };
 }, AXE.source);
 // What this proves: the check asks for a frame and takes one before it looks, and axe is not asked for
-// before the story is on the page. That the first paint is where it was is a measurement: `tools/run-cost.mjs`.
+// before the story is on the page. That the first paint is where it was is a measurement: `tools/run-cost.ts`.
 check('first paint: axe is asked for once the story is on the page, and looks a frame later', out.timing.axeAskedFor >= out.timing.rendered && out.timing.frameBetween, out.timing);
 // WebKit does not say when it painted.
 check('first paint: it is there before the check starts', out.timing.firstPaint === undefined || out.timing.checkStarted > out.timing.firstPaint, out.timing);

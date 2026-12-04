@@ -1,4 +1,4 @@
-// Records what moves after first paint. Usage: node tools/shift.mjs <base> <label> [--docs /docs/example-button--docs]
+// Records what moves after first paint. Usage: node tools/shift.ts <base> <label> [--docs /docs/example-button--docs]
 //   docs page: layout-shift entries and the height of every story frame over time, on load, reload and scroll
 //   story view: what the canvas shows, frame by frame, while switching stories (old story, blank, new story)
 import { mkdirSync, writeFileSync } from 'node:fs';

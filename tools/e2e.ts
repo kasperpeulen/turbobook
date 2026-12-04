@@ -1,5 +1,5 @@
 // The three ways state changes, checked in system Chrome against the dev server.
-// Usage: node tools/e2e.mjs [origin] [--static]   (static: only the paths that need no server)
+// Usage: node tools/e2e.ts [origin] [--static]   (static: only the paths that need no server)
 import { rmSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { chromium } from 'playwright-core';

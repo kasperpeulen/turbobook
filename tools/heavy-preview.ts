@@ -1,7 +1,7 @@
 // Generates a copy of the host whose preview file has many modules behind it, as a real project's
 // has (a design system, providers, global styles, mocks). It shows what a fresh story page costs
 // there, and what switching in place saves.
-// Usage: node tools/heavy-preview.mjs [modules=300]   ->  generated/heavy
+// Usage: node tools/heavy-preview.ts [modules=300]   ->  generated/heavy
 //        (cd generated/heavy && npx vite --port 6712 --strictPort)
 import { cpSync, mkdirSync, readdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import path from 'node:path';

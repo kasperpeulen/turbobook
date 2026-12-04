@@ -1,6 +1,6 @@
 // The sidebar with many stories: is the first paint of a deep URL final, and how long do the
-// things a user does in it take? Against a build of `node tools/generate.mjs 2000`.
-// Usage: node tools/sidebar-scale.mjs [origin] [storyId]
+// things a user does in it take? Against a build of `node tools/generate.ts 2000`.
+// Usage: node tools/sidebar-scale.ts [origin] [storyId]
 import { chromium } from 'playwright-core';
 
 const origin = process.argv[2] ?? 'http://localhost:6701';

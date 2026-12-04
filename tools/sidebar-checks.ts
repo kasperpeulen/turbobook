@@ -6,7 +6,7 @@
 // of `shared/tree.ts`, which have their own tests. Nothing here writes the rows out by hand, so a
 // story more or less in `host/` changes nothing.
 //
-// Usage: node tools/sidebar-checks.mjs [origin] [--browser chromium|webkit|firefox] [--shots <dir>]
+// Usage: node tools/sidebar-checks.ts [origin] [--browser chromium|webkit|firefox] [--shots <dir>]
 // `chromium` is system Chrome. The other two are Playwright's: `pnpm exec playwright-core install webkit firefox`.
 import { mkdirSync } from 'node:fs';
 import http from 'node:http';

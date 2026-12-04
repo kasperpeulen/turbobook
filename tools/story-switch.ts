@@ -1,5 +1,5 @@
 // How long a story switch takes, as the user of the manager meets it.
-// Usage: node tools/story-switch.mjs [base] [--no-navigation] [--rounds 5] [--docs]
+// Usage: node tools/story-switch.ts [base] [--no-navigation] [--rounds 5] [--docs]
 //
 // `--docs` measures a docs page instead: from one page with four story frames to another and back,
 // until every frame that was alive shows its next story. The frames are a pool: they stay.
