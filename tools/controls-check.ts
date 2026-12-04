@@ -1,34 +1,37 @@
 // Every control of the Controls panel, used as a person would, against the story it changes.
 // Usage: node tools/controls-check.ts [base]      base: http://localhost:6700/__turbobook (dev) or http://localhost:6701 (static)
 // Prints JSON. `failed` and `problems` should be empty.
-import { chromium } from 'playwright-core';
+import { chromium, type Locator } from 'playwright-core';
+
+/** What this script keeps on a page: a mark that a reload would lose, the time of every key, and what the story painted when. */
+declare const window: Window & typeof globalThis & { __marker?: string; __keys: number[]; __paints: { text: string | null; at: number }[] };
 
 const base = process.argv[2] ?? 'http://localhost:6700/__turbobook';
 const browser = await chromium.launch({ channel: 'chrome' });
 // A time zone that is not UTC and not the server's: dates must still read the same everywhere.
 const context = await browser.newContext({ viewport: { width: 1440, height: 900 }, timezoneId: 'Pacific/Auckland' });
 const page = await context.newPage();
-const problems = [];
+const problems: string[] = [];
 page.on('pageerror', (error) => problems.push(`pageerror: ${error.message}`));
 page.on('console', (message) => message.type() === 'error' && problems.push(`console: ${message.text()}`));
 
 const story = page.frameLocator('iframe[data-story-frame]');
-const detail = (name) => story.locator(`[data-detail="${name}"]`);
-const row = (name) => page.locator(`[data-arg="${name}"]`);
+const detail = (name: string) => story.locator(`[data-detail="${name}"]`);
+const row = (name: string) => page.locator(`[data-arg="${name}"]`);
 const passed = [];
 const failed = [];
 /** Waits until `read()` gives `expected`; a control that does not reach the story fails here. */
-async function expect(name, read, expected) {
+async function expect(name: string, read: () => unknown, expected: unknown) {
   const deadline = Date.now() + 5000;
-  let actual;
+  let actual: unknown;
   do {
-    actual = await Promise.resolve().then(read).catch((error) => `threw: ${error.message.split('\n')[0]}`);
+    actual = await Promise.resolve().then(read).catch((error: Error) => `threw: ${error.message.split('\n')[0]}`);
     if (JSON.stringify(actual) === JSON.stringify(expected)) return void passed.push(name);
     await page.waitForTimeout(50);
   } while (Date.now() < deadline);
   failed.push({ name, expected, actual });
 }
-const text = (locator) => () => locator.innerText();
+const text = (locator: Locator) => () => locator.innerText();
 
 await page.goto(`${base}/story/example-eventcard--filled/controls`);
 await story.getByRole('heading', { name: 'React Summit' }).waitFor();
@@ -94,7 +97,7 @@ await page.getByLabel('Set speaker', { exact: true }).fill('{"name":"Ann","role"
 // file
 const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==', 'base64');
 await page.getByLabel('Set images').setInputFiles({ name: 'pixel.png', mimeType: 'image/png', buffer: png });
-await expect('file', () => story.locator('img').evaluateAll((images) => images.map((image) => image.complete && image.naturalWidth)), [1]);
+await expect('file', () => story.locator('img').evaluateAll((images: HTMLImageElement[]) => images.map((image) => image.complete && image.naturalWidth)), [1]);
 // radio and inline radio
 await page.getByRole('radiogroup', { name: 'Set size' }).getByRole('radio', { name: 'large' }).click();
 await expect('radio', () => story.locator('article').evaluate((element) => element.style.width), '560px');
@@ -125,7 +128,7 @@ await page.goto(url);
 await story.getByRole('heading', { name: 'Vite Conf' }).waitFor();
 await expect('a URL with args, opened cold: the story', shown, before);
 await expect('a URL with args, opened cold: a date control', () => page.getByLabel('Set ends').inputValue(), '2027-07-03T17:00');
-await expect('a URL with args, opened cold: the cleared select', () => page.getByLabel('Set venue').evaluate((select) => select.selectedOptions[0].label), 'Choose option...');
+await expect('a URL with args, opened cold: the cleared select', () => page.getByLabel('Set venue').evaluate((select: HTMLSelectElement) => select.selectedOptions[0].label), 'Choose option...');
 await expect('a URL with args, opened cold: hydration errors', () => page.evaluate(() => window.__turbobookRecoverable), []);
 
 // Sections fold.
@@ -140,7 +143,7 @@ await expect('reset: the story', text(story.getByRole('heading')), 'React Summit
 await expect('reset: the URL', () => new URL(page.url()).search, '');
 await expect('reset: a text control', () => page.getByLabel('Set title').inputValue(), 'React Summit');
 await expect('reset: the object tree', () => page.getByLabel('Set speaker.name').inputValue(), '"Jane Doe"');
-await expect('reset: the file field', () => page.getByLabel('Set images').evaluate((input) => input.files.length), 0);
+await expect('reset: the file field', () => page.getByLabel('Set images').evaluate((input: HTMLInputElement) => input.files!.length), 0);
 await expect('reset: nothing left to reset', () => page.getByRole('button', { name: 'Reset controls' }).isDisabled(), true);
 
 // Typing in a table of many rows: from the key press until the story has painted the new title, measured as `e2e.ts` does.
@@ -149,7 +152,7 @@ const title = page.getByLabel('Set title');
 await title.fill('');
 await story.locator('body').evaluate(() => {
   window.__paints = [];
-  new MutationObserver(() => requestAnimationFrame(() => window.__paints.push({ text: document.querySelector('h3').textContent, at: performance.timeOrigin + performance.now() }))).observe(document.getElementById('turbobook-root'), { subtree: true, characterData: true, childList: true });
+  new MutationObserver(() => requestAnimationFrame(() => window.__paints.push({ text: document.querySelector('h3')!.textContent, at: performance.timeOrigin + performance.now() }))).observe(document.getElementById('turbobook-root')!, { subtree: true, characterData: true, childList: true });
 });
 await page.evaluate(() => {
   window.__keys = [];
@@ -161,11 +164,11 @@ await story.getByRole('heading', { name: typed }).waitFor();
 await page.waitForTimeout(100);
 const keys = await page.evaluate(() => window.__keys);
 const paints = await story.locator('body').evaluate(() => window.__paints);
-const latencies = keys.map((at, i) => paints.find((paint) => paint.text === typed.slice(0, i + 1))?.at - at).filter((ms) => !Number.isNaN(ms)).sort((a, b) => a - b);
+const latencies = keys.map((at, i) => paints.find((paint) => paint.text === typed.slice(0, i + 1))?.at! - at).filter((ms) => !Number.isNaN(ms)).sort((a, b) => a - b);
 const typing = {
   rows: await page.locator('[data-arg]').count(),
   keystrokes: latencies.length,
-  keyToStoryPaintMs: { median: Math.round(latencies[Math.floor(latencies.length / 2)] * 10) / 10, max: Math.round(latencies.at(-1) * 10) / 10 },
+  keyToStoryPaintMs: { median: Math.round(latencies[Math.floor(latencies.length / 2)] * 10) / 10, max: Math.round(latencies.at(-1)! * 10) / 10 },
   inputKeptUp: (await title.inputValue()) === typed,
 };
 

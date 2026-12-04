@@ -4,18 +4,23 @@
 //  3. A drag changes a size, and a reload keeps it.
 //  4. A narrow screen has the bar, and the sidebar and the panel as drawers.
 //  5. A story that does not exist shows its error next to a sidebar that still works (dev only).
-import { chromium } from 'playwright-core';
+import { chromium, type Page } from 'playwright-core';
+
+/** A layout shift, as Chrome reports it. Not in TypeScript's own types of the DOM. */
+type LayoutShift = PerformanceEntry & { value: number; hadRecentInput: boolean };
+/** What this script keeps on the manager's page: the size of every layout shift. */
+declare const window: Window & typeof globalThis & { __shifts: number[] };
 
 const base = process.argv[2];
 const isStatic = process.argv.includes('--static');
 const story = `${base}/story/example-button--primary/controls`;
 const browser = await chromium.launch({ channel: 'chrome' });
-const out = { problems: [] };
-const expect = (name, actual, expected) => {
+const out = { problems: [] as string[] };
+const expect = (name: string, actual: unknown, expected: unknown) => {
   if (JSON.stringify(actual) !== JSON.stringify(expected)) out.problems.push(`${name}: ${JSON.stringify(actual)}, expected ${JSON.stringify(expected)}`);
 };
 
-async function open({ width = 1440, height = 900, remembered, scripts = true } = {}) {
+async function open({ width = 1440, height = 900, remembered, scripts = true }: { width?: number; height?: number; remembered?: Record<string, string>; scripts?: boolean } = {}) {
   const context = await browser.newContext({ viewport: { width, height } });
   if (remembered) await context.addInitScript((value) => localStorage.setItem('turbobook:layout', value), JSON.stringify(remembered));
   const page = await context.newPage();
@@ -24,30 +29,31 @@ async function open({ width = 1440, height = 900, remembered, scripts = true } =
   if (!scripts) await page.route(/\.m?js(\?|$)|\/@m\/|\/@id\//, (route) => route.abort());
   await page.addInitScript(() => {
     window.__shifts = [];
-    new PerformanceObserver((list) => window.__shifts.push(...list.getEntries().filter((entry) => !entry.hadRecentInput).map((entry) => entry.value))).observe({ type: 'layout-shift', buffered: true });
+    new PerformanceObserver((list) => window.__shifts.push(...(list.getEntries() as LayoutShift[]).filter((entry) => !entry.hadRecentInput).map((entry) => entry.value))).observe({ type: 'layout-shift', buffered: true });
   });
   return page;
 }
 
 /** Where the parts of the shell are. A part that is not shown has no box. */
-const boxes = (page) =>
+const boxes = (page: Page) =>
   page.evaluate(() =>
     Object.fromEntries(
       ['sidebar', 'toolbar', 'canvas', 'panel'].map((name) => {
         const element = document.querySelector(`[data-testid="${name}"]`);
-        const { x, y, width, height } = element?.getBoundingClientRect() ?? {};
-        return [name, element?.checkVisibility({ visibilityProperty: true }) ? [x, y, width, height].map(Math.round).join(' ') : null];
+        const { x, y, width, height } = element?.getBoundingClientRect() ?? ({} as Partial<DOMRect>);
+        return [name, element?.checkVisibility({ visibilityProperty: true }) ? [x, y, width, height].map((side) => Math.round(side!)).join(' ') : null];
       }),
     ),
   );
 
 // 1. Before the JavaScript, and after it.
-for (const [name, remembered, expected] of [
+const layouts: [string, Record<string, string> | undefined, Record<string, string | null>][] = [
   ['default', undefined, { sidebar: '0 0 299 900', toolbar: '300 0 1140 40', canvas: '300 40 1140 560', panel: '300 600 1140 300' }],
   ['sizes', { '--nav-width': '420px', '--panel-height': '200px' }, { sidebar: '0 0 419 900', toolbar: '420 0 1020 40', canvas: '420 40 1020 660', panel: '420 700 1020 200' }],
   ['panel at the right', { 'panel-position': 'right', '--panel-width': '500px' }, { sidebar: '0 0 299 900', toolbar: '300 0 640 40', canvas: '300 40 640 860', panel: '940 0 500 900' }],
   ['all hidden', { nav: 'hidden', panel: 'hidden', toolbar: 'hidden' }, { sidebar: null, toolbar: null, canvas: '0 0 1440 900', panel: null }],
-]) {
+];
+for (const [name, remembered, expected] of layouts) {
   const bare = await open({ remembered, scripts: false });
   await bare.goto(story, { waitUntil: 'domcontentloaded' });
   expect(`${name}, before the JavaScript`, await boxes(bare), expected);
@@ -86,12 +92,12 @@ for (const [name, remembered, expected] of [
 
   // 3. Drags.
   // A drag moves the edge by as much as the pointer moves. Taken by the edge itself, the edge ends where the pointer does.
-  const drag = async (label, to) => {
+  const drag = async (label: string, to: [number, number]) => {
     const from = await page
       .getByRole('separator', { name: label })
       .first()
-      .evaluate((handle) => {
-        const box = handle.parentElement.getBoundingClientRect();
+      .evaluate((handle): [number, number] => {
+        const box = handle.parentElement!.getBoundingClientRect();
         return handle.dataset.edge === 'top' ? [box.x + box.width / 2, box.top] : [handle.dataset.edge === 'right' ? box.right : box.left, box.y + box.height / 2];
       });
     await page.mouse.move(...from);
@@ -131,11 +137,11 @@ for (const [name, remembered, expected] of [
   // The story is under the dimmed page: a tap there closes the drawer and does not reach the story.
   await page.mouse.click(195, 300);
   await page.getByTestId('panel').waitFor({ state: 'hidden' });
-  expect('narrow, a tap outside does not reach the story', await page.evaluate(() => document.querySelector('[data-testid="panel"]').textContent.includes('onClick (')), false);
+  expect('narrow, a tap outside does not reach the story', await page.evaluate(() => document.querySelector('[data-testid="panel"]')!.textContent.includes('onClick (')), false);
   await page.getByRole('button', { name: 'Open addon panel' }).click();
   await page.getByRole('button', { name: 'Close addon panel' }).click();
   await page.getByTestId('panel').waitFor({ state: 'hidden' });
-  expect('narrow, closing a drawer is not remembered as hiding', await page.evaluate(() => JSON.parse(localStorage.getItem('turbobook:layout')).panel), undefined);
+  expect('narrow, closing a drawer is not remembered as hiding', await page.evaluate(() => JSON.parse(localStorage.getItem('turbobook:layout')!).panel), undefined);
   // A drawer belongs to the page it was opened on.
   await page.getByRole('button', { name: 'Open addon panel' }).click();
   await page.goBack();

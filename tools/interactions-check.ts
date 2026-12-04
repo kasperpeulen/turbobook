@@ -5,19 +5,26 @@
 import { chromium, webkit } from 'playwright-core';
 
 import { parseManagerHref, parseStoryPageUrl } from '../packages/turbobook/src/shared/contracts.ts';
+import type { Heard } from './heard.ts';
 
 const args = process.argv.slice(2);
 const base = args.find((arg) => arg.startsWith('http')) ?? 'http://localhost:6700/__turbobook';
 const live = !args.includes('--static');
 const browserName = args.includes('--browser') ? args[args.indexOf('--browser') + 1] : 'chrome';
 const basename = new URL(base).pathname.replace(/\/$/, '');
+
+/** A layout shift, as Chrome reports it. Not in TypeScript's own types of the DOM. */
+type LayoutShift = PerformanceEntry & { value: number; hadRecentInput: boolean };
+/** What this script keeps on the manager's page: the stories whose run is over, the layout shifts, what the panel said, and what moved. */
+declare const window: Window & typeof globalThis & { __ended: string[]; __shifts: number[]; __said: Set<string | undefined>; __moved: string[] };
+
 const browser = await (browserName === 'webkit' ? webkit.launch() : chromium.launch({ channel: 'chrome' }));
-const problems = [];
-const passed = [];
-const failed = [];
+const problems: string[] = [];
+const passed: string[] = [];
+const failed: object[] = [];
 
 /** What the panel asked Vite to open in the editor. Nothing is opened: the request is answered here. */
-const opened = [];
+const opened: string[] = [];
 async function open() {
   const context = await browser.newContext({ viewport: { width: 1440, height: 1100 } });
   // A tall panel, so a whole list is on screen.
@@ -32,7 +39,7 @@ async function open() {
   await page.addInitScript(() => {
     if (window.top !== window) return;
     window.__ended = [];
-    addEventListener('message', ({ data }) => data?.turbobook === 2 && data.kind === 'core/render' && /played|failed/.test(data.value?.phase) && window.__ended.push(data.storyId));
+    addEventListener('message', ({ data }: MessageEvent<Heard | null>) => data?.turbobook === 2 && data.kind === 'core/render' && /played|failed/.test(data.value?.phase ?? '') && window.__ended.push(data.storyId));
   });
   await page.route('**/__open-in-editor**', (route) => (opened.push(decodeURIComponent(new URL(route.request().url()).search)), route.fulfill({ status: 200, body: '' })));
   return page;
@@ -46,11 +53,11 @@ process.on('uncaughtException', async (error) => {
   process.exit(1);
 });
 
-async function expect(name, read, expected) {
+async function expect(name: string, read: () => unknown, expected: unknown) {
   const deadline = Date.now() + 6000;
-  let actual;
+  let actual: unknown;
   do {
-    actual = await Promise.resolve().then(read).catch((error) => `threw: ${error.message.split('\n')[0]}`);
+    actual = await Promise.resolve().then(read).catch((error: Error) => `threw: ${error.message.split('\n')[0]}`);
     if (JSON.stringify(actual) === JSON.stringify(expected)) return void passed.push(name);
     await new Promise((resolve) => setTimeout(resolve, 50));
   } while (Date.now() < deadline);
@@ -58,30 +65,30 @@ async function expect(name, read, expected) {
 }
 
 const SUBSCRIBES = 'fixture-subscribe--subscribes';
-const at = (storyId, panel = 'interactions') => `${base}/story/${storyId}/${panel}`;
+const at = (storyId: string, panel = 'interactions') => `${base}/story/${storyId}/${panel}`;
 /** Opens a story, and waits until the page is alive and the story's run in the tab is over. */
-const go = async (storyId, panel) => {
+const go = async (storyId: string, panel?: string) => {
   await page.goto(at(storyId, panel), { waitUntil: 'load' });
   await page.waitForFunction((id) => window.__turbobookHydrated && window.__ended.includes(id), storyId);
 };
 const story = () => page.frameLocator('iframe[data-story-frame]');
 const panel = (target = page) => target.getByTestId('interactions');
 const badge = (target = page) => target.getByTestId('test-status').innerText();
-const control = (name) => page.getByRole('toolbar', { name: 'Test playback controls' }).getByRole('button', { name, exact: true });
+const control = (name: string) => page.getByRole('toolbar', { name: 'Test playback controls' }).getByRole('button', { name, exact: true });
 /** Every row: its step, how it went, and how it reads. */
-const rows = (target = page) => target.getByTestId('step').evaluateAll((items) => items.map((item) => [Number(item.dataset.step), item.dataset.status, item.querySelector('[data-testid=call]').innerText]));
+const rows = (target = page) => target.getByTestId('step').evaluateAll((items) => items.map((item): [number, string | undefined, string] => [Number(item.dataset.step), item.dataset.status, item.querySelector<HTMLElement>('[data-testid=call]')!.innerText]));
 const statuses = async (target = page) => (await rows(target)).map(([, status]) => status);
-const boxes = (target = page) => target.getByTestId('step').evaluateAll((items) => items.map((item) => Object.values(item.getBoundingClientRect().toJSON()).map(Math.round)));
+const boxes = (target = page) => target.getByTestId('step').evaluateAll((items) => items.map((item) => Object.values<number>(item.getBoundingClientRect().toJSON()).map(Math.round)));
 /** The step the hold line is above. `0`: under the last row. `null`: there is no line. */
-const heldBefore = () => page.evaluate(() => (document.querySelector('[data-testid=held]') ? Number(document.querySelector('[data-testid=held]').closest('li').dataset.step ?? 0) : null));
+const heldBefore = () => page.evaluate(() => (document.querySelector('[data-testid=held]') ? Number(document.querySelector('[data-testid=held]')!.closest('li')!.dataset.step ?? 0) : null));
 const tab = (target = page) => target.getByRole('link', { name: /^Interactions/ }).getByTestId('tab-fact');
 const tabSays = async (target = page) => [await tab(target).innerText(), await tab(target).getAttribute('data-status')];
 /** What the frame was sent: the `pauseAfter` in its URL. And what the manager's own URL says of it, which is nothing. */
-const sent = () => page.locator('iframe[data-story-frame]').evaluate((element) => element.contentWindow.location.href).then((href) => parseStoryPageUrl(basename, href)?.globals.pauseAfter ?? null);
+const sent = () => page.locator('iframe[data-story-frame]').evaluate((element: HTMLIFrameElement) => element.contentWindow!.location.href).then((href) => parseStoryPageUrl(basename, href)?.globals.pauseAfter ?? null);
 const inManagerUrl = () => JSON.stringify(parseManagerHref(basename, page.url())).includes('pauseAfter');
 /** The story itself: what is typed, and whether the form has answered. */
 const form = async () => [await story().getByLabel('Email').inputValue(), await story().getByRole('status').count()];
-const counts = (list) => list.reduce((all, status) => ({ ...all, [status]: (all[status] ?? 0) + 1 }), {});
+const counts = (list: unknown[]) => list.reduce<Record<string, number>>((all, status) => ({ ...all, [String(status)]: (all[String(status)] ?? 0) + 1 }), {});
 
 // ───────────── The first paint is the last: the steps of the server's run, and the tab ─────────────
 
@@ -108,16 +115,16 @@ const CALLS = [
   await loaded.addInitScript(() => {
     window.__shifts = [];
     try {
-      new PerformanceObserver((list) => window.__shifts.push(...list.getEntries().filter((entry) => !entry.hadRecentInput).map((entry) => entry.value))).observe({ type: 'layout-shift', buffered: true });
+      new PerformanceObserver((list) => window.__shifts.push(...(list.getEntries() as LayoutShift[]).filter((entry) => !entry.hadRecentInput).map((entry) => entry.value))).observe({ type: 'layout-shift', buffered: true });
     } catch {
       // Only Chromium reports layout shifts. The boxes of the rows are compared in every browser.
     }
     // Everything the panel says while the page comes alive: its status, and how each step went.
     window.__said = new Set();
     const note = () => {
-      const panel = document.querySelector('[data-testid=interactions]');
+      const panel = document.querySelector<HTMLElement>('[data-testid=interactions]');
       if (panel?.dataset.status) window.__said.add(panel.dataset.status);
-      for (const step of document.querySelectorAll('[data-testid=step]')) window.__said.add(step.dataset.status);
+      for (const step of document.querySelectorAll<HTMLElement>('[data-testid=step]')) window.__said.add(step.dataset.status);
     };
     new MutationObserver(note).observe(document, { subtree: true, childList: true, attributes: true, attributeFilter: ['data-status'] });
   });
@@ -144,7 +151,7 @@ const CALLS = [
 // ───────────── How it reads ─────────────
 
 await go(SUBSCRIBES);
-await expect('a step in a group is indented under it, and a group in a group once more', () => page.getByTestId('step').evaluateAll((items) => [1, 2, 4, 5, 7].map((id) => Math.round(items[id - 1].querySelector('[data-testid=call]').getBoundingClientRect().x - items[0].querySelector('[data-testid=call]').getBoundingClientRect().x))), [0, 20, 20, 40, 0]);
+await expect('a step in a group is indented under it, and a group in a group once more', () => page.getByTestId('step').evaluateAll((items) => [1, 2, 4, 5, 7].map((id) => Math.round(items[id - 1].querySelector('[data-testid=call]')!.getBoundingClientRect().x - items[0].querySelector('[data-testid=call]')!.getBoundingClientRect().x))), [0, 20, 20, 40, 0]);
 await expect('an element reads as an element', () => page.getByTestId('step').nth(2).getByTestId('element').innerText(), '<input>');
 await go('fixture-subscribe--waits-and-spies');
 await expect('`waitFor` and `spyOn` are steps, and a class reads by its name', async () => (await rows()).filter(([, , call]) => /waitFor|spyOn/.test(call)).map(([, status, call]) => [status, call]), [['passed', 'spyOn(Storage, "setItem")'], ['passed', 'waitFor(() => {…})']]);
@@ -178,9 +185,9 @@ if (live) {
   await expect('a static build has no editor to open: the place is text', () => page.getByTestId('interactions').getByTestId('place').evaluateAll((places) => places.map((place) => place.tagName)), ['SPAN', 'SPAN']);
 }
 await go('fixture-subscribe--fails-with-diff');
-await expect('two values that differ come as a diff, coloured by side', () => page.getByTestId('step-error').evaluate((pre) => [...pre.children].map((line) => [line, line.textContent.replace(/^\n/, '')]).filter(([, text]) => /^[-+] /.test(text)).map(([line, text]) => [text.slice(0, 10), /destructive/.test(line.className) ? 'received' : 'expected'])), [['- Expected', 'expected'], ['+ Received', 'received'], ['-   "email', 'expected'], ['-   "says"', 'expected'], ['+   "email', 'received'], ['+   "says"', 'received']]);
+await expect('two values that differ come as a diff, coloured by side', () => page.getByTestId('step-error').evaluate((pre) => [...pre.children].map((line): [Element, string] => [line, line.textContent.replace(/^\n/, '')]).filter(([, text]) => /^[-+] /.test(text)).map(([line, text]) => [text.slice(0, 10), /destructive/.test(line.className) ? 'received' : 'expected'])), [['- Expected', 'expected'], ['+ Received', 'received'], ['-   "email', 'expected'], ['-   "says"', 'expected'], ['+   "email', 'received'], ['+   "says"', 'received']]);
 const OUTSIDE = 'fixture-deep-deeper-deepest-counter--play-fails';
-const html = async (storyId) => (await page.request.get(at(storyId))).text();
+const html = async (storyId: string) => (await page.request.get(at(storyId))).text();
 await expect('a play function that throws outside every step: the first HTML says that it failed', async () => /data-testid="interactions" data-status="fail"/.test(await html(OUTSIDE)), true);
 await go(OUTSIDE);
 // The column of a `throw` differs between dev and a build, so the place is compared up to its line.
@@ -276,10 +283,10 @@ await page.evaluate(() => {
   window.__said = new Set();
   const first = new Map();
   const look = () => {
-    const status = document.querySelector('[data-testid=interactions]')?.dataset.status;
+    const status = document.querySelector<HTMLElement>('[data-testid=interactions]')?.dataset.status;
     if (status) window.__said.add(status);
     // Every step, the debugger's bar and every tab: where each was when it was first seen, and whether it is still there.
-    for (const part of document.querySelectorAll('[data-testid=step], [role=toolbar][aria-label="Test playback controls"], a.turbobook-tab')) {
+    for (const part of document.querySelectorAll<HTMLElement>('[data-testid=step], [role=toolbar][aria-label="Test playback controls"], a.turbobook-tab')) {
       const key = part.dataset.step ?? part.getAttribute('aria-label') ?? part.getAttribute('href');
       const { x, y, height } = part.getBoundingClientRect();
       const box = [x, y, height].map(Math.round).join();

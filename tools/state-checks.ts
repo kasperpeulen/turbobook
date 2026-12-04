@@ -2,17 +2,22 @@
 //  1. Typing fast in a control while every answer from the server is 200 ms late: no value may jump back.
 //  2. Static build: changing args and the toolbar's tools makes no request at all.
 //  3. Static build: a story page opened on its own renders, and nothing throws.
-import { chromium } from 'playwright-core';
+import { chromium, type Page } from 'playwright-core';
+
+import type { Notes } from './heard.ts';
+
+/** What this script keeps on the manager's page: every value the control showed. */
+declare const window: Window & typeof globalThis & { __seen: string[] };
 
 const base = process.argv[2];
 const isStatic = process.argv.includes('--static');
 const browser = await chromium.launch({ channel: 'chrome' });
-const out = {};
-const frame = (page) => page.frameLocator('iframe[data-story-frame]');
+const out: Notes = {};
+const frame = (page: Page) => page.frameLocator('iframe[data-story-frame]');
 
 {
   const page = await (await browser.newContext({ viewport: { width: 1440, height: 900 } })).newPage();
-  const problems = [];
+  const problems: string[] = [];
   page.on('pageerror', (error) => problems.push(error.message));
   await page.goto(`${base}/story/example-button--primary/controls`);
   await frame(page).getByRole('button', { name: 'Button' }).waitFor();
@@ -21,13 +26,13 @@ const frame = (page) => page.frameLocator('iframe[data-story-frame]');
     await new Promise((resolve) => setTimeout(resolve, 200));
     await route.continue();
   });
-  const requests = [];
+  const requests: string[] = [];
   page.on('request', (request) => requests.push(request.url().replace(new URL(base).origin, '')));
   const label = page.getByLabel('Set label');
   await label.fill('');
   await page.evaluate(() => {
     window.__seen = [];
-    const input = document.querySelector('[aria-label="Set label"]');
+    const input = document.querySelector<HTMLInputElement>('[aria-label="Set label"]')!;
     const sample = () => {
       if (window.__seen.at(-1) !== input.value) window.__seen.push(input.value);
       requestAnimationFrame(sample);
@@ -42,7 +47,7 @@ const frame = (page) => page.frameLocator('iframe[data-story-frame]');
   out.typingWithLatency = {
     typed: text.length,
     valuesSeen: seen.length,
-    jumpedBack: seen.some((value, i) => i > 0 && (value.length < seen[i - 1].length || !text.startsWith(value))),
+    jumpedBack: seen.some((value: string, i: number) => i > 0 && (value.length < seen[i - 1].length || !text.startsWith(value))),
     finalValue: seen.at(-1) === text,
     storyShows: await frame(page).getByRole('button').innerText(),
     requestsWhileTyping: requests,
@@ -50,7 +55,7 @@ const frame = (page) => page.frameLocator('iframe[data-story-frame]');
 
   // The toolbar's tools, which set globals, and args.
   requests.length = 0;
-  const choose = async (tool, item) => {
+  const choose = async (tool: string, item: string) => {
     await page.getByRole('toolbar').getByRole('button', { name: tool }).click();
     await page.getByRole('menuitemradio', { name: item }).click();
   };
@@ -72,7 +77,7 @@ const frame = (page) => page.frameLocator('iframe[data-story-frame]');
 
 if (isStatic) {
   const page = await (await browser.newContext({ viewport: { width: 800, height: 600 } })).newPage();
-  const problems = [];
+  const problems: string[] = [];
   page.on('pageerror', (error) => problems.push(error.message));
   page.on('console', (message) => message.type() === 'error' && problems.push(message.text()));
   await page.goto(`${base}/preview/example-button--primary?args=${encodeURIComponent(JSON.stringify({ label: 'On its own' }))}`, { waitUntil: 'networkidle' });

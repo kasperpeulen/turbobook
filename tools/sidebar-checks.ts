@@ -11,36 +11,42 @@
 import { mkdirSync } from 'node:fs';
 import http from 'node:http';
 import path from 'node:path';
+import type { AddressInfo } from 'node:net';
 import * as playwright from 'playwright-core';
+import type { Page } from 'playwright-core';
 
-import { ALL, countTags, DOCS_TAG, filterByTags, isLeaf, isOpenIn, leadingTo, neighbour, visibleRows } from '../packages/turbobook/src/shared/tree.ts';
+import { ALL, countTags, DOCS_TAG, filterByTags, isLeaf, isOpenIn, leadingTo, neighbour, visibleRows, type Open, type Row } from '../packages/turbobook/src/shared/tree.ts';
+import type { Notes } from './heard.ts';
 
-const option = (name) => (process.argv.includes(name) ? process.argv[process.argv.indexOf(name) + 1] : undefined);
+/** What this script keeps on the manager's page: where the tree was after every frame, and how often a link of the sidebar changed. */
+declare const window: Window & typeof globalThis & { __frames: [began: number, top: number][]; __links: number };
+
+const option = (name: string) => (process.argv.includes(name) ? process.argv[process.argv.indexOf(name) + 1] : undefined);
 const origin = process.argv[2]?.startsWith('http') ? process.argv[2] : 'http://localhost:6700/__turbobook';
-const engine = option('--browser') ?? 'chromium';
+const engine = (option('--browser') ?? 'chromium') as 'chromium' | 'webkit' | 'firefox';
 const shots = option('--shots');
 if (shots) mkdirSync(shots, { recursive: true });
 const browser = await playwright[engine].launch(engine === 'chromium' ? { channel: 'chrome' } : {});
 const context = await browser.newContext({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: shots ? 2 : 1 });
 const page = await context.newPage();
-const problems = [];
-const watch = (page) => {
+const problems: string[] = [];
+const watch = (page: Page) => {
   page.on('pageerror', (e) => problems.push(`pageerror: ${e.message}`));
   page.on('console', (m) => m.type() === 'error' && problems.push(`console: ${m.text()}`));
 };
 watch(page);
-const out = { browser: `${engine} ${browser.version()}` };
+const out: Notes = { browser: `${engine} ${browser.version()}` };
 /** Waits until `read()` gives `expected`. What happens after a key or a click is never there at once. */
-const expect = async (name, read, expected) => {
-  let actual;
+const expect = async <Read>(name: string, read: () => Read | Promise<Read>, expected: unknown) => {
+  let actual: Read | undefined;
   for (const end = Date.now() + 5000; Date.now() < end; await page.waitForTimeout(50)) {
     actual = await read();
     if (JSON.stringify(actual) === JSON.stringify(expected)) return actual;
   }
   problems.push(`${name}: expected ${JSON.stringify(expected)}, got ${JSON.stringify(actual)}`);
-  return actual;
+  return actual!;
 };
-const shot = async (name, clip = { x: 0, y: 0, width: 620, height: 520 }) => shots && (await page.screenshot({ path: path.join(shots, `${name}.png`), clip }));
+const shot = async (name: string, clip = { x: 0, y: 0, width: 620, height: 520 }) => shots && (await page.screenshot({ path: path.join(shots, `${name}.png`), clip }));
 const sidebar = page.getByTestId('sidebar');
 const tree = page.getByRole('tree', { name: 'Stories' });
 const search = page.getByRole('combobox', { name: 'Find components' });
@@ -49,40 +55,40 @@ const frame = () => page.frameLocator('[data-testid="canvas"] iframe');
 /** Where the page is, from the manager's root on: `/story/<id>/<panel>`. */
 const pathname = () => new URL(page.url()).pathname.slice(new URL(origin).pathname.replace(/\/$/, '').length);
 const currentId = () => pathname().split('/')[2];
-const ready = (page) => page.waitForFunction(() => window.__turbobookHydrated);
-const open = async (url) => {
+const ready = (page: Page) => page.waitForFunction(() => window.__turbobookHydrated);
+const open = async (url: string) => {
   await page.goto(`${origin}${url}`);
   await ready(page);
 };
 
 /** Every row of the project: [id, name, type, depth, tags]. */
-const all = await (await fetch(`${origin}/api/sidebar.json`)).json();
-const named = (id) => all.find((row) => row[0] === id);
+const all: Row[] = await (await fetch(`${origin}/api/sidebar.json`)).json();
+const named = (id: string) => all.find((row) => row[0] === id)!;
 /** The place of a row among the rows under the same branch, found the slow way: "2 of 5". */
-const placeOf = (rows, index) => {
-  const above = (at) => rows.findLastIndex((row, before) => before < at && row[3] < rows[at][3]);
+const placeOf = (rows: Row[], index: number) => {
+  const above = (at: number) => rows.findLastIndex((row, before) => before < at && row[3] < rows[at][3]);
   const set = rows.flatMap((row, at) => (row[3] === rows[index][3] && above(at) === above(index) ? [at] : []));
   return `${set.indexOf(index) + 1} of ${set.length}`;
 };
 /** What a row says of itself: its name, its level, its place, and open or closed (a branch) or selected or not (a page). */
-const said = (rows, index, isOpen, current) => {
+const said = (rows: Row[], index: number, isOpen: (row: Row) => boolean, current: string) => {
   const row = rows[index];
   return [row[1], row[3] + 1, placeOf(rows, index), isLeaf(row) ? (row[0] === current ? 'selected' : '') : isOpen(row) ? 'open' : 'closed'];
 };
 const treeSays = () =>
   tree.getByRole('treeitem').evaluateAll((items) =>
     items.map((item) => {
-      const is = (name) => item.getAttribute(`aria-${name}`);
-      return [item.textContent, Number(is('level')), `${is('posinset')} of ${is('setsize')}`, { true: 'open', false: 'closed' }[is('expanded')] ?? (is('selected') === 'true' ? 'selected' : '')];
+      const is = (name: string) => item.getAttribute(`aria-${name}`);
+      return [item.textContent, Number(is('level')), `${is('posinset')} of ${is('setsize')}`, ({ true: 'open', false: 'closed' } as Record<string, string>)[is('expanded')!] ?? (is('selected') === 'true' ? 'selected' : '')];
     }),
   );
 /** The tree shows the rows that `opened` leaves of the project (or of what `tags` leave of it), and says so. */
-const expectTree = (name, opened, { tags = [], current = currentId() } = {}) => {
+const expectTree = (name: string, opened: Open, { tags = [] as string[], current = currentId() } = {}) => {
   const rows = visibleRows(filterByTags(all, tags), isOpenIn(opened));
   return expect(name, treeSays, rows.map((row, index) => said(rows, index, isOpenIn(opened), current)));
 };
 /** Which row has focus, as its place in the tree. */
-const focused = () => page.evaluate(() => [...document.querySelectorAll('[role=tree] > *')].indexOf(document.activeElement));
+const focused = () => page.evaluate(() => [...document.querySelectorAll('[role=tree] > *')].indexOf(document.activeElement!));
 const start = 'example-button--primary';
 
 // The first paint of a deep URL: the selected row is in view before any of the manager's JavaScript
@@ -92,8 +98,8 @@ const start = 'example-button--primary';
   const url = `${origin}/story/${deepest[0]}/controls`;
   const low = { viewport: { width: 1440, height: 300 }, deviceScaleFactor: shots ? 2 : 1 };
   const place = () => {
-    const tree = document.querySelector('[role=tree]');
-    const row = tree.querySelector('[aria-selected=true]');
+    const tree = document.querySelector('[role=tree]')!;
+    const row = tree.querySelector('[aria-selected=true]')!;
     const [outer, inner] = [tree.getBoundingClientRect(), row.getBoundingClientRect()];
     return { inView: outer.height > 0 && inner.top >= outer.top && inner.bottom <= outer.bottom, scrollTop: tree.scrollTop };
   };
@@ -102,8 +108,8 @@ const start = 'example-button--primary';
     window.__frames = [];
     // A message that is sent while a frame is made arrives when that frame is done.
     const done = new MessageChannel();
-    done.port1.onmessage = ({ data: began }) => window.__frames.push([began, document.querySelector('[role=tree]').scrollTop]);
-    const frame = (began) => {
+    done.port1.onmessage = ({ data: began }) => window.__frames.push([began, document.querySelector('[role=tree]')!.scrollTop]);
+    const frame = (began: number) => {
       if (document.querySelector('[role=tree]')) done.port2.postMessage(began);
       requestAnimationFrame(frame);
     };
@@ -114,7 +120,7 @@ const start = 'example-button--primary';
    * paints anything (WebKit does, with the tree in the page already), so the frames count from the
    * one that brought the first contentful paint.
    */
-  const read = async (page) => {
+  const read = async (page: Page) => {
     await page.waitForTimeout(500);
     const painted = await page.evaluate(() => {
       const first = performance.getEntriesByName('first-contentful-paint')[0]?.startTime ?? 0;
@@ -152,7 +158,7 @@ const start = 'example-button--primary';
   // The same page in two pieces, with a pause before the end of the tree: a slow connection. The
   // browser may not paint the first piece, or the tree would show its top and jump.
   const pieces = http.createServer(async (request, response) => {
-    const answer = await fetch(new URL(request.url, origin));
+    const answer = await fetch(new URL(request.url!, origin));
     const body = Buffer.from(await answer.arrayBuffer());
     response.writeHead(answer.status, { 'content-type': answer.headers.get('content-type') ?? '' });
     const cut = body.indexOf('<script id="turbobook-tree-placed"');
@@ -160,12 +166,12 @@ const start = 'example-button--primary';
     response.write(body.subarray(0, cut));
     setTimeout(() => response.end(body.subarray(cut)), 400);
   });
-  await new Promise((resolve) => pieces.listen(0, resolve));
+  await new Promise<void>((resolve) => pieces.listen(0, resolve));
   const slow = await browser.newContext(low);
   await slow.addInitScript(record);
   await slow.route('**/*', (route) => (route.request().resourceType() === 'script' ? route.abort() : route.continue()));
   const late = await slow.newPage();
-  await late.goto(url.replace(new URL(origin).origin, `http://localhost:${pieces.address().port}`));
+  await late.goto(url.replace(new URL(origin).origin, `http://localhost:${(pieces.address() as AddressInfo).port}`));
   out.firstPaint.inTwoPieces = await read(late);
   await expect('a page that arrives in two pieces is not painted before its tree is placed', () => out.firstPaint.inTwoPieces.painted, [asSent.scrollTop]);
   await slow.close();
@@ -211,9 +217,9 @@ await expect('arrow down moves focus', focused, at + 1);
 await page.keyboard.press('ArrowLeft');
 await expect('arrow left goes to the branch above', focused, above);
 await page.keyboard.press('ArrowLeft');
-await expect('arrow left closes it', () => page.evaluate(() => document.activeElement.getAttribute('aria-expanded')), 'false');
+await expect('arrow left closes it', () => page.evaluate(() => document.activeElement!.getAttribute('aria-expanded')), 'false');
 await page.keyboard.press('ArrowRight');
-await expect('arrow right opens it', () => page.evaluate(() => document.activeElement.getAttribute('aria-expanded')), 'true');
+await expect('arrow right opens it', () => page.evaluate(() => document.activeElement!.getAttribute('aria-expanded')), 'true');
 await page.keyboard.press('ArrowRight');
 await expect('arrow right again steps in', focused, above + 1);
 await page.keyboard.press('End');
@@ -230,7 +236,7 @@ await expect('so does the space bar', currentId, start);
 await shot('tree-focus');
 
 // Shortcuts, from the manager and from inside the story.
-const go = async (keys, step, by) => {
+const go = async (keys: string, step: 1 | -1, by: 'page' | 'component') => {
   const to = neighbour(all, currentId(), step, by)?.[0];
   await page.keyboard.press(keys);
   await expect(`${keys} goes to the ${step > 0 ? 'next' : 'previous'} ${by}`, currentId, to);
@@ -259,7 +265,7 @@ await shot('collapsed');
 const results = async () => (await sidebar.getByRole('option').allInnerTexts()).map((text) => text.split('\n').join(' | '));
 const story = named(start);
 const component = all[all.findLastIndex((row, index) => index < all.indexOf(story) && row[3] < story[3])];
-const pathTo = (row) => all.filter((branch) => leadingTo(all, row[0])[branch[0]]).map((branch) => branch[1]).join(' / ');
+const pathTo = (row: Row) => all.filter((branch) => leadingTo(all, row[0])[branch[0]]).map((branch) => branch[1]).join(' / ');
 await page.keyboard.press('ControlOrMeta+k');
 await expect('the search shortcut focuses the field', searchHasFocus, true);
 await sidebar.getByText('Recently opened').waitFor();
@@ -280,7 +286,7 @@ await sidebar.getByRole('option').nth(1).waitFor();
 const second = await sidebar.getByRole('option').nth(1).getAttribute('href');
 await page.keyboard.press('ArrowDown');
 await page.keyboard.press('Enter');
-await expect('arrow down and enter open the second result', () => second.endsWith(pathname()), true);
+await expect('arrow down and enter open the second result', () => second!.endsWith(pathname()), true);
 await expect('the field is empty after choosing', () => search.inputValue(), '');
 await tree.getByRole('treeitem', { selected: true }).waitFor();
 await search.fill('zzzz');
@@ -305,7 +311,7 @@ await expectTree('collapse all, again', {});
 await page.setViewportSize({ width: 1440, height: 900 });
 
 // The tag filter: in the URL, and rendered by the server.
-const [written, count] = [...countTags(all)].find(([tag]) => tag !== DOCS_TAG && tag !== 'play-fn');
+const [written, count] = [...countTags(all)].find(([tag]) => tag !== DOCS_TAG && tag !== 'play-fn')!;
 await sidebar.getByRole('button', { name: 'Tag filters' }).click();
 await expect('a tag that was written on a story is offered, with its count', () => page.getByRole('menuitemcheckbox', { name: new RegExp(`^${written}\\s*${count}$`) }).innerText(), `${written}\n${count}`);
 await page.waitForTimeout(250);
@@ -340,7 +346,7 @@ const typed = 'Ten keys..';
 await page.getByLabel('Set label').press('ControlOrMeta+a');
 await page.getByLabel('Set label').pressSequentially(typed);
 await frame().getByRole('button', { name: typed }).waitFor();
-await expect('the link to the open story follows the control', async () => decodeURIComponent((await tree.getByRole('treeitem', { selected: true }).getAttribute('href')).replace(/\+/g, ' ')).includes(typed), true);
+await expect('the link to the open story follows the control', async () => decodeURIComponent((await tree.getByRole('treeitem', { selected: true }).getAttribute('href'))!.replace(/\+/g, ' ')).includes(typed), true);
 out.typing = { keys: typed.length + 1, linkChanges: await page.evaluate(() => window.__links) };
 await expect('the sidebar did not render with every key', () => out.typing.linkChanges <= 3, true);
 

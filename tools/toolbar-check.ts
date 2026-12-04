@@ -1,19 +1,25 @@
 // The toolbar: one list of tools on every page, and what a tool does to the story, the session and both URLs.
 // Usage: node tools/toolbar-check.ts [base] [--static]      base: http://localhost:6700/__turbobook (dev) or http://localhost:6701 (static)
 // Prints JSON. `failed` and `problems` should be empty.
-import { chromium } from 'playwright-core';
+import { chromium, type BrowserContextOptions } from 'playwright-core';
 
 import { parseManagerHref, parseStoryPageUrl, storyPageUrl } from '../packages/turbobook/src/shared/contracts.ts';
 
 const base = process.argv[2] ?? 'http://localhost:6700/__turbobook';
 const live = !process.argv.includes('--static');
 const basename = new URL(base).pathname.replace(/\/$/, '');
-const browser = await chromium.launch({ channel: 'chrome' });
-const problems = [];
-const passed = [];
-const failed = [];
 
-async function open(options = {}) {
+/** A layout shift, as Chrome reports it. Not in TypeScript's own types of the DOM. */
+type LayoutShift = PerformanceEntry & { value: number; hadRecentInput: boolean };
+/** What this script keeps on the manager's page: the size of every layout shift. */
+declare const window: Window & typeof globalThis & { __shifts: number[] };
+
+const browser = await chromium.launch({ channel: 'chrome' });
+const problems: string[] = [];
+const passed: string[] = [];
+const failed: object[] = [];
+
+async function open(options: BrowserContextOptions = {}) {
   const context = await browser.newContext({ viewport: { width: 1440, height: 900 }, ...options });
   const page = await context.newPage();
   page.on('pageerror', (error) => problems.push(`pageerror: ${error.message}`));
@@ -22,11 +28,11 @@ async function open(options = {}) {
 }
 let page = await open();
 
-async function expect(name, read, expected) {
+async function expect(name: string, read: () => unknown, expected: unknown) {
   const deadline = Date.now() + 5000;
-  let actual;
+  let actual: unknown;
   do {
-    actual = await Promise.resolve().then(read).catch((error) => `threw: ${error.message.split('\n')[0]}`);
+    actual = await Promise.resolve().then(read).catch((error: Error) => `threw: ${error.message.split('\n')[0]}`);
     if (JSON.stringify(actual) === JSON.stringify(expected)) return void passed.push(name);
     await new Promise((resolve) => setTimeout(resolve, 50));
   } while (Date.now() < deadline);
@@ -34,12 +40,12 @@ async function expect(name, read, expected) {
 }
 
 const button = 'example-button--secondary';
-const at = (path) => `${base}${path}`;
+const at = (path: string) => `${base}${path}`;
 const toolbar = () => page.getByRole('toolbar');
 /** A menu's button. Its name starts with the tool's title, and goes on with what is chosen where the toolbar shows that. */
-const tool = (name) => toolbar().getByRole('button', { name: new RegExp(`^${name}\\b`) });
-const flip = (name) => toolbar().getByRole('switch', { name, exact: true });
-const choose = async (name, item) => {
+const tool = (name: string) => toolbar().getByRole('button', { name: new RegExp(`^${name}\\b`) });
+const flip = (name: string) => toolbar().getByRole('switch', { name, exact: true });
+const choose = async (name: string, item: string) => {
   await tool(name).click();
   await page.getByRole(item.startsWith('Reset') ? 'menuitem' : 'menuitemradio', { name: item, exact: true }).click();
 };
@@ -47,9 +53,9 @@ const frame = () => page.locator('iframe[data-story-frame]:not([data-loading])')
 const story = () => page.frameLocator('iframe[data-story-frame]:not([data-loading])');
 /** The globals the manager's URL holds, and those of the frame's own URL. Both are only what differs from the project's own. */
 const held = () => parseManagerHref(basename, page.url().replace(/(\/story\/[^/]+)\/[^/?]+/, '$1'))?.globals;
-const sent = () => frame().evaluate((element) => element.contentWindow.location.href).then((href) => parseStoryPageUrl(basename, href)?.globals);
+const sent = () => frame().evaluate((element: HTMLIFrameElement) => element.contentWindow!.location.href).then((href) => parseStoryPageUrl(basename, href)?.globals);
 /** The theme the preview file's decorator rendered: its element has the class `theme-<name>`. */
-const themeOf = (element) => [...(element?.classList ?? [])].find((name) => name.startsWith('theme-'))?.slice(6);
+const themeOf = (element: Element | null) => [...(element?.classList ?? [])].find((name) => name.startsWith('theme-'))?.slice(6);
 /** What the story page did with them. */
 const shown = () =>
   story()
@@ -64,14 +70,14 @@ const plain = { theme: 'light', background: '', grid: false, outline: false };
 /** Every button and link of the toolbar that is on screen: its name, what it shows, where it is, and whether it is on or lit. */
 const drawn = (target = page) =>
   target.getByRole('toolbar').evaluate((element) =>
-    [...element.querySelectorAll('button, a')]
+    [...element.querySelectorAll<HTMLElement>('button, a')]
       .filter((part) => part.getClientRects().length > 0)
       .map((part) => {
         const { x, width } = part.getBoundingClientRect();
         return [part.getAttribute('aria-label'), part.innerText.trim(), Math.round(x), Math.round(width), part.getAttribute('aria-checked'), part.classList.contains('bg-accent')];
       }),
   );
-const lit = async (name) => (await drawn()).find(([label]) => label.startsWith(name))?.[5];
+const lit = async (name: string) => (await drawn()).find(([label]) => (label as string).startsWith(name))?.[5];
 const names = async (target = page) => (await drawn(target)).map(([name]) => name);
 
 // ───────────── One list, from three places, on every page, and final in the first paint ─────────────
@@ -84,25 +90,26 @@ await story().getByRole('button').waitFor();
 await expect('a story page: the built-in tools, the addon’s, then the project’s, and then the buttons about the frame', names, [...TOOLS, ...FRAME, 'Enter full screen']);
 await expect('the menus that show what is chosen say the project’s own values', async () => (await drawn()).filter(([, text]) => text).map(([, text]) => text), ['100%', 'Light']);
 
-for (const [name, path, own] of [
+const everyKindOfPage: [string, string, string[]][] = [
   ['a story page', `/story/${button}/controls`, [...TOOLS, ...FRAME, 'Enter full screen']],
   ['a docs page', '/docs/example-button--docs', [...TOOLS, 'Enter full screen']],
   ['a settings page', '/settings/about', [...TOOLS, 'Enter full screen']],
   // A server reads the query and a file server cannot, and it has no page for a story that does not exist.
   ...(live
-    ? [
+    ? ([
         ['a story that does not exist', '/story/nope--nope/controls', [...TOOLS, 'Enter full screen']],
         ['a link with globals', `/story/${button}/controls?globals=${encodeURIComponent(JSON.stringify({ theme: 'dark', grid: true, zoom: 1.5 }))}`, ['Zoom: 150%', 'Grid', 'Background', 'Viewport', 'Outline', 'Theme: Dark', ...FRAME, 'Enter full screen']],
-      ]
+      ] satisfies typeof everyKindOfPage)
     : []),
-]) {
+];
+for (const [name, path, own] of everyKindOfPage) {
   // One browser for both loads, so both have the fonts at hand. First what the server sent, with
   // the manager's scripts never run; then the same page with them.
   const loaded = await open();
   loaded.removeAllListeners('console');
   await loaded.addInitScript(() => {
     window.__shifts = [];
-    new PerformanceObserver((list) => window.__shifts.push(...list.getEntries().filter((entry) => !entry.hadRecentInput).map((entry) => entry.value))).observe({ type: 'layout-shift', buffered: true });
+    new PerformanceObserver((list) => window.__shifts.push(...(list.getEntries() as LayoutShift[]).filter((entry) => !entry.hadRecentInput).map((entry) => entry.value))).observe({ type: 'layout-shift', buffered: true });
   });
   await loaded.goto(at(path), { waitUntil: 'networkidle' });
   const scripts = /\.m?js(\?|$)|\/@m\/|\/@id\//;
@@ -127,7 +134,7 @@ await expect('a menu item sets the global: the decorator gets it', shown, { ...p
 await expect('the story is visibly another', () => story().locator('body').evaluate((body) => getComputedStyle(body).backgroundColor), 'rgb(27, 28, 29)');
 await expect('the toolbar says what is chosen, and its button is lit', async () => [await tool('Theme').innerText(), await tool('Theme').getAttribute('aria-label'), await lit('Theme')], ['Dark', 'Theme: Dark', true]);
 await expect('the manager’s URL holds it, and the frame’s', async () => [held(), await sent()], [{ theme: 'dark' }, { theme: 'dark' }]);
-await expect('the frame’s URL is the contract’s story page URL', () => frame().evaluate((element) => element.contentWindow.location.pathname + element.contentWindow.location.search), storyPageUrl(basename, { storyId: button, args: {}, globals: { theme: 'dark' } }));
+await expect('the frame’s URL is the contract’s story page URL', () => frame().evaluate((element: HTMLIFrameElement) => element.contentWindow!.location.pathname + element.contentWindow!.location.search), storyPageUrl(basename, { storyId: button, args: {}, globals: { theme: 'dark' } }));
 await expect('the story’s own page is linked with it', () => toolbar().locator('a[aria-label="Open the story page in a new tab"]').getAttribute('href'), storyPageUrl(basename, { storyId: button, args: {}, globals: { theme: 'dark' } }));
 
 await page.reload();
@@ -142,12 +149,12 @@ await expect('another story gets the global', shown, { ...plain, theme: 'dark' }
 await page.locator('[data-testid=sidebar] a[href*="/docs/example-button--docs"]').click();
 await page.waitForURL(/\/docs\//);
 await expect('a docs page keeps it in its URL', held, { theme: 'dark' });
-await expect('and every story frame of the page is given it', () => page.locator('iframe[data-story-frame]').evaluateAll((frames) => frames.map((element) => new URL(element.src).searchParams.get('globals'))).then((all) => [all.length > 1, [...new Set(all)]]), [true, [JSON.stringify({ theme: 'dark' })]]);
+await expect('and every story frame of the page is given it', () => page.locator('iframe[data-story-frame]').evaluateAll((frames: HTMLIFrameElement[]) => frames.map((element) => new URL(element.src).searchParams.get('globals'))).then((all) => [all.length > 1, [...new Set(all)]]), [true, [JSON.stringify({ theme: 'dark' })]]);
 await expect('the first of them shows it', () => page.frameLocator('iframe[data-story-frame]').first().locator('.theme').evaluate(themeOf), 'dark');
 await flip('Outline').click();
 await expect('a tool on a docs page reaches the frames that are already there', () => page.frameLocator('iframe[data-story-frame]').first().locator('html').getAttribute('data-turbobook-outline'), '');
 await flip('Outline').click();
-await expect('a story of a docs page is linked with the globals', () => page.locator('[data-testid=docs-story] a[target=_blank]').first().getAttribute('href').then((href) => parseStoryPageUrl(basename, href)?.globals), { theme: 'dark' });
+await expect('a story of a docs page is linked with the globals', () => page.locator('[data-testid=docs-story] a[target=_blank]').first().getAttribute('href').then((href) => parseStoryPageUrl(basename, href!)?.globals), { theme: 'dark' });
 await page.goto(at(`/settings/about${new URL(page.url()).search}`));
 await expect('a settings page has the toolbar, with what is chosen', () => tool('Theme').innerText(), 'Dark');
 await choose('Theme', 'Light');
@@ -176,7 +183,7 @@ await expect('a switch that is off and a menu that is reset are out of the URL',
 await expect('and out of the story', shown, plain);
 
 await choose('Viewport', 'Small mobile');
-await expect('viewport: the frame has the size that is the item’s value', () => frame().evaluate((element) => [element.offsetWidth, element.offsetHeight]), [322, 570]);
+await expect('viewport: the frame has the size that is the item’s value', () => frame().evaluate((element: HTMLElement) => [element.offsetWidth, element.offsetHeight]), [322, 570]);
 await expect('viewport: the toolbar names it', () => tool('Viewport').innerText(), 'Small mobile');
 await choose('Zoom', '200%');
 await expect('zoom: the frame is zoomed', () => frame().evaluate((element) => getComputedStyle(element).zoom), '2');
@@ -185,7 +192,7 @@ await tool('Zoom').click();
 await expect('a menu with an item for the project’s own value has no "Reset"', () => page.getByRole('menuitem').count(), 0);
 await page.getByRole('menuitemradio', { name: '100%', exact: true }).click();
 await choose('Viewport', 'Desktop');
-await expect('a viewport wider than the canvas starts at its left edge, where scrolling reaches all of it', () => page.getByTestId('canvas').evaluate((canvas) => canvas.querySelector('iframe').getBoundingClientRect().left >= canvas.getBoundingClientRect().left), true);
+await expect('a viewport wider than the canvas starts at its left edge, where scrolling reaches all of it', () => page.getByTestId('canvas').evaluate((canvas) => canvas.querySelector('iframe')!.getBoundingClientRect().left >= canvas.getBoundingClientRect().left), true);
 await choose('Viewport', 'Reset viewport');
 await expect('and out again', async () => [held(), await frame().evaluate((element) => getComputedStyle(element).zoom)], [{}, '1']);
 
@@ -250,7 +257,7 @@ await started.context().close();
 await page.goto(at(`/preview/${button}/`));
 await expect('a story page alone starts with the project’s own globals', () => page.locator('.theme').evaluate(themeOf), 'light');
 await page.goto(new URL(storyPageUrl(basename, { storyId: button, args: {}, globals: { theme: 'dark', grid: true } }), base).href);
-await expect('and takes those of its URL', () => page.locator('.theme').evaluate((element) => [[...element.classList].find((name) => name.startsWith('theme-')).slice(6), document.body.style.backgroundImage !== '']), ['dark', true]);
+await expect('and takes those of its URL', () => page.locator('.theme').evaluate((element) => [[...element.classList].find((name) => name.startsWith('theme-'))!.slice(6), document.body.style.backgroundImage !== '']), ['dark', true]);
 
 // ───────────── A narrow screen ─────────────
 

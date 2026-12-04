@@ -1,19 +1,21 @@
 // The addon in `outside-addon/` is a folder with no package.json, no dependencies and no build.
 // This checks that it works as plain imports of `react` and `turbobook/manager`, styles included.
 // Usage: node tools/outside-addon.ts [origin]   against the dev server or the static build.
-import { chromium } from 'playwright-core';
+import { chromium, type Page } from 'playwright-core';
+
+import type { Notes } from './heard.ts';
 
 const origin = process.argv[2] ?? 'http://localhost:6700/__turbobook';
 const url = `${origin}/story/example-button--primary/file`;
 const browser = await chromium.launch({ channel: 'chrome' });
-const out = {};
-const problems = [];
-const expect = (name, actual, expected) => actual !== expected && problems.push(`${name}: ${JSON.stringify(actual)}, expected ${JSON.stringify(expected)}`);
+const out: Notes = {};
+const problems: string[] = [];
+const expect = (name: string, actual: unknown, expected: unknown) => actual !== expected && problems.push(`${name}: ${JSON.stringify(actual)}, expected ${JSON.stringify(expected)}`);
 
 /** What the panel looks like: read from the page the server sent, so this is the first paint. */
-const styles = (page) =>
-  page.getByTestId('file').evaluate((panel) => {
-    const style = (selector) => getComputedStyle(panel.querySelector(selector));
+const styles = (page: Page) =>
+  page.getByTestId('file').evaluate((panel: HTMLElement) => {
+    const style = (selector: string) => getComputedStyle(panel.querySelector(selector)!);
     return {
       columns: style('dl').gridTemplateColumns.split(' ').length,
       valueBorder: style('dd').borderLeftWidth,
@@ -23,7 +25,7 @@ const styles = (page) =>
   });
 
 // 1. JavaScript disabled: the server rendered the panel, and the one stylesheet holds its styles.
-for (const [name, width] of [['wide', 1440], ['narrow', 700]]) {
+for (const [name, width] of [['wide', 1440], ['narrow', 700]] as const) {
   const context = await browser.newContext({ javaScriptEnabled: false, viewport: { width, height: 900 } });
   const page = await context.newPage();
   await page.goto(url);
