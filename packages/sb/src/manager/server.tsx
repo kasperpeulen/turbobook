@@ -1,0 +1,105 @@
+import { prerender } from 'react-dom/static';
+import { createStaticHandler, createStaticRouter, StaticRouterProvider, type RouteObject } from 'react-router';
+
+import type { ServerApi } from '../shared/server-api.ts';
+import { ManagerContext, type Panel } from './context.tsx';
+
+export type Assets = {
+  /** The stylesheet and the fonts the first paint needs. */
+  css: string;
+  fonts: string[];
+  /** Every module the browser needs for these routes, as URLs. */
+  preload: string[];
+  /** The script tag that imports the entry and the matched route modules. */
+  bootstrap: string;
+};
+
+type Options = { routes: RouteObject[]; panels: Panel[]; basename: string };
+type RenderOptions = {
+  context: ServerApi;
+  assets: (routeIds: string[]) => Promise<Assets> | Assets;
+  /** True when a server stays around to push changes (dev). A static build has none. */
+  live: boolean;
+};
+
+const escapeAttribute = (value: string) => value.replace(/&/g, '&amp;').replace(/"/g, '&quot;');
+
+export function createHandler({ routes, panels, basename }: Options) {
+  const handler = createStaticHandler(routes, { basename });
+
+  return {
+    /** The complete document for a URL: every loader has run and the whole route tree is rendered. */
+    async document(request: Request, { context, assets, live }: RenderOptions) {
+      const result = await handler.query(request, { requestContext: context });
+      if (result instanceof Response) return result;
+
+      const { css, fonts, preload, bootstrap } = await assets(result.matches.map((match) => match.route.id));
+      const router = createStaticRouter(handler.dataRoutes, result);
+      // `prerender` resolves when nothing is suspended any more: the markup is final before the first byte.
+      const { prelude } = await prerender(
+        <ManagerContext value={{ panels, basename }}>
+          <StaticRouterProvider router={router} context={result} />
+        </ManagerContext>,
+      );
+      const app = await new Response(prelude as ReadableStream<Uint8Array>).text();
+
+      const head = [
+        `<link rel="stylesheet" href="${escapeAttribute(css)}">`,
+        ...fonts.map((href) => `<link rel="preload" as="font" type="font/woff2" crossorigin href="${escapeAttribute(href)}">`),
+        // The full sidebar is not in this page. It is fetched next to the scripts, not after them.
+        `<link rel="preload" as="fetch" crossorigin href="${basename}/_data/root.json">`,
+        ...preload.map((href) => `<link rel="modulepreload" href="${escapeAttribute(href)}">`),
+      ];
+      const html = `<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+${head.join('\n')}
+</head>
+<body>
+<div id="root">${app}</div>
+<script>window.__sb=${JSON.stringify({ basename, live, search: new URL(request.url).search }).replace(/</g, '\\u003c')}</script>
+${bootstrap}
+</body>
+</html>`;
+      return new Response(html, { status: result.statusCode, headers: { 'content-type': 'text/html; charset=utf-8' } });
+    },
+
+    /**
+     * One route's loader result, for navigations in the browser. A redirect or an error is part of
+     * the answer, because a static build can only answer with a file.
+     */
+    async data(request: Request, routeId: string, context: ServerApi): Promise<{ status: number; body: unknown }> {
+      try {
+        const result = await handler.queryRoute(request, { routeId, requestContext: context });
+        if (result instanceof Response) {
+          const location = result.headers.get('location');
+          if (location) return { status: 200, body: { $redirect: location.startsWith(basename) ? location.slice(basename.length) : location } };
+          return { status: result.status, body: await result.json() };
+        }
+        // `data()` results arrive wrapped.
+        const body = result && typeof result === 'object' && 'data' in result && 'type' in result ? result.data : result;
+        return { status: 200, body: body ?? null };
+      } catch (error) {
+        if (error instanceof Response) {
+          const location = error.headers.get('location');
+          if (location) return { status: 200, body: { $redirect: location.startsWith(basename) ? location.slice(basename.length) : location } };
+          return { status: 200, body: { $error: { status: error.status, message: await error.text() } } };
+        }
+        if (error && typeof error === 'object' && 'status' in error) {
+          const { status, data } = error as { status: number; data: unknown };
+          return { status: 200, body: { $error: { status, message: String(data) } } };
+        }
+        throw error;
+      }
+    },
+
+    /** Route ids and pathnames matched by a URL, for the static build. */
+    match(pathname: string) {
+      return handler.match(pathname)?.map((match) => ({ id: match.route.id, pathname: match.pathname })) ?? null;
+    },
+  };
+}
+
+export type Handler = ReturnType<typeof createHandler>;

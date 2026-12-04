@@ -1,0 +1,19 @@
+{
+  "name": "storybook-from-scratch",
+  "private": true,
+  "type": "module",
+  "packageManager": "pnpm@12.18.0",
+  "scripts": {
+    "prebuild": "node packages/sb/scripts/prebuild.ts",
+    "dev": "pnpm prebuild && pnpm --dir host dev",
+    "build": "pnpm prebuild && pnpm --dir host build-storybook",
+    "serve": "node tools/serve.mjs host/storybook-static 6701"
+  },
+  "devDependencies": {
+    "playwright-core": "^1.65.2",
+    "sirv": "^3.0.2",
+    "@polka/compression": "^1.0.0-next.28",
+    "typescript": "^6.0.3",
+    "@types/node": "^24.0.0"
+  }
+}

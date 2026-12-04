@@ -1,0 +1,9 @@
+packages:
+  - packages/*
+  - host
+minimumReleaseAgeExclude:
+  - '@shadcn/registry@0.3.0'
+  - lucide-react@1.87.0
+  - shadcn@4.24.0
+allowBuilds:
+  esbuild: true
