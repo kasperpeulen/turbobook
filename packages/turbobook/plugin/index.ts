@@ -1,4 +1,4 @@
-// Storybook as a Vite plugin. The user adds `turbobook()` to their own `vite.config.ts`; the
+// Turbobook as a Vite plugin. The user adds `turbobook()` to their own `vite.config.ts`; the
 // manager is then served by their dev server under `/__turbobook/`, and built by their `vite build`.
 import { existsSync } from 'node:fs';
 import { glob } from 'node:fs/promises';
@@ -26,7 +26,7 @@ export type TurbobookOptions = {
   stories?: string[];
   /** Packages (or local files) that export an addon definition. */
   addons?: string[];
-  /** Where the dev server serves Storybook. The static build is served from Vite's own `base`. */
+  /** Where the dev server serves Turbobook. The static build is served from Vite's own `base`. */
   base?: string;
   outDir?: string;
   /**

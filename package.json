@@ -3,6 +3,13 @@
   "private": true,
   "type": "module",
   "packageManager": "pnpm@12.18.0",
+  "devEngines": {
+    "runtime": {
+      "name": "node",
+      "version": "26.x",
+      "onFail": "download"
+    }
+  },
   "scripts": {
     "dev": "pnpm --dir host dev",
     "build": "pnpm --dir host build-turbobook",
@@ -15,7 +22,7 @@
   },
   "devDependencies": {
     "@polka/compression": "^1.0.0-next.28",
-    "@types/node": "^24.0.0",
+    "@types/node": "^26.0.0",
     "pixelmatch": "^8.0.0",
     "playwright-core": "^1.65.2",
     "pngjs": "^7.0.0",

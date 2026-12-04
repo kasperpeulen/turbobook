@@ -2,7 +2,7 @@
   "name": "host",
   "private": true,
   "type": "module",
-  "description": "The user's app: Vite 8, React 18.3.1, @vitejs/plugin-react. Storybook is one plugin in its vite.config.ts.",
+  "description": "The user's app: Vite 8, React 18.3.1, @vitejs/plugin-react. Turbobook is one plugin in its vite.config.ts.",
   "scripts": {
     "dev": "vite --port ${PORT:-6700} --strictPort --host 0.0.0.0",
     "build": "vite build",

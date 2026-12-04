@@ -37,7 +37,7 @@ const cpuSeconds = (pid) =>
 /** Starts the dev server. `filled` resolves when its background browser has run (or checked) every story. */
 function start(config = []) {
   const started = performance.now();
-  const child = spawn('node', ['node_modules/vite/bin/vite.js', '--port', String(port), '--strictPort', ...config], { cwd: project, env: { ...process.env, DEBUG: 'turbobook' } });
+  const child = spawn(process.execPath, ['node_modules/vite/bin/vite.js', '--port', String(port), '--strictPort', ...config], { cwd: project, env: { ...process.env, DEBUG: 'turbobook' } });
   let log = '';
   const seen = (pattern) =>
     new Promise((resolve) => {

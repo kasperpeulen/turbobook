@@ -78,7 +78,7 @@ const wave = (request) => {
   waveOf.set(request.id, depth);
   return depth;
 };
-const short = (url) => url.replace(origin, '').replace(/\/Users\/[^?]*\/turbobook/, '~').replace(/\/node_modules\/\.pnpm\/[^/]+/, '/…');
+const short = (url) => url.replace(origin, '').replace(/\/Users\/[^?]*?\/turbobook/, '~').replace(/\/node_modules\/\.pnpm\/[^/]+/, '/…');
 const isPreview = (request) => request.document.includes('/preview/') || request.url.includes('/preview/');
 const waves = (list) => {
   const byWave = {};
@@ -98,7 +98,7 @@ out.load = {
 };
 
 // 3. JavaScript bytes of the manager for this URL, by kind.
-const kind = (url) => (/react-[\w-]+\.m?js|chunks\/react-/.test(url) ? 'react' : /router-[\w-]+\.m?js|chunks\/router-/.test(url) ? 'router' : /ui-[\w-]+\.m?js|chunks\/ui-/.test(url) ? 'ui library' : 'storybook and addons');
+const kind = (url) => (/react-[\w-]+\.m?js|chunks\/react-/.test(url) ? 'react' : /router-[\w-]+\.m?js|chunks\/router-/.test(url) ? 'router' : /ui-[\w-]+\.m?js|chunks\/ui-/.test(url) ? 'ui library' : 'turbobook and addons');
 const bytes = {};
 const files = [];
 for (const request of manager.filter((request) => request.type === 'Script')) {

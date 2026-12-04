@@ -201,7 +201,7 @@ test('an href that is not a URL, or an id with a broken percent escape, is not t
 });
 
 test('a URL that is not under the base is not a manager URL', () => {
-  assert.equal(c.parseManagerHref('/turbobook', '/sbx/story/a--b'), null);
+  assert.equal(c.parseManagerHref('/turbobook', '/turbobookx/story/a--b'), null);
   assert.equal(c.parseManagerHref('/__turbobook', '/story/a--b'), null);
   assert.deepEqual(c.parseManagerHref('/turbobook', '/turbobook/story/a--b'), { kind: 'story', storyId: 'a--b', panel: undefined, args: {}, globals: {} });
 });
