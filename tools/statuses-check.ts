@@ -173,6 +173,24 @@ const items = () =>
     await expect('"Open in editor" asks the dev server for the story’s file', () => opened.at(-1)?.includes('Notice.stories.tsx'), true);
   } else await page.keyboard.press('Escape');
   await expect('the menu closes', () => menu().count(), 0);
+  await expect('and the focus is back on the row it was opened from', () => page.evaluate(() => document.activeElement?.firstChild?.textContent), 'Hard To Read');
+
+  // A menu that was asked for first and answered last opens nothing: the one asked for last is the menu.
+  const SLOW = 'fixture-notice--cannot-be-decided';
+  await page.route(`**/api/story/${SLOW}.json`, async (route) => {
+    await new Promise((resolve) => setTimeout(resolve, 700));
+    await route.continue();
+  });
+  const says = () => menu().getAttribute('aria-label');
+  await row('Cannot Be Decided').hover();
+  await mark('Cannot Be Decided').click();
+  await row('Hard To Read Is An Error').hover();
+  await mark('Hard To Read Is An Error').click();
+  await expect('the menu of the story asked for last opens', says, 'Hard To Read Is An Error: what its last run found');
+  await new Promise((resolve) => setTimeout(resolve, 1200));
+  await expect('and stays that story’s when the answer for the one before comes late', says, 'Hard To Read Is An Error: what its last run found');
+  await page.keyboard.press('Escape');
+  await page.unroute(`**/api/story/${SLOW}.json`);
 }
 
 // ───────────── The filter by status ─────────────

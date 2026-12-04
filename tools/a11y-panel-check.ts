@@ -237,6 +237,32 @@ const of = (result: A11yResult, list: A11yList) => result[list].map(({ id, impac
   await expect('and the sidebar keeps saying how the story as it is written went', () => page.getByRole('treeitem', { name: 'Hard To Read', exact: true }).locator('.turbobook-mark').getAttribute('data-status'), result.status);
 }
 
+// ───────────── A run that is over without a check ─────────────
+// A story that fails before its check, or is not checked any more, says nothing of one. The frame
+// is made to say what such a run says. On a page with other args, so that nothing of the server's
+// takes the place of what goes.
+{
+  await page.goto(withArgs(HARD, { quiet: false }), { waitUntil: 'load' });
+  await page.waitForFunction((id) => window.__turbobookHydrated && window.__ended.includes(id), HARD);
+  await page.getByTestId('a11y-of-this-page').waitFor();
+  const own = await counts();
+  const frame = page.frames().find((frame) => frame.url().includes('/preview/'))!;
+  /** A fact of a run, said as the story page says it (`Up`). */
+  const say = (run: number, kind: string, value: object) =>
+    frame.evaluate(
+      ({ run, kind, value, storyId }) => {
+        const { doc } = (window as Window & { __turbobookPage?: { doc: string } }).__turbobookPage!;
+        window.parent.postMessage({ turbobook: 2, doc, run, storyId, url: location.pathname + location.search, type: 'report', kind, scope: 'story', mode: 'fact', value }, '*');
+      },
+      { run, kind, value, storyId: HARD },
+    );
+  await say(900, reports.render.kind, { phase: 'loading' });
+  await expect('a run that starts: the panel keeps what the last check found', async () => [await counts(), await panel().getByRole('button', { name: 'Highlight passes in the story' }).count()], [own, 0]);
+  await expect('and its highlight is off, since the story page has nothing of this run to draw from', () => panel().getByRole('button', { name: 'Highlight violations in the story' }).isDisabled(), true);
+  await say(900, reports.render.kind, { phase: 'failed', status: 'error', error: { message: 'made up' } });
+  await expect('the run is over without a check: none of the findings of the run before is left', async () => [await counts(), await page.getByTestId('a11y-of-this-page').count()], [[['Violations', null, true], ['Passes', null, false], ['Inconclusive', null, false]], 0]);
+}
+
 // ───────────── A server that knows nothing of a story's check ─────────────
 // What dev has before a run was remembered, and any machine without Chrome. The story page of the
 // tab says it once its check is over. What arrives may only be added: nothing on the page moves.

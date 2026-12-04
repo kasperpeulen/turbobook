@@ -51,9 +51,12 @@ export default function A11yPanel() {
   // Other args or globals are shown and not checked again. The story page says so, and draws no
   // highlight from findings of before: a line of then could be around anything now.
   const changed = result?.changed === true;
+  // The story page draws a highlight from the check of the run it is in. While a run is under way
+  // there is none yet, and what the panel keeps is of the run before: nothing would be drawn.
+  const drawn = !changed && (live !== undefined || own === undefined);
 
   const parameters = (useReport(reports.prepared, storyId) ?? entry.prepared)?.parameters.a11y as A11yParameters | undefined;
-  const lit = (rule?: string) => !changed && highlight?.list === list && highlight.rule === rule;
+  const lit = (rule?: string) => drawn && highlight?.list === list && highlight.rule === rule;
   const light = (rule?: string) => setHighlight(lit(rule) ? undefined : { list, ...(rule !== undefined && { rule }) });
   const choose = (next: A11yList) => {
     setList(next);
@@ -89,7 +92,7 @@ export default function A11yPanel() {
         <span className="flex-1" />
         <Tool label={`Highlight ${LISTS.find(([each]) => each === list)![1].toLowerCase()} in the story`} active={lit()}>
           {/* What is on can be switched off, also in a list that has nothing to highlight. */}
-          <button type="button" disabled={changed || (!lit() && !result?.[list].length)} onClick={() => light()}>
+          <button type="button" disabled={!drawn || (!lit() && !result?.[list].length)} onClick={() => light()}>
             {lit() ? <EyeCloseIcon /> : <EyeIcon />}
           </button>
         </Tool>
@@ -115,7 +118,7 @@ export default function A11yPanel() {
             <>
               <ul aria-label={title}>
                 {result?.[each].map((rule) => (
-                  <Rule key={rule.id} rule={rule} open={open[`${each}/${rule.id}`] === true} onToggle={() => setOpen((open) => ({ ...open, [`${each}/${rule.id}`]: !open[`${each}/${rule.id}`] }))} lit={lit(rule.id)} onLight={changed ? undefined : () => light(rule.id)} />
+                  <Rule key={rule.id} rule={rule} open={open[`${each}/${rule.id}`] === true} onToggle={() => setOpen((open) => ({ ...open, [`${each}/${rule.id}`]: !open[`${each}/${rule.id}`] }))} lit={lit(rule.id)} onLight={drawn ? () => light(rule.id) : undefined} />
                 ))}
               </ul>
               {/* Nothing is said about a story before its check has been heard from. */}

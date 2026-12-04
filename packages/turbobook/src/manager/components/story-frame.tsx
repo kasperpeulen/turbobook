@@ -45,6 +45,9 @@ const isBlank = (page: Window) => {
  * So a frame is not tied to a story. Give it another `storyId` and it shows that story: a list of
  * frames that keeps its keys while its stories change is a pool.
  */
+/** What is pressed and not typed in or read: a button, a link, and the toggles, which Base UI makes of a `span`. */
+const PRESSED = 'a, button, [role=checkbox], [role=radio], [role=switch]';
+
 export function StoryFrame({ storyId, title, reruns = 0, own, height: known, className }: Props) {
   const { basename } = useManager();
   const frame = useRef<HTMLIFrameElement>(null);
@@ -130,15 +133,16 @@ export function StoryFrame({ storyId, title, reruns = 0, own, height: known, cla
   // focus in its page, and a browser has one focus: when the manager's document takes it, the page
   // in the frame has no focused element any more, the rest of the keys go nowhere, and the test
   // fails for no reason of its own. So while a run is under way and the focus is in this frame, a
-  // press on a button or a link of the manager takes no focus: the click still happens. A run can
-  // last (the debugger holds it, a play function waits), so every other press is left as it is:
-  // text can be selected, and someone who clicks in a field means to type there.
+  // press on something of the manager that is pressed (a button, a link, a toggle) takes no focus:
+  // the click still happens. A run can last (the debugger holds it, a play function waits), so
+  // every other press is left as it is: text can be selected, and someone who clicks in a field
+  // means to type there.
   const phase = useReport(reports.render, storyId)?.phase;
   const running = phase === 'loading' || phase === 'rendered';
   useEffect(() => {
     if (!running) return;
     const keep = (event: MouseEvent) => {
-      if (document.activeElement === frame.current && (event.target as Element).closest('a, button')) event.preventDefault();
+      if (document.activeElement === frame.current && (event.target as Element).closest(PRESSED)) event.preventDefault();
     };
     document.addEventListener('mousedown', keep, true);
     return () => document.removeEventListener('mousedown', keep, true);
