@@ -75,8 +75,6 @@ export function turbobook({
   let closeReports: (() => Promise<void>) | undefined;
   /** The dev server's reads, for the modules of the story pages. */
   let api: ServerApi | undefined;
-  /** What told the dev server to stop, when something did. */
-  let stopping: string | undefined;
   /** The API of the dev server, in this process: for a program that started the server itself (`turbobook/node`). */
   let app: App | undefined;
   /**
@@ -308,11 +306,6 @@ export function turbobook({
 
     async configureServer(server) {
       const client = server.environments.client;
-      // Vite closes the server on these, without a word of its own.
-      if (!underVitest)
-        process
-          .once('SIGTERM', () => (stopping = 'SIGTERM'))
-          .stdin.once('end', () => (stopping ??= 'the end of its input'));
       const signal = createSignal();
 
       // A story's revision is that of its file and all that file loads; the project's is that of the preview file.
@@ -561,12 +554,14 @@ export function turbobook({
     // The dev server has closed, or is restarting: stop watching the manager's files, write the reports, end the runner.
     // (Not `closeBundle`: Vite also calls that one after every build, and once per environment of a server.)
     async closeServer({ reason }) {
-      // A dev server that stops says so, and why when it was told to: a log that ends without this
-      // line is of a server that was killed (SIGKILL), which nothing can write down.
-      if (!underVitest && reason === 'close')
-        console.log(
-          `Turbobook: the dev server stopped at ${new Date().toISOString()}${stopping ? `, on ${stopping}` : ''}.`,
-        );
+      // Vite closes a dev server on SIGTERM and at the end of its input, without a word: this is that
+      // word. A log that ends without it, and without an error, is of a server that was killed
+      // (SIGKILL), which nothing can write down. Not in middleware mode: there the program that
+      // started Vite (the command line, the Node SDK) owns the output and the signals.
+      if (!underVitest && !config.server.middlewareMode && reason === 'close')
+        config.logger.info(`Turbobook: the dev server stopped at ${new Date().toISOString()}.`, {
+          timestamp: true,
+        });
       const closing = manager;
       manager = undefined;
       await Promise.all([
