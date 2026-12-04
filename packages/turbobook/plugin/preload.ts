@@ -1,9 +1,17 @@
 // The story page in dev is the user's unbundled code, served by Vite's own client environment.
 // This lists every module such a page imports statically, directly or not, so the page can ask for
 // all of them at once instead of one import at a time.
-import { parseSync, type DevEnvironment } from 'vite';
+import { parseSync, type DevEnvironment, type ParseResult } from 'vite';
 
-import { namedModules } from './preview-halves.ts';
+/** Every module that a file's `import` and `export … from` statements name, as they name it. The file is parsed, not run. */
+const namedModules = ({ module: { staticImports, staticExports } }: ParseResult): string[] => [
+  ...new Set([
+    ...staticImports.map((statement) => statement.moduleRequest.value),
+    ...staticExports.flatMap((statement) =>
+      statement.entries.flatMap((entry) => entry.moduleRequest?.value ?? []),
+    ),
+  ]),
+];
 
 export function createImportClosure(environment: DevEnvironment) {
   const known = new Map<string, { etag?: string; imports: string[] }>();

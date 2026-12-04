@@ -4,8 +4,8 @@ import vue from '@vitejs/plugin-vue';
 import { turbobook } from 'turbobook/vite';
 import { defineConfig } from 'vite';
 
-// Not a package: a folder outside the workspace, with no dependencies and no build.
-import file from '../../outside-addon/addon.ts';
+// The host's own addon, from its folder: not a package. Its imports are found from the host.
+import file from '../../host/addons/file/addon.ts';
 
 // A Vue app. Nothing here says so to Turbobook: .turbobook/preview.ts imports `definePreview` from
 // `@turbobook/vue`, and that import is how Turbobook knows.

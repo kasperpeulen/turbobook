@@ -19,7 +19,12 @@ export default createApi().get(
         ['Story file', story.importPath],
         ['Export', story.exportName],
         ...(story.component ? [['Component', story.component.name]] : []),
-        ...(elements ? [['Elements', String(elements.count)]] : []),
+        // A story that ran and has no count ran without this addon's preview entry: the panel says so where the count would be.
+        ...(elements
+          ? [['Elements', String(elements.count)]]
+          : story.prepared
+            ? [['Elements', 'Not counted: the preview file does not list file() in its addons']]
+            : []),
       ],
     });
   },

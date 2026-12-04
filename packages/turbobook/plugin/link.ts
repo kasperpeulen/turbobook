@@ -50,6 +50,9 @@ type Options<Exported, Server> = {
 // number of its own, counted here and not per link.
 let imports = 0;
 
+/** The link that watches a folder in this process, by its folder: how it is closed. */
+const watching = new Map<string, () => Promise<void>>();
+
 const raise = (message: string): never => {
   throw new Error(message);
 };
@@ -69,6 +72,10 @@ export async function link<Exported, Server>({
   start,
   onRelink,
 }: Options<Exported, Server>) {
+  // One link writes a folder at a time. Vite starts a server again by making the new one before it
+  // closes the old one, so the old link is closed here, before this one empties its folders: a change
+  // that starts Vite again (an addon's endpoints) is also one the old link would link again.
+  await watching.get(workDir)?.();
   const styles = path.join(pkgDir, 'src/manager/styles.css');
   await mkdir(workDir, { recursive: true });
   // A story file stands next to the component it shows, and what it is styled with is not the product's.
@@ -219,6 +226,7 @@ export async function link<Exported, Server>({
 
   let linked: Promise<Linked>;
   let close = async () => {};
+  let closed = false;
   if (onRelink) {
     // Each environment has its own watcher. A link is done when none of them is building.
     const watchers = built as Rolldown.RolldownWatcher[];
@@ -253,8 +261,10 @@ export async function link<Exported, Server>({
           (error) => {
             if (latest) {
               // A link that fails changes nothing: the last link that worked stays. Vite has printed
-              // why a bundle failed; a module that failed to load says it here.
-              if (failed === undefined)
+              // why a bundle failed; a module that failed to load says it here. A link of a server
+              // that closed meanwhile is nobody's: Vite starts again on a change to its config, and
+              // the new server's link takes the folder over.
+              if (failed === undefined && !closed)
                 console.error(
                   `Turbobook: the manager was linked again, and that link cannot be used. The one before stays.\n${error?.stack ?? error}`,
                 );
@@ -268,7 +278,12 @@ export async function link<Exported, Server>({
         );
       });
     }
-    close = async () => void (await Promise.all(watchers.map((watcher) => watcher.close())));
+    close = async () => {
+      closed = true;
+      if (watching.get(workDir) === close) watching.delete(workDir);
+      await Promise.all(watchers.map((watcher) => watcher.close()));
+    };
+    watching.set(workDir, close);
   } else {
     linked = load();
   }

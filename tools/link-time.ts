@@ -5,7 +5,7 @@ import { mkdtempSync, readdirSync, rmSync, statSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 
-import file from '../outside-addon/addon.ts';
+import file from '../host/addons/file/addon.ts';
 import a11y from '../packages/addon-a11y/addon.ts';
 import outline from '../packages/addon-outline/addon.ts';
 // The plugin's own Vite: the root of the repository has none.

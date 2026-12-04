@@ -1,6 +1,6 @@
 {
-  // One program for every TypeScript file of the repository: the packages, the app in host/, the
-  // addon outside the workspace, the tools and the configs. `pnpm typecheck` checks it.
+  // One program for every TypeScript file of the repository: the packages, the app in host/ with
+  // its own addon, the example apps, the tools and the configs. `pnpm typecheck` checks it.
   "compilerOptions": {
     "target": "es2023",
     "lib": ["ESNext", "DOM"],
@@ -15,8 +15,8 @@
     "skipLibCheck": true,
     "resolveJsonModule": true,
     "types": ["node", "vite/client"],
-    // What a folder without a package.json imports (the addon outside the workspace, the type tests of
-    // an addon): the manager's link and Vite resolve these for it.
+    // What a file imports that its own folder does not install (a docs component of an example app,
+    // the type tests of an addon): the manager's link and Vite resolve these for it.
     "paths": {
       "turbobook/contracts": ["./packages/turbobook/src/shared/contracts.ts"],
       "turbobook/manager": ["./packages/turbobook/src/manager/api.ts"],

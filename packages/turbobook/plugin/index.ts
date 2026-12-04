@@ -6,7 +6,6 @@ import { existsSync } from 'node:fs';
 import { glob, mkdir, readFile, rename, rm, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
-import { inspect } from 'node:util';
 
 import { normalizePath, type Plugin, type ResolvedConfig } from 'vite';
 
@@ -14,20 +13,12 @@ import type { Host, Server } from '../src/manager/server.tsx';
 import { createApp, type App } from '../src/server/app.ts';
 import { isTest, type TurbobookOptions } from '../src/shared/contracts.ts';
 import type { ServerApi } from '../src/shared/server-api.ts';
-import {
-  clientEntryModule,
-  collectAddons,
-  serverEntryModule,
-  type Addons,
-  type Half,
-} from './addons.ts';
-import { loadApi, loadApis } from './apis.ts';
+import { clientEntryModule, collectAddons, serverEntryModule, type Addons } from './addons.ts';
 import { buildTurbobook } from './build.ts';
 import { BUILT_IN } from './builtin.ts';
 import { createDevMiddleware } from './dev.ts';
 import { link, type Link } from './link.ts';
 import { docsModules, managerFileOf, mdxStories } from './mdx.ts';
-import { missingHalves } from './preview-halves.ts';
 import { findRenderer, type ProjectRenderer } from './renderer.ts';
 import { createRevisions, projectSeed, type Change } from './revisions.ts';
 import { createServerApi } from './server-api.ts';
@@ -184,10 +175,6 @@ export function turbobook({
       const active = command === 'serve' || building;
       if (active) getAddons();
       return {
-        // An addon's preview entry imports `turbobook/preview` and `turbobook/contracts`, and an
-        // addon can be a folder outside the project with nothing installed next to it. Its story
-        // page then has the project's Turbobook, as every other part of the page does.
-        ...(active && { resolve: { dedupe: ['turbobook'] } }),
         // The story pages are the user's code and get the user's plugins: this is their client build under another name.
         ...(building && {
           environments: {
@@ -285,25 +272,6 @@ export function turbobook({
         );
     },
 
-    // An addon's half for the story page is the preview file's to import. One that it leaves out is said, every time the file is compiled.
-    transform: {
-      filter: { id: /\/\.turbobook\/preview\.[jt]sx?$/ },
-      async handler(code, id) {
-        if (path.dirname(path.dirname(id)) !== config.root) return;
-        const missing = await missingHalves(
-          id,
-          code,
-          getAddons().previews,
-          async (source) => (await this.resolve(source, id))?.id,
-        );
-        for (const { addon, file } of missing) {
-          this.warn(
-            `The addon "${addon}" has a preview entry, ${path.relative(config.root, file)}, and ${path.relative(config.root, id)} does not import it. Until that file imports it and lists it in \`addons\`, the addon does nothing in a story.`,
-          );
-        }
-      },
-    },
-
     async configureServer(server) {
       const client = server.environments.client;
       const signal = createSignal();
@@ -387,37 +355,9 @@ export function turbobook({
         });
         return;
       }
-      // The API runs here, in this process: the core's endpoints and those the addons name, loaded
-      // as the modules they are. When a file one of them was made from changes, that one is loaded
-      // again, and the open pages load again too, as for a change to the manager.
-      // By the addon's name, in the order of the list, one load after the other: two saves in a row
-      // load twice, and the later one wins. A load that fails, or an app that breaks a rule of the
-      // API, changes nothing: the endpoints before stay.
-      const loaded = new Map(
-        (await loadApis(getAddons().apis, config.root)).map((api) => [api.name, api]),
-      );
-      app = createApp([...loaded.values()], state.answering);
-      let reloading = Promise.resolve();
-      const reload = (half: Half) =>
-        (reloading = reloading.then(async () => {
-          try {
-            const next = await loadApi(half, config.root);
-            const apis = new Map(loaded).set(half.addon, next);
-            app = createApp([...apis.values()], state.answering);
-            loaded.set(half.addon, next);
-            server.watcher.add(next.files);
-            signal.bump('link');
-          } catch (error) {
-            server.config.logger.error(
-              `Turbobook: the endpoints of the addon "${half.addon}" could not be loaded again. The ones before stay.\n${inspect(error)}`,
-            );
-          }
-        }));
-      server.watcher.add([...loaded.values()].flatMap((api) => api.files));
-      server.watcher.on('change', (file) => {
-        const half = getAddons().apis.find((half) => loaded.get(half.addon)?.files.includes(file));
-        if (half) void reload(half);
-      });
+      // The API runs here, in this process: the core's endpoints and those of the addons, which
+      // `vite.config.ts` imported. A change to one is a change to the config, and Vite starts again.
+      app = createApp(getAddons().apis, state.answering);
       // Linked when it is first needed, and again whenever a file of the manager's graph changes. The
       // manager has no hot module replacement, so a browser loads the new files by loading the page again.
       const managerDir = path.join(config.root, 'node_modules/.cache/turbobook/dev/client');
