@@ -42,8 +42,8 @@ function rangesIn(text: string, words: string[], fuzzy: readonly Range[] = []): 
 }
 
 /**
- * Fuzzy search, with Storybook's own settings. Every word of the query has to be found, in the
- * name or in the path. A component that is found stands for its pages.
+ * Fuzzy search. Every word of the query has to be found, in the name or in the path, and the
+ * best match comes first. A component that is found stands for its pages.
  */
 function search(fuse: Fuse<Item>, query: string): Item[] {
   const words = query.toLowerCase().split(/\s+/).filter(Boolean);
