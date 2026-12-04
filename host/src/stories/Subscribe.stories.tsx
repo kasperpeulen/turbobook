@@ -6,7 +6,7 @@ import { DRAFT, Subscribe } from './Subscribe';
 
 // A play function that is a test: it asserts, names its steps, shows the story itself when
 // something has to come first, and the stories of this form are checked once more afterwards.
-// `tools/story-page.mjs` checks each of them, the steps they report and the summary of the run.
+// `tools/story-page.ts` checks each of them, the steps they report and the summary of the run.
 const meta = preview.meta({
   title: 'Fixture/Subscribe',
   component: Subscribe,

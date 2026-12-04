@@ -58,7 +58,7 @@ Things that will bite you otherwise:
 | `outside-addon/` | An addon that is not a workspace package: no `package.json`, no dependencies, no build, its own CSS file. It proves the addon contract. |
 | `packages/component-meta/` | The seam around Storybook's own React component meta extractor. |
 | `real/` | The real Storybook over the host's story files: the other side of `pnpm compare`. |
-| `tools/` | Measurements: `measure.mjs`, `profile.mjs`, `shift.mjs`, `docs-measure.mjs`, `e2e.mjs`, `state-checks.mjs`, `sidebar-checks.mjs`, `shell-checks.mjs`, `sidebar-scale.mjs`, `outside-addon.mjs`, `link-time.mjs`, `save-to-seen.mjs`, `generate.mjs`. The UI comparison: `compare.mjs`, `screens.mjs`. |
+| `tools/` | Measurements: `measure.ts`, `profile.ts`, `shift.ts`, `docs-measure.ts`, `e2e.ts`, `state-checks.ts`, `sidebar-checks.ts`, `shell-checks.ts`, `sidebar-scale.ts`, `outside-addon.ts`, `link-time.ts`, `save-to-seen.ts`, `generate.ts`. The UI comparison: `compare.ts`, `screens.ts`. |
 
 ## The manager's data
 
@@ -265,27 +265,27 @@ pnpm typecheck
 pnpm test                                            # the contracts, revisions, the report store, the change signal, argTypes, the rules of the sidebar tree, the rows and the debugger of the Interactions panel: no browser needed
 pnpm check                                           # against the dev server: the three ways state changes, the state checks, the sidebar checks, the shell checks, the addon from outside, the story page, the Interactions panel, the accessibility addon
 pnpm check:static                                    # the same against the static build that `pnpm serve` serves, as far as it needs no server
-pnpm node tools/reports-check.mjs http://localhost:6700/__turbobook   # values in the first HTML, a save reaches exactly its stories, a dropped connection
-pnpm node tools/e2e.mjs http://localhost:6701 --static    # the same without a server
-pnpm node tools/state-checks.mjs http://localhost:6701 --static
-pnpm node tools/shell-checks.mjs http://localhost:6700/__turbobook     # the shell: remembered layout before the JavaScript, shortcuts, drags, drawers (add --static for the build)
-pnpm node tools/outside-addon.mjs http://localhost:6701
-pnpm node tools/shift.mjs http://localhost:6701 static    # layout shifts on a docs page, blank frames on a story switch
-pnpm node tools/sidebar-checks.mjs http://localhost:6700/__turbobook   # the first paint, what the tree says to a screen reader, its keys, shortcuts (also from inside a story), search, tag filter, typing in a control, settings pages
-pnpm node tools/sidebar-checks.mjs http://localhost:6701 --browser webkit   # the same in another engine (also `firefox`)
-pnpm node tools/controls-check.mjs http://localhost:6701   # every control of the Controls panel, used against the story it changes
-pnpm node tools/session-check.mjs http://localhost:6701 --static   # args per story, globals, and both URLs against the contract's URL functions
-pnpm node tools/story-page.mjs http://localhost:6700/__turbobook   # the story page and its protocol: alone, play functions that test, in the manager, hot updates (--static for the build, --browser webkit, --no-navigation, --only alone,play,manager,hot)
-pnpm node tools/toolbar-check.mjs http://localhost:6701 --static   # the toolbar on every page before any script ran, and every tool against the story, the session and both URLs
-pnpm node tools/a11y-check.mjs http://localhost:6700/__turbobook   # the accessibility addon on the story page: what it reports, `parameters.a11y`, the highlight by URL, the first paint, the same result from the server's browser (the static build's address for the build, --browser webkit)
-pnpm node tools/interactions-check.mjs http://localhost:6700/__turbobook   # the Interactions panel: the steps in the first HTML, how they read, a failure, the tab, the step debugger against the story (--static, --browser webkit)
+pnpm node tools/reports-check.ts http://localhost:6700/__turbobook   # values in the first HTML, a save reaches exactly its stories, a dropped connection
+pnpm node tools/e2e.ts http://localhost:6701 --static    # the same without a server
+pnpm node tools/state-checks.ts http://localhost:6701 --static
+pnpm node tools/shell-checks.ts http://localhost:6700/__turbobook     # the shell: remembered layout before the JavaScript, shortcuts, drags, drawers (add --static for the build)
+pnpm node tools/outside-addon.ts http://localhost:6701
+pnpm node tools/shift.ts http://localhost:6701 static    # layout shifts on a docs page, blank frames on a story switch
+pnpm node tools/sidebar-checks.ts http://localhost:6700/__turbobook   # the first paint, what the tree says to a screen reader, its keys, shortcuts (also from inside a story), search, tag filter, typing in a control, settings pages
+pnpm node tools/sidebar-checks.ts http://localhost:6701 --browser webkit   # the same in another engine (also `firefox`)
+pnpm node tools/controls-check.ts http://localhost:6701   # every control of the Controls panel, used against the story it changes
+pnpm node tools/session-check.ts http://localhost:6701 --static   # args per story, globals, and both URLs against the contract's URL functions
+pnpm node tools/story-page.ts http://localhost:6700/__turbobook   # the story page and its protocol: alone, play functions that test, in the manager, hot updates (--static for the build, --browser webkit, --no-navigation, --only alone,play,manager,hot)
+pnpm node tools/toolbar-check.ts http://localhost:6701 --static   # the toolbar on every page before any script ran, and every tool against the story, the session and both URLs
+pnpm node tools/a11y-check.ts http://localhost:6700/__turbobook   # the accessibility addon on the story page: what it reports, `parameters.a11y`, the highlight by URL, the first paint, the same result from the server's browser (the static build's address for the build, --browser webkit)
+pnpm node tools/interactions-check.ts http://localhost:6700/__turbobook   # the Interactions panel: the steps in the first HTML, how they read, a failure, the tab, the step debugger against the story (--static, --browser webkit)
 ```
 
 `pnpm test` runs `packages/**/*.test.ts` on Vitest, in Node: no page and no project (`vitest.config.ts`). A component is tested by its stories: the static build runs every one of them and, being `strict`, fails when one fails. A story that fails on purpose is tagged `!test`.
 
 The sidebar checks work out what the tree should show from the story index, so adding a story to `host/` does not break them. They run in system Chrome, or with `--browser` in Playwright's WebKit or Firefox (`pnpm exec playwright-core install webkit firefox`).
 
-`pnpm typecheck` covers the core and the addons, the one outside the workspace too: the paths in `packages/turbobook/tsconfig.json` are how that folder finds `turbobook` and `react`. `pnpm check` takes `PORT` and runs the controls, session and toolbar checks too. The scripts print JSON; `problems` and `failed` should be empty, `jumpedBack` false, and `shift.mjs` should report no layout shifts and no blank periods.
+`pnpm typecheck` covers the core, the addons (the one outside the workspace too: the paths in `packages/turbobook/tsconfig.json` are how that folder finds `turbobook` and `react`) and the scripts in `tools/`, as one program. Before that it fails on any JavaScript file (`tools/no-javascript.ts`): the scripts are TypeScript that Node runs as it is, typed by the contracts they check. `AGENTS.md` says how one is written. `pnpm check` takes `PORT` and runs the controls, session and toolbar checks too. The scripts print JSON; `problems` and `failed` should be empty, `jumpedBack` false, and `shift.ts` should report no layout shifts and no blank periods.
 
 ## Controls
 
@@ -325,7 +325,7 @@ A story is a page: `<base>/preview/<story id>/?args=…&globals=…`. Its URL is
 | `src/preview/csf.ts`, `react.tsx` | What a CSF4 story is made of (its preview, its meta, itself) and its lifecycle; how React shows one. `csf.test.ts` holds the rules. |
 | `src/preview/play.ts`, `expect.ts`, `where.ts`, `takes.ts` | What a story does once it can be shown: its play function with `canvas`, `userEvent`, `expect`, `step`, `mount`, `waitFor` and `spyOn`, then `afterEach`, each call reported as a step. Only a story that plays loads these. |
 | `src/preview/test.ts` | What story code imports as `turbobook/test`: `fn()`, a spy. |
-| `src/preview/fail.js` | The page's first script, inline: it reports what fails before the page's own script runs. |
+| `src/preview/fail.ts` | The page's first script, inline: it reports what fails before the page's own script runs. |
 | `src/shared/navigate.ts` | The way down, for any host: `showPage(window, url)` and `rerunPage(window, url)`. |
 | `plugin/story-page.ts` | Serves the page and, next to it, `entry.js`, whose default export is the story. In dev that is a module of the user's Vite; a static build writes both as files. |
 | `src/manager/components/story-frame.tsx` | The one frame, for the canvas and for docs. |
@@ -337,7 +337,7 @@ A story is a page: `<base>/preview/<story id>/?args=…&globals=…`. Its URL is
 
 **One run of a story** reports `core/render` `loading`, then `core/prepared` (the story's real args, argTypes, parameters, tags and globals) and `core/project` (what only the preview file knows), then `rendered` and `core/height`, then `played`. Every run that does not fail ends with `played`, with or without a play function, so a host waits for one phase. A failure is `failed` with `status: 'error'` and the error, which the page also shows. A play function or an `afterEach` that fails is `failed` with `during: 'play'`: it is the story's test that failed. Without `during` the story itself failed: it did not load, it threw while rendering, or it threw something nobody caught. A story that got as far as the page stays there, with the error under it; otherwise the error is where the story would be. A run that failed is over: a play function that is still running stops at its next step. Other args or globals for the same story are shown again and are not a run: the component keeps its state and play does not run again. That also holds after a play function failed, since the story is still there. A run that left nothing on the page (it did not load, or it threw while rendering, also later) runs again with its next state.
 
-**What a story can ask.** `updateArgs({ name })` and `updateGlobals({ theme })` change the session, and `showStory(id)` goes to another story with an entry in the history. The page shows what it asked for at once and the host's navigation follows: an input that shows an arg would otherwise lose keys while the answer is on its way. Args cross whole, as the contracts say, built from the state the page has. That state can be one gap behind the session, so a proposal sent within 66 ms of a change to another arg in the manager undoes that change (`tools/story-proposals.mjs` shows it). Without a host (the page opened alone) the page navigates itself, and Back returns to the story before a link.
+**What a story can ask.** `updateArgs({ name })` and `updateGlobals({ theme })` change the session, and `showStory(id)` goes to another story with an entry in the history. The page shows what it asked for at once and the host's navigation follows: an input that shows an arg would otherwise lose keys while the answer is on its way. Args cross whole, as the contracts say, built from the state the page has. That state can be one gap behind the session, so a proposal sent within 66 ms of a change to another arg in the manager undoes that change (`tools/story-proposals.ts` shows it). Without a host (the page opened alone) the page navigates itself, and Back returns to the story before a link.
 
 **A story file that is deleted** is not taken away from a page that has it loaded: Vite would have the page import the file again, which can only fail, so the plugin stops that update. The index and the sidebar follow as for any change.
 
@@ -360,7 +360,7 @@ A story is a page: `<base>/preview/<story id>/?args=…&globals=…`. Its URL is
 
 **In dev** `entry.js` accepts its own hot updates. An edit to the story's file or to the preview file runs the story again in place. An edit to a component under it is Fast Refresh: shown again, not a run. An edit to the file of a story that is not on screen is there when that story is shown. A file that does not load fails the run with Vite's reason, and runs again once it is fixed.
 
-`host/src/stories/Greeting.stories.tsx` has one story for each of these. `tools/story-page.mjs` checks them: the page alone (as the server's collector and a test runner meet it), in the manager, and hot updates.
+`host/src/stories/Greeting.stories.tsx` has one story for each of these. `tools/story-page.ts` checks them: the page alone (as the server's collector and a test runner meet it), in the manager, and hot updates.
 
 ## A play function is a test
 
@@ -446,7 +446,7 @@ So a list is `steps[id] = { ...steps[id], ...entry }`, which is `foldSteps` of t
 - `mount` is found in the play function's source, as Vitest and Playwright find a test's fixtures: it has to be taken in the parameter, `({ mount }) => …`. Called without that, it fails and says so.
 - The place of a failure is the first frame of the stack. An error that a dependency threw, with no step around it, has none.
 
-**What it costs** a story page of the static build, in JavaScript, against `main` before this (`tools/story-page.mjs` prints these as `play.loads`):
+**What it costs** a story page of the static build, in JavaScript, against `main` before this (`tools/story-page.ts` prints these as `play.loads`):
 
 | A story | Before | Now | |
 | -- | -- | -- | -- |
@@ -458,7 +458,7 @@ A story that plays is not shown later for it: the 62 KB arrive after the story i
 
 What is not there: `expect.soft` and `expect.poll`, mounting something other than the story, `spyOn` outside a play function (in a `beforeEach`), and the steps of the try that ended a `waitFor`.
 
-`host/src/stories/Subscribe.stories.tsx` has a story for each of these, four of them failing on purpose. `tools/story-page.mjs --only play` checks them, in dev and with `--static`.
+`host/src/stories/Subscribe.stories.tsx` has a story for each of these, four of them failing on purpose. `tools/story-page.ts --only play` checks them, in dev and with `--static`.
 
 ## An addon on the story page
 
@@ -537,7 +537,7 @@ The line is a rule in a style sheet of the page's own (`adoptedStyleSheets`), by
 
 **When it runs.** After the browser has made a frame of the story, after its test, and before the run's last word, `played` or `failed`: a host that waits for the end of a run has the result. It waits for that frame 100 ms at most: a story frame below the fold, or in a tab nobody looks at, gets no frame for seconds. A test that failed leaves a story to check; a story that never came up does not. Other args or globals are not a run, so they are not checked again: running the story again is. A story that is replaced while its check is under way does not wait for it, and what that check finds is dropped.
 
-**What it costs**, on the static build of this repository, against `main` without the addon. `pnpm node tools/run-cost.mjs <dir>` measures it: the median of 9 loads in a browser with nothing cached. Every number below is in `tools/results/run-cost-before.json` or `run-cost-after.json`.
+**What it costs**, on the static build of this repository, against `main` without the addon. `pnpm node tools/run-cost.ts <dir>` measures it: the median of 9 loads in a browser with nothing cached. Every number below is in `tools/results/run-cost-before.json` or `run-cost-after.json`.
 
 | A story page | JavaScript, gzip | First paint | Story on the page | Run over |
 | -- | -- | -- | -- | -- |
@@ -566,7 +566,7 @@ To know:
 
 Not there: the panel, a tool that switches the check off for a session, simulating how colours are seen, and checking again without running the story again.
 
-`host/src/stories/Notice.stories.tsx` has a story for each of these. `tools/a11y-check.mjs` checks them, in dev and on a build, in Chrome and WebKit.
+`host/src/stories/Notice.stories.tsx` has a story for each of these. `tools/a11y-check.ts` checks them, in dev and on a build, in Chrome and WebKit.
 
 ## The Interactions panel
 
@@ -616,7 +616,7 @@ So the panel is 3.7 KB of JavaScript, the same on every URL. A story that does n
 
 Not there: collapsing a group, a button that scrolls to the end or to the error, the note that a story changed while it was debugged, and `PAUSED` in the tab (a tab shows a fact, and a hold is not one).
 
-`tools/interactions-check.mjs` checks all of this against the stories of `host/src/stories/Subscribe.stories.tsx`, in dev and with `--static`, in Chrome and with `--browser webkit`.
+`tools/interactions-check.ts` checks all of this against the stories of `host/src/stories/Subscribe.stories.tsx`, in dev and with `--static`, in Chrome and with `--browser webkit`.
 
 ## Compare it with the real Storybook
 
@@ -653,7 +653,7 @@ How to read it:
 - A difference of 2 pixels or less is left out. The bar is that the UI reads as Storybook's, not that it matches to the pixel, so nothing here fails. It is a list for a person to judge by.
 - In a run of several screens, a line is given at the first screen that has it, and after that only counted. Run one screen to see all of its lines. What went wrong in a capture (a step that could not be done, an error in the page) is always given at its screen.
 
-Everything to edit is in `tools/screens.mjs`:
+Everything to edit is in `tools/screens.ts`:
 
 - **A screen** is a name, where it is on each side, and optionally steps (click, hover, fill, scroll to, press a key) and a size. Start the name with the part of the UI it is about. The URLs of the prototype are made in one place there, `story` and `docs`.
 - **A landmark** is a name and a Playwright locator, one for both sides when the prototype gives the part the role and the accessible name the real one has. When you build a part that was not found, this is where you say how to find it.
@@ -708,19 +708,19 @@ What is not there yet:
 ## Measure it
 
 ```sh
-pnpm node tools/measure.mjs http://localhost:6701 static  # HTML without JavaScript, request waves, JavaScript bytes
-pnpm node tools/profile.mjs http://localhost:6701/story/example-button--primary/controls --label static --net fast4g
-pnpm node tools/docs-measure.mjs http://localhost:6701    # a docs page with 24 story frames: timing and memory
-pnpm node tools/link-time.mjs                             # how long the manager takes to link
-pnpm node tools/save-to-seen.mjs http://localhost:6700/__turbobook   # from saving an addon file to seeing it
-pnpm node tools/generate.mjs 2000 && (cd generated/large && npx vite build --mode turbobook)
-pnpm node tools/story-switch.mjs http://localhost:6700/__turbobook    # a story switch, click to rendered: in place, or --no-navigation for a fresh page each time; --docs for a docs page
-pnpm node tools/heavy-preview.mjs 1000 && (cd generated/heavy && npx vite --port 6712 --strictPort)   # a host with 1,000 modules behind its preview file, to measure against
-pnpm node tools/story-proposals.mjs http://localhost:6700/__turbobook   # a story that changes its own args: typing in a controlled input, a proposal against a newer value, a drag (--video <dir> records it)
-pnpm node tools/navigation-budget.mjs http://localhost:6700/__turbobook --browser webkit   # do a page and its frames share one budget of navigations?
-pnpm node tools/serve.mjs generated/large/turbobook-static 6701 & pnpm node tools/sidebar-scale.mjs http://localhost:6701   # the sidebar with 2,000 stories
-pnpm node tools/generate.mjs 2000 && pnpm node tools/collector-measure.mjs generated/large 6790   # what the background browser costs: start, per story, memory, a save
-pnpm node tools/run-cost.mjs host/turbobook-static       # what a run of a story costs on a build: JavaScript per story page, first paint, when the run is over, and the server's browser over every story
+pnpm node tools/measure.ts http://localhost:6701 static  # HTML without JavaScript, request waves, JavaScript bytes
+pnpm node tools/profile.ts http://localhost:6701/story/example-button--primary/controls --label static --net fast4g
+pnpm node tools/docs-measure.ts http://localhost:6701    # a docs page with 24 story frames: timing and memory
+pnpm node tools/link-time.ts                             # how long the manager takes to link
+pnpm node tools/save-to-seen.ts http://localhost:6700/__turbobook   # from saving an addon file to seeing it
+pnpm node tools/generate.ts 2000 && (cd generated/large && npx vite build --mode turbobook)
+pnpm node tools/story-switch.ts http://localhost:6700/__turbobook    # a story switch, click to rendered: in place, or --no-navigation for a fresh page each time; --docs for a docs page
+pnpm node tools/heavy-preview.ts 1000 && (cd generated/heavy && npx vite --port 6712 --strictPort)   # a host with 1,000 modules behind its preview file, to measure against
+pnpm node tools/story-proposals.ts http://localhost:6700/__turbobook   # a story that changes its own args: typing in a controlled input, a proposal against a newer value, a drag (--video <dir> records it)
+pnpm node tools/navigation-budget.ts http://localhost:6700/__turbobook --browser webkit   # do a page and its frames share one budget of navigations?
+pnpm node tools/serve.ts generated/large/turbobook-static 6701 & pnpm node tools/sidebar-scale.ts http://localhost:6701   # the sidebar with 2,000 stories
+pnpm node tools/generate.ts 2000 && pnpm node tools/collector-measure.ts generated/large 6790   # what the background browser costs: start, per story, memory, a save
+pnpm node tools/run-cost.ts host/turbobook-static       # what a run of a story costs on a build: JavaScript per story page, first paint, when the run is over, and the server's browser over every story
 ```
 
 Results of the runs in the report are in `tools/results/`; those of the story page in `tools/results/story-page/`.
