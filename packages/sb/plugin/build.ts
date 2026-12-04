@@ -1,15 +1,17 @@
 // The static build: `vite build --mode storybook`. It links the manager as dev does, bundles the
 // story pages with the user's Vite, then runs the same server entry as dev once per URL and writes
 // the answers as files. A plain file server is all it needs afterwards.
-import { mkdir, writeFile } from 'node:fs/promises';
+import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { createIdResolver, type ResolvedConfig, type Rolldown, type ViteBuilder } from 'vite';
 
 import type { Handler } from '../src/manager/server.tsx';
+import { storyPageUrl } from '../src/shared/contracts.ts';
+import { createCollector } from './collector.ts';
 import type { Link } from './link.ts';
-import { measureHeights } from './measure.ts';
 import { componentsOf, type Route } from './routes.ts';
 import { createServerApi } from './server-api.ts';
+import { createSignal } from './signal.ts';
 import { STORY, storyPage } from './story-page.ts';
 
 type Options = {
@@ -23,7 +25,11 @@ type Options = {
   outDir: string;
   /** The name of the environment that builds the story pages. */
   preview: string;
+  /** The browser that runs every story of the build once. */
+  collector: false | { concurrency?: number };
 };
+
+const TYPES: Record<string, string> = { '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.svg': 'image/svg+xml', '.woff2': 'font/woff2' };
 
 type Chunk = Rolldown.OutputChunk & { viteMetadata?: { importedCss: Set<string> } };
 
@@ -47,7 +53,7 @@ function outputOf(result: unknown) {
 const redirectPage = (url: string) =>
   `<!doctype html>\n<meta charset="utf-8">\n<title>Storybook</title>\n<link rel="canonical" href="${url}">\n<meta http-equiv="refresh" content="0;url=${url}">\n<script>location.replace(${JSON.stringify(url)} + location.search)</script>\n`;
 
-export async function buildStorybook(builder: ViteBuilder, { config, link, routes: getRoutes, stories, basename, outDir, preview: previewName }: Options) {
+export async function buildStorybook(builder: ViteBuilder, { config, link, routes: getRoutes, stories, basename, outDir, preview: previewName, collector }: Options) {
   const started = performance.now();
   const out = path.resolve(config.root, outDir);
   const routes = await getRoutes();
@@ -70,10 +76,38 @@ export async function buildStorybook(builder: ViteBuilder, { config, link, route
   const storyChunk = new Map(preview.chunks.filter((chunk) => chunk.facadeModuleId?.startsWith(`\0${STORY}`)).map((chunk) => [chunk.facadeModuleId!.slice(STORY.length + 1), chunk]));
 
   // 3. Every loader runs now, and its answer becomes a file.
-  const written = { pages: 0, storyPages: 0, measured: 0, redirects: 0, dataFiles: 0, pageBytes: 0 };
+  const written = { pages: 0, storyPages: 0, storiesRun: 0, redirects: 0, dataFiles: 0, pageBytes: 0 };
+  // No server and no port: the browser that runs the stories is handed the files of the build directly.
+  // `.localhost` is a secure context, as a deployed Storybook is: a story that needs one (crypto, a service worker) runs.
+  const origin = 'http://storybook.localhost';
+  const browser =
+    collector &&
+    createCollector({
+      url: (storyId) => origin + storyPageUrl(basename, { storyId, args: {}, globals: {} }),
+      serve: {
+        origin,
+        async file(pathname) {
+          const file = path.join(out, pathname.slice(basename.length), path.extname(pathname) ? '' : 'index.html');
+          return readFile(file).then((body) => ({ body, contentType: TYPES[path.extname(file)] ?? 'application/octet-stream' }), () => undefined);
+        },
+      },
+      concurrency: collector.concurrency ?? 8,
+      onUnavailable: (reason) => config.logger.warn(`Storybook: no browser to run the stories in (${reason}). The build has none of what a story reports: its values, its height, the toolbar menus.`),
+    });
   // A story's component is found the way the user's build finds it: their aliases, their resolve options.
   const resolve = createIdResolver(config);
-  const { api, heights } = createServerApi({ root: config.root, stories, routes: getRoutes, resolve: (source, importer) => resolve(builder.environments[previewName], source, importer) });
+  const { api, fill } = createServerApi({
+    root: config.root,
+    base: basename,
+    stories,
+    routes: getRoutes,
+    resolve: (source, importer) => resolve(builder.environments[previewName], source, importer),
+    // Every report of a build is collected from that build, so there is one revision.
+    rev: async () => 'build',
+    signal: createSignal(),
+    collector: browser || undefined,
+    live: false,
+  });
   const request = (pathname: string) => new Request(`http://storybook${basename}${pathname}`);
   const write = async (file: string, content: string) => {
     await mkdir(path.dirname(path.join(out, file)), { recursive: true });
@@ -103,13 +137,13 @@ export async function buildStorybook(builder: ViteBuilder, { config, link, route
       written.storyPages++;
     }
   });
-  // A docs page shows each story in a frame, and the page has to say how tall that frame is.
-  await time('measure story heights', async () => {
-    const ids = [...entries.values()].filter((entry) => entry.type === 'story').map((entry) => entry.id);
-    const measured = await measureHeights(out, basename, ids);
-    if (measured) heights.setAll(measured);
-    else config.logger.warn('Storybook: no Chrome to measure the stories with. Docs pages use the heights of an earlier run, or a default.');
-    written.measured = Object.keys(measured ?? {}).length;
+  // What a story reports once it runs (its values, its height) is part of the pages rendered next.
+  // So every story page that was just written runs once, and the reports are frozen with the build.
+  await time('run stories', async () => {
+    const { ran, failed } = await fill();
+    written.storiesRun = ran;
+    for (const { id, message } of failed) config.logger.warn(`Storybook: the story "${id}" failed when it ran. ${message}`);
+    if (browser) await browser.close();
   });
 
   await time('render', async () => {

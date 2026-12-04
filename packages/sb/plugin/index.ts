@@ -5,12 +5,17 @@ import { glob } from 'node:fs/promises';
 import path from 'node:path';
 import type { Plugin, ResolvedConfig } from 'vite';
 
+import { storyPageUrl } from '../src/shared/contracts.ts';
 import { buildStorybook } from './build.ts';
+import { createCollector } from './collector.ts';
 import { createDevMiddleware } from './dev.ts';
 import { link, type Link } from './link.ts';
 import type { Handler } from '../src/manager/server.tsx';
+import { createRevisions, projectSeed, type Change } from './revisions.ts';
 import { addonFile, clientEntryModule, collectRoutes, serverEntryModule, type Route } from './routes.ts';
 import { createServerApi } from './server-api.ts';
+import { createSignal } from './signal.ts';
+import type { StoryEntry } from './story-index.ts';
 import { STORY } from './story-page.ts';
 
 export type StorybookOptions = {
@@ -21,6 +26,12 @@ export type StorybookOptions = {
   /** Where the dev server serves Storybook. The static build is served from Vite's own `base`. */
   base?: string;
   outDir?: string;
+  /**
+   * The background browser that runs every story once, so the server knows what a story reports
+   * before a page asks. On by default; it uses the Chrome that is installed and does without when
+   * there is none. `concurrency` is how many stories run at the same time.
+   */
+  collector?: boolean | { concurrency?: number };
 };
 
 /** The environment that builds the story pages. It is the user's client environment under another name. */
@@ -28,11 +39,15 @@ export const PREVIEW = 'sb_preview';
 
 const pkgDir = path.join(import.meta.dirname, '..');
 
-export function storybook({ stories = ['src/**/*.stories.tsx'], addons = [], base = '/__storybook', outDir = 'storybook-static' }: StorybookOptions = {}): Plugin {
+export function storybook({ stories = ['src/**/*.stories.tsx'], addons = [], base = '/__storybook', outDir = 'storybook-static', collector = true }: StorybookOptions = {}): Plugin {
   let config: ResolvedConfig;
   let routes: Promise<Route[]> | undefined;
   let building = false;
   let manager: Promise<Link<Handler>> | undefined;
+  /** What the dev server does with a change to a file, and what it has to end when it closes. */
+  let onChange: ((change: Change) => void) | undefined;
+  let closeReports: (() => Promise<void>) | undefined;
+  const concurrency = typeof collector === 'object' ? collector.concurrency : undefined;
   const basename = () => (building ? config.base : base).replace(/\/$/, '');
   const getRoutes = () => (routes ??= collectRoutes(config.root, addons));
 
@@ -91,6 +106,7 @@ export function storybook({ stories = ['src/**/*.stories.tsx'], addons = [], bas
                 basename: basename(),
                 outDir,
                 preview: PREVIEW,
+                collector: collector ? { concurrency } : false,
               }),
           },
         }),
@@ -115,34 +131,84 @@ export function storybook({ stories = ['src/**/*.stories.tsx'], addons = [], bas
     },
 
     async configureServer(server) {
-      const resolver = server.environments.client.pluginContainer;
+      const client = server.environments.client;
+      const signal = createSignal();
+
+      // A story's revision is that of its page's script; the project's is that of the preview file.
+      const seed = projectSeed(config);
+      const revisions = createRevisions(client, seed);
+      const previewFile = ['ts', 'tsx', 'js', 'jsx'].map((extension) => `/.storybook/preview.${extension}`).find((file) => existsSync(path.join(config.root, file)));
+      const rootOf = (story: StoryEntry | null) => (story ? `\0${STORY}${story.importPath}` : previewFile);
+      const rev = (story: StoryEntry | null) => {
+        const url = rootOf(story);
+        return url ? revisions.of(url) : Promise.resolve(seed);
+      };
+
+      // The browser asks this server for the story pages, at the address it listens on. A server
+      // that is only a middleware of another one has no address of its own, so no browser either.
+      const origin = () => new URL(server.resolvedUrls?.local[0] ?? server.resolvedUrls?.network[0] ?? 'http://localhost').origin;
+      const browser =
+        collector && server.httpServer
+          ? createCollector({
+              url: (storyId) => origin() + storyPageUrl(basename(), { storyId, args: {}, globals: {} }),
+              concurrency,
+              onUnavailable: (reason) => server.config.logger.warn(`Storybook: no browser to run the stories in (${reason}). Pages are served without what a story reports: its values, its height, the toolbar menus.`),
+            })
+          : undefined;
+
       const state = createServerApi({
         root: config.root,
+        base: basename(),
         stories,
         routes: getRoutes,
-        resolve: async (source, importer) => (await resolver.resolveId(source, importer))?.id,
+        resolve: async (source, importer) => (await client.pluginContainer.resolveId(source, importer))?.id,
+        rev,
+        signal,
+        collector: browser,
+        reportsFile: path.join(config.root, 'node_modules/.cache/storybook/reports.json'),
+        live: true,
       });
       // Linked once now, and again whenever a file of the manager's graph changes. The manager has no
       // hot module replacement, so a browser loads the new files by loading the page again.
       const managerDir = path.join(config.root, 'node_modules/.cache/storybook/dev/client');
-      manager = linkManager({ outDir: managerDir, onRelink: () => broadcast('reload') });
-      const { middleware, broadcast } = createDevMiddleware(server, {
-        base: basename(),
-        api: state.api,
-        heights: state.heights,
-        routes: getRoutes,
-        manager,
-        managerDir,
-      });
+      manager = linkManager({ outDir: managerDir, onRelink: () => signal.bump('link') });
+      const middleware = createDevMiddleware(server, { base: basename(), state, signal, routes: getRoutes, manager, managerDir });
 
-      // A change from the server: a file was added, removed or edited. Loaders read it again when
-      // asked, and every open manager is told to ask.
+      // A change to a file. Which revisions are other ones now, and who has to hear, is worked out
+      // for a batch at a time, a moment later.
+      let files: string[] = [];
       let pending: NodeJS.Timeout | undefined;
-      server.watcher.on('all', (_event, file) => {
-        if (file.includes('/node_modules/') || file.startsWith(path.join(config.root, outDir))) return;
-        state.invalidate(file);
+      let working: Promise<unknown> = Promise.resolve();
+      onChange = (change) => {
+        if (change.file.includes('/node_modules/') || change.file.startsWith(path.join(config.root, outDir))) return;
+        revisions.reached(change);
+        files.push(change.file);
         clearTimeout(pending);
-        pending = setTimeout(() => broadcast('invalidate'), 30);
+        pending = setTimeout(() => {
+          const batch = files;
+          files = [];
+          working = working.then(async () => {
+            const changed = new Set(await revisions.settle());
+            await state.changed(batch, (story) => changed.has(rootOf(story)!));
+          }).catch((error) => server.config.logger.error(`Storybook: ${error?.stack ?? error}`));
+        }, 30);
+      };
+      // With hot updates switched off Vite does not call `hotUpdate`, so the watcher has to say it.
+      const TYPES: Record<string, Change['type']> = { add: 'create', change: 'update', unlink: 'delete' };
+      if (server.config.server.hmr === false) server.watcher.on('all', (event, file) => TYPES[event] && onChange?.({ type: TYPES[event], file }));
+      closeReports = async () => {
+        clearTimeout(pending);
+        signal.close();
+        state.close();
+        await browser?.close();
+      };
+      // Every story runs once in the background, starting when the server is up, not before.
+      const whenUp = (start: () => void) => (server.httpServer?.listening ? start() : server.httpServer?.once('listening', start));
+      whenUp(async () => {
+        const started = performance.now();
+        const { ran, failed } = await state.fill().catch(() => ({ ran: 0, failed: [] }));
+        // `DEBUG=sb` says it also when every story was up to date, which is the time a warm start takes.
+        if (ran > 0 || process.env.DEBUG?.includes('sb')) server.config.logger.info(`  Storybook: ran ${ran} ${ran === 1 ? 'story' : 'stories'} in the background (${((performance.now() - started) / 1000).toFixed(1)} s)${failed.length > 0 ? `, ${failed.length} failed` : ''}`);
       });
 
       // Registered directly, so it runs before Vite's own middlewares and before whatever the host adds.
@@ -153,11 +219,18 @@ export function storybook({ stories = ['src/**/*.stories.tsx'], addons = [], bas
       await manager.catch((error) => server.config.logger.error(`Storybook: the manager could not be linked.\n${error?.stack ?? error}`));
     },
 
-    // The dev server is closing (or restarting): stop watching the manager's files.
+    // Vite calls this after it has told its module graph about the file. A listener on the watcher
+    // runs before that, and what it then works out can be the state before the change.
+    hotUpdate({ type, file }) {
+      if (this.environment.name === 'client') onChange?.({ type, file });
+    },
+
+    // The dev server is closing (or restarting): stop watching the manager's files, write the reports, close the browser.
     async closeBundle() {
       const closing = manager;
       manager = undefined;
-      await (await closing?.catch(() => undefined))?.close();
+      await Promise.all([closeReports?.(), closing?.then((linked) => linked.close(), () => undefined)]);
+      onChange = closeReports = undefined;
     },
   };
 }

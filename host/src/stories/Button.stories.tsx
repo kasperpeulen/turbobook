@@ -3,6 +3,7 @@ import preview from '../../.storybook/preview';
 import { fn } from 'sb/test';
 
 import { Button } from './Button';
+import { emphasis, labels } from './Button.fixtures';
 
 const meta = preview.meta({
   title: 'Example/Button',
@@ -42,4 +43,10 @@ export const Small = meta.story({
     size: 'small',
     label: 'Button',
   },
+});
+
+/** Args that are not written out here: a spread, an imported fixture, and options computed from it. */
+export const FromFixture = meta.story({
+  args: { ...emphasis, label: labels.save },
+  argTypes: { label: { control: 'select', options: Object.values(labels) } },
 });

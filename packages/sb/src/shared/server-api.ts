@@ -1,24 +1,34 @@
 // What a server data function can ask Storybook for. It is passed to every loader as `context`.
-import type { Prop } from 'component-meta';
-
 import type { Block } from '../../plugin/markdown.ts';
 import type { DocsEntry, Entry, StoryEntry, StoryIndex } from '../../plugin/story-index.ts';
+import type { ChangeKey, Sb, Story } from './contracts.ts';
 
-export type { Block, DocsEntry, Entry, Prop, StoryEntry, StoryIndex };
+export type { Block, DocsEntry, Entry, StoryEntry, StoryIndex };
 export type { Inline } from '../../plugin/markdown.ts';
-export type { Opaque } from '../../plugin/story-index.ts';
+export type { Prop } from './contracts.ts';
 
-export type ServerApi = {
+/**
+ * The contracts' `Sb`, as far as it is built. The index is still a map with the sidebar's rows next
+ * to it, and `href` is still here. A story comes without merged argTypes: the Controls addon makes
+ * its rows from the story's prepared report and the component's meta. `stale`, `report` and
+ * `collect` are not there: nothing calls them yet.
+ */
+export type ServerApi = Omit<Sb, 'index' | 'story' | 'stale' | 'report' | 'collect'> & {
   index(): Promise<StoryIndex>;
-  /** The props of a component, from React component meta. Runs TypeScript, so only on the server. */
-  props(component: NonNullable<StoryEntry['component']>): Promise<Prop[]>;
-  /** The doc comment on the component's declaration. */
-  description(component: NonNullable<StoryEntry['component']>): string;
-  /** How tall a story is at the width of a docs page, if a browser has measured it before. */
-  height(storyId: string): number | undefined;
+  story(id: string): Promise<(Omit<Story, 'argTypes'> & StoryEntry) | undefined>;
   /** The manager path of a page: a story opens with the first panel, a docs page on its own. */
   href(id: string): Promise<string>;
 };
+
+/** The keys of the change signal an answer was computed from, each at the version it had then. */
+export type Keys = Partial<Record<ChangeKey, number>>;
+/**
+ * What the dev server says with every answer: which server made it (the epoch of its change
+ * signal) and from which keys. It is in the page next to what it rendered, and next to a loader's
+ * data in this header, as percent-encoded JSON. A static build has no signal, so neither.
+ */
+export type Live = { epoch: string; keys: Keys };
+export const LIVE_HEADER = 'x-sb-live';
 
 export type LoaderArgs = {
   params: Record<string, string | undefined>;

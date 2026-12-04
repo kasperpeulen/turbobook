@@ -4,34 +4,31 @@ import sirv from 'sirv';
 import type { ViteDevServer } from 'vite';
 
 import type { Handler } from '../src/manager/server.tsx';
-import type { ServerApi } from '../src/shared/server-api.ts';
-import type { Heights } from './heights.ts';
+import { eventsUrl } from '../src/shared/contracts.ts';
+import { LIVE_HEADER, type Live } from '../src/shared/server-api.ts';
 import type { Link } from './link.ts';
 import { createImportClosure } from './preload.ts';
 import { componentsOf, type Route } from './routes.ts';
+import type { createServerApi } from './server-api.ts';
+import type { Signal } from './signal.ts';
 import { STORY, storyPage } from './story-page.ts';
 
 type Options = {
   /** `/__storybook`, without a trailing slash. */
   base: string;
-  api: ServerApi;
-  heights: Heights;
+  state: ReturnType<typeof createServerApi>;
+  signal: Signal;
   routes: () => Promise<Route[]>;
   /** The linked manager, and the folder the browser's files are in. */
   manager: Promise<Link<Handler>>;
   managerDir: string;
 };
 
-export function createDevMiddleware(server: ViteDevServer, { base, api, heights, routes, manager, managerDir }: Options) {
+export function createDevMiddleware(server: ViteDevServer, { base, state, signal, routes, manager, managerDir }: Options) {
+  const { api } = state;
   // The link's files have a hash of their content in their name, so a browser never has to ask twice.
   const files = sirv(managerDir, { dev: true, setHeaders: (res) => res.setHeader('cache-control', 'public, max-age=31536000, immutable') });
   const storyImports = createImportClosure(server.environments.client);
-  const listeners = new Set<ServerResponse>();
-
-  /** Tells every open manager that something a loader reads has changed. */
-  const broadcast = (event: 'invalidate' | 'reload') => {
-    for (const response of listeners) response.write(`event: ${event}\ndata: {}\n\n`);
-  };
 
   const assets = async (routeIds: string[]) => (await manager).assets(componentsOf(await routes(), routeIds));
 
@@ -50,21 +47,7 @@ export function createDevMiddleware(server: ViteDevServer, { base, api, heights,
         req.url = pathname;
         return files(req, res, () => send(res, 404, 'text/plain', 'Not found'));
       }
-      if (pathname === '/_events') {
-        res.writeHead(200, { 'content-type': 'text/event-stream', 'cache-control': 'no-cache', connection: 'keep-alive' });
-        res.write('retry: 1000\n\n');
-        listeners.add(res);
-        req.on('close', () => listeners.delete(res));
-        return;
-      }
-      if (pathname === '/_heights' && req.method === 'POST') {
-        // A story frame of a docs page measured its story. The next page the server renders knows.
-        let body = '';
-        for await (const chunk of req) body += chunk;
-        const { id, height } = JSON.parse(body);
-        if (typeof id === 'string' && Number.isFinite(height)) heights.set(id, height);
-        return void res.writeHead(204).end();
-      }
+      if (url.pathname === eventsUrl(base)) return signal.connect(req, res);
       const preview = /^\/preview\/([^/]+)\/?$/.exec(pathname);
       if (preview) {
         // The same list as for the manager: every module the story page will ask for, known up front,
@@ -83,12 +66,18 @@ export function createDevMiddleware(server: ViteDevServer, { base, api, heights,
         return send(res, 200, 'text/html; charset=utf-8', await server.transformIndexHtml(req.url, page));
       }
       const handler = await (await manager).server();
+      // An answer says which keys of the change signal it was computed from, and at which versions.
+      // A manager asks again when a signal overtakes one of them, and for nothing else.
       const data = /^\/_data\/([^/]+)(\/.*)?\.json$/.exec(pathname);
       if (data) {
-        const { status, body } = await handler.data(new Request(`${url.origin}${base}${data[2] ?? '/'}`), data[1], api);
+        const tracked = state.track();
+        const { status, body } = await handler.data(new Request(`${url.origin}${base}${data[2] ?? '/'}`), data[1], tracked.api);
+        res.setHeader(LIVE_HEADER, encodeURIComponent(JSON.stringify({ epoch: signal.epoch, keys: tracked.keys } satisfies Live)));
         return send(res, status, 'application/json', JSON.stringify(body));
       }
-      const response = await handler.document(new Request(url), { context: api, assets, live: true });
+      // The page is also made of the manager's own files, so it hears when those are linked again.
+      const tracked = state.track('link');
+      const response = await handler.document(new Request(url), { context: tracked.api, assets, live: { epoch: signal.epoch, keys: tracked.keys } });
       res.statusCode = response.status;
       response.headers.forEach((value, key) => res.setHeader(key, value));
       res.setHeader('cache-control', 'no-cache');
@@ -98,5 +87,5 @@ export function createDevMiddleware(server: ViteDevServer, { base, api, heights,
     }
   };
 
-  return { middleware, broadcast };
+  return middleware;
 }

@@ -74,5 +74,5 @@ export async function parseDocsPage(file: string, root: string): Promise<DocsEnt
   const { title, blocks } = parseMarkdown(await readFile(file, 'utf8'));
   const importPath = `/${path.relative(root, file).split(path.sep).join('/')}`;
   const pageTitle = title ?? path.basename(file).replace(/\.docs\.md$/, '');
-  return { type: 'docs', id: `${toId(pageTitle)}--docs`, title: pageTitle, name: pageTitle.split('/').at(-1)!, importPath, blocks };
+  return { type: 'docs', id: `${toId(pageTitle)}--docs`, title: pageTitle, name: pageTitle.split('/').at(-1)!, importPath, tags: [], blocks };
 }

@@ -73,10 +73,10 @@ await page.keyboard.press('Alt+ArrowRight');
 await selected('example-button--primary');
 await frame().getByRole('button', { name: 'Button' }).click();
 await page.keyboard.press('Alt+ArrowRight');
-await page.waitForURL(/example-button--secondary/);
+await selected('example-button--secondary');
 await frame().getByRole('button', { name: 'Button' }).click();
 await page.keyboard.press('Alt+ArrowLeft');
-await page.waitForURL(/example-button--primary/);
+await selected('example-button--primary');
 out.shortcuts = { fromTheStory: true };
 await page.keyboard.press('ControlOrMeta+Shift+ArrowDown');
 await tree.getByRole('link', { name: 'Logged Out' }).first().waitFor();
@@ -88,7 +88,8 @@ await shot('collapsed');
 
 // Search: recently opened, fuzzy results with the match marked, keys, nothing found.
 await page.keyboard.press('ControlOrMeta+k');
-expect('the search shortcut focuses the field', await search.evaluate((el) => el === document.activeElement), true);
+// The key may come from inside the story, which hands it to the manager as a message: the focus follows a moment later.
+expect('the search shortcut focuses the field', await page.waitForFunction((el) => el === document.activeElement, await search.elementHandle(), { timeout: 2000 }).then(() => true, () => false), true);
 await sidebar.getByText('Recently opened').waitFor();
 out.search = { recent: await sidebar.getByRole('option').allInnerTexts() };
 await shot('search-recent');

@@ -63,10 +63,6 @@ export function StoryFrame({ storyId, title, height: known, onReady, loading, cl
       }
       if (known === undefined) return;
       measured.set(storyId, message.height);
-      // The server puts this height in the next page it renders, so that page is right from the start.
-      if (window.__sb.live && message.height !== known) {
-        fetch(`${basename}/_heights`, { method: 'POST', body: JSON.stringify({ id: storyId, height: message.height }) }).catch(() => {});
-      }
       // What is on screen does not move. A frame that was never seen (it is below the viewport) can still become right.
       if (element.getBoundingClientRect().top >= window.innerHeight) setHeight(message.height);
     };

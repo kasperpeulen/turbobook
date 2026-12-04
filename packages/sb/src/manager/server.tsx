@@ -1,7 +1,7 @@
 import { prerender } from 'react-dom/static';
 import { createStaticHandler, createStaticRouter, StaticRouterProvider, type RouteObject } from 'react-router';
 
-import type { ServerApi } from '../shared/server-api.ts';
+import type { Live, ServerApi } from '../shared/server-api.ts';
 import { errorBoundary } from './components/error-page.tsx';
 import { ManagerContext, type Panel } from './context.tsx';
 import { RESTORE } from './layout.ts';
@@ -21,8 +21,11 @@ type Options = { routes: RouteObject[]; panels: Panel[]; basename: string };
 type RenderOptions = {
   context: ServerApi;
   assets: (routeIds: string[]) => Promise<Assets>;
-  /** True when a server stays around to push changes (dev). A static build has none. */
-  live: boolean;
+  /**
+   * Set when a server stays around to push changes (dev): the epoch of its change signal, and the
+   * keys this page is computed from once its loaders have run. A static build has no server.
+   */
+  live: false | Live;
 };
 
 const FAVICON = `data:image/svg+xml,${encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><rect width="24" height="24" rx="5" fill="#FF4785"/><path fill="#fff" d="M13.6 9.6c0 .4 2.6.2 3-.1 0-2.6-1.4-4-4-4s-4.1 1.400-4.100 3.500c0 3.700 5 3.700 5 5.700 0 .6-.3.9-.9.9-.8 0-1.100-.4-1.100-1.800 0-.3-3-.4-3.100 0-.2 3.300 1.800 4.300 4.200 4.300 2.300 0 4.100-1.200 4.100-3.400 0-3.900-5-3.800-5-5.800 0-.8.600-.9.900-.9.400 0 1 .1 1 1.500z"/></svg>')}`;

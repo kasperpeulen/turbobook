@@ -3,6 +3,8 @@ import { hydrateRoot } from 'react-dom/client';
 import { createBrowserRouter, data, generatePath, matchRoutes, redirect, type LoaderFunction, type LoaderFunctionArgs, type RouteObject } from 'react-router';
 import { RouterProvider } from 'react-router/dom';
 
+import { eventsUrl, type ChangeSignal } from '../shared/contracts.ts';
+import { LIVE_HEADER, type Keys, type Live } from '../shared/server-api.ts';
 import { ManagerContext } from './context.tsx';
 import { errorBoundary } from './components/error-page.tsx';
 import { onPreviewChange } from './preview-store.ts';
@@ -27,7 +29,7 @@ export type ClientRoute = {
 
 declare global {
   interface Window {
-    __sb: { basename: string; live: boolean; search: string };
+    __sb: { basename: string; live: false | Live; search: string };
     __staticRouterHydrationData?: { loaderData?: Record<string, unknown> };
   }
 }
@@ -51,10 +53,24 @@ export async function hydrate(routes: ClientRoute[]) {
   /**
    * The client half of a server data function: one GET per route to a URL that is a plain file
    * path. The dev server answers it by running the loader, a static build with a file written at
-   * build time. Answers are kept until the server says something changed, so a loader can run
-   * again (after an edit to a control, after a message from the story) without a request.
+   * build time. An answer is kept until the server says that something it was computed from has
+   * changed (its `keys`), so a loader can run again (after an edit to a control, after a message
+   * from the story) without a request.
    */
-  const answers = new Map<string, Promise<unknown>>();
+  const answers = new Map<string, { data: Promise<unknown>; keys?: Keys }>();
+  /** The newest version the change signal gave for each key. */
+  const signalled = new Map<string, number>();
+  const overtaken = (keys: Keys = {}) => Object.entries(keys).some(([key, version]) => (version ?? 0) < (signalled.get(key) ?? 0));
+  /** Asks again for what is on screen. A save can overtake many answers at once; they are asked for together. */
+  let asking = false;
+  const askAgain = () => {
+    if (asking) return;
+    asking = true;
+    setTimeout(() => {
+      asking = false;
+      router.revalidate();
+    });
+  };
   const dataUrl = (route: ClientRoute, params: LoaderFunctionArgs['params']) => {
     const pathname = generatePath(route.pattern, params);
     return `${basename}/_data/${route.id}${pathname === '/' ? '' : pathname}.json`;
@@ -62,14 +78,25 @@ export async function hydrate(routes: ClientRoute[]) {
   const serverData = (url: string) => {
     let answer = answers.get(url);
     if (!answer) {
-      answer = fetch(url).then(async (response) => {
-        if (!response.ok) throw data(await response.text(), { status: response.status });
-        return response.json();
-      });
-      answers.set(url, answer);
-      answer.catch(() => answers.delete(url));
+      const asked: { data: Promise<unknown>; keys?: Keys } = {
+        data: fetch(url).then(async (response) => {
+          if (!response.ok) throw data(await response.text(), { status: response.status });
+          const from: Partial<Live> = JSON.parse(decodeURIComponent(response.headers.get(LIVE_HEADER) ?? '%7B%7D'));
+          // An answer of another server than the one that made this page: everything is asked for again.
+          if (live && from.epoch !== live.epoch) return void location.reload();
+          asked.keys = from.keys;
+          // A signal that came in while this was on its way may be newer than it.
+          if (overtaken(asked.keys) && answers.get(url) === asked) {
+            answers.delete(url);
+            askAgain();
+          }
+          return response.json();
+        }),
+      };
+      answers.set(url, (answer = asked));
+      asked.data.catch(() => answers.get(url) === asked && answers.delete(url));
     }
-    return answer.then((body: any) => {
+    return answer.data.then((body: any) => {
       if (body?.$redirect) throw redirect(body.$redirect);
       if (body?.$error) throw data(body.$error.message, { status: body.$error.status });
       return body;
@@ -108,7 +135,8 @@ export async function hydrate(routes: ClientRoute[]) {
   const rendered = window.__staticRouterHydrationData?.loaderData ?? {};
   for (const match of matchRoutes(routeObjects, location, basename) ?? []) {
     const route = byId.get(match.route.id!)!;
-    if (route.hasLoader && !route.hydrate && match.route.id! in rendered) answers.set(dataUrl(route, match.params), Promise.resolve(rendered[match.route.id!]));
+    // The page says which keys it was computed from as a whole. Each of its answers is kept under all of them.
+    if (route.hasLoader && !route.hydrate && match.route.id! in rendered) answers.set(dataUrl(route, match.params), { data: Promise.resolve(rendered[match.route.id!]), keys: live ? live.keys : undefined });
   }
   const router = createBrowserRouter(routeObjects, { basename });
 
@@ -118,20 +146,35 @@ export async function hydrate(routes: ClientRoute[]) {
     useEffect(() => {
       if (location.pathname + location.search + location.hash !== actual) router.navigate(actual.slice(basename.length), { replace: true });
       if (!live) return;
-      // The server changed something a loader reads: forget the answers and ask again.
-      const events = new EventSource(`${basename}/_events`);
-      events.addEventListener('invalidate', () => {
-        answers.clear();
-        router.revalidate();
-      });
-      events.addEventListener('reload', () => location.reload());
-      // A second `open` is a new connection: the server went away and came back, with what may be another manager.
-      let opened = false;
-      events.addEventListener('open', () => {
-        if (opened) location.reload();
-        opened = true;
-      });
-      return () => events.close();
+      // The change signal. An answer that a signal overtakes is forgotten, and the routes on screen
+      // ask again. After a dropped connection the browser connects again by itself and the server
+      // sends what was missed.
+      let events: EventSource;
+      let again: ReturnType<typeof setTimeout>;
+      const listen = () => {
+        events = new EventSource(eventsUrl(basename));
+        events.onmessage = heard;
+        // After an answer that is no event stream (a proxy's error page while the server restarts)
+        // the browser gives up. Then this asks again.
+        events.onerror = () => events.readyState === EventSource.CLOSED && (again = setTimeout(listen, 1000));
+      };
+      const heard = (event: MessageEvent<string>) => {
+        const { epoch, key, version } = JSON.parse(event.data) as ChangeSignal;
+        // Another server than the one that made this page, or the manager's own files were linked
+        // again: everything is asked for again, the page's scripts included.
+        if (epoch !== live.epoch || (key === 'link' && version > (live.keys.link ?? 0))) return location.reload();
+        signalled.set(key, version);
+        for (const [url, answer] of answers) {
+          if (!overtaken(answer.keys)) continue;
+          answers.delete(url);
+          askAgain();
+        }
+      };
+      listen();
+      return () => {
+        clearTimeout(again);
+        events.close();
+      };
     }, []);
     return null;
   }

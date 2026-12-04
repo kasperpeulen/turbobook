@@ -1,0 +1,138 @@
+// Checks that what a story reports reaches a page with its first paint, and that a report of older
+// code is never served. Runs against the dev server: it edits files of the host app and puts them back.
+// Usage: node tools/reports-check.mjs http://localhost:6700/__storybook
+import { readFileSync, writeFileSync } from 'node:fs';
+import path from 'node:path';
+
+const origin = process.argv[2] ?? 'http://localhost:6700/__storybook';
+const host = path.join(import.meta.dirname, '../host');
+const problems = [];
+const out = { problems };
+const check = (name, ok, detail) => void (ok || problems.push(detail === undefined ? name : `${name}: ${JSON.stringify(detail)}`));
+const text = async (pathname) => (await fetch(origin + pathname)).text();
+const json = async (pathname) => {
+  const response = await fetch(origin + pathname);
+  return { keys: JSON.parse(decodeURIComponent(response.headers.get('x-sb-live') ?? '%7B%7D')).keys ?? {}, body: await response.json() };
+};
+const controls = (id) => json(`/_data/controls/story/${id}/controls.json`);
+const valueOf = ({ body }, name) => body.rows.find((row) => row.name === name)?.value;
+
+/** The change signal, as a manager hears it. `since(mark)` is what arrived after a point in time. */
+async function listen(lastEventId) {
+  const abort = new AbortController();
+  const response = await fetch(`${origin}/_events`, { signal: abort.signal, headers: lastEventId ? { 'last-event-id': lastEventId } : {} });
+  const events = [];
+  (async () => {
+    let buffer = '';
+    for await (const chunk of response.body.pipeThrough(new TextDecoderStream())) {
+      buffer += chunk;
+      for (let end = buffer.indexOf('\n\n'); end >= 0; end = buffer.indexOf('\n\n')) {
+        const fields = Object.fromEntries(buffer.slice(0, end).split('\n').map((line) => [line.slice(0, line.indexOf(':')), line.slice(line.indexOf(':') + 2)]));
+        buffer = buffer.slice(end + 2);
+        if (fields.data) events.push({ id: fields.id, ...JSON.parse(fields.data) });
+      }
+    }
+  })().catch(() => {});
+  return { events, close: () => abort.abort() };
+}
+const until = async (test, ms = 5000) => {
+  for (const started = Date.now(); Date.now() - started < ms; await new Promise((resolve) => setTimeout(resolve, 20))) if (test()) return true;
+  return false;
+};
+const edit = (file, change) => {
+  const original = readFileSync(path.join(host, file), 'utf8');
+  writeFileSync(path.join(host, file), change(original));
+  return () => writeFileSync(path.join(host, file), original);
+};
+
+const FIXTURE = 'example-button--from-fixture';
+const OTHER = 'example-header--logged-in';
+
+// 1. First paint. The values of a story the text does not spell out are in the HTML of its page.
+{
+  const html = await text(`/story/${FIXTURE}/controls`);
+  check('a value from an imported fixture is in the first HTML', html.includes('Save changes'));
+  check('options computed from the fixture are in the first HTML', html.includes('Discard') && html.includes('Publish'));
+  const story = await json(`/_data/story/story/${FIXTURE}.json`);
+  out.tools = story.body.tools;
+  check('the toolbar menu of the preview file is known to the server', story.body.tools?.[0]?.global === 'theme' && story.body.tools[0].items.length === 2, story.body.tools);
+  check('the layout a story composes is known', story.body.story.layout === 'centered', story.body.story);
+  out.keys = Object.keys(story.keys).map((key) => key.replace(/:\/.*\//, ':…/'));
+  check('an answer says what it was computed from', `story:${FIXTURE}` in story.keys && 'project' in story.keys && Object.keys((await controls(FIXTURE)).keys).some((key) => key.startsWith('component:')), story.keys);
+  const docs = await text('/docs/example-swatch--docs');
+  const heights = [...docs.matchAll(/<iframe[^>]*data-story-frame="[^"]+"[^>]*height="(\d+)"/g)].map((match) => Number(match[1]));
+  out.docsFrameHeights = [...new Set(heights)];
+  check('every frame of a docs page has its measured height in the first HTML', heights.length === 24 && new Set(heights).size > 1, heights);
+}
+
+// 2. A change reaches exactly the stories that use the file, and the old value is gone at once.
+{
+  const signal = await listen();
+  await until(() => signal.events.length > 0);
+  const epoch = signal.events[0]?.epoch;
+  let mark = signal.events.length;
+  const started = Date.now();
+  const restore = edit('src/stories/Button.fixtures.ts', (source) => source.replace("save: 'Save changes'", "save: 'Saved'"));
+  try {
+    check('the story that uses the fixture is signalled', await until(() => signal.events.slice(mark).some((event) => event.key === `story:${FIXTURE}`)));
+    out.signalAfterSaveMs = Date.now() - started;
+    // From the signal on, the server never answers with the old value: it has the new one, or none yet.
+    const first = valueOf(await controls(FIXTURE), 'label');
+    check('no value of the old code after the signal', first === 'Saved' || first === undefined, first);
+    check('the new value arrives', await until(async () => valueOf(await controls(FIXTURE), 'label') === 'Saved'));
+    out.newValueAfterSaveMs = Date.now() - started;
+    await new Promise((resolve) => setTimeout(resolve, 300));
+    const keys = signal.events.slice(mark).map((event) => event.key);
+    out.signalledByFixtureEdit = [...new Set(keys)];
+    check('only the stories of the file that imports the fixture are signalled', keys.every((key) => key.startsWith('story:example-button--') || key.startsWith('component:')), keys);
+    check('the versions of a key count up', signal.events.filter((event) => event.key === `story:${FIXTURE}`).every((event, i, all) => i === 0 || event.version > all[i - 1].version));
+    check('every signal carries the epoch', signal.events.every((event) => event.epoch === epoch));
+  } finally {
+    mark = signal.events.length;
+    restore();
+  }
+  check('the story is signalled again when the file is put back', await until(() => signal.events.slice(mark).some((event) => event.key === `story:${FIXTURE}`)));
+  check('the first value is back', await until(async () => valueOf(await controls(FIXTURE), 'label') === 'Save changes'));
+
+  // A save that changes nothing changes no revision: nobody is told, and no story runs again.
+  await new Promise((resolve) => setTimeout(resolve, 500));
+  mark = signal.events.length;
+  edit('src/stories/Button.fixtures.ts', (source) => source);
+  await new Promise((resolve) => setTimeout(resolve, 500));
+  check('a save without a change signals no story', !signal.events.slice(mark).some((event) => event.key.startsWith('story:')), signal.events.slice(mark));
+
+  // Two saves right after each other, as an editor that formats on save makes them, with a run of
+  // the story in between. Whatever order Vite and the browser see them in, the value that stays is the last one.
+  for (const gap of [5, 15, 25, 40, 60, 90]) {
+    const restore = edit('src/stories/Button.fixtures.ts', (source) => source.replace("save: 'Save changes'", `save: 'First ${gap}'`));
+    controls(FIXTURE).catch(() => {});
+    await new Promise((resolve) => setTimeout(resolve, gap));
+    edit('src/stories/Button.fixtures.ts', (source) => source.replace(`save: 'First ${gap}'`, `save: 'Second ${gap}'`));
+    await new Promise((resolve) => setTimeout(resolve, 1500));
+    const value = valueOf(await controls(FIXTURE), 'label');
+    restore();
+    check(`after two saves ${gap} ms apart the value is that of the second`, value === `Second ${gap}`, value);
+    await until(async () => valueOf(await controls(FIXTURE), 'label') === 'Save changes');
+  }
+
+  // 3. A dropped connection: connecting again with the last id it saw gives what it missed, and only that.
+  // The stories of the saves above run again once the saving has stopped for five seconds. Wait that out.
+  for (let count = -1; count !== signal.events.length; await new Promise((resolve) => setTimeout(resolve, 7000))) count = signal.events.length;
+  const seen = signal.events.at(-1);
+  signal.close();
+  const restoreHeader = edit('src/stories/Header.tsx', (source) => source.replace('Acme', 'Acme Inc'));
+  const again = await listen(seen.id);
+  try {
+    check('a manager that connects again hears what it missed', await until(() => again.events.some((event) => event.key === `story:${OTHER}`)), again.events);
+    await new Promise((resolve) => setTimeout(resolve, 300));
+    out.missedWhileAway = [...new Set(again.events.map((event) => event.key.replace(/:\/.*\//, ':…/')))];
+    check('and nothing it already had', !again.events.some((event) => event.key.startsWith('story:example-button--') || event.key === 'link'), again.events);
+  } finally {
+    restoreHeader();
+    await until(() => again.events.filter((event) => event.key === `story:${OTHER}`).length > 1);
+    again.close();
+  }
+}
+
+console.log(JSON.stringify(out, null, 2));
+process.exit(problems.length > 0 ? 1 : 0);

@@ -3,7 +3,7 @@
 // story runs here, and nothing the author wrote is executed.
 import { data, type Block, type LoaderArgs, type Prop, type StoryEntry } from 'sb/manager';
 
-/** `height` is how tall the story is, if a browser measured it before. The page then shows its frame at that height. */
+/** `height` is how tall the story is, if the server's browser has run it. The page then shows its frame at that height. */
 export type DocsStory = { id: string; name: string; description?: string; height?: number };
 export type DocsBlock = Exclude<Block, { type: 'story' | 'props' }> | { type: 'story'; story?: DocsStory; id: string } | { type: 'props'; props: Prop[] };
 
@@ -13,10 +13,13 @@ export async function loader({ params, context }: LoaderArgs) {
   if (page?.type !== 'docs') throw data(`There is no docs page "${params.docsId}".`, { status: 404 });
 
   const storiesOf = (componentId: string) => [...entries.values()].filter((entry): entry is StoryEntry => entry.type === 'story' && entry.componentId === componentId);
-  const toStory = ({ id, name, description }: StoryEntry): DocsStory => ({ id, name, description, height: context.height(id) });
-  const propsOf = async (componentId: string) => {
+  const toStory = async ({ id, name, description }: StoryEntry): Promise<DocsStory> => {
+    const height = (await context.story(id))?.reports['core/height']?.value as { height: number } | undefined;
+    return { id, name, description, height: height?.height };
+  };
+  const componentOf = async (componentId: string) => {
     const [story] = storiesOf(componentId);
-    return story?.component ? context.props(story.component) : [];
+    return story?.component && context.component(story.component);
   };
 
   if (page.blocks) {
@@ -24,9 +27,9 @@ export async function loader({ params, context }: LoaderArgs) {
       page.blocks.map(async (block): Promise<DocsBlock> => {
         if (block.type === 'story') {
           const story = entries.get(block.id);
-          return { type: 'story', id: block.id, story: story?.type === 'story' ? toStory(story) : undefined };
+          return { type: 'story', id: block.id, story: story?.type === 'story' ? await toStory(story) : undefined };
         }
-        if (block.type === 'props') return { type: 'props', props: await propsOf(block.of) };
+        if (block.type === 'props') return { type: 'props', props: (await componentOf(block.of))?.props ?? [] };
         return block;
       }),
     );
@@ -34,17 +37,15 @@ export async function loader({ params, context }: LoaderArgs) {
   }
 
   // The generated page: title, description, the first story, the props, then every story.
-  const stories = storiesOf(page.of!);
-  const component = stories[0]?.component;
-  const description = component ? context.description(component) : '';
-  const [primary, ...rest] = stories;
+  const [component, [primary, ...rest]] = await Promise.all([componentOf(page.of!), Promise.all(storiesOf(page.of!).map(toStory))]);
+  const description = component?.description;
   const blocks: DocsBlock[] = [
     { type: 'heading', level: 1, content: [page.title.split('/').at(-1)!] },
     ...(description ? [{ type: 'paragraph' as const, content: [description] }] : []),
-    ...(primary ? [{ type: 'story' as const, id: primary.id, story: { ...toStory(primary), name: '', description: undefined } }] : []),
-    { type: 'props', props: await propsOf(page.of!) },
+    ...(primary ? [{ type: 'story' as const, id: primary.id, story: { ...primary, name: '', description: undefined } }] : []),
+    { type: 'props', props: component?.props ?? [] },
     ...(rest.length > 0 ? [{ type: 'heading' as const, level: 2, content: ['Stories'] }] : []),
-    ...rest.map((story) => ({ type: 'story' as const, id: story.id, story: toStory(story) })),
+    ...rest.map((story) => ({ type: 'story' as const, id: story.id, story })),
   ];
   return { title: page.title, blocks };
 }

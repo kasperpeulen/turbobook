@@ -4,8 +4,8 @@ export { data, redirect, Link, NavLink, Outlet, useLoaderData, useLocation, useN
 
 export { useArgs, useGlobal, useLinkSearch, usePageState, useSession } from './session.ts';
 export { meets, sameArg } from '../shared/conditions.ts';
-export { storyPageUrl } from '../shared/contracts.ts';
-export type { Args, Condition, Globals, PageState, SessionState } from '../shared/contracts.ts';
+export { decodeValue, isOpaque, storyPageUrl } from '../shared/contracts.ts';
+export type { Args, Condition, Globals, Opaque, PageState, SessionState } from '../shared/contracts.ts';
 export { useManager } from './context.tsx';
 export { StoryFrame } from './components/story-frame.tsx';
 export { Tool } from './components/tool.tsx';
@@ -13,7 +13,7 @@ export { Toolbar } from './components/toolbar.tsx';
 export { clearActions, previewState } from './preview-store.ts';
 export type { ActionEvent, FrameState } from './preview-store.ts';
 export type { ClientLoaderArgs } from './client.tsx';
-export type { AddonDefinition, Block, Inline, LoaderArgs, Opaque, Prop, RouteDefinition, ServerApi, StoryEntry } from '../shared/server-api.ts';
+export type { AddonDefinition, Block, Inline, LoaderArgs, Prop, RouteDefinition, ServerApi, StoryEntry } from '../shared/server-api.ts';
 
 export { cn } from './lib/utils.ts';
 export { Button } from './components/ui/button.tsx';
