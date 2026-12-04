@@ -59,7 +59,7 @@ export const Generated = meta.story({
     expect(canvas.getAllByTestId('docs-story')).toHaveLength(2);
     expect(canvas.getByTitle('Sizes')).toHaveAttribute('height', '68');
     // Only the first story has its toolbar, as in Storybook.
-    expect(canvas.getAllByRole('toolbar', { name: 'Story tools' })).toHaveLength(1);
+    expect(canvas.getAllByRole('group', { name: 'Story tools' })).toHaveLength(1);
     expect(canvas.getByRole('link', { name: 'Open canvas in new tab' })).toHaveAttribute('href', expect.stringContaining(`/preview/${SHOWN}/`));
     // The code of a story that is its component and its args is written from its args.
     await userEvent.click(canvas.getAllByRole('button', { name: 'Show code' })[0]);

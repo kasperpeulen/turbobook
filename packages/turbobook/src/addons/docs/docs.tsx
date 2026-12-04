@@ -134,7 +134,7 @@ function Canvas({ story, code, open: opened = false, toolbar, at }: { story: Doc
     <section className="my-6" data-testid="docs-story" data-story={story.id}>
       <div className="border-border bg-canvas overflow-hidden rounded-md border shadow-sm">
         {toolbar && (
-          <div className="border-border flex h-10 items-center justify-between border-b px-1.5" role="toolbar" aria-label="Story tools">
+          <div className="border-border flex h-10 items-center justify-between border-b px-1.5" role="group" aria-label="Story tools">
             <div className="flex gap-0.5">
               <button type="button" className={tool} aria-label="Reload story" title="Reload story" onClick={() => set({ reruns: current.reruns + 1 })}>
                 <SyncIcon />

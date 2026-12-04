@@ -458,15 +458,15 @@ The step debugger is state, not a message: a global says after which step the pl
 
 **Storybook today.** A docs page is rendered inside the preview, with the docs blocks and the MDX runtime in the preview's bundle. By default a React story on it is rendered inline, in the same document as the page.
 
-**Turbobook.** The manager renders the article, so it is in the first HTML. Every story on the page is that story's own page in a frame, loaded when it comes near the viewport. A docs page is an MDX file, as in Storybook, split by one rule: Markdown and docs blocks go to the manager as data, and any other JSX is the author's own code, so it runs on a story page, in a frame. No docs code runs in a story page, and none of the author's code runs in the manager.
+**Turbobook.** The manager renders the article, so it is in the first HTML. Every story on the page is that story's own page in a frame, loaded when it comes near the viewport. A docs page is an MDX file, as in Storybook, split by one rule: where an element is drawn is read off its import. Markdown and Storybook's blocks go to the manager as data. A docs component that the project's manager file exports is drawn by the manager, with its props as data and what it holds as more of the page. Any other JSX is the author's app code, so it runs on a story page, in a frame. No docs code runs in a story page, and nothing of the MDX file runs in the manager. Code is coloured on the server, by Shiki.
 
 **It costs.**
 
 - A frame per story. In a project whose preview file pulls in 300 to 1,000 modules, a fresh frame costs 62 to 97 ms in dev, and twenty of them 1.1 to 2.6 s (measured once, in a review of the design).
 - A frame's height is only known once the story has run.
-- A docs block cannot stand inside the author's own JSX, nor the other way round, and a block's props are literals and imports. Storybook's MDX allows both.
+- A docs block cannot stand inside the author's app JSX, nor the other way round, and a block's props are literals and imports. A docs component's props are literals. Storybook's MDX allows all of it, because it runs the whole page in the preview.
 
-**Not built:** some of Storybook's blocks (`Subtitle`, `Markdown`, the blocks for design tokens) and a table of contents.
+**Not built:** `Unstyled` and the blocks for design tokens, and an addon's own docs components (they come with the addon contract).
 
 ### 10. A static build is the server frozen as files
 
