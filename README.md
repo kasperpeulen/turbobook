@@ -64,15 +64,15 @@ A switch is equal because both switch inside a frame that is already there. 32 m
 
 ### What the numbers do not say
 
-- **Turbobook does far less.** It has no test widget, no composition, no theming, no onboarding, one renderer (React) and one bundler (Vite). Storybook's numbers carry all of that. How much of the difference is the design and how much is the missing features was not separated.
+- **Turbobook does far less.** It has no test widget, no composition, no theming, no onboarding, no Accessibility panel (the check itself runs), one renderer (React) and one bundler (Vite). Storybook's numbers carry all of that. How much of the difference is the design and how much is the missing features was not separated.
 - **Turbobook's numbers have grown with every feature.** Its first prototype painted a story in 67 ms, with 178 KB of manager JavaScript.
-- **These are static builds.** No dev server was timed against `storybook dev`. In dev, Turbobook today runs every story in a background Chrome, and a page can wait up to 400 ms for such a run: see [where it stands](#where-it-stands).
+- **These are static builds.** No dev server was timed against `storybook dev`. And dev has a cost that a static site has not. To know every panel's values before a page is asked for, the dev server opens each story once in a headless Chrome of its own, in the background. A page can wait up to 400 ms for that. More under [two listeners](#two-listeners).
 - **Painted is not interactive.** The table says when the story is on the screen, not when the manager's buttons answer.
 
 ### Why it is faster
 
 1. **The first HTML is the complete page.** The sidebar, the toolbar, the panel with its values and the iframe of the story are in it, also with JavaScript switched off. So the browser requests the story's iframe at once. In Storybook the manager's JavaScript has to load and run before there is an iframe.
-2. **The page names everything it needs.** The scripts, the stylesheet, the fonts and one data file are named in the head, so the browser fetches them all at once. No script has to run to find the next request.
+2. **The page names everything it needs.** The scripts, the stylesheet, the fonts and one data file (the sidebar's full list) are named in the head, so the browser fetches them all at once. No script has to run to find the next request.
 3. **The manager is one build.** The core, every addon's panel and the UI library are bundled together. What nobody imports is not there.
 4. **A story page loads what its story uses.** A story without a play function loads no test library.
 
@@ -89,14 +89,14 @@ Advice that follows from what was built and measured here. None of it is a decis
 
 ## The architecture
 
-**Three runtimes, and every kind of state has one owner.** Nothing is mirrored from one runtime into another, so there is no sync engine. How far that holds is under [why there is no shared store](#why-there-is-no-shared-store).
+**Three runtimes, and every kind of state has one owner.** So there is no engine that keeps copies of state in sync. How far that holds is under [why there is no shared store](#why-there-is-no-shared-store).
 
 <picture><source media="(prefers-color-scheme: dark)" srcset="docs/diagrams/architecture.dark.svg"><img src="docs/diagrams/architecture.light.svg" width="400" alt="Three runtimes: the server, the manager and the story page. Wire 1: the server answers the manager over HTTP. Wire 2: a host navigates a story page to a URL. Wire 3: the story page sends messages to its host. Wire 3 has two listeners: the manager's frame, which keeps what it hears in the tab, and a runner, whose results the server keeps."></picture>
 
 An arrow shows where data goes. Two words first:
 
-- A **run** is one go of a story: it loads, renders, and plays its play function.
-- A **host** is whoever opened a story page and listens to it. There are two: the manager's frame, and a runner.
+- A **run** is one go of a story, from loading it to the end of its play function. Showing the same story again with other args is not a new run.
+- A **host** is whoever opened a story page and listens to it. There are two: the manager, which shows the story page in a frame, and a runner.
 
 The three runtimes:
 
@@ -152,29 +152,30 @@ So a tab never writes to the server.
 
 **Why a runner at all?** The server reads story files as text. Some of what the first HTML shows cannot be read that way: args that are spread, imported or computed, and how tall a story is (a docs page needs that). Only a run knows those. So something has to run stories outside the tab and keep the results.
 
-- **Today** the runner is the server's own headless Chrome. It runs every story once, in dev and in a build, in the server's own process. That is why its arrow to the server has no number: it is not a wire between runtimes.
+- **Today** the runner is a headless Chrome that the server starts and drives itself. It runs every story once, in dev and in a build. The server is its own listener there, which is why that arrow has no number: it is not a wire between runtimes.
 - **Decided, not built:** the runner becomes Vitest. A Vitest browser test opens the same story page, and Vitest's reporter tells the server.
 - **Open:** whether a page in dev may wait for such a run. See [where it stands](#where-it-stands).
 
 ### Why there is no shared store
 
-In Storybook the same state lives in more than one runtime. The preview owns the args, globals and argTypes, and the manager mirrors them through channel events such as `STORY_ARGS_UPDATED`, `SET_GLOBALS` and `STORY_PREPARED`. Its universal store and its open service system (`core/src/shared/open-service`) exist to keep such **replicas** in sync between the server, the manager and the preview.
+In Storybook the same state lives in more than one runtime. The preview owns the args, globals and argTypes, and the manager mirrors them through channel events such as `STORY_ARGS_UPDATED`, `SET_GLOBALS` and `STORY_PREPARED`. For state that more than one runtime changes, Storybook has its universal store and its open service system (`core/src/shared/open-service`): every runtime holds a **replica**, and a write reaches the others as a patch.
 
 Here every kind of state has one owner and nothing is mirrored, so there is nothing to sync. That claim has limits:
 
 - **It is shown for reading only:** a first paint, a static build, and live updates in dev. Nothing writes to the server yet. There is no `POST` endpoint, and the first write will test the claim: asking for a test run from the UI would be one.
 - **The manager does listen to its frame.** Controls shows the values the story on screen really has, the Interactions panel shows the steps as they happen, and shortcuts work while the focus is in the story. Where the server and the tab both know a thing, a panel takes the tab's. That rule is written by hand in five panels.
+- **The manager keeps a cache of the server's answers**, and the server tells it which to ask again. That is a cache of what was read, not a second owner.
 - **A proposal is the one fragile spot.** For a moment two sides hold the same state: the story page shows what it asked for before the session answers.
 - The open service system is not ruled out. This prototype set out to try without it first.
 
 ## What happens when
 
-Four moments, over the same three runtimes. In these pictures an arrow starts at whoever acts.
+Four moments, over the same three runtimes. In these pictures an arrow starts at whoever acts, and a dashed arrow is a message.
 
 ### You open a URL
 
 <p>
-<picture><source media="(prefers-color-scheme: dark)" srcset="docs/diagrams/open-url-storybook.dark.svg"><img src="docs/diagrams/open-url-storybook.light.svg" width="400" alt="Opening a story URL in Storybook today: an empty page, then the manager's JavaScript, then the index, then the preview frame, its JavaScript, the index again and the story. Each step is found by running the one before."></picture>
+<picture><source media="(prefers-color-scheme: dark)" srcset="docs/diagrams/open-url-storybook.dark.svg"><img src="docs/diagrams/open-url-storybook.light.svg" width="400" alt="Opening a story URL in Storybook today: an empty page, then the manager's JavaScript, then the index, then the preview frame, its JavaScript, the index again and the story. Most steps are only found by running the one before."></picture>
 <picture><source media="(prefers-color-scheme: dark)" srcset="docs/diagrams/open-url-turbobook.dark.svg"><img src="docs/diagrams/open-url-turbobook.light.svg" width="400" alt="Opening a story URL in Turbobook: the server sends the complete page, the browser fetches everything the page names in one wave, and the story page loads in that same wave."></picture>
 </p>
 
@@ -195,8 +196,6 @@ A toolbar menu takes the same path: choosing "Dark" sets the global `theme`, and
 ### You save a file, in dev
 
 <picture><source media="(prefers-color-scheme: dark)" srcset="docs/diagrams/save-file.dark.svg"><img src="docs/diagrams/save-file.light.svg" width="400" alt="Saving a file in dev: Vite updates the story page in place, the server learns from Vite's module graph which stories load the file, and tells every open manager which answers to ask again."></picture>
-
-The story page in the tab has then run the changed story itself and reported it. The server's own Chrome runs the stories that the file reaches again, 5 seconds after the last save.
 
 A change to the manager's own source, or to an addon's panel, builds the manager again (about 0.2 s) and reloads the page.
 
@@ -236,7 +235,7 @@ export default defineConfig({
 
 ### 2. The manager is one build, on the user's machine
 
-**Storybook today.** The manager is built before it is published. On the user's machine each addon's manager entry is bundled into a file of its own. An addon does not import React or Storybook's API: it gets them from globals such as `__REACT__` and `__STORYBOOK_API__`, and registers its panels at run time.
+**Storybook today.** The manager is built before it is published. On the user's machine each addon's manager entry is bundled into a file of its own. Its imports of React and of Storybook's API are replaced by globals such as `__REACT__` and `__STORYBOOK_API__`, and it registers its panels at run time.
 
 **Turbobook.** When the dev server or a build starts, the core, every addon's panels and the project's `.turbobook/manager.*` go through one Vite build. So there is one React, one UI library and one stylesheet, and the server can render an addon's panel into the first HTML. A panel is a React component that imports what it needs from `turbobook/manager`, like any module.
 
@@ -394,7 +393,7 @@ The two sides of an addon talk the way the architecture does: state goes down as
 
 **Not solved yet.**
 
-- A review of the design called the addon's shape "mostly right and not ready as a contract". An addon has no name and takes no options, and two panels with the same path are not caught.
+- An independent review of the design called the addon's shape "mostly right and not ready as a contract". An addon has no name and takes no options, and two panels with the same path are not caught.
 
 ### 8. A play function gets its tools from its context
 
@@ -481,7 +480,7 @@ Moving the open panel from the path to the query would make one page per story. 
 
 As of 4 December 2026.
 
-**Built, on `main`.** Everything in the ten choices above, except what they mark as not built or not solved, and the server's own headless Chrome as the runner. An accessibility check runs on the story page. Its panel is not built.
+**Built, on `main`.** Everything in the ten choices above, except what they mark as not built or not solved. The runner is the server's own headless Chrome. An accessibility check runs on the story page; its panel is not built.
 
 **Decided, not built.**
 
@@ -490,7 +489,7 @@ As of 4 December 2026.
 
 **Open.**
 
-- **Does opening a page in dev ever start a run outside the tab?** Today it does: the server's Chrome runs every story in the background, and a page waits up to 400 ms for a run it needs. A review of the design advises never: runs happen when asked for (a test run, a build), the server remembers their results, and the tab's own story fills the gaps. The price of never: in dev, for a story nobody ran, the Controls values arrive after the first paint.
+- **Does opening a page in dev ever start a run outside the tab?** Today it does: the server's Chrome runs every story in the background, and a page waits up to 400 ms for a run it needs. An independent review of the design advises never: runs happen when asked for (a test run, a build), the server remembers their results, and the tab's own story fills the gaps. The price of never: in dev, for a story nobody ran, the Controls values arrive after the first paint.
 - **Is the open panel in the URL's path, or in the query?** The path makes every deep link complete on a static site, and makes stories times panels pages. The query makes one page per story.
 - **Is 15 updates a second enough** for a story under a dragged control?
 - **Is the step debugger's pause a global, or a field of its own in the URL?**

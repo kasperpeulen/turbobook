@@ -94,9 +94,9 @@ export const diagrams: Record<string, Diagram> = {
 
   'open-url-storybook': {
     type: 'lanes',
-    alt: 'Opening a story URL in Storybook today: an empty page, then the manager’s JavaScript, then the index, then the preview frame, its JavaScript, the index again and the story. Each step is found by running the one before.',
+    alt: 'Opening a story URL in Storybook today: an empty page, then the manager’s JavaScript, then the index, then the preview frame, its JavaScript, the index again and the story. Most steps are only found by running the one before.',
     title: 'Storybook today',
-    subtitle: 'Each step is found by running the one before.',
+    subtitle: 'Most steps are only found by running the one before.',
     lanes: STORYBOOK,
     steps: [
       { from: 'manager', to: 'server', text: 'Asks for the URL. The answer is the same for every URL: an empty `<div id="root">`' },
@@ -119,7 +119,7 @@ export const diagrams: Record<string, Diagram> = {
     lanes: TURBOBOOK,
     steps: [
       { from: 'manager', to: 'server', text: 'Asks for the URL. The answer is the complete page: sidebar, toolbar, the panel with its values, the frame' },
-      { from: 'manager', to: 'server', text: 'One wave: the scripts, the stylesheet, the fonts and one data file, all named in the HTML' },
+      { from: 'manager', to: 'server', text: "One wave: the scripts, the stylesheet, the fonts and the sidebar's list, all named in the HTML" },
       { from: 'page', to: 'server', text: 'In that same wave: the story page, whose head preloads every module of its story' },
       { mark: 'The manager is painted, complete' },
       { mark: 'The story is painted' },
