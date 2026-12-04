@@ -64,9 +64,9 @@ export function StoryMenu({ storyId, mark, onClose }: Props) {
             key={panel.name}
             render={
               <Link
-                to={`/story/$storyId/${panel.name}`}
+                to="/story/$storyId"
                 params={{ storyId }}
-                search={linkSearch(storyId)}
+                search={{ ...linkSearch(storyId), panel: panel.name }}
               />
             }
           >

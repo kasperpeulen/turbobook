@@ -22,8 +22,8 @@ const meta = preview.meta({
     layout: 'fullscreen',
     ...NOT_IN_FRAMES,
     ...inManager({
-      path: 'story/$storyId/$panel',
-      url: `/story/${SHOWN}/controls`,
+      path: 'story/$storyId',
+      url: `/story/${SHOWN}`,
       page: StoryRoute,
       panels: PANELS,
       tools: TOOLS,
@@ -60,7 +60,7 @@ export const Default = meta.story({
       'true',
     );
     await userEvent.click(canvas.getByRole('treeitem', { name: 'Secondary' }));
-    expect(loaded.manager.router.history.location.pathname).toBe(`/story/${NEXT}/controls`);
+    expect(loaded.manager.router.history.location.pathname).toBe(`/story/${NEXT}`);
     // A drawer has done its work once a page was chosen.
     await waitFor(() => expect(document.documentElement.dataset.drawer).toBeUndefined());
     expect(document.querySelector('[inert]')).toBeNull();

@@ -26,12 +26,13 @@ import type { Context, DocsComponents, Panel } from '../src/manager/context.tsx'
 import { WIDE } from '../src/manager/layout.ts';
 import { answerWith } from '../src/manager/read.ts';
 import { listen, record } from '../src/manager/reports.ts';
+import { panelSearch } from '../src/manager/router.tsx';
 import type { Found, ProjectTools, ReportDef, TestRun } from '../src/shared/contracts.ts';
 
 export type Manager = {
   /** Where the router is: a path of the manager, with its query. `/` when left out. */
   url?: string;
-  /** The route that is open, as an addon's manifest writes a path: `story/$storyId/controls`. It is what gives `useParams()` its names. */
+  /** The route that is open, as an addon's manifest writes a path: `story/$storyId`. It is what gives `useParams()` its names. */
   path?: string;
   /** What the route that is open shows inside the story, for a story with an `<Outlet />` in it: the shell, around a page. */
   page?: () => ReactNode;
@@ -88,10 +89,8 @@ const TESTS: TestRun = { total: 0, done: 0, running: false, watching: false };
 const FOUND: Found = {};
 
 const Shown = createContext<() => ReactNode>(() => null);
-const Slot = () => {
-  const Story = use(Shown);
-  return <Story />;
-};
+/** What the route shows inside the story: the story's own render, called here as the slot's content. */
+const Slot = () => use(Shown)();
 
 /** The base this Turbobook is served from: a frame in a story shows a story page of the same build. */
 const basename = () =>
@@ -128,7 +127,7 @@ export async function loader({ parameters }: StoryContext): Promise<{ manager: L
   const page: Context['page'] = {
     basename: basename(),
     live: live && { epoch: 'story', at: 0 },
-    search: '',
+    url,
     assets: { entry: '', modules: [], styles: [], fonts: [] },
   };
   const context: Context = { queryClient, panels, tools, page, components };
@@ -144,6 +143,8 @@ export async function loader({ parameters }: StoryContext): Promise<{ manager: L
     const route = createRoute({
       getParentRoute: () => root,
       path: at,
+      // A story's page has the manager's rule for which panel is open, so its tabs say what they say there.
+      ...(at === 'story/$storyId' && panelSearch(panels)),
       component: Slot,
       loader: async (args) => void (await loader?.(args)),
     });

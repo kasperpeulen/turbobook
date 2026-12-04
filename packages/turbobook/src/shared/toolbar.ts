@@ -94,7 +94,7 @@ export function mergeParameters<T extends object>(...levels: (T | undefined)[]):
  */
 export const compact = (
   global: Record<string, Json | undefined>,
-  own: unknown = undefined,
+  own?: unknown,
 ): Json | undefined => {
   const kept = Object.entries(global).filter(
     ([key, value]) => value !== undefined && !(value === false && record(own)[key] !== true),

@@ -23,14 +23,12 @@ const ownKey = (own: unknown) =>
   typeof own === 'object' && own !== null && 'value' in own ? own.value : undefined;
 
 /** A dot in the colour of a background, as Storybook marks its items. */
-const swatch =
-  (color: string) =>
-  ({ className }: { className?: string }) => (
-    <span
-      className={`${className ?? ''} inline-block size-3 shrink-0 rounded-full border border-black/10`}
-      style={{ background: color }}
-    />
-  );
+const Swatch = ({ color }: { color: string }) => (
+  <span
+    className="inline-block size-3 shrink-0 rounded-full border border-black/10"
+    style={{ background: color }}
+  />
+);
 
 /** The background and the grid. `disable` takes both away, as in Storybook. */
 export function Backgrounds({ storyId }: { storyId?: StoryId }) {
@@ -45,13 +43,16 @@ export function Backgrounds({ storyId }: { storyId?: StoryId }) {
   const entries = Object.entries(options);
   return (
     <>
-      <SwitchView title="Grid" icon={GridIcon} on={grid} onToggle={() => set(key, !grid)} />
+      <SwitchView title="Grid" icon={<GridIcon />} on={grid} onToggle={() => set(key, !grid)} />
       <MenuView
         title="Background"
-        icon={PhotoIcon}
+        icon={<PhotoIcon />}
         // As Storybook's: the toolbar says which background is chosen.
         dynamicTitle
-        items={entries.map(([, option]) => ({ title: option.name, icon: swatch(option.value) }))}
+        items={entries.map(([, option]) => ({
+          title: option.name,
+          icon: <Swatch color={option.value} />,
+        }))}
         chosen={entries.findIndex(([name]) => name === key)}
         onChoose={(index) => set(entries[index][0], grid)}
         changed={key !== ownKey(own)}
@@ -82,12 +83,12 @@ export function Viewport({ storyId }: { storyId?: StoryId }) {
   return (
     <MenuView
       title="Viewport"
-      icon={GrowIcon}
+      icon={<GrowIcon />}
       dynamicTitle
-      items={entries.map(([, option]) => ({
-        title: option.name,
-        icon: option.type && VIEWPORT_ICONS[option.type],
-      }))}
+      items={entries.map(([, option]) => {
+        const Icon = option.type && VIEWPORT_ICONS[option.type];
+        return { title: option.name, icon: Icon && <Icon /> };
+      })}
       chosen={entries.findIndex(([name]) => name === key)}
       onChoose={(index) => set(entries[index][0])}
       changed={key !== ownKey(own)}

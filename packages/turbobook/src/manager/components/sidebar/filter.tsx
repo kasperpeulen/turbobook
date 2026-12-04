@@ -30,14 +30,14 @@ import {
 } from '../ui/dropdown-menu.tsx';
 
 /** The two kinds of page Turbobook itself knows. Every other tag is one somebody wrote on a story. */
-const BUILT_IN: [tag: string, label: string, icon: ReactNode][] = [
-  [DOCS_TAG, 'Documentation', <DocumentIcon className="text-docs" />],
-  ['play-fn', 'Play', <PlayHollowIcon className="text-story" />],
+const BUILT_IN: { tag: string; label: string; icon: ReactNode }[] = [
+  { tag: DOCS_TAG, label: 'Documentation', icon: <DocumentIcon className="text-docs" /> },
+  { tag: 'play-fn', label: 'Play', icon: <PlayHollowIcon className="text-story" /> },
 ];
 /** What a run found that needs someone's attention. */
-const FOUND: Partial<Record<Status, [label: string, icon: ReactNode]>> = {
-  error: ['Errors', <StatusFailIcon className="text-destructive" />],
-  warning: ['Warnings', <StatusWarnIcon className="text-warning" />],
+const FOUND: Partial<Record<Status, { label: string; icon: ReactNode }>> = {
+  error: { label: 'Errors', icon: <StatusFailIcon className="text-destructive" /> },
+  warning: { label: 'Warnings', icon: <StatusWarnIcon className="text-warning" /> },
 };
 
 /**
@@ -53,7 +53,7 @@ export function Filter({ rows, statuses }: { rows?: Row[]; statuses?: Statuses }
   const found = rows && statuses && countStatuses(rows, statuses);
   // The tags somebody wrote: those on a page, and those the URL asks for.
   const written = [...new Set([...(counts?.keys() ?? []), ...chosen.tags])]
-    .filter((tag) => !BUILT_IN.some(([builtIn]) => builtIn === tag))
+    .filter((tag) => !BUILT_IN.some((builtIn) => builtIn.tag === tag))
     .sort();
 
   const choose = (next: Partial<Chosen>) => {
@@ -101,15 +101,15 @@ export function Filter({ rows, statuses }: { rows?: Row[]; statuses?: Statuses }
         {LOUD.map((status) =>
           item(
             status,
-            FOUND[status]![0],
-            FOUND[status]![1],
+            FOUND[status]!.label,
+            FOUND[status]!.icon,
             found && (found[status] ?? 0),
             chosen.statuses.includes(status),
             (checked) => choose({ statuses: toggled(chosen.statuses, status, checked) }),
           ),
         )}
         <DropdownMenuSeparator />
-        {BUILT_IN.map(([tag, label, icon]) =>
+        {BUILT_IN.map(({ tag, label, icon }) =>
           item(
             tag,
             label,

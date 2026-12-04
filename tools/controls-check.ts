@@ -46,7 +46,7 @@ async function expect(name: string, read: () => unknown, expected: unknown) {
 }
 const text = (locator: Locator) => () => locator.innerText();
 
-await page.goto(`${base}/story/example-eventcard--filled/controls`);
+await page.goto(`${base}/story/example-eventcard--filled`);
 await story.getByRole('heading', { name: 'React Summit' }).waitFor();
 await story.locator('body').evaluate(() => (window.__marker = 'same story page'));
 
@@ -343,7 +343,7 @@ await page.waitForTimeout(100);
 const keys = await page.evaluate(() => window.__keys);
 const paints = await story.locator('body').evaluate(() => window.__paints);
 const latencies = keys
-  .map((at, i) => paints.find((paint) => paint.text === typed.slice(0, i + 1))?.at! - at)
+  .map((at, i) => (paints.find((paint) => paint.text === typed.slice(0, i + 1))?.at ?? NaN) - at)
   .filter((ms) => !Number.isNaN(ms))
   .sort((a, b) => a - b);
 const typing = {
@@ -357,7 +357,7 @@ const typing = {
 };
 
 // The states: every control without a value, and a story with nothing to control.
-await page.goto(`${base}/story/example-eventcard--unset/controls`);
+await page.goto(`${base}/story/example-eventcard--unset`);
 await story.getByRole('heading', { name: 'React Summit' }).waitFor();
 await expect(
   'unset: a text control waits for text',
@@ -378,7 +378,7 @@ await page
   .getByLabel('Set speaker', { exact: true })
   .fill('{"name":"Sam","role":"Host","topics":[]}');
 await expect('unset: an object can be written', text(detail('Speaker')), 'Sam, Host ()');
-await page.goto(`${base}/story/example-page--logged-out/controls`);
+await page.goto(`${base}/story/example-page--logged-out`);
 await expect(
   'no controls',
   text(page.getByTestId('controls').locator('strong')),

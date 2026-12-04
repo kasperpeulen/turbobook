@@ -14,6 +14,9 @@ import type {
   ToolbarParameters,
 } from '../src/shared/contracts.ts';
 
+/** A value as the title of a toolbar item: text as it is, anything else as JSON. */
+const said = (value: Json) => (typeof value === 'string' ? value : JSON.stringify(value));
+
 export type Node = { type: string; start: number; end: number; [key: string]: any };
 
 /** What a literal is worth, or `undefined` and a problem where it is not one. */
@@ -42,7 +45,7 @@ export function literal(node: Node, problem: (node: Node, what: string) => void)
       const items = node.elements.map((element: Node | null) =>
         element && element.type !== 'SpreadElement'
           ? literal(element, problem)
-          : void problem(element ?? node, 'a spread or a hole'),
+          : problem(element ?? node, 'a spread or a hole'),
       );
       return items.includes(undefined) ? undefined : items;
     }
@@ -205,10 +208,13 @@ export function readProjectTools(file: string, code: string, root: string): Proj
           item !== null && typeof item === 'object' && !Array.isArray(item) && 'value' in item
             ? {
                 value: item.value as Json,
-                title: String(item.title ?? item.value),
+                title:
+                  typeof item.title === 'string' || typeof item.title === 'number'
+                    ? String(item.title)
+                    : said(item.value as Json),
                 ...(item.icon && { icon: item.icon as Tool['icon'] }),
               }
-            : { value: item as Json, title: String(item) },
+            : { value: item as Json, title: said(item as Json) },
         ),
       }),
       ...(dynamicTitle !== undefined && { dynamicTitle }),

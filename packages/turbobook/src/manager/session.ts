@@ -59,7 +59,7 @@ function without<T>(record: Record<string, T>, key: string): Record<string, T> {
   return rest;
 }
 
-/** The story a manager URL shows, if it shows one: `/story/<id>/<panel>`. */
+/** The story a manager URL shows, if it shows one: `/story/<id>`. */
 const storyOf = ({ pathname }: Url): StoryId | undefined => /^\/story\/([^/]+)/.exec(pathname)?.[1];
 
 /** A session in which a story has these args, or these globals of its own. A story with neither is not in it. */
@@ -383,6 +383,8 @@ function useSetGlobals(): (patch: Globals) => void {
 /**
  * The query of a link from this page to another, as a link takes it (`<Link search={…}>`): the globals and everything that is not the
  * session's travel along. Args belong to one story: a link to a story has the args that story has.
+ * Which panel is open is read by a story's page alone: a link to a story keeps it, a link to any
+ * other page leaves it out.
  *
  * Whoever makes links renders along with everything a link can say, except the args of the story
  * that is open. Those change with every key in a control, and only in the link to that one story:
@@ -399,9 +401,8 @@ export function useLinkSearch(): (storyId?: StoryId) => Search {
     return JSON.stringify(encodeValue([globals, without(stories, open)]));
   };
   useSyncExternalStore(tab.subscribe, others, others);
-  const bare = project(url.search, tab.session);
-  return (storyId) =>
-    storyId && tab.session.stories[storyId] ? project(url.search, tab.session, storyId) : bare;
+  const { panel: _, ...elsewhere } = url.search;
+  return (storyId) => project(storyId ? url.search : elsewhere, tab.session, storyId);
 }
 
 /**

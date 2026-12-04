@@ -54,7 +54,7 @@ export let waitFor = idle.waitFor;
 export let spyOn = idle.spyOn;
 
 let running = idle;
-function use(tools: Tools) {
+function take(tools: Tools) {
   running = tools;
   ({ expect, userEvent, within, screen, waitFor, spyOn } = tools);
 }
@@ -65,8 +65,8 @@ function use(tools: Tools) {
  * another lends its own: what the one before still does after that is the new run's.
  */
 export function lend(tools: Tools): () => void {
-  use(tools);
-  return () => void (running === tools && use(idle));
+  take(tools);
+  return () => void (running === tools && take(idle));
 }
 
 /**

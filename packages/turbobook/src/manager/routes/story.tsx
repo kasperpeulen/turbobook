@@ -14,11 +14,11 @@ import { story as storyOf } from '../read.ts';
 import { useReport } from '../reports.ts';
 import { useReruns } from '../rerun.ts';
 import { useParams, type LoaderArgs } from '../router.tsx';
-import { leaveStory, useGlobal } from '../session.ts';
+import { leaveStory, useGlobal, type Search } from '../session.ts';
 
 /** A story's page asks for the story. A panel under it that reads the same answer finds it there. */
 export const loader = ({ params, context }: LoaderArgs) =>
-  context.queryClient.fetchQuery(storyOf(params.storyId));
+  context.queryClient.query(storyOf(params.storyId));
 
 export default function StoryRoute() {
   const { storyId } = useParams();
@@ -77,11 +77,12 @@ export default function StoryRoute() {
           <div className="border-border flex h-10 shrink-0 border-b">
             <nav className="flex min-w-0 flex-1 overflow-x-auto" aria-label="Addon panels">
               {panels.map((panel) => (
+                // The rest of the query stays. A tab is the open one when its link is the page's own URL.
                 <Link
                   key={panel.name}
-                  to={`/story/$storyId/${panel.name}`}
-                  params={{ storyId }}
-                  search
+                  to="."
+                  search={(search: Search) => ({ ...search, panel: panel.name })}
+                  activeOptions={{ exact: true }}
                   className="turbobook-tab"
                   replace
                   resetScroll={false}

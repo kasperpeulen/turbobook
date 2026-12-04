@@ -39,8 +39,8 @@ const story = (storyId: string) => read(api().story[':storyId'], { param: { stor
 
 export const loader = ({ params, context }: LoaderArgs) =>
   Promise.all([
-    context.queryClient.fetchQuery(a11y(params.storyId)),
-    context.queryClient.fetchQuery(story(params.storyId)),
+    context.queryClient.query(a11y(params.storyId)),
+    context.queryClient.query(story(params.storyId)),
   ]);
 
 const LISTS: [list: A11yList, title: string, none: string][] = [

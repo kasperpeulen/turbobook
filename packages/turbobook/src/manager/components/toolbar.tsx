@@ -9,6 +9,7 @@ import {
   SidebarAltIcon,
   SyncIcon,
 } from '@storybook/icons';
+import type { ReactNode } from 'react';
 
 import { sameArg } from '../../shared/conditions.ts';
 import {
@@ -41,9 +42,11 @@ import { Tooltip, TooltipContent, TooltipTrigger } from './ui/tooltip.tsx';
 /** A tool as the toolbar draws it, and `own`: what its value is while the session does not hold it. */
 type Props = { tool: DataTool<ToolIcon>; own: unknown };
 
-/** An icon a tool gives: a component of its own, or a name of the manager's icon set. A name it does not know has none. */
-const drawn = (icon: ToolIcon | undefined) =>
-  typeof icon === 'string' || icon === undefined ? iconOf(icon) : icon;
+/** An icon a tool gives, drawn: a component of its own, or a name of the manager's icon set. A name it does not know has none. */
+export const drawn = (icon: ToolIcon | undefined) => {
+  const Icon = typeof icon === 'string' || icon === undefined ? iconOf(icon) : icon;
+  return Icon && <Icon />;
+};
 
 /** A switch in the toolbar, as it looks: on or off. */
 export function SwitchView({
@@ -53,25 +56,25 @@ export function SwitchView({
   onToggle,
 }: {
   title: string;
-  icon?: ToolIcon;
+  /** Drawn, as `drawn` gives it. Without one the switch says its title. */
+  icon?: ReactNode;
   on: boolean;
   onToggle: () => void;
 }) {
-  const Icon = drawn(icon);
   return (
     <Tool
       label={title}
-      className={cn(on && 'bg-accent text-primary', !Icon && 'w-auto px-2 text-[12px] font-bold')}
+      className={cn(on && 'bg-accent text-primary', !icon && 'w-auto px-2 text-[12px] font-bold')}
     >
       <button type="button" role="switch" aria-checked={on} onClick={onToggle}>
-        {Icon ? <Icon /> : title}
+        {icon ?? title}
       </button>
     </Tool>
   );
 }
 
-/** An item of a menu: what it says, and its icon. It is known by its place in the list, so its value can be anything. */
-export type MenuItem = { title: string; icon?: ToolIcon };
+/** An item of a menu: what it says, and its icon, drawn. It is known by its place in the list, so its value can be anything. */
+export type MenuItem = { title: string; icon?: ReactNode };
 
 /**
  * A menu in the toolbar, as it looks. `chosen` is the place of the item that is chosen, or -1.
@@ -91,7 +94,7 @@ export function MenuView({
   unknown,
 }: {
   title: string;
-  icon?: ToolIcon;
+  icon?: ReactNode;
   items: MenuItem[];
   chosen: number;
   onChoose: (index: number) => void;
@@ -102,8 +105,8 @@ export function MenuView({
 }) {
   // `dynamicTitle`: the toolbar shows what is chosen, with that item's icon if it has one.
   const shown = dynamicTitle ? items[chosen] : undefined;
-  const Icon = unknown !== undefined ? AlertIcon : drawn(shown?.icon ?? icon);
-  const text = shown?.title ?? (!Icon && title);
+  const shownIcon = unknown !== undefined ? <AlertIcon /> : (shown?.icon ?? icon);
+  const text = shown?.title ?? (!shownIcon && title);
   // What is on screen is part of the name: "Theme: Dark".
   const label =
     unknown !== undefined
@@ -135,7 +138,7 @@ export function MenuView({
             />
           }
         >
-          {Icon && <Icon />}
+          {shownIcon}
           {text}
         </TooltipTrigger>
         <TooltipContent side="bottom">{unknown !== undefined ? label : title}</TooltipContent>
@@ -151,15 +154,12 @@ export function MenuView({
           </>
         )}
         <DropdownMenuRadioGroup value={chosen} onValueChange={(index: number) => onChoose(index)}>
-          {items.map((item, index) => {
-            const ItemIcon = drawn(item.icon);
-            return (
-              <DropdownMenuRadioItem key={index} value={index} closeOnClick>
-                {ItemIcon && <ItemIcon />}
-                {item.title}
-              </DropdownMenuRadioItem>
-            );
-          })}
+          {items.map((item, index) => (
+            <DropdownMenuRadioItem key={index} value={index} closeOnClick>
+              {item.icon}
+              {item.title}
+            </DropdownMenuRadioItem>
+          ))}
         </DropdownMenuRadioGroup>
       </DropdownMenuContent>
     </DropdownMenu>
@@ -173,7 +173,7 @@ function Switch({ tool, own }: Props) {
   return (
     <SwitchView
       title={tool.title}
-      icon={tool.icon}
+      icon={drawn(tool.icon)}
       on={on}
       // The other state. Where that is the project's own, the session lets go of the global instead.
       onToggle={() => setGlobal(on === Boolean(own) ? !on : undefined)}
@@ -188,8 +188,8 @@ function Menu({ tool, own }: Props) {
   return (
     <MenuView
       title={tool.title}
-      icon={tool.icon}
-      items={items}
+      icon={drawn(tool.icon)}
+      items={items.map((item) => ({ title: item.title, icon: drawn(item.icon) }))}
       chosen={items.findIndex((item) => sameArg(item.value, value))}
       onChoose={(index) => setGlobal(items[index].value)}
       changed={!sameArg(value, own)}

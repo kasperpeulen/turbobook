@@ -16,7 +16,7 @@ const browser = await chromium.launch({ channel: 'chrome' });
 const page = await (await browser.newContext({ viewport: { width: 1440, height: 900 } })).newPage();
 const problems: string[] = [];
 page.on('pageerror', (error) => problems.push(`pageerror: ${error.message}`));
-await page.goto(`${origin}/story/example-button--primary/actions`);
+await page.goto(`${origin}/story/example-button--primary?panel=actions`);
 await page.getByTestId('actions').getByText(marker).waitFor();
 
 const times: number[] = [];

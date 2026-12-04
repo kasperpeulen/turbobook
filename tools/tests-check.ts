@@ -149,7 +149,7 @@ if (live) {
 
 // 1. The first HTML has the widget, with what the server knows of the run.
 {
-  const first = await html(`/story/${BUTTON}/controls`);
+  const first = await html(`/story/${BUTTON}`);
   const state = await run();
   await expect('the widget is in the first HTML', () => /data-testid="tests"/.test(first), true);
   await expect(
@@ -173,7 +173,7 @@ if (live) {
   }
 }
 
-await page.goto(`${base}/story/${BUTTON}/controls`, { waitUntil: 'load' });
+await page.goto(`${base}/story/${BUTTON}`, { waitUntil: 'load' });
 await hydrated();
 await expect(
   'the page came to life without repairing what the server made',
@@ -244,7 +244,7 @@ if (live) {
     );
     await shoot('running');
     const dark = await open('dark');
-    await dark.goto(`${base}/story/${BUTTON}/controls`, { waitUntil: 'load' });
+    await dark.goto(`${base}/story/${BUTTON}`, { waitUntil: 'load' });
     await hydrated(dark);
     await dark.getByTestId('tests').click();
     await dark.waitForTimeout(350);
@@ -336,8 +336,11 @@ if (live) {
     await widget.getByTestId('tests-found-accessibility').click();
     await expect(
       'a press on a dot opens the first story with that worst status, on the panel that shows it',
-      () => new URL(page.url()).pathname,
-      `${new URL(base).pathname}/story/${found['a11y/result'].storyId}/accessibility`,
+      () => {
+        const { pathname, searchParams } = new URL(page.url());
+        return [pathname, searchParams.get('panel')];
+      },
+      [`${new URL(base).pathname}/story/${found['a11y/result'].storyId}`, 'accessibility'],
     );
     await expect(
       'whose tab says the same',
@@ -357,7 +360,7 @@ if (live) {
 
   // 5. A run of one story, and of a component, from the menu of a row.
   {
-    await page.goto(`${base}/story/${BUTTON}/controls`, { waitUntil: 'load' });
+    await page.goto(`${base}/story/${BUTTON}`, { waitUntil: 'load' });
     await hydrated();
     const row = page.getByRole('treeitem', { name: 'Primary', exact: true });
     await row.hover();
@@ -479,7 +482,7 @@ if (live) {
     await over();
     for (const scheme of ['light', 'dark'] as const) {
       const shown = await open(scheme);
-      await shown.goto(`${base}/story/${BUTTON}/controls`, { waitUntil: 'load' });
+      await shown.goto(`${base}/story/${BUTTON}`, { waitUntil: 'load' });
       await hydrated(shown);
       await shoot(`ran-closed-${scheme}`, shown);
       await shown.getByTestId('tests').click();
@@ -535,7 +538,7 @@ if (live) {
   );
   if (shots) {
     const dark = await open('dark');
-    await dark.goto(`${base}/story/${BUTTON}/controls`, { waitUntil: 'load' });
+    await dark.goto(`${base}/story/${BUTTON}`, { waitUntil: 'load' });
     await hydrated(dark);
     await dark.getByTestId('tests').click();
     await dark.waitForTimeout(350);

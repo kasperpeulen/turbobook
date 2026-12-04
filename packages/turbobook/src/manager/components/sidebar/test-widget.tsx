@@ -246,9 +246,9 @@ export function TestWidget({ counts }: Props) {
                         className="text-foreground w-auto min-w-7 gap-1 px-1.5 text-[12px] font-bold"
                       >
                         <Link
-                          to={`/story/$storyId/${name}`}
+                          to="/story/$storyId"
                           params={{ storyId }}
-                          search={linkSearch(storyId)}
+                          search={{ ...linkSearch(storyId), panel: name }}
                           className="turbobook-tests-found"
                           data-testid={`tests-found-${name}`}
                         >

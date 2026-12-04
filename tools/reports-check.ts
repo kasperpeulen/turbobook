@@ -75,7 +75,7 @@ const OTHER = 'example-header--logged-in';
 
 // 1. First paint. The values of a story the text does not spell out are in the HTML of its page.
 {
-  const html = await text(`/story/${FIXTURE}/controls`);
+  const html = await text(`/story/${FIXTURE}`);
   check('a value from an imported fixture is in the first HTML', html.includes('Save changes'));
   check(
     'options computed from the fixture are in the first HTML',

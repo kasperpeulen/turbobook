@@ -4,7 +4,7 @@ import ControlsPanel, { loader } from './panel.tsx';
 import { ROWS } from './table.stories.tsx';
 
 const ID = 'example-button--primary';
-const url = `/story/${ID}/controls`;
+const url = `/story/${ID}`;
 /** The server's answer at `controls/<story id>`: the rows it worked out, and the story's own args. */
 const answers = {
   [`controls/${ID}`]: {
@@ -19,7 +19,7 @@ const meta = preview.meta({
   component: ControlsPanel,
   parameters: {
     layout: 'fullscreen',
-    ...inManager({ path: 'story/$storyId/controls', url, answers }),
+    ...inManager({ path: 'story/$storyId', url, answers }),
   },
 });
 
@@ -44,7 +44,7 @@ export const Default = meta.story({
 /** A link is the whole state: the args of the URL are in the controls. */
 export const ArgsFromTheUrl = meta.story({
   parameters: inManager({
-    path: 'story/$storyId/controls',
+    path: 'story/$storyId',
     url: at(url, { args: { label: 'Send', size: 'large' } }),
     answers,
   }),
@@ -60,7 +60,7 @@ export const ArgsFromTheUrl = meta.story({
 /** A row that is there while a global has a value: `if: { global: 'theme', eq: 'dark' }`. */
 export const ARowThatDependsOnAGlobal = meta.story({
   parameters: inManager({
-    path: 'story/$storyId/controls',
+    path: 'story/$storyId',
     url: at(url, { globals: { theme: 'dark' } }),
     answers: {
       [`controls/${ID}`]: {
@@ -89,8 +89,8 @@ export const ARowThatDependsOnAGlobal = meta.story({
 /** The server has no story with this id: the panel has nothing to read, and its route says so. */
 export const NoAnswer = meta.story({
   parameters: inManager({
-    path: 'story/$storyId/controls',
-    url: '/story/example-button--gone/controls',
+    path: 'story/$storyId',
+    url: '/story/example-button--gone',
     loader,
   }),
   play: async ({ canvas, expect }) => {

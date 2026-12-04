@@ -105,13 +105,16 @@ function Called({ name }: { name: string }) {
   );
 }
 
+/** The name an author gave a `step`: its first argument, text as it is. */
+const stepName = (name: unknown) => (typeof name === 'string' ? name : JSON.stringify(name));
+
 /**
  * One step as a call. An assertion is written around what it is about, as in the play function:
  * `expect(<p>).not.toHaveTextContent("Thanks!")`. A `step` is its name, which the author gave it.
  */
 export function Call({ step }: { step: Pick<Row, 'name' | 'args' | 'subject'> }) {
   if (step.name === 'step')
-    return <span className="font-sans text-[13px]">{String(step.args[0])}</span>;
+    return <span className="font-sans text-[13px]">{stepName(step.args[0])}</span>;
   if (step.subject === undefined) {
     return (
       <>

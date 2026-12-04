@@ -1,14 +1,15 @@
 // The addon in `outside-addon/` is a folder with no package.json, no dependencies and no build.
 // This checks that it works as plain imports of `react` and `turbobook/*`, styles included: its
 // manager entry, its endpoints in Node, and its preview entry, whose report the panel shows.
-// Usage: node tools/outside-addon.ts [origin]   against the dev server or the static build.
+// Usage: node tools/outside-addon.ts [origin] [--static]   against the dev server or the static build.
 import { chromium, type Page } from 'playwright-core';
 
 import type { Notes } from './heard.ts';
 import { projectFile } from './project.ts';
 
 const origin = process.argv[2] ?? 'http://localhost:6700/__turbobook';
-const url = `${origin}/story/example-button--primary/file`;
+const isStatic = process.argv.includes('--static');
+const url = `${origin}/story/example-button--primary?panel=file`;
 const browser = await chromium.launch({ channel: 'chrome' });
 const out: Notes = {};
 const problems: string[] = [];
@@ -28,13 +29,15 @@ const styles = (page: Page) =>
     };
   });
 
-// 1. JavaScript disabled: the server rendered the panel, and the one stylesheet holds its styles.
+// 1. The first paint: the server rendered the panel, and the one stylesheet holds its styles. Read
+// with JavaScript disabled, except on a static build: a file server cannot read `?panel=`, so a
+// static page opens this panel when it has come to life, and its styles are read then.
 for (const [name, width] of [
   ['wide', 1440],
   ['narrow', 700],
 ] as const) {
   const context = await browser.newContext({
-    javaScriptEnabled: false,
+    javaScriptEnabled: isStatic,
     viewport: { width, height: 900 },
   });
   const page = await context.newPage();

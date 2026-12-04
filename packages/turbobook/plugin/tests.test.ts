@@ -195,8 +195,10 @@ test('a story asked for again while its revision is worked out does not join twi
   const gate = Promise.withResolvers<void>();
   const batches: string[][] = [];
   const tests = createTests({
-    run: async (storyIds, { reported }) =>
-      void (batches.push(storyIds), storyIds.forEach((storyId) => reported(storyId, FACTS))),
+    run: async (storyIds, { reported }) => (
+      batches.push(storyIds),
+      storyIds.forEach((storyId) => reported(storyId, FACTS))
+    ),
     rev: async () => (await gate.promise, 'first'),
     keep: () => {},
     changed: () => {},
