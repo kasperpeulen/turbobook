@@ -47,12 +47,19 @@ export type TurbobookOptions = {
    * A run from the command line (`vitest`) compares a story with the picture of it that is kept
    * next to its file, in `__screenshots__`. Off by default: only a story tagged `screenshot` then.
    * On: every story that is not tagged `!screenshot`. `vitest -u` writes the pictures.
+   *
+   * A picture depends on the machine that made it (its fonts, how it draws them), so pictures are
+   * made and compared on one platform: Linux, where CI runs. Elsewhere a story runs as a test and
+   * its picture is not looked at. `platforms` names others to keep pictures of too, each its own file.
    */
-  screenshots?: boolean;
+  screenshots?: boolean | { platforms: Platform[] };
   // The toolbar's tools of the project, and the globals a story starts with: as the contract has them.
 } & Pick<Contract, 'tools' | 'initialGlobals'>;
 
 /** The environment that builds the story pages. It is the user's client environment under another name. */
+/** Where a picture of a story is made: what Node calls the platform. */
+type Platform = 'linux' | 'darwin' | 'win32';
+
 export const PREVIEW = 'turbobook_preview';
 
 const pkgDir = path.join(import.meta.dirname, '..');
@@ -321,7 +328,7 @@ export function turbobook({ stories = ['src/**/*.stories.tsx', 'src/**/*.mdx'], 
       if (!test || !(name === NAME || name?.endsWith(`:${NAME}`))) return;
       test.include = testFiles;
       test.setupFiles = [];
-      test.provide = { ...test.provide, turbobook: told({ base: basename() }) } as never;
+      test.provide = { ...test.provide, turbobook: told({ base: basename(), pictures: typeof screenshots === 'object' ? screenshots.platforms : ['linux'] }) } as never;
     },
 
     // A config that does not list that project itself is given it, once for every project that has
@@ -356,7 +363,7 @@ export function turbobook({ stories = ['src/**/*.stories.tsx', 'src/**/*.mdx'], 
       if (!underVitest || !api || id.includes('?')) return;
       const here = (await storiesIn(id)).filter((story) => !story.tags.includes('!test'));
       if (here.length === 0) return;
-      const shot = (story: StoryEntry) => !story.tags.includes('!screenshot') && (screenshots || story.tags.includes('screenshot'));
+      const shot = (story: StoryEntry) => !story.tags.includes('!screenshot') && (Boolean(screenshots) || story.tags.includes('screenshot'));
       const lines = [`import { test } from 'vitest'; import { runStory } from ${JSON.stringify(`/@fs${HOST}`)}; export const story = () => import(${JSON.stringify(`/@fs${id}?story`)});`];
       for (const story of here) {
         const line = Math.max(story.line ?? 0, 2) - 1;
