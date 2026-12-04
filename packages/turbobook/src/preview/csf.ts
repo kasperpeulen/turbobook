@@ -209,4 +209,10 @@ export type Story = ReturnType<typeof compose> & {
   input: { name?: string };
   /** Shows the story in `target`, or shows it again with what `context` now holds. One context is one mounted story. */
   render(target: HTMLElement, context: StoryContext, onError: (error: Error) => void): void;
+  /**
+   * Runs the story in `canvas`: its loaders, its `beforeEach` hooks, the story shown, its play
+   * function, its `afterEach` hooks, each reporting what it does (`run.ts`). CSF4's `run`. The story
+   * page calls it, and so does a test: there is no other way a story runs.
+   */
+  run(options: import('./run.ts').RunOptions): import('./run.ts').Running;
 };
