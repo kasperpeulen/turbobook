@@ -5,6 +5,7 @@ import { flushSync } from 'react-dom';
 import { createRoot, type Root } from 'react-dom/client';
 
 import { compose, type Annotations as BaseAnnotations, type Args, type ProjectAnnotations, type Story as BaseStory, type StoryContext } from './csf.ts';
+import { runStory } from './run.ts';
 
 export type { Args, Globals, Parameters, PlayContext, StoryContext } from './csf.ts';
 /**
@@ -84,10 +85,12 @@ function defineStory(project: PreviewAddon[], own: Annotations<any>[], component
   // The story's own decorators sit closest to the component.
   const decorators = levels.toReversed().flatMap((level) => level.decorators ?? []);
 
-  return {
+  const story: Story<any> = {
     ...compose(levels, project.length),
     input: own.at(-1)!,
     extend: (input) => defineStory(project, [...own, input], component),
+    // The run is the same for every renderer (`run.ts`): what a renderer adds is `render`.
+    run: (options) => runStory(story, options),
     render(target, context, onError) {
       let root = roots.get(target);
       if (!root) roots.set(target, (root = createRoot(target)));
@@ -111,6 +114,7 @@ function defineStory(project: PreviewAddon[], own: Annotations<any>[], component
       else root.render(<Shown />);
     },
   };
+  return story;
 }
 
 function createComponent(Target: ComponentType<any>, args: Args) {
