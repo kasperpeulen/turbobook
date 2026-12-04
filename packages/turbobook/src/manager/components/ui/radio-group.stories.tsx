@@ -6,7 +6,8 @@ import { RadioGroup, RadioGroupItem } from './radio-group.tsx';
 const SIZES = ['small', 'medium', 'large'];
 
 const meta = preview.meta({
-  title: 'Kit/RadioGroup',
+  title: 'Shadcn/Radio Group',
+  tags: ['autodocs'],
   component: RadioGroup,
   args: {
     'aria-label': 'Size',

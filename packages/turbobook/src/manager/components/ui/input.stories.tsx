@@ -4,7 +4,8 @@ import { fn } from 'turbobook/test';
 import { Input } from './input.tsx';
 
 const meta = preview.meta({
-  title: 'Kit/Input',
+  title: 'Shadcn/Input',
+  tags: ['autodocs'],
   component: Input,
   args: { 'aria-label': 'Name', placeholder: 'Edit string...', onChange: fn() },
   decorators: [(Story) => <div className="w-64">{Story()}</div>],

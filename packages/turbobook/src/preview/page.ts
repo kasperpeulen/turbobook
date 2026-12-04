@@ -42,6 +42,8 @@ const cleanups: (() => unknown)[] = [];
 const updated = new Map<StoryId, Entry>();
 const broken = new Set<StoryId>();
 let layout = '';
+/** The preview file of the stories this document holds: what that file itself said. */
+let world: Story['preview'] | undefined;
 let reportedProject = '';
 /** The last error Vite's dev server sent, in this run. It says why a module did not load; the browser does not. */
 let compileError: ErrorInfo | undefined;
@@ -163,6 +165,10 @@ async function execute(run: Run, previous: Run | undefined) {
   const story = (run.story = entry.default);
   // A story that shares its document with nothing gets a fresh one, unless this one still is.
   if (story.composed.parameters.isolate && previous) return fresh();
+  // A document holds the stories of one preview file. What such a file brings is the page's for
+  // good (a stylesheet, what an addon's half set up), and a story of another one did not ask for it.
+  if (world && world !== story.preview) return fresh();
+  world = story.preview;
 
   // What a story is tested with, a story that has a test loads. It is on its way while the loaders run.
   const playing = story.tested ? import('./play.ts') : undefined;
@@ -309,7 +315,10 @@ window.addEventListener('unhandledrejection', (event) => uncaught(event.reason))
  */
 export function hot(storyId: StoryId, entry: Entry) {
   updated.set(storyId, entry);
-  if (current?.state.storyId === storyId) start(current.state);
+  if (current?.state.storyId !== storyId) return;
+  // A preview file that was saved is still the same file: the story stays in its document.
+  world = entry.default.preview;
+  start(current.state);
 }
 if (import.meta.hot) {
   import.meta.hot.on('vite:error', ({ err }) => {

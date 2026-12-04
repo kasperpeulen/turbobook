@@ -4,7 +4,8 @@ import { fn } from 'turbobook/test';
 import { Textarea } from './textarea.tsx';
 
 const meta = preview.meta({
-  title: 'Kit/Textarea',
+  title: 'Shadcn/Textarea',
+  tags: ['autodocs'],
   component: Textarea,
   args: { 'aria-label': 'Description', placeholder: 'Edit string...', onChange: fn() },
   decorators: [(Story) => <div className="w-64">{Story()}</div>],

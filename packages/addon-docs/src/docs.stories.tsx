@@ -23,11 +23,11 @@ const meta = preview.meta({
     ...page([
       { type: 'heading', level: 1, content: ['Button'] },
       { type: 'paragraph', content: ['Primary UI component for user interaction.'] },
-      // A story of this Storybook itself: the frame shows its page, at the height the server knows.
+      // A story of this Turbobook itself: the frame shows its page, at the height the server knows.
       { type: 'story', id: SHOWN, story: { id: SHOWN, name: '', height: 104 } },
       { type: 'props', props: PROPS },
       { type: 'heading', level: 2, content: ['Stories'] },
-      { type: 'story', id: 'kit-button--sizes', story: { id: 'kit-button--sizes', name: 'Sizes', description: 'Every size, with a label and with an icon.', height: 68 } },
+      { type: 'story', id: 'shadcn-button--sizes', story: { id: 'shadcn-button--sizes', name: 'Sizes', description: 'Every size, with a label and with an icon.', height: 68 } },
     ]),
   },
 });
@@ -38,7 +38,7 @@ export const Generated = meta.story({
     expect(canvas.getByRole('heading', { level: 1 })).toHaveTextContent('Button');
     expect(canvas.getAllByTestId('docs-story')).toHaveLength(2);
     expect(canvas.getByTitle('Sizes')).toHaveAttribute('height', '68');
-    expect(canvas.getByRole('link', { name: 'Open Sizes in a new tab' })).toHaveAttribute('href', expect.stringContaining('/preview/kit-button--sizes/'));
+    expect(canvas.getByRole('link', { name: 'Open Sizes in a new tab' })).toHaveAttribute('href', expect.stringContaining('/preview/shadcn-button--sizes/'));
   },
 });
 

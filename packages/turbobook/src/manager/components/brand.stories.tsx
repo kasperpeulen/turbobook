@@ -1,7 +1,7 @@
 import preview from '#turbobook';
 import { CogIcon } from '@storybook/icons';
 
-import { Brand, Logo } from './brand.tsx';
+import { Brand, Logo, Mark } from './brand.tsx';
 import { Tool } from './tool.tsx';
 
 const meta = preview.meta({
@@ -14,7 +14,7 @@ const meta = preview.meta({
 export const Default = meta.story({
   play: async ({ canvas, userEvent, expect, loaded }) => {
     loaded.manager.router.history.push('/settings/about');
-    await userEvent.click(canvas.getByRole('link', { name: 'Storybook' }));
+    await userEvent.click(canvas.getByRole('link', { name: 'Turbobook' }));
     expect(loaded.manager.router.history.location.pathname).toBe('/');
   },
 });
@@ -32,4 +32,13 @@ export const WithAButton = meta.story({
 });
 
 /** The logo alone, as the About page shows it. Its name takes the colour of the text around it. */
-export const JustTheLogo = meta.story({ render: () => <Logo className="h-12" /> });
+export const JustTheLogo = meta.story({ render: () => <Logo size={48} /> });
+
+/** The mark alone, as the tab's icon is drawn. It is as high as what it stands in. */
+export const JustTheMark = meta.story({
+  render: () => (
+    <div className="h-12">
+      <Mark />
+    </div>
+  ),
+});

@@ -4,7 +4,8 @@ import { fn } from 'turbobook/test';
 import { Checkbox } from './checkbox.tsx';
 
 const meta = preview.meta({
-  title: 'Kit/Checkbox',
+  title: 'Shadcn/Checkbox',
+  tags: ['autodocs'],
   component: Checkbox,
   args: { 'aria-label': 'Accept', onCheckedChange: fn() },
 });

@@ -27,7 +27,7 @@ const items = (
   <>
     <DropdownMenuItem onClick={onAbout}>
       <InfoIcon />
-      About your Storybook
+      About your Turbobook
     </DropdownMenuItem>
     <DropdownMenuItem>
       <CogIcon />
@@ -44,7 +44,8 @@ const items = (
 );
 
 const meta = preview.meta({
-  title: 'Kit/DropdownMenu',
+  title: 'Shadcn/Dropdown Menu',
+  tags: ['autodocs'],
   component: DropdownMenu,
   // The menu is drawn on the page, under its trigger: the story leaves it room.
   decorators: [(Story) => <div className="min-h-64">{Story()}</div>],
@@ -62,7 +63,7 @@ const meta = preview.meta({
 export const Closed = meta.story({
   play: async ({ canvas, screen, userEvent, expect, waitFor }) => {
     await userEvent.click(canvas.getByRole('button', { name: 'Settings' }));
-    await userEvent.click(await screen.findByRole('menuitem', { name: 'About your Storybook' }));
+    await userEvent.click(await screen.findByRole('menuitem', { name: 'About your Turbobook' }));
     expect(onAbout).toHaveBeenCalledOnce();
     await waitFor(() => expect(screen.queryByRole('menu')).toBeNull());
   },
@@ -75,7 +76,7 @@ export const WithTheKeyboard = meta.story({
   play: async ({ canvas, screen, userEvent, expect, waitFor }) => {
     canvas.getByRole('button', { name: 'Settings' }).focus();
     await userEvent.keyboard('{Enter}');
-    await waitFor(() => expect(screen.getByRole('menuitem', { name: 'About your Storybook' })).toHaveFocus());
+    await waitFor(() => expect(screen.getByRole('menuitem', { name: 'About your Turbobook' })).toHaveFocus());
     await userEvent.keyboard('{ArrowDown}');
     expect(screen.getByRole('menuitem', { name: /Keyboard shortcuts/ })).toHaveFocus();
     await userEvent.keyboard('{Escape}');

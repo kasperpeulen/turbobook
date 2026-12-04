@@ -143,7 +143,8 @@ export function storyPageFiles(story: StoryEntry, { root, base, chunks }: { root
   const css = [...closure(file)].flatMap((chunk) => [...(chunk.viteMetadata?.importedCss ?? [])]).map(url);
   const head = [
     ...css.map((href) => `<link rel="stylesheet" href="${escape(href)}">`),
-    `<link rel="modulepreload" href="entry.js">`,
+    // By its whole address, like every other file: a host may serve this page without the slash at its end.
+    `<link rel="modulepreload" href="${escape(url(`preview/${story.id}/entry.js`))}">`,
     ...[...closure(file, closure(page))].filter((chunk) => chunk !== page).map((chunk) => `<link rel="modulepreload" href="${escape(url(chunk.fileName))}">`),
   ];
   return {

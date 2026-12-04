@@ -64,7 +64,7 @@ const Slot = () => {
   return <Story />;
 };
 
-/** The base this Storybook is served from: a frame in a story shows a story page of the same build. */
+/** The base this Turbobook is served from: a frame in a story shows a story page of the same build. */
 const basename = () => location.pathname.slice(0, Math.max(0, location.pathname.indexOf('/preview/')));
 
 /** Before the story is shown: its manager is made and has arrived at its URL, so the first render is the whole story. */

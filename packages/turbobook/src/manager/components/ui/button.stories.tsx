@@ -9,7 +9,8 @@ const SIZES = ['xs', 'sm', 'default', 'lg'] as const;
 const ICON_SIZES = ['icon-xs', 'icon-sm', 'icon', 'icon-lg'] as const;
 
 const meta = preview.meta({
-  title: 'Kit/Button',
+  title: 'Shadcn/Button',
+  tags: ['autodocs'],
   component: Button,
   args: { children: 'Button', onClick: fn() },
   argTypes: {

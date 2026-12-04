@@ -52,7 +52,7 @@ export const NothingFound = meta.story({
 });
 
 /** With the field in focus and nothing typed, the pages this browser opened last stand in for the tree. */
-export const RecentlyOpened = meta.story({
+export const Recent = meta.story({
   beforeEach: () => localStorage.setItem('turbobook:recent', JSON.stringify(['example-header--logged-in', 'pages-login--default', 'example-button--primary'])),
   play: async ({ canvas, userEvent, expect }) => {
     await userEvent.click(canvas.getByRole('combobox', { name: 'Find components' }));

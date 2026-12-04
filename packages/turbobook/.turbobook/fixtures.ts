@@ -55,8 +55,8 @@ export const PANELS = [
   { path: 'interactions', title: 'Interactions', fact: 'core/test' },
 ];
 
-/** A story of this Storybook itself: a frame in a story shows its page, which is a real one. */
-export const SHOWN = 'kit-button--variants';
+/** A story of this Turbobook itself: a frame in a story shows its page, which is a real one. */
+export const SHOWN = 'shadcn-button--variants';
 
 /** The server's answer at `story/<id>`. */
 export const story = (id: string, more: Record<string, unknown> = {}) => ({

@@ -4,7 +4,8 @@ import { fn } from 'turbobook/test';
 import { NativeSelect, NativeSelectOptGroup, NativeSelectOption } from './native-select.tsx';
 
 const meta = preview.meta({
-  title: 'Kit/NativeSelect',
+  title: 'Shadcn/Native Select',
+  tags: ['autodocs'],
   component: NativeSelect,
   args: {
     'aria-label': 'Size',

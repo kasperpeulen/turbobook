@@ -153,9 +153,13 @@ const autoTitle = (importPath: string) =>
 
 /** The index of a project: every story, a docs page per documented component, and the sidebar rows. */
 export async function buildIndex(root: string, patterns: string[], resolve: Resolve, cache = new Map<string, Promise<Entry[]>>()): Promise<StoryIndex> {
+  // Pattern by pattern: the order a project lists them in is the order of its sidebar. A file belongs to the first pattern that names it.
   const files: string[] = [];
-  for await (const file of glob(patterns, { cwd: root, exclude: (name) => name === 'node_modules' })) files.push(path.join(root, file));
-  files.sort();
+  for (const pattern of patterns) {
+    const found: string[] = [];
+    for await (const file of glob(pattern, { cwd: root, exclude: (name) => name === 'node_modules' })) found.push(path.join(root, file));
+    for (const file of found.sort()) if (!files.includes(file)) files.push(file);
+  }
 
   const perFile = await Promise.all(
     files.map((file) => {
@@ -177,10 +181,12 @@ export async function buildIndex(root: string, patterns: string[], resolve: Reso
     byTitle.set(entry.title, list);
   }
 
-  // Rows in reading order: titles sorted, each path segment a branch, pages as leaves.
+  // Rows in reading order: the roots as the files bring them, the titles of a root sorted, each path segment a branch, pages as leaves.
   const rows: Row[] = [];
   let open: string[] = [];
-  for (const title of [...byTitle.keys()].sort((a, b) => a.localeCompare(b))) {
+  const rootOf = (title: string) => title.split('/')[0];
+  const roots = [...new Set([...byTitle.keys()].map(rootOf))];
+  for (const title of [...byTitle.keys()].sort((a, b) => roots.indexOf(rootOf(a)) - roots.indexOf(rootOf(b)) || a.localeCompare(b))) {
     const pages = byTitle.get(title)!;
     const parts = title.split('/');
     // A hand-written page is a leaf at its own title; a component is a branch with its pages below.

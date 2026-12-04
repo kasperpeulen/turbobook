@@ -10,7 +10,8 @@ const items = ['left', 'center', 'right'].map((side) => (
 ));
 
 const meta = preview.meta({
-  title: 'Kit/ToggleGroup',
+  title: 'Shadcn/Toggle Group',
+  tags: ['autodocs'],
   component: ToggleGroup,
   args: { 'aria-label': 'Align', defaultValue: ['center'], onValueChange: fn(), children: items },
   argTypes: {

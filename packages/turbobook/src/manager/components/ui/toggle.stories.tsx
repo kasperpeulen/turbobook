@@ -5,7 +5,8 @@ import { fn } from 'turbobook/test';
 import { Toggle } from './toggle.tsx';
 
 const meta = preview.meta({
-  title: 'Kit/Toggle',
+  title: 'Shadcn/Toggle',
+  tags: ['autodocs'],
   component: Toggle,
   args: { children: 'Bold', onPressedChange: fn() },
   argTypes: {

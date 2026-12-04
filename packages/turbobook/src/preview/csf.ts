@@ -152,6 +152,8 @@ export function compose(levels: ProjectAnnotations[], projectLevels = 1) {
 
   return {
     composed,
+    /** What the preview file itself said: the same object for every story that was made with that file. */
+    preview: levels[projectLevels - 1],
     /** What only the project knows: its addons and its preview file. It is the same for every story. */
     project: {
       globalTypes: Object.assign({}, ...project.map((level) => level.globalTypes)) as ProjectFacts['globalTypes'],

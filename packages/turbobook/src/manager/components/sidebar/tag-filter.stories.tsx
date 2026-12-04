@@ -12,7 +12,7 @@ const meta = preview.meta({
   args: { rows: ROWS },
 });
 
-/** The two kinds of page Storybook knows, then every tag somebody wrote, each with how many pages have it. What is chosen is in the URL. */
+/** The two kinds of page Turbobook knows, then every tag somebody wrote, each with how many pages have it. What is chosen is in the URL. */
 export const Default = meta.story({
   play: async ({ canvas, screen, userEvent, expect, waitFor, loaded }) => {
     await userEvent.click(canvas.getByRole('button', { name: 'Tag filters' }));
