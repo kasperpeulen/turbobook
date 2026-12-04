@@ -6,7 +6,7 @@ import { createBrowserRouter, data, generatePath, matchRoutes, redirect, type Lo
 import { RouterProvider } from 'react-router/dom';
 
 import { ManagerContext } from './context.tsx';
-import { ErrorPage } from './components/error-page.tsx';
+import { errorBoundary } from './components/error-page.tsx';
 import { onPreviewChange } from './preview-store.ts';
 
 export type ClientLoaderArgs = Pick<LoaderFunctionArgs, 'params' | 'request'> & { serverLoader: <T = unknown>() => Promise<T> };
@@ -89,7 +89,7 @@ export function hydrate({ routes, preloaded }: Options) {
           index: route.index,
           loader: route.hasLoader ? loader : undefined,
           ...(module ? { Component: module.default } : route.load && { lazy: { Component: async () => (await route.load!()).default } }),
-          ...(parent === undefined && { ErrorBoundary: ErrorPage }),
+          ErrorBoundary: errorBoundary(parent),
           ...(!route.index && { children: toRouteObjects(route.id) }),
         } as RouteObject;
       });

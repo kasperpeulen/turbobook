@@ -19,9 +19,22 @@ export function createServerApi({ root, stories, routes, resolve }: Options) {
   const parsed = new Map<string, Promise<Entry[]>>();
   const props = new Map<string, Promise<Prop[]>>();
   let index: Promise<StoryIndex> | undefined;
+  // A story file is often broken while it is being edited. Until every file can be read again the
+  // index stays as it last was: the sidebar keeps working, and the story's own page says what is
+  // wrong. With no earlier index there is nothing to keep, and the error is the answer.
+  let lastIndex: StoryIndex | undefined;
+  const readIndex = () =>
+    buildIndex(root, stories, resolve, parsed).then(
+      (read) => (lastIndex = read),
+      (error) => {
+        if (!lastIndex) throw error;
+        console.warn(`Storybook: the story index stays as it was. ${error?.message ?? error}`);
+        return lastIndex;
+      },
+    );
 
   const api: ServerApi = {
-    index: () => (index ??= buildIndex(root, stories, resolve, parsed)),
+    index: () => (index ??= readIndex()),
     props(component) {
       const key = `${component.file}#${component.exportName}`;
       if (!props.has(key)) props.set(key, getProps(component.file, component.exportName, path.join(root, '.storybook')));

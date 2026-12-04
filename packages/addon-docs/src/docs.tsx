@@ -1,4 +1,4 @@
-import { ExternalLink, StoryFrame, storyUrl, useLoaderData, useManager, type Inline, type Prop } from 'sb/manager';
+import { ShareAltIcon, StoryFrame, storyUrl, Toolbar, useLoaderData, useManager, type Inline, type Prop } from 'sb/manager';
 
 import type { DocsBlock, DocsData, DocsStory } from './docs.loader.ts';
 
@@ -29,7 +29,7 @@ function Story({ story, id }: { story?: DocsStory; id: string }) {
       <div className="border-border bg-canvas overflow-hidden rounded-md border shadow-sm">
         <div className="border-border flex h-10 items-center justify-end border-b px-2.5">
           <a className="text-muted-foreground hover:text-foreground flex size-7 items-center justify-center rounded-md" href={storyUrl(basename, story.id)} target="_blank" rel="noreferrer" aria-label={`Open ${story.name || 'the story'} in a new tab`}>
-            <ExternalLink className="size-4" />
+            <ShareAltIcon />
           </a>
         </div>
         <StoryFrame storyId={story.id} title={story.name || 'Story'} height={story.height ?? 'unknown'} className="block w-full border-0" />
@@ -116,13 +116,16 @@ function BlockView({ block }: { block: DocsBlock }) {
 export default function DocsPage() {
   const { title, blocks } = useLoaderData() as DocsData;
   return (
-    <div className="bg-background min-h-0 flex-1 overflow-auto" data-testid="docs">
+    <>
       <title>{`${title.split('/').at(-1)} - Docs ⋅ Storybook`}</title>
-      <article className="sb-prose mx-auto max-w-[1000px] px-5 py-16">
-        {blocks.map((block, i) => (
-          <BlockView key={i} block={block} />
-        ))}
-      </article>
-    </div>
+      <Toolbar />
+      <div className="bg-background min-h-0 flex-1 overflow-auto" data-testid="docs">
+        <article className="sb-prose mx-auto max-w-[1000px] px-5 py-16">
+          {blocks.map((block, i) => (
+            <BlockView key={i} block={block} />
+          ))}
+        </article>
+      </div>
+    </>
   );
 }

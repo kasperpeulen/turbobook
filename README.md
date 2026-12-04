@@ -35,6 +35,7 @@ Things that will bite you otherwise:
 - **After a static build, restart the file server** (`tools/static.sh`). It reads the list of files once.
 - Only one dev server per checkout: Vite refuses a second one for the same project.
 - If the dev server answers 500 for a chunk after `pnpm core` (the build renamed it), restart the dev server.
+- **Icons are `@storybook/icons`, drawn on a 14 px grid.** `shadcn add` writes Lucide imports (it has no setting for this set): swap them for Storybook's names, as in `components/ui/dropdown-menu.tsx`.
 
 ## What is where
 
@@ -45,20 +46,32 @@ Things that will bite you otherwise:
 | `packages/sb/src/manager/` | The manager core: React 19, React Router 8.5 as a library, shadcn/ui on Base UI. Prebuilt by `scripts/prebuild.ts`. |
 | `packages/sb/src/manager/components/sidebar/` | The sidebar's parts: the tree, the search, the tag filter, the settings menu. `shared/tree.ts` holds what the server and the browser both do with the rows. |
 | `packages/sb/src/manager/shortcuts.ts` | The keyboard shortcuts: one table, one key listener. A component supplies what its shortcuts do. |
+| `packages/sb/src/manager/layout.ts` | The layout a browser remembers. See "The shell" below. |
 | `packages/sb/src/preview/` | The story page: CSF4 for React (`definePreview`, `preview.meta`, `meta.story`), `fn()`, and the page script. |
 | `packages/addon-controls`, `addon-actions`, `addon-docs` | Addons. Each is an `addon.ts` that declares routes, a server loader and a component. They are compiled on the user's machine. |
 | `packages/component-meta/` | The seam around Storybook's own React component meta extractor. |
 | `real/` | The real Storybook over the host's story files: the other side of `pnpm compare`. |
-| `tools/` | Measurements: `measure.mjs`, `profile.mjs`, `shift.mjs`, `docs-measure.mjs`, `e2e.mjs`, `state-checks.mjs`, `sidebar-checks.mjs`, `sidebar-scale.mjs`, `generate.mjs`. The UI comparison: `compare.mjs`, `screens.mjs`. |
+| `tools/` | Measurements: `measure.mjs`, `profile.mjs`, `shift.mjs`, `docs-measure.mjs`, `e2e.mjs`, `state-checks.mjs`, `sidebar-checks.mjs`, `shell-checks.mjs`, `sidebar-scale.mjs`, `generate.mjs`. The UI comparison: `compare.mjs`, `screens.mjs`. |
+
+## The shell
+
+Sidebar, toolbar, canvas and addon panel. The sidebar and the panel can be dragged to another size, the panel sits at the bottom or at the right, and each part can be hidden (`alt S`, `alt A`, `alt T`; `alt D` moves the panel, `alt F` is full screen: sidebar and panel both hidden).
+
+- **What a browser remembers is on `<html>`**, as `data-` attributes and CSS variables, and the stylesheet does the rest. A script in the head puts it there from local storage (`sb:layout`) before the first paint. React never renders it: the server's HTML is the same for everyone, and a button that depends on the layout exists once per state, with the stylesheet showing the one that fits (the `nav-hidden:`, `panel-hidden:`, `panel-right:` and `full:` variants).
+- **Below 600 px the sidebar and the panel are drawers.** They are the same two elements, laid out by the stylesheet as sheets that slide up over a dimmed page; from 600 px up (`wide:`) as part of the page. Which drawer is open is one more attribute on `<html>` (`data-drawer`), not remembered. They are deliberately not native popovers: the UI library's menus and tooltips are portaled to `<body>`, and would open underneath an element in the top layer.
+- **Every route has an error boundary** (`components/error-page.tsx`). A story that does not exist, a panel that throws, a loader that fails: the error takes the place of the part that failed. A static build stops on any of them, and names the page, instead of writing the error into it.
+- **A story file that is broken** shows its error on the story's own page, in the canvas. The index stays as it last was until every story file can be read again, so the sidebar keeps working while a file is being edited.
+- **Shortcuts** are a list of plain data in `shortcuts.ts`. The component that owns the state supplies the action with `useShortcuts`; the root route has the one key listener.
 
 ## Check it
 
 ```sh
 pnpm typecheck
 pnpm test                                            # the contracts: URL formats and the encoding, no server needed
-pnpm check                                           # against the dev server: the three ways state changes, the state checks, the sidebar checks
+pnpm check                                           # against the dev server: the three ways state changes, the state checks, the sidebar checks and the shell checks
 node tools/e2e.mjs http://localhost:6701 --static    # the same without a server
 node tools/state-checks.mjs http://localhost:6701 --static
+node tools/shell-checks.mjs http://localhost:6700/__storybook     # the shell: remembered layout before the JavaScript, shortcuts, drags, drawers (add --static for the build)
 node tools/shift.mjs http://localhost:6701 static    # layout shifts on a docs page, blank frames on a story switch
 node tools/sidebar-checks.mjs http://localhost:6700/__storybook   # search, tree keys, shortcuts (also from inside a story), tag filter, settings pages
 ```
