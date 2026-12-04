@@ -688,7 +688,10 @@ export type StoryEntry = {
   exportName: string;
   /** The id of the title, which the stories of one file share. It is the part of `id` before the `--`. */
   componentId: string;
-  /** Tags of the story and its meta, from the text, plus the project's from the plugin options. */
+  /**
+   * Its tags as Storybook combines them (`combineTags`): `dev` and `test`, then the preview file's,
+   * the meta's and the story's own, read from the text. `play-fn` is there when it has a play function.
+   */
   tags: string[];
   /** The doc comment above the story's export, from the text. */
   description?: string;
@@ -717,11 +720,25 @@ export const INLINE_TAG = 'inline';
 export const inlineStoryId = (docsId: string, n: number): StoryId => `${docsId}-inline-${n}`;
 export const isInline = (entry: { tags: string[] }): boolean => entry.tags.includes(INLINE_TAG);
 /**
+ * The tags every story starts with, as in Storybook, and what each means when it is taken away:
+ *   dev        it is in the sidebar. `!dev` leaves it out there; its address and its test stay.
+ *   test       it is a test. `!test`: it is not run as one, and has no status.
+ * `autodocs` is not one of them: it asks for a docs page of the component, and a story that has
+ * it is on that page (`!autodocs` leaves it off).
+ */
+export const DEFAULT_TAGS = ['dev', 'test'];
+/** The tags of the levels, from the first to the last: `!tag` takes one away, and a later level gives it back. The last word counts. */
+export const combineTags = (...tags: string[]): string[] => {
+  const result = new Set<string>();
+  for (const tag of tags) tag.startsWith('!') ? result.delete(tag.slice(1)) : result.add(tag);
+  return [...result];
+};
+/**
  * A story is a test, as in Storybook, unless it is tagged `!test`. An inline story of a docs page is
  * none: it is a piece of a page. A run of every story is a run of these.
  */
 export const isTest = (entry: { tags: string[] }): boolean =>
-  !isInline(entry) && !entry.tags.includes('!test');
+  !isInline(entry) && entry.tags.includes('test');
 
 /**
  * What the split makes of an MDX file for the manager: its parts from top to bottom, as a tree of
@@ -763,7 +780,7 @@ export type ImportRef = { $import: { file: string; name: string } };
 /** A docs page as the server has it. `parts` is not there for a generated page: its addon says what such a page is made of. */
 export type DocsPage = DocsEntry & { parts?: DocsPart[] };
 export type IndexEntry = StoryEntry | DocsEntry;
-/** In sidebar order (the `order` plugin option). The list is read from source alone: nothing a run reported is in it. */
+/** In sidebar order. The list is read from source alone: nothing a run reported is in it. */
 export type Index = { entries: IndexEntry[] };
 
 /**

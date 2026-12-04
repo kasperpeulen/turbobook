@@ -45,6 +45,8 @@ type Options = {
   preview: string;
   /** What runs every story of the build once. A story that does not pass its run, or nothing to run them with, fails the build. */
   run: false | { concurrency?: number };
+  /** Tags every story starts with, after Storybook's own (`createServerApi`). */
+  tags: string[];
 };
 
 /**
@@ -90,6 +92,7 @@ export async function buildTurbobook(
     outDir,
     preview: previewName,
     run,
+    tags,
   }: Options,
 ) {
   const started = performance.now();
@@ -136,6 +139,7 @@ export async function buildTurbobook(
         ),
       ),
     resolve: (source, importer) => resolve(builder.environments[previewName], source, importer),
+    tags,
     // Every report of a build is of the run of that build, so there is one revision.
     rev: async () => 'build',
     signal: createSignal(),
