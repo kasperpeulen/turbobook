@@ -114,7 +114,7 @@ test('a link that would run script is not a link in the manager', async () => {
   const [{ html }] = parts as { html: string }[];
   assert.match(html, /^<p><a href="https:\/\/storybook.js.org">safe<\/a> and <a>not<\/a><\/p>\n/);
   // Code is coloured on the server, light and dark.
-  assert.match(html, /<pre class="shiki shiki-themes github-light github-dark"[^>]*><code><span class="line"><span style="color:#D73A49;--shiki-dark:#F97583">const<\/span>/);
+  assert.match(html, /<pre class="shiki shiki-themes github-light github-dark"[^>]*><code><span class="line"><span style="color:light-dark\(#D73A49, #F97583\);[^"]*">const<\/span>/);
 });
 
 test('a block inside the author’s JSX, in a sentence or in a list is a problem, said where it is', async () => {

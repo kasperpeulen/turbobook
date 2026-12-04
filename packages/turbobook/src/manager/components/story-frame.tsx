@@ -165,11 +165,12 @@ export function StoryFrame({ storyId, title, reruns = 0, own, shownOnly, height:
   if (sized.storyId !== storyId) setSized((sized = { storyId, height: start() }));
   const { height } = sized;
   useEffect(() => {
-    if (known === undefined || reported === undefined) return;
+    // A zoomed story is laid out at another width, so the height it reports is not its own: it is not kept.
+    if (known === undefined || reported === undefined || scale !== 1) return;
     measured.set(storyId, reported);
     // What is on screen does not move. A frame that was never seen (it is below the viewport) can still become right.
     if (frame.current!.getBoundingClientRect().top >= window.innerHeight) setSized({ storyId, height: reported });
-  }, [storyId, reported]);
+  }, [storyId, reported, scale]);
 
   // Zoomed: the page inside is `scale` times the frame's size, drawn at `1 / scale`. A margin gives back the height the scaling took, or takes what it added.
   // In whole pixels, as a frame's height is: the margin is then exactly what the frame is short of, or over.

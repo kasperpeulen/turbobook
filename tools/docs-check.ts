@@ -42,7 +42,9 @@ check('nothing of the author’s own JSX is in the manager’s HTML', !written.i
 
 const introduction = await html('introduction--docs');
 check('HTML that is written out is prose, in the first HTML, and no frame', introduction.includes('<kbd>K</kbd>'));
-check('a heading has an id and an anchor, and the page a table of contents of them, in the first HTML', ['<h2 id="docs-components-of-your-own"><a class="turbobook-anchor"', 'aria-labelledby="table-of-contents"', 'href="#what-it-supports"'].every((text) => introduction.includes(text)));
+const contents = /<aside class="turbobook-toc"[\s\S]*?<\/aside>/.exec(introduction)?.[0] ?? '';
+check('a heading has an id and an anchor, in the first HTML', introduction.includes('<h2 id="docs-components-of-your-own"><a class="turbobook-anchor"'));
+check('the page has a table of contents of its headings, in the first HTML', ['#your-own-components', '#docs-components-of-your-own', '#what-it-supports'].every((href) => contents.includes(`href="${href}"`)), contents.slice(0, 300));
 check('code is coloured by the server', introduction.includes('<pre class="shiki'));
 check('Markdown a <Markdown> block holds is prose', introduction.includes('And Markdown that is a string'));
 // The project's own docs component: drawn by the manager in its first HTML, with a story inside it in its frame.
@@ -120,19 +122,30 @@ const shown = (await primaryCanvas.getByTestId('docs-source').textContent()) ?? 
 check('the code a story block shows follows the args as they are edited', shown.includes('label="Changed here"') && shown.startsWith('<Button'), shown);
 // Zoom and reload, and the frame stays as tall: nothing under it moves.
 const tall = () => primaryCanvas.evaluate((element) => element.getBoundingClientRect().height);
+const drawnAt = () => primaryCanvas.locator('iframe').evaluate((frame) => getComputedStyle(frame).transform);
 const before = await tall();
 await primaryCanvas.getByRole('button', { name: 'Zoom in' }).click();
-const zoomedIn = { before, after: await tall() };
+const zoomedIn = { before, after: await tall(), transform: await drawnAt() };
 await primaryCanvas.getByRole('button', { name: 'Zoom out' }).click();
 await primaryCanvas.getByRole('button', { name: 'Zoom out' }).click();
-check('a story block zooms, and its frame stays as tall as it was', zoomedIn.after === before && (await tall()) === before, { ...zoomedIn, out: await tall() });
+const zoomedOut = { after: await tall(), transform: await drawnAt() };
+// `matrix(1.25, …)`: the story drawn larger. `matrix(0.8, …)`: smaller.
+check('a story block zooms in and out', zoomedIn.transform.startsWith('matrix(1.25') && zoomedOut.transform.startsWith('matrix(0.8'), { zoomedIn, zoomedOut });
+check('and its frame stays as tall as it was', zoomedIn.after === before && zoomedOut.after === before, { zoomedIn, zoomedOut });
+await primaryCanvas.getByRole('button', { name: 'Reset zoom' }).click();
 // The story's own page, from the toolbar: as the story runs, with its args, and not as a docs page shows it.
 const alone = await primaryCanvas.getByRole('link', { name: 'Open canvas in new tab' }).getAttribute('href');
 check('the link to the story’s own page is to the story as it runs', alone !== null && !alone.includes('shownOnly') && alone.includes('Changed'), alone);
+// The story is drawn anew: what is on its page now is gone after the reload, and the args stay.
+await primary.getByRole('button', { name: 'Changed here' }).evaluate((button) => button.setAttribute('data-before-reload', ''));
 await primaryCanvas.getByRole('button', { name: 'Reload story' }).click();
+await primary.locator('button[data-before-reload]').waitFor({ state: 'detached', timeout: 5000 }).then(
+  () => {},
+  () => check('a story block reloads its story', false),
+);
 await primary.getByRole('button', { name: 'Changed here' }).waitFor({ timeout: 5000 }).then(
   () => {},
-  () => check('a story block reloads its story, with the args it has', false),
+  () => check('and its story keeps the args it has', false),
 );
 
 // A docs page is for reading: a story on it is shown, and its test does not run.

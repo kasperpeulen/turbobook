@@ -21,7 +21,7 @@ const page = (parts: ArticlePart[], { title = 'Example/Button', toc = [] }: { ti
   ...inManager({ path: 'docs/$docsId', url: `/docs/${ID}`, answers: { [`docs/${ID}`]: { title, parts, toc } }, components }),
 });
 /** Code as the server colours it: Shiki's HTML. Here one colour, which is enough for a story of the page. */
-const code = (text: string): StoryCode => ({ text, html: `<pre class="shiki" style="color:#24292e;--shiki-dark:#e1e4e8"><code>${text.replace(/&/g, '&amp;').replace(/</g, '&lt;')}</code></pre>` });
+const code = (text: string): StoryCode => ({ text, html: `<pre class="shiki" style="color:light-dark(#24292e, #e1e4e8)"><code>${text.replace(/&/g, '&amp;').replace(/</g, '&lt;')}</code></pre>` });
 
 const PROPS = [
   { name: 'label', description: 'The text of the button.', required: true, type: 'string', kind: 'string' as const },
@@ -64,8 +64,8 @@ export const Generated = meta.story({
     // The code of a story that is its component and its args is written from its args.
     await userEvent.click(canvas.getAllByRole('button', { name: 'Show code' })[0]);
     expect(canvas.getByTestId('docs-source')).toHaveTextContent('<Button label="Button" onClick={() => {}} primary />');
-    // Every heading has an anchor, and the table of contents links to them.
-    const contents = canvas.getByRole('complementary', { name: 'Table of contents' });
+    // The table of contents links to the headings. It stands beside the page only where the page is at its full width, which a story's frame is not.
+    const contents = canvas.getByRole('complementary', { name: 'Table of contents', hidden: true });
     expect(contents).toHaveTextContent('StoriesSizes');
   },
 });

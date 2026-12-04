@@ -78,8 +78,8 @@ const ALIASES: Record<string, (typeof LANGS)[number]> = { typescript: 'ts', java
 const hastOf = (shiki: Highlighter, code: string, lang = 'tsx'): Node => {
   const name = ALIASES[lang] ?? lang;
   const known = (LANGS as readonly string[]).includes(name) ? name : 'text';
-  // The light colours are the default; the dark ones are a variable each, which the stylesheet uses under a dark scheme.
-  return shiki.codeToHast(code.replace(/\n$/, ''), { lang: known as BundledLanguage, themes: { light: 'github-light', dark: 'github-dark' } }) as Node;
+  // Each colour is `light-dark(light, dark)`: the `color-scheme` where the code stands picks one, as it does for the manager's own colours.
+  return shiki.codeToHast(code.replace(/\n$/, ''), { lang: known as BundledLanguage, themes: { light: 'github-light', dark: 'github-dark' }, defaultColor: 'light-dark()' }) as Node;
 };
 /** Code as coloured HTML, the way a docs page shows it. */
 export async function highlight(code: string, lang?: string): Promise<string> {

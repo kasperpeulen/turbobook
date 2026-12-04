@@ -12,12 +12,12 @@ import type { Encoded, Json } from 'turbobook/contracts';
 /** A story in a frame. `height` is how tall it is, if the server's browser has run it. */
 export type DocsStory = { id: string; name: string; height?: number };
 /**
- * How a story is written, to show under it. `html` is its code as it stands in its file, coloured.
- * `jsx` is there when the story is its component and its args and nothing else: the page then
- * writes `<Button primary label="Go" />` itself, from the args as they are now, so the code
- * follows the controls. `args` are the story's own, as its run reported them.
+ * How a story is written, to show under it. `text` is its code as it stands in its file, and `html`
+ * that coloured. `jsx` is there instead of `html` when the story is its component and its args and
+ * nothing else: the page then writes `<Button primary label="Go" />` itself, from the args as they
+ * are now, so the code follows the controls. `args` are the story's own, as its run reported them.
  */
-export type StoryCode = { html: string; text: string; jsx?: { component: string; args: Record<string, Encoded> } };
+export type StoryCode = { text: string; html?: string; jsx?: { component: string; args: Record<string, Encoded> } };
 /** What the page draws. A block is one of these, or several: every story of `<Stories>` is a heading and a canvas. */
 export type ArticlePart =
   /** What Markdown stands for, as the split made it: the one HTML the page takes as it is. */
@@ -58,18 +58,18 @@ const problem = (message: string): ArticlePart[] => [{ type: 'problem', message 
  * JSX. The story is asked for, and not read off the list: the page is then asked again when the
  * story changes, for its height and for how it is written.
  */
-const frame = async ({ turbobook }: Context, entry: StoryEntry) => {
+const frame = async ({ turbobook }: Context, entry: StoryEntry, { withCode = true } = {}) => {
   const story = await turbobook.story(entry.id);
   const height = story?.reports['core/height']?.value as { height: number } | undefined;
   const text = (story ?? entry).code;
-  const code: StoryCode | undefined = text === undefined ? undefined : { text, html: await turbobook.highlight(text) };
-  // A story that is its component and its args: its code is written from the args, by the page.
   const args = story?.prepared?.args;
-  if (code && entry.argsOnly && entry.component && args) code.jsx = { component: entry.component.name, args };
+  // A story that is its component and its args: its code is written from the args, by the page. Any other is coloured here.
+  const code: StoryCode | undefined =
+    !withCode || text === undefined ? undefined : entry.argsOnly && entry.component && args ? { text, jsx: { component: entry.component.name, args } } : { text, html: await turbobook.highlight(text) };
   return { story: { id: entry.id, name: entry.name, height: height?.height } satisfies DocsStory, code };
 };
 const canvas = async (context: Context, entry: StoryEntry, more: { name?: string; open?: boolean; code?: boolean; toolbar?: boolean } = {}): Promise<ArticlePart> => {
-  const { story, code } = await frame(context, entry);
+  const { story, code } = await frame(context, entry, { withCode: more.code !== false });
   return { type: 'canvas', story: { ...story, ...(more.name !== undefined && { name: more.name }) }, ...(more.code !== false && code && { code }), ...(more.open && { open: true }), ...(more.toolbar && { toolbar: true }) };
 };
 
@@ -113,7 +113,10 @@ const BLOCKS = {
   },
   /** Markdown it holds as a string, or that of a file the page imports (`import readme from './README.md?raw'`). */
   async Markdown({ turbobook }, { children }) {
-    const file = (children as Partial<ImportRef> | undefined)?.$import?.file;
+    const imported = (children as Partial<ImportRef> | undefined)?.$import;
+    // A file imported whole, as text: not an export of a module of code, which would be read as its source.
+    if (imported && (imported.name !== 'default' || /\.[cm]?[jt]sx?$/.test(imported.file))) return problem(`<Markdown> holds a file imported as text (\`import readme from './README.md?raw'\`), and \`${imported.name}\` of ${imported.file.split('/').at(-1)} is not one.`);
+    const file = imported?.file;
     const text = typeof children === 'string' ? children : file && (await turbobook.text(file).catch(() => undefined));
     if (text === undefined) return problem(file ? `<Markdown> could not read ${file}.` : '<Markdown> holds Markdown: a string, or a file the page imports.');
     return [{ type: 'prose', html: await turbobook.markdown(dedent(text)) }];
@@ -128,7 +131,7 @@ const BLOCKS = {
   },
   async Story(context, props) {
     const story = storyOf(context, props);
-    return story ? [{ type: 'frame', story: (await frame(context, story)).story }] : noStory('Story', props);
+    return story ? [{ type: 'frame', story: (await frame(context, story, { withCode: false })).story }] : noStory('Story', props);
   },
   async Source(context, props) {
     if (typeof props.code === 'string') return [{ type: 'source', code: { text: props.code, html: await context.turbobook.highlight(props.code, typeof props.language === 'string' ? props.language : undefined) } }];
@@ -176,7 +179,7 @@ const article = (context: Context, all: StoryEntry[], parts: DocsPart[]): Promis
           return [part];
         case 'inline': {
           const story = all.find((story) => story.id === inlineStoryId(context.page.id, part.n));
-          return story ? [{ type: 'frame', story: (await frame(context, story)).story }] : [];
+          return story ? [{ type: 'frame', story: (await frame(context, story, { withCode: false })).story }] : [];
         }
         case 'component':
           return [{ ...part, children: await article(context, all, part.children) }];
@@ -187,7 +190,37 @@ const article = (context: Context, all: StoryEntry[], parts: DocsPart[]): Promis
     }),
   ).then((parts) => parts.flat());
 
-const TEXT: Record<string, string> = { amp: '&', lt: '<', gt: '>', quot: '"', '#x27': "'", '#39': "'" };
+/**
+ * Every heading's id once on the page. Markdown's are unique within its file (`rehype-slug`), but a
+ * page also has the Markdown of its blocks and the headings blocks make: a later heading with an id
+ * that is taken gets `-1`, `-2`, as `rehype-slug` does within a file. Its anchor follows it.
+ */
+function uniqueIds(parts: ArticlePart[], taken = new Set<string>()): ArticlePart[] {
+  const fresh = (id: string) => {
+    let next = id;
+    for (let n = 1; taken.has(next); n++) next = `${id}-${n}`;
+    taken.add(next);
+    return next;
+  };
+  return parts.map((part) => {
+    if (part.type === 'heading' && part.id) return { ...part, id: fresh(part.id) };
+    if (part.type === 'component') return { ...part, children: uniqueIds(part.children, taken) };
+    if (part.type !== 'prose') return part;
+    return { ...part, html: part.html.replace(/<h([1-6]) id="([^"]+)"><a class="turbobook-anchor"([^>]*) href="#\2">/g, (_, level: string, id: string, rest: string) => {
+      const next = fresh(id);
+      return `<h${level} id="${next}"><a class="turbobook-anchor"${rest} href="#${next}">`;
+    }) };
+  });
+}
+
+/** The text of a heading's HTML, as `hast-util-to-html` writes it: references by name and by number. */
+const NAMED: Record<string, string> = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'" };
+const textOfHtml = (html: string) =>
+  html
+    .replace(/<[^>]*>/g, '')
+    .replace(/&(?:#x([0-9a-f]+)|#(\d+)|([a-z]+));/gi, (whole, hex?: string, decimal?: string, name?: string) =>
+      hex ? String.fromCodePoint(parseInt(hex, 16)) : decimal ? String.fromCodePoint(Number(decimal)) : (NAMED[name!] ?? whole),
+    );
 /**
  * The table of contents: every heading of the second and third level, in the order of the page,
  * those of docs components included. A heading in prose is read off the HTML the split made, which
@@ -198,11 +231,7 @@ const contentsOf = (parts: ArticlePart[]): TocEntry[] =>
     if (part.type === 'heading') return part.id && part.level > 1 ? [{ id: part.id, text: part.text, level: part.level as 2 | 3 }] : [];
     if (part.type === 'component') return contentsOf(part.children);
     if (part.type !== 'prose') return [];
-    return [...part.html.matchAll(/<h([23]) id="([^"]+)">([\s\S]*?)<\/h\1>/g)].map(([, level, id, inner]) => ({
-      id,
-      level: Number(level) as 2 | 3,
-      text: inner.replace(/<[^>]*>/g, '').replace(/&(amp|lt|gt|quot|#x27|#39);/g, (_, name: string) => TEXT[name]),
-    }));
+    return [...part.html.matchAll(/<h([23]) id="([^"]+)">([\s\S]*?)<\/h\1>/g)].map(([, level, id, inner]) => ({ id, level: Number(level) as 2 | 3, text: textOfHtml(inner) }));
   });
 
 export default createApi().get('/docs/:docsId', everyDocsPage, async (c) => {
@@ -212,6 +241,6 @@ export default createApi().get('/docs/:docsId', everyDocsPage, async (c) => {
   const { entries } = await turbobook.index();
   const all = [...entries.values()].filter((entry) => entry.type === 'story');
   const context: Context = { turbobook, page, stories: all.filter((story) => !isInline(story)) };
-  const parts = await article(context, all, page.parts ?? GENERATED);
+  const parts = uniqueIds(await article(context, all, page.parts ?? GENERATED));
   return c.json({ title: page.title, parts, toc: contentsOf(parts) });
 });

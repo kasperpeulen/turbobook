@@ -62,7 +62,7 @@ test('a generated page is the same blocks: title, subtitle, description, the fir
   assert.deepEqual(parts[2], { type: 'prose', html: '<p>A `button`.</p>' });
   // The first story has no name above it, its height is what the server's browser measured, and it has its toolbar.
   // It is its component and its args, so its code can be written from them.
-  assert.deepEqual(parts[3], { type: 'canvas', story: { id: 'example-button--primary', name: '', height: 68 }, code: { ...code('export const Primary = meta.story();'), jsx: { component: 'Button', args: { label: 'Button' } } }, toolbar: true });
+  assert.deepEqual(parts[3], { type: 'canvas', story: { id: 'example-button--primary', name: '', height: 68 }, code: { text: 'export const Primary = meta.story();', jsx: { component: 'Button', args: { label: 'Button' } } }, toolbar: true });
   assert.equal(parts[4].type === 'controls' && parts[4].storyId, 'example-button--primary');
   assert.deepEqual(parts[5], { type: 'heading', level: 2, text: 'Stories', id: 'stories' });
   // A story's name is a heading that a link can point at, Storybook's anchor, and its doc comment is Markdown.
@@ -77,7 +77,8 @@ test('a generated page is the same blocks: title, subtitle, description, the fir
 
 test('a docs component of the manager gets what is inside it made as the page is, and its headings are in the table of contents', async () => {
   const { parts, toc } = await answer([
-    { type: 'prose', html: '<h2 id="usage">Usage &amp; <code>rules</code></h2>' },
+    // As the split writes it: an anchor in the heading, and `&` as a reference by number.
+    { type: 'prose', html: '<h2 id="usage"><a class="turbobook-anchor" aria-hidden="true" tabindex="-1" href="#usage"></a>Usage &#x26; <code>rules</code></h2>' },
     { type: 'component', module: '.turbobook/manager.tsx', name: 'Callout', props: { tone: 'tip' }, line: 9, children: [{ type: 'prose', html: '<h3 id="inside">Inside</h3>' }, block('Canvas', { of: { $story: 'example-button--large' } })] },
   ]);
   assert.deepEqual(parts[1], {
@@ -94,6 +95,18 @@ test('a docs component of the manager gets what is inside it made as the page is
   ]);
 });
 
+test('a heading’s id is the page’s once: the Markdown of a block and a block’s heading get one of their own', async () => {
+  const usage = (level: number) => `<h${level} id="usage"><a class="turbobook-anchor" aria-hidden="true" tabindex="-1" href="#usage"></a>Usage</h${level}>`;
+  const { parts, toc } = await answer([
+    { type: 'prose', html: `${usage(2)}<h2 id="stories"><a class="turbobook-anchor" aria-hidden="true" tabindex="-1" href="#stories"></a>Stories</h2>` },
+    { type: 'component', module: '.turbobook/manager.tsx', name: 'Callout', props: {}, line: 3, children: [{ type: 'prose', html: usage(3) }] },
+    block('Stories', { includePrimary: false }),
+  ]);
+  assert.deepEqual(toc.map((entry) => entry.id), ['usage', 'stories', 'usage-1', 'stories-1', 'anchor--example-button--large']);
+  // The anchor goes with its heading.
+  assert.match(parts[1].type === 'component' && parts[1].children[0].type === 'prose' ? parts[1].children[0].html : '', /<h3 id="usage-1"><a class="turbobook-anchor"[^>]* href="#usage-1">/);
+});
+
 test('Subtitle and Markdown: what they hold, the meta, and a file the page imports', async () => {
   assert.deepEqual(await article([block('Subtitle', { children: 'Mine' }), block('Subtitle'), block('Markdown', { children: '\n    # Hi\n      indented\n' }), block('Markdown', { children: { $import: { file: '/project/src/README.md', name: 'default' } } })]), [
     { type: 'subtitle', text: 'Mine' },
@@ -101,8 +114,12 @@ test('Subtitle and Markdown: what they hold, the meta, and a file the page impor
     { type: 'prose', html: '<p># Hi\n  indented</p>' },
     { type: 'prose', html: '<p># Read me</p>' },
   ]);
-  const messages = (await article([block('Markdown'), block('Markdown', { children: { $import: { file: '/project/src/Gone.md', name: 'default' } } })])).map((part) => part.type === 'problem' && part.message);
-  assert.deepEqual(messages, ['<Markdown> holds Markdown: a string, or a file the page imports.', '<Markdown> could not read /project/src/Gone.md.']);
+  const messages = (await article([block('Markdown'), block('Markdown', { children: { $import: { file: '/project/src/Gone.md', name: 'default' } } }), block('Markdown', { children: { $import: { file: '/project/src/copy.ts', name: 'intro' } } })])).map((part) => part.type === 'problem' && part.message);
+  assert.deepEqual(messages, [
+    '<Markdown> holds Markdown: a string, or a file the page imports.',
+    '<Markdown> could not read /project/src/Gone.md.',
+    "<Markdown> holds a file imported as text (`import readme from './README.md?raw'`), and `intro` of copy.ts is not one.",
+  ]);
 });
 
 test('prose passes as it is, and a piece of the author’s JSX is its inline story in a frame', async () => {

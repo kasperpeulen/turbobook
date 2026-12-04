@@ -222,13 +222,6 @@
  * heading, the subtitle and the table of contents.
  */
 @layer components {
-  /* Shiki writes the light colour on a token and the dark one as a variable: a dark scheme takes the variable. */
-  @media (prefers-color-scheme: dark) {
-    .turbobook-prose .shiki,
-    .turbobook-prose .shiki span {
-      color: var(--shiki-dark) !important;
-    }
-  }
   /* Code stands in a box of the docs text's own colours, whichever theme coloured it. */
   .turbobook-prose pre.shiki {
     background-color: var(--turbobook-prose-muted) !important;
@@ -236,15 +229,14 @@
   .turbobook-source pre {
     @apply border-border m-0 overflow-auto rounded-md border p-4 font-mono text-[13px] leading-5;
   }
-  /* Under a story, inside its box, the code is dark in both schemes, as Storybook has it. */
+  /* Under a story, inside its box, the code is dark in both schemes, as Storybook has it: Shiki's colours are `light-dark()`, so they follow. */
+  .turbobook-source-dark {
+    color-scheme: dark;
+  }
   .turbobook-source-dark pre,
   .turbobook-prose .turbobook-source-dark pre.shiki {
     @apply rounded-none border-0 px-6 py-5;
     background-color: #242424 !important;
-  }
-  .turbobook-source-dark .shiki,
-  .turbobook-source-dark .shiki span {
-    color: var(--shiki-dark) !important;
   }
 
   /* The anchor of a heading: Storybook's link icon in the margin before it, when the heading is pointed at. */
@@ -281,13 +273,17 @@
     }
   }
 
-  /* Storybook's table of contents: beside the page, where it has room, and the heading in view marked. */
+  /*
+   * Storybook's table of contents, with the heading in view marked: beside the article, where both
+   * fit. It never takes width from the article, whose frames are as tall as they were measured at
+   * its full width.
+   */
   .turbobook-toc {
     display: none;
     width: 10rem;
     flex-shrink: 0;
     font-size: 13px;
-    @container (min-width: 900px) {
+    @container (min-width: 1192px) {
       display: block;
     }
   }

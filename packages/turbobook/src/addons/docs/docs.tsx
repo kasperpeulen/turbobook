@@ -61,8 +61,8 @@ function OpenAlone({ story }: { story: DocsStory }) {
   );
 }
 
-/** A colour of Shiki's, light and dark, as Shiki writes it on a token: the stylesheet takes the dark one under a dark scheme. */
-const colour = ([light, dark]: [string, string]) => ({ color: light, '--shiki-dark': dark }) as React.CSSProperties;
+/** A colour of Shiki's, light and dark, as Shiki writes it on a token: the `color-scheme` where it stands picks one. */
+const colour = ([light, dark]: [string, string]) => ({ color: `light-dark(${light}, ${dark})` });
 
 /**
  * A story's code. Written from its args as they are now when it is its component and its args
@@ -327,9 +327,10 @@ function Contents({ toc, scroller }: { toc: TocEntry[]; scroller: React.RefObjec
     return () => element.removeEventListener('scroll', mark);
   }, [toc]);
   return (
-    <aside className="turbobook-toc" aria-labelledby="table-of-contents">
+    <aside className="turbobook-toc" aria-labelledby="turbobook-toc">
       <nav>
-        <h2 id="table-of-contents" className="sr-only">
+        {/* A name of Turbobook's own, which no heading of the page can have: theirs are made of their text, with no prefix. */}
+        <h2 id="turbobook-toc" className="sr-only">
           Table of contents
         </h2>
         <ul>
@@ -353,8 +354,9 @@ export default function DocsPage() {
       <title>{`${title.split('/').at(-1)} - Docs ⋅ Turbobook`}</title>
       {/* `relative`, as the addon panel is: what the page positions by itself scrolls with it. */}
       <div ref={scroller} className="bg-background @container relative min-h-0 flex-1 overflow-auto" data-testid="docs">
-        <div className="mx-auto flex max-w-[1240px] justify-center gap-10 px-5">
-          <article className="turbobook-prose min-w-0 max-w-[1000px] flex-1 py-16">
+        {/* The article is as wide as the server's browser measured its frames at (`REPORT_WIDTH`): the contents stand beside it only where both fit. */}
+        <div className="mx-auto flex max-w-[1192px] justify-center gap-8">
+          <article className="turbobook-prose min-w-0 max-w-[1000px] flex-1 px-5 py-16">
             <Parts parts={parts} at={docsId} pool />
           </article>
           {toc.length > 1 && <Contents key={docsId} toc={toc} scroller={scroller} />}
