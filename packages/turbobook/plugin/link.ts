@@ -50,6 +50,10 @@ type Options<Exported, Server> = {
 // number of its own, counted here and not per link.
 let imports = 0;
 
+const raise = (message: string): never => {
+  throw new Error(message);
+};
+
 const writeIfChanged = async (file: string, content: string) => {
   if ((await readFile(file, 'utf8').catch(() => null)) !== content) await writeFile(file, content);
 };
@@ -159,7 +163,6 @@ export async function link<Exported, Server>({
         client: {
           build: {
             outDir,
-            manifest: true,
             // In dev, so that an error in a panel points at its source.
             sourcemap: Boolean(onRelink),
             // The page lists what it needs itself (see `assets`), and all CSS is one file that the page links.
@@ -197,7 +200,10 @@ export async function link<Exported, Server>({
 
   type Linked = { manifest: Manifest; server: Server };
   const load = async (): Promise<Linked> => ({
-    manifest: JSON.parse(await readFile(path.join(outDir, '.vite/manifest.json'), 'utf8')),
+    // Vite keeps the manifest of the last build on the environment, so it is not written to a file and read back.
+    manifest:
+      builder.environments.client.manifest ??
+      raise('The manager was built without a manifest. Turbobook needs Vite 8.4 or later.'),
     server: start(
       (await import(`${pathToFileURL(path.join(serverDir, 'server.mjs')).href}?link=${imports++}`))
         .default,

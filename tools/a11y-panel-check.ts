@@ -631,8 +631,8 @@ const of = (result: A11yResult, list: A11yList) =>
           part.firstChild!.textContent!;
         const { x, y, width } = part.getBoundingClientRect();
         const box = [x, y, width].map(Math.round).join();
-        if (!first.has(key)) first.set(key, box);
-        else if (first.get(key) !== box) window.__moved.push(`${key}: ${first.get(key)} -> ${box}`);
+        const before = first.getOrInsert(key, box);
+        if (before !== box) window.__moved.push(`${key}: ${before} -> ${box}`);
       }
       requestAnimationFrame(look);
     };

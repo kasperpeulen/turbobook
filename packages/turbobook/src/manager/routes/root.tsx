@@ -32,6 +32,7 @@ import {
   RESTORE,
   toggle,
   toggleFullScreen,
+  WIDE,
 } from '../layout.ts';
 import { api, ask, found, projectTools, sidebarRows, statuses, tests } from '../read.ts';
 import { useParams, type LoaderArgs } from '../router.tsx';
@@ -190,7 +191,13 @@ export default function Root() {
       onKeyDown(event);
     };
     window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
+    // A window that grows wide has no drawers any more, and nothing is behind one.
+    const wide = window.matchMedia(WIDE);
+    wide.addEventListener('change', closeDrawer);
+    return () => {
+      window.removeEventListener('keydown', onKey);
+      wide.removeEventListener('change', closeDrawer);
+    };
   }, []);
   // A drawer belongs to the page it was opened on: the sidebar's has done its work once a page was
   // chosen, and the panel's is gone with its story. From tab to tab of the panel it stays open.

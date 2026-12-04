@@ -12,8 +12,7 @@ export type Reports = ReturnType<typeof createReports>;
 export function createReports(file?: string) {
   /** By story id (`''` for the project), then by kind. */
   const facts = new Map<string, Map<string, ServerReport>>();
-  const of = (storyId: StoryId | null) =>
-    facts.get(storyId ?? '') ?? facts.set(storyId ?? '', new Map()).get(storyId ?? '')!;
+  const of = (storyId: StoryId | null) => facts.getOrInsertComputed(storyId ?? '', () => new Map());
   let pending: NodeJS.Timeout | undefined;
 
   if (file) {

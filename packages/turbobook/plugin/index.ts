@@ -471,8 +471,9 @@ export function turbobook({
         return [];
     },
 
-    // The dev server is closing (or restarting): stop watching the manager's files, write the reports, end the runner.
-    async closeBundle() {
+    // The dev server has closed, or is restarting: stop watching the manager's files, write the reports, end the runner.
+    // (Not `closeBundle`: Vite also calls that one after every build, and once per environment of a server.)
+    async closeServer() {
       const closing = manager;
       manager = undefined;
       await Promise.all([
@@ -527,7 +528,7 @@ export function turbobook({
       );
       if (isStories(project.name)) return;
       const from = project.vite.config.configFile || project.config.root;
-      const done = (given.get(vitest) ?? given.set(vitest, new Set()).get(vitest))!;
+      const done = given.getOrInsertComputed(vitest, () => new Set());
       if (
         done.has(from) ||
         vitest.projects.some(

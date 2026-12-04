@@ -5,6 +5,7 @@
   "scripts": {
     "dev": "pnpm --dir host dev",
     "fix": "oxfmt",
+    "lint": "oxfmt --check",
     "build": "pnpm --dir host build-turbobook",
     "serve": "node tools/serve.ts host/turbobook-static ${STATIC_PORT:-6701}",
     "typecheck": "node tools/no-javascript.ts && pnpm --dir packages/turbobook exec tsc --noEmit -p .",
