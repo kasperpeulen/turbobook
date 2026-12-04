@@ -49,6 +49,16 @@ His taste: simple systems, software that feels obvious, YAGNI.
 
 What keeps Storybook's name, because it is Storybook's: the packages `@storybook/icons`, `@storybook/react` and `storybook`, everything in `real/` (the real Storybook over the same story files, with its own `real/.storybook/`), the names a story file shares with it (`*.stories.tsx`, CSF, `parameters.a11y`), and the example components in `host/src/stories` that come from Storybook's own template. `tools/results/` and `shots/` are records of what was measured and keep the names of their day.
 
+## What a URL carries
+
+**The path says which document. The query is that document's input, and every parameter has exactly one reader.**
+
+- A path comes from a list a build knows: the stories, the docs pages, the pages without a parameter. So a static build writes one file per path, and only those, and `404.html` for every other address.
+- A parameter of the query belongs to whoever acts on it, and a change of it reaches only that reader. In the manager's URL: `panel` is the story's page (which panel is open; the first one when it is not said, and then it is never written), `args` and `globals` the session's, `tags` and `status` the sidebar's. In a story page's URL: `args` and `globals` are the story's.
+- A dev server renders the page for the whole URL. A file server cannot read a query, so a static page is final on its first paint for its path, and applies its query when it has come to life.
+
+So something new that a URL should say is a path only when it is another document, with a list a build can write. Anything else is a parameter of the one that reads it. Make the URLs with `managerHref` and `storyPageUrl` of `contracts.ts`.
+
 ## Commands
 
 ```sh

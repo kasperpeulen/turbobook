@@ -35,9 +35,7 @@ const real = await page.evaluate(() =>
   Boolean(document.querySelector('#storybook-preview-iframe')),
 );
 await page.goto(
-  real
-    ? `${base}/?path=/story/example-button--primary`
-    : `${base}/story/example-button--primary/controls`,
+  real ? `${base}/?path=/story/example-button--primary` : `${base}/story/example-button--primary`,
 );
 const frame = real ? '#storybook-preview-iframe' : 'iframe[data-story-frame]';
 const root = real ? '#storybook-root' : '#turbobook-root';

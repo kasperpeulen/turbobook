@@ -82,7 +82,7 @@ async function caret(page: Page, input: Locator) {
   const places: [string, string, () => Locator][] = [
     [
       'inTheManager',
-      `${base}/story/fixture-greeting--controlled-by-its-args/controls`,
+      `${base}/story/fixture-greeting--controlled-by-its-args`,
       () => page.frameLocator('iframe[data-story-frame]').getByLabel('Name'),
     ],
     [
@@ -105,7 +105,7 @@ async function caret(page: Page, input: Locator) {
 {
   const context = await browser.newContext({ viewport: { width: 1440, height: 900 } });
   const page = await context.newPage();
-  await page.goto(`${base}/story/fixture-greeting--controlled-by-its-args/controls`);
+  await page.goto(`${base}/story/fixture-greeting--controlled-by-its-args`);
   const input = page.frameLocator('iframe[data-story-frame]').getByLabel('Name');
   await input.waitFor();
   const results: { expected: string; inManager: string; inStory: string }[] = [];
@@ -150,7 +150,7 @@ async function caret(page: Page, input: Locator) {
     ...(video && { recordVideo: { dir: video, size: { width: 1100, height: 640 } } }),
   });
   const page = await context.newPage();
-  await page.goto(`${base}/story/fixture-greeting--sized/controls`);
+  await page.goto(`${base}/story/fixture-greeting--sized`);
   const story = page.frameLocator('iframe[data-story-frame]');
   await story.locator('p').waitFor();
   // Every value the control itself shows while it is dragged.

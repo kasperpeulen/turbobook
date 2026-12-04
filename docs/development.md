@@ -88,8 +88,8 @@ const meta = preview.meta({
   title: 'Panels/Controls/Panel',
   component: ControlsPanel,
   parameters: inManager({
-    path: 'story/$storyId/controls', // the route, a panel under a story: `useParams()` has `storyId`
-    url: '/story/example-button--primary/controls', // where the router is; `at(url, { globals: { theme: 'dark' } })` adds a query
+    path: 'story/$storyId', // the route, a panel under a story: `useParams()` has `storyId`
+    url: '/story/example-button--primary', // where the router is; `at(url, { globals: { theme: 'dark' } })` adds a query
     answers: { 'controls/example-button--primary': { rows, args, props: [] } }, // what the server answers, by address; any other address answers 404
     reports: [{ def: reports.render, storyId, value: { phase: 'played', ms: 12 } }], // what a story page reported
   }),
@@ -220,7 +220,7 @@ Known limits: date and file inputs show in the language of your Chrome, on both 
 
 ```sh
 pnpm node tools/measure.ts http://localhost:6701 static  # HTML without JavaScript, request waves, JavaScript bytes
-pnpm node tools/profile.ts http://localhost:6701/story/example-button--primary/controls --label static --net fast4g
+pnpm node tools/profile.ts http://localhost:6701/story/example-button--primary --label static --net fast4g
 pnpm node tools/docs-measure.ts http://localhost:6701    # a docs page with 24 story frames: timing and memory
 pnpm node tools/link-time.ts                             # how long the manager takes to link
 pnpm node tools/save-to-seen.ts http://localhost:6700/__turbobook   # from saving an addon file to seeing it

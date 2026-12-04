@@ -8,6 +8,7 @@ import {
   createRouter,
   notFound,
   redirect,
+  stripSearchParams,
   useParams as useRouteParams,
   type AnyRoute,
   type ParsedLocation,
@@ -21,6 +22,7 @@ import type { Context, DocsComponents, Page } from './context.tsx';
 import { sidebarRows } from './read.ts';
 import * as root from './routes/root.tsx';
 import * as story from './routes/story.tsx';
+import type { Search } from './session.ts';
 
 declare module '@tanstack/react-router' {
   interface HistoryState {
@@ -31,7 +33,7 @@ declare module '@tanstack/react-router' {
 
 /**
  * The parameters in the path of the page that is open: `storyId` on a story's page and in its
- * panels, and whatever a page names in its own path (`docs/$docsId`). The router knows the routes
+ * panel, and whatever a page names in its own path (`docs/$docsId`). The router knows the routes
  * of the addons only when it runs, so it cannot type them. Here they are what they are: text.
  */
 export const useParams = (): Record<string, string> => useRouteParams({ strict: false });
@@ -49,9 +51,8 @@ export type LoaderArgs = {
  */
 export type Routes = Linked & { components: DocsComponents };
 
-/** The manager path of a page: a story opens with a panel, a docs page on its own. */
-export const pathTo = ([id, , type]: Row, panel: string | undefined) =>
-  type === 'd' ? `/docs/${id}` : `/story/${id}${panel ? `/${panel}` : ''}`;
+/** The manager path of a page. Which panel is open is not part of it: that is the story page's query. */
+export const pathTo = ([id, , type]: Row) => `/${type === 'd' ? 'docs' : 'story'}/${id}`;
 
 export function createAppRouter({ components, ...linked }: Routes, page: Page) {
   const { panels, pages, tools } = linkAddons(linked);
@@ -88,30 +89,44 @@ export function createAppRouter({ components, ...linked }: Routes, page: Page) {
     loader: async ({ context }) => {
       const first = (await context.queryClient.fetchQuery(sidebarRows)).find(isLeaf);
       if (!first) throw notFound({ data: 'No stories found.' });
-      throw redirect({ to: pathTo(first, panels[0]?.name), search: true });
+      throw redirect({ to: pathTo(first), search: true });
     },
   });
+  // Of the query, a story's page reads which panel is open: `?panel=<name>`. From here on that is
+  // always a panel there is: the first one when the URL names none, or names one this manager does
+  // not have. And the first one is never written, so a story's path alone is a URL of its page.
+  const first = panels[0]?.name;
   const storyRoute = createRoute({
     getParentRoute: () => rootRoute,
     path: 'story/$storyId',
+    validateSearch: ({ panel }: Search): { panel?: string } => ({
+      panel: panels.find(({ name }) => name === panel)?.name ?? first,
+    }),
+    search: { middlewares: [stripSearchParams({ panel: first })] },
     loader: async (args) => void (await story.loader(args)),
     component: story.default,
   });
-  /** A story without a panel in its URL opens the first panel, with the args and globals the URL has. */
-  const firstPanel = createRoute({
+  /**
+   * The panel under a story is one route, whichever panel is open. So a panel has what a route
+   * has: its loader runs before it is shown, on the server and in the browser, and its problem
+   * takes its own place and leaves the story where it is. Which panel it is, is all this route
+   * reads of the query (`loaderDeps`), so a change of args or globals asks for nothing again.
+   */
+  const open = (name: string | undefined) => panels.find((panel) => panel.name === name)!;
+  const panelRoute = createRoute({
     getParentRoute: () => storyRoute,
     path: '/',
-    loader: ({ params }) => {
-      throw redirect({ to: `/story/$storyId/${panels[0].name}`, params, search: true });
+    loaderDeps: ({ search }) => ({ panel: search.panel }),
+    loader: async (args) => void (await open(args.deps.panel).loader?.(args)),
+    component: function OpenPanel() {
+      const Panel = open(panelRoute.useLoaderDeps().panel).component;
+      return <Panel />;
     },
   });
 
   const routeTree = rootRoute.addChildren([
     home,
-    storyRoute.addChildren([
-      ...(panels.length > 0 ? [firstPanel] : []),
-      ...panels.map((panel) => route(storyRoute)({ ...panel, path: panel.name })),
-    ]),
+    storyRoute.addChildren(panels.length > 0 ? [panelRoute] : []),
     ...pages.map(route(rootRoute)),
   ]);
   const router = createRouter({

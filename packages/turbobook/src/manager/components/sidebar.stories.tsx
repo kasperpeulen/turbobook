@@ -9,7 +9,7 @@ const meta = preview.meta({
   component: Sidebar,
   parameters: {
     layout: 'fullscreen',
-    ...inManager({ url: '/story/example-button--primary/controls' }),
+    ...inManager({ url: '/story/example-button--primary?panel=actions' }),
   },
   decorators: [
     (Story) => (
@@ -28,7 +28,6 @@ const meta = preview.meta({
     rows: ROWS,
     statuses: STATUSES,
     current: 'example-button--primary',
-    panel: 'controls',
   },
 });
 
@@ -46,11 +45,10 @@ export const Default = meta.story({
       'aria-expanded',
       'true',
     );
-    // A link to a story keeps the panel that is open.
+    // A link to a story keeps the panel that is open: the query that says it.
     await userEvent.click(canvas.getByRole('treeitem', { name: 'Logged In' }));
-    expect(loaded.manager.router.history.location.pathname).toBe(
-      '/story/example-header--logged-in/controls',
-    );
+    const { pathname, search } = loaded.manager.router.history.location;
+    expect([pathname, search]).toEqual(['/story/example-header--logged-in', '?panel=actions']);
   },
 });
 
@@ -81,7 +79,7 @@ export const OnADocsPage = meta.story({
 /** The tag filter is in the URL: only the stories with that tag are left, and the branches that lead to them. */
 export const Filtered = meta.story({
   parameters: inManager({
-    url: at('/story/example-button--secondary/controls', { tags: 'play-fn' }),
+    url: at('/story/example-button--secondary', { tags: 'play-fn' }),
   }),
   args: { current: 'example-button--secondary' },
   play: ({ canvas, expect }) => {

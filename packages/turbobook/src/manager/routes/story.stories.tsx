@@ -9,12 +9,12 @@ import {
 import preview from '../../../.turbobook/preview.tsx';
 import StoryRoute from './story.tsx';
 
-const url = `/story/${SHOWN}/controls`;
+const url = `/story/${SHOWN}`;
 /** A story's page at `url`: the story is a real one of this Turbobook, so its frame has a page to show. */
 const page = (more: Manager = {}) => ({
   ...NOT_IN_FRAMES,
   ...inManager({
-    path: 'story/$storyId/$panel',
+    path: 'story/$storyId',
     url,
     panels: PANELS,
     ...more,
@@ -34,14 +34,20 @@ const meta = preview.meta({
   decorators: [(Story) => <main className="turbobook-main h-[420px]">{Story()}</main>],
 });
 
-/** The canvas with the story's frame, and under it the tabs of the addon panels. A tab is a link, so the panel that is open is in the URL. */
+/**
+ * The canvas with the story's frame, and under it the tabs of the addon panels. A tab is a link, so
+ * the panel that is open is in the URL's query. (The manager's router leaves the first panel out of
+ * a URL; this story's router is not that one, so its URL says it.)
+ */
 export const Default = meta.story({
+  parameters: page({ url: `${url}?panel=controls` }),
   play: async ({ canvas, userEvent, expect, waitFor, loaded }) => {
     // On a narrow screen the panel is a drawer, which the shell's bar opens: here it is closed.
     if (!isWide()) return expect(canvas.queryByRole('link', { name: 'Controls' })).toBeNull();
     expect(canvas.getByRole('link', { name: 'Controls' })).toHaveAttribute('aria-current', 'page');
     await userEvent.click(canvas.getByRole('link', { name: 'Actions' }));
-    expect(loaded.manager.router.history.location.pathname).toBe(`/story/${SHOWN}/actions`);
+    const { pathname, search } = loaded.manager.router.history.location;
+    expect([pathname, search]).toEqual([`/story/${SHOWN}`, '?panel=actions']);
     await waitFor(() =>
       expect(canvas.getByRole('link', { name: 'Actions' })).toHaveAttribute('aria-current', 'page'),
     );
@@ -85,7 +91,7 @@ export const TabsWithFacts = meta.story({
 /** A story that failed says so in a corner of the canvas. Here it is a story that does not exist: its page loads, and reports nothing. */
 export const AStoryThatFailed = meta.story({
   parameters: page({
-    url: '/story/no-such--story/controls',
+    url: '/story/no-such--story',
     answers: { 'story/no-such--story': story('no-such--story', { name: 'Gone' }) },
   }),
   play: async ({ canvas, expect }) => {

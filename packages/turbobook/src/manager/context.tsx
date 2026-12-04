@@ -28,8 +28,12 @@ export type Page = {
    * the place the signal was at when this page was made. A static build has no server.
    */
   live: false | { epoch: string; at: number };
-  /** The query the server rendered. A file of a static build is the same for every query. */
-  search: string;
+  /**
+   * The URL the server rendered, from the base on: its path and its query. A file of a static
+   * build answers more than that one: every query of its path, and `404.html` every address that
+   * has no file of its own.
+   */
+  url: string;
   assets: Assets;
 };
 

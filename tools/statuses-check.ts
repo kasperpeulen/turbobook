@@ -187,7 +187,7 @@ const row = (name: string) => page.getByRole('treeitem', { name, exact: true });
 const mark = (name: string) => row(name).locator('.turbobook-mark');
 const shows = (name: string) =>
   mark(name).evaluate((element) => getComputedStyle(element).opacity === '1');
-const at = (storyId: string, query = '') => `${base}/story/${storyId}/controls${query}`;
+const at = (storyId: string, query = '') => `${base}/story/${storyId}${query}`;
 const go = async (storyId: string, query?: string) => {
   await page.goto(at(storyId, query), { waitUntil: 'load' });
   await page.waitForFunction(
@@ -310,14 +310,13 @@ const items = () =>
 {
   // Of the story's answer, what a tab and this menu read: the count and the status of every fact that has them.
   const story = await json<{ facts: Record<string, FactFields> }>(`story/${FAILS}`);
-  const tabs = await page
-    .locator('a.turbobook-tab')
-    .evaluateAll((tabs) =>
-      tabs.map((tab) => [
-        tab.firstChild!.textContent,
-        tab.getAttribute('href')!.split('/').at(-1)!.split('?')[0],
-      ]),
-    );
+  const tabs = await page.locator('a.turbobook-tab').evaluateAll((tabs) =>
+    // The name of a panel is in the query of its tab's link, and the first panel's is left out.
+    tabs.map((tab) => [
+      tab.firstChild!.textContent,
+      new URL((tab as HTMLAnchorElement).href).searchParams.get('panel'),
+    ]),
+  );
   const facts: Record<string, FactFields> = {
     Interactions: story.facts[reports.test.kind],
     Accessibility: story.facts[a11yResult.kind],
@@ -348,7 +347,10 @@ const items = () =>
   const panel = tabs.find(([name]) => name === 'Accessibility')![1];
   await expect(
     'a line leads to the panel that shows it',
-    () => new URL(page.url()).pathname.endsWith(`/story/${FAILS}/${panel}`),
+    () => {
+      const url = new URL(page.url());
+      return url.pathname.endsWith(`/story/${FAILS}`) && url.searchParams.get('panel') === panel;
+    },
     true,
   );
   await expect('and the menu is gone', () => menu().count(), 0);

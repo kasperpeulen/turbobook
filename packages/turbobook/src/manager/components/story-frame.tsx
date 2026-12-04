@@ -1,4 +1,4 @@
-import { useLocation, useNavigate } from '@tanstack/react-router';
+import { useNavigate } from '@tanstack/react-router';
 import { useEffect, useEffectEvent, useRef, useState } from 'react';
 
 import {
@@ -235,18 +235,14 @@ export function StoryFrame({
  */
 function useProposals(storyId: string) {
   const navigate = useNavigate();
-  const pathname = useLocation({ select: (location) => location.pathname });
   const linkSearch = useLinkSearch();
   const [args, setArgs, resetArgs] = useArgs(storyId);
   const setGlobals = useSetGlobals();
   return ({ state, history }: Extract<Up, { type: 'propose' }>) => {
     if (state.storyId && state.storyId !== storyId) {
-      // On a story, the panel that is open stays open.
-      const next = pathname.startsWith(`/story/${storyId}`)
-        ? pathname.replace(`/story/${storyId}`, `/story/${state.storyId}`)
-        : `/story/${state.storyId}`;
+      // The panel that is open stays open: it is in the query, which a link to a story keeps.
       return void navigate({
-        to: next,
+        to: `/story/${state.storyId}`,
         search: linkSearch(state.storyId),
         replace: history === 'replace',
       });

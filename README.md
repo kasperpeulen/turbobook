@@ -274,7 +274,7 @@ The renderer is not named here: the project's preview file imports `definePrevie
 - **The server has to know everything a first paint shows.** That one demand is behind three other choices: toolbar and tabs come from the manager's own build, and a project's toolbar menus are read from source ([7](#7-an-addon-is-three-halves-declared-with-imports)), a static site has a page per URL ([10](#10-a-static-build-is-the-server-frozen-as-files)), and stories are run outside the tab ([two callers of one run](#two-callers-of-one-run)).
 - Every panel has to render on the server too, also an addon's.
 - A page is larger than a shell: the HTML of one story's page is 69 KB, 12 KB gzip.
-- On a static site, a link that carries args or globals paints the story's own values first. A file server ignores the query, so the page applies it once its JavaScript runs.
+- On a static site, a link that carries args, globals or a panel other than the first paints the story's own values and the first panel first. A file server ignores the query, so the page applies it once its JavaScript runs. A dev server renders the whole URL.
 
 ### 4. Page state is a URL, and the manager navigates the frame
 
@@ -476,11 +476,11 @@ The step debugger is state, not a message: a global says after which step the pl
 **Turbobook.** `vite build --mode turbobook` runs every story once in a headless Chrome, then asks the same server as dev for everything and writes each answer as a file at its own address. So there is one code path, a static site paints as complete as dev does, and a plain file server is all it needs:
 
 ```
-# a complete page per story,
-# per panel
-story/<id>/controls/index.html
-story/<id>/actions/index.html
+# a complete page per story and per docs page,
+# and one for every other address
+story/<id>/index.html
 docs/<id>/index.html
+404.html
 
 # an answer per address
 api/story/<id>.json
@@ -513,10 +513,8 @@ As of 4 December 2026.
 
 **Built, on `main`.** Everything in the ten choices above, except what they mark as not built or not solved. Every run outside the tab is a Vitest test that calls the story's own run, with pictures of every story kept on CI's Linux. An accessibility check runs on the story page, and its panel lists what it found. The sidebar shows how each story's last run went, and its test widget asks for a run of every story, a component or one story, with watch mode.
 
-**Decided, not built.** The first was decided from the start. The other two were decided on 4 December 2026, on reviews of the design, and can still be reversed.
+**Decided, not built.** Decided on 4 December 2026, on a review of the design, and can still be reversed.
 
-- **Controls, Actions, Interactions and Docs move into Turbobook's core.** Today they are Turbobook addon packages that a project lists.
-- **The open panel moves from the URL's path to its query**, so a static site has one page per story. The price: on a static site, a deep link to a panel that is not the first one shows the first one for a moment.
 - **The step debugger's pause becomes a parameter of the story page of its own**, not a global, so a step no longer renders the story again.
 
 **Open.**

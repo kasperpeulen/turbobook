@@ -31,7 +31,7 @@ import type { Found, ProjectTools, ReportDef, TestRun } from '../src/shared/cont
 export type Manager = {
   /** Where the router is: a path of the manager, with its query. `/` when left out. */
   url?: string;
-  /** The route that is open, as an addon's manifest writes a path: `story/$storyId/controls`. It is what gives `useParams()` its names. */
+  /** The route that is open, as an addon's manifest writes a path: `story/$storyId`. It is what gives `useParams()` its names. */
   path?: string;
   /** What the route that is open shows inside the story, for a story with an `<Outlet />` in it: the shell, around a page. */
   page?: () => ReactNode;
@@ -128,7 +128,7 @@ export async function loader({ parameters }: StoryContext): Promise<{ manager: L
   const page: Context['page'] = {
     basename: basename(),
     live: live && { epoch: 'story', at: 0 },
-    search: '',
+    url,
     assets: { entry: '', modules: [], styles: [], fonts: [] },
   };
   const context: Context = { queryClient, panels, tools, page, components };

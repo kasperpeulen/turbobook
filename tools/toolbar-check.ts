@@ -63,8 +63,7 @@ const choose = async (name: string, item: string) => {
 const frame = () => page.locator('iframe[data-story-frame]:not([data-loading])');
 const story = () => page.frameLocator('iframe[data-story-frame]:not([data-loading])');
 /** The globals the manager's URL holds, and those of the frame's own URL. Both are only what differs from the project's own. */
-const held = () =>
-  parseManagerHref(basename, page.url().replace(/(\/story\/[^/]+)\/[^/?]+/, '$1'))?.globals;
+const held = () => parseManagerHref(basename, page.url())?.globals;
 const sent = () =>
   frame()
     .evaluate((element: HTMLIFrameElement) => element.contentWindow!.location.href)
@@ -111,7 +110,7 @@ const names = async (target = page) => (await drawn(target)).map(([name]) => nam
 // A menu that shows what is chosen has it in its name too.
 const TOOLS = ['Zoom: 100%', 'Grid', 'Background', 'Viewport', 'Outline', 'Theme: Light'];
 const FRAME = ['Reload story', 'Open the story page in a new tab'];
-await page.goto(at(`/story/${button}/controls`));
+await page.goto(at(`/story/${button}`));
 await story().getByRole('button').waitFor();
 await expect(
   'a story page: the built-in tools, the addon’s, then the project’s, and then the buttons about the frame',
@@ -125,20 +124,16 @@ await expect(
 );
 
 const everyKindOfPage: [string, string, string[]][] = [
-  ['a story page', `/story/${button}/controls`, [...TOOLS, ...FRAME, 'Enter full screen']],
+  ['a story page', `/story/${button}`, [...TOOLS, ...FRAME, 'Enter full screen']],
   ['a docs page', '/docs/example-button--docs', [...TOOLS, 'Enter full screen']],
   ['a settings page', '/settings/about', [...TOOLS, 'Enter full screen']],
   // A server reads the query and a file server cannot, and it has no page for a story that does not exist.
   ...(live
     ? ([
-        [
-          'a story that does not exist',
-          '/story/nope--nope/controls',
-          [...TOOLS, 'Enter full screen'],
-        ],
+        ['a story that does not exist', '/story/nope--nope', [...TOOLS, 'Enter full screen']],
         [
           'a link with globals',
-          `/story/${button}/controls?globals=${encodeURIComponent(JSON.stringify({ theme: 'dark', grid: true, zoom: 1.5 }))}`,
+          `/story/${button}?globals=${encodeURIComponent(JSON.stringify({ theme: 'dark', grid: true, zoom: 1.5 }))}`,
           [
             'Zoom: 150%',
             'Grid',
@@ -249,7 +244,7 @@ await expect('and so does the toolbar', () => tool('Theme').innerText(), 'Dark')
 
 // ───────────── Every later page ─────────────
 
-await page.locator(`[data-testid=sidebar] a[href*="/story/example-button--primary/"]`).click();
+await page.locator(`[data-testid=sidebar] a[href*="/story/example-button--primary"]`).click();
 await page.waitForURL(/example-button--primary/);
 await expect('another story gets the global', shown, { ...plain, theme: 'dark' });
 await page.locator('[data-testid=sidebar] a[href*="/docs/example-button--docs"]').click();
@@ -314,7 +309,7 @@ await expect('and it works', () => page.getByTestId('sidebar').isVisible(), true
 
 // ───────────── The built-in tools are tools like any other ─────────────
 
-await page.goto(at(`/story/${button}/controls`));
+await page.goto(at(`/story/${button}`));
 await story().getByRole('button').waitFor();
 await flip('Grid').click();
 await expect('grid: the story page paints it', shown, { ...plain, grid: true });
@@ -401,7 +396,7 @@ await expect('and not when it is off', shown, plain);
 
 // ───────────── What a story holds itself, and "Reload story" ─────────────
 
-await page.goto(at('/story/fixture-deep-deeper-deepest-counter--default/controls'));
+await page.goto(at('/story/fixture-deep-deeper-deepest-counter--default'));
 const count = story().getByRole('button');
 await count.click();
 await count.click();
@@ -429,9 +424,7 @@ await choose('Theme', 'Light');
 const shared = { theme: 'dark', background: '#f8f8f8', outline: true };
 await page.context().close();
 page = await open();
-await page.goto(
-  at(`/story/${button}/controls?globals=${encodeURIComponent(JSON.stringify(shared))}`),
-);
+await page.goto(at(`/story/${button}?globals=${encodeURIComponent(JSON.stringify(shared))}`));
 await expect('a shared link: the story has its globals', shown, {
   theme: 'dark',
   background: 'rgb(248, 248, 248)',
@@ -445,9 +438,7 @@ await expect(
 );
 // A link may name a value that is the project's own. Nothing differs, so nothing is lit.
 await page.goto(
-  at(
-    `/story/${button}/controls?globals=${encodeURIComponent(JSON.stringify({ theme: 'light', zoom: 1 }))}`,
-  ),
+  at(`/story/${button}?globals=${encodeURIComponent(JSON.stringify({ theme: 'light', zoom: 1 }))}`),
 );
 await story().getByRole('button').waitFor();
 await expect(
@@ -462,16 +453,16 @@ await expect(
 // The server drew the switch as off, and hydration leaves an attribute as it is, so what the switch
 // says counts from the first click on.
 const started = await open();
-await started.route(new RegExp(`/story/${button}/controls$`), async (route) => {
+await started.route(new RegExp(`/story/${button}$`), async (route) => {
   const response = await route.fetch();
   const body = (await response.text()).replace(/initialGlobals:\{/, 'initialGlobals:{grid:!0,');
   await route.fulfill({ response, body });
 });
-await started.goto(at(`/story/${button}/controls`), { waitUntil: 'networkidle' });
+await started.goto(at(`/story/${button}`), { waitUntil: 'networkidle' });
 const grid = started.getByRole('switch', { name: 'Grid' });
 const gridOf = async () => [
   await grid.getAttribute('aria-checked'),
-  parseManagerHref(basename, started.url().replace(/(\/story\/[^/]+)\/[^/?]+/, '$1'))?.globals,
+  parseManagerHref(basename, started.url())?.globals,
 ];
 await grid.click();
 await expect(
@@ -512,7 +503,7 @@ await expect(
 
 await page.context().close();
 page = await open({ viewport: { width: 390, height: 844 } });
-await page.goto(at(`/story/${button}/controls`));
+await page.goto(at(`/story/${button}`));
 await story().getByRole('button').waitFor();
 await expect('narrow: the tools are there, without the layout buttons', names, [
   ...TOOLS,

@@ -93,7 +93,7 @@ const tree = page.getByRole('tree', { name: 'Stories' });
 const search = page.getByRole('combobox', { name: 'Find components' });
 const searchHasFocus = () => search.evaluate((el) => el === document.activeElement);
 const frame = () => page.frameLocator('[data-testid="canvas"] iframe');
-/** Where the page is, from the manager's root on: `/story/<id>/<panel>`. */
+/** Where the page is, from the manager's root on: `/story/<id>`. */
 const pathname = () =>
   new URL(page.url()).pathname.slice(new URL(origin).pathname.replace(/\/$/, '').length);
 const currentId = () => pathname().split('/')[2];
@@ -162,7 +162,7 @@ const start = 'example-button--primary';
 // runs, and nothing moves it afterwards. In a low window, so that the tree has to scroll to show it.
 {
   const deepest = all.filter(isLeaf).reduce((a, b) => (b[3] > a[3] ? b : a));
-  const url = `${origin}/story/${deepest[0]}/controls`;
+  const url = `${origin}/story/${deepest[0]}`;
   const low = { viewport: { width: 1440, height: 300 }, deviceScaleFactor: shots ? 2 : 1 };
   const place = () => {
     const tree = document.querySelector('[role=tree]')!;
@@ -318,7 +318,7 @@ const start = 'example-button--primary';
 }
 
 // The tree: what is open follows from the page, and a screen reader hears a tree.
-await open(`/story/${start}/controls`);
+await open(`/story/${start}`);
 await frame().getByRole('button', { name: 'Button' }).waitFor();
 let opened = leadingTo(all, start);
 out.tree = { said: await expectTree('a deep URL opens the way to its page', opened) };
@@ -380,7 +380,7 @@ const go = async (keys: string, step: 1 | -1, by: 'page' | 'component') => {
   // The selection follows the URL a few milliseconds later, and the next shortcut starts from the selection.
   await tree.locator(`[aria-selected=true][href*="${to}"]`).waitFor();
 };
-await open(`/story/${start}/controls`);
+await open(`/story/${start}`);
 await frame().getByRole('button', { name: 'Button' }).waitFor();
 await page.locator('body').click({ position: { x: 700, y: 450 } });
 await go('Alt+ArrowRight', 1, 'page');
@@ -542,7 +542,7 @@ await page.waitForURL((url) => !url.search.includes('tags'));
 
 // Typing in a control. The story follows every key; the sidebar does not render along. Its link to
 // the open story is what would show it: it changes when the typing rests, not with every key.
-await open(`/story/${start}/controls`);
+await open(`/story/${start}`);
 await frame().getByRole('button', { name: 'Button' }).waitFor();
 await tree.evaluate((el) => {
   window.__links = 0;
@@ -570,7 +570,7 @@ out.typing = { keys: typed.length + 1, linkChanges: await page.evaluate(() => wi
 await expect('the sidebar did not render with every key', () => out.typing.linkChanges <= 3, true);
 
 // The settings menu and its pages.
-await open(`/story/${start}/controls`);
+await open(`/story/${start}`);
 await sidebar.getByRole('button', { name: 'Settings' }).click();
 await page.getByRole('menuitem', { name: /Keyboard shortcuts/ }).waitFor();
 await page.waitForTimeout(250);
@@ -584,7 +584,7 @@ await page.getByRole('link', { name: 'About' }).click();
 await page.waitForURL(/settings\/about/);
 await shot('settings-about', { x: 0, y: 0, width: 1440, height: 900 });
 await page.getByRole('link', { name: 'Close settings page' }).click();
-await expect('closing a settings page goes back', pathname, `/story/${start}/controls`);
+await expect('closing a settings page goes back', pathname, `/story/${start}`);
 await page.keyboard.press('ControlOrMeta+,');
 await page.waitForURL(/settings\/about/);
 

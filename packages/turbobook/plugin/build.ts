@@ -74,6 +74,9 @@ export function shortfall({
   return `it reported an error (${kinds.map((fact) => fact.kind).join(', ')})`;
 }
 
+/** What a static host serves for an address it has no file for: a convention of the hosts. */
+const NOT_FOUND = '404.html';
+
 const redirectPage = (url: string) =>
   `<!doctype html>\n<meta charset="utf-8">\n<title>Turbobook</title>\n<link rel="canonical" href="${url}">\n<meta http-equiv="refresh" content="0;url=${url}">\n<script>location.replace(${JSON.stringify(url)} + location.search)</script>\n`;
 
@@ -154,7 +157,7 @@ export async function buildTurbobook(
   );
   const manager = await time('link manager', () => link(out, app.request));
   const server = await manager.server();
-  const { pages, panels } = server.routes;
+  const { pages } = server;
 
   // 2. The story pages: the user's code, built by the user's own plugins. One entry per story file.
   const bundled = [
@@ -221,13 +224,14 @@ export async function buildTurbobook(
   // From here on, what is asked is asked by a page.
   asked.clear();
 
-  // 5. The page of every URL there is: the pages of the index, and the pages that have no parameter (the settings pages).
+  // 5. The page of every path there is: the pages of the index, and the pages that have no
+  // parameter (the settings pages). A query is not a page: which panel is open, the args, the
+  // globals. The one file of a path answers all of them, and applies them when it comes to life.
   const pathnames = ['/', ...pages.map((page) => `/${page}`)];
   for (const page of entries.values()) {
     if (page.type === 'docs') pathnames.push(`/docs/${page.id}`);
     // An inline story of a docs page has a story page and no page in the manager.
-    else if (!isInline(page))
-      pathnames.push(`/story/${page.id}`, ...panels.map((panel) => `/story/${page.id}/${panel}`));
+    else if (!isInline(page)) pathnames.push(`/story/${page.id}`);
   }
   await time('render', async () => {
     for (const pathname of pathnames) {
@@ -248,6 +252,17 @@ export async function buildTurbobook(
       written.pages++;
       written.pageBytes += html.length;
     }
+  });
+  // 6. Every other address: the manager, with "there is no such page" where a page would be. A
+  // host serves this file for an address it has no file for, and the page then looks at the
+  // address itself: a story that is not in this build says so in its own place.
+  await time('not found', async () => {
+    const response = await server.fetch(new Request(`http://turbobook${basename}/${NOT_FOUND}`));
+    if (response.status !== 404)
+      throw new Error(
+        `The page for an address that is not there could not be rendered: the manager's server answered ${response.status}.`,
+      );
+    await write(NOT_FOUND, await response.text());
   });
   // A page that was rendered here asked this process. The browser will ask for a file: an answer
   // that is not one would be missing on the first navigation.

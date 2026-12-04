@@ -34,7 +34,6 @@ type Props = {
   rows?: Row[];
   statuses?: Statuses;
   current?: string;
-  panel?: string;
 };
 
 /** Where a row leads, as a link takes it. */
@@ -60,7 +59,7 @@ function shownLists(
  * are open for the current page, each with the status it shows; the full lists arrive next to the
  * scripts and replace them without a visible change.
  */
-export function Sidebar({ rendered, rows: all, statuses: known, current, panel }: Props) {
+export function Sidebar({ rendered, rows: all, statuses: known, current }: Props) {
   const pathname = useLocation({ select: (location) => location.pathname });
   const href = useLocation({ select: (location) => location.href });
   const cameFrom = useLocation({ select: (location) => location.state.from });
@@ -95,7 +94,7 @@ export function Sidebar({ rendered, rows: all, statuses: known, current, panel }
   // The globals, the filter and the toolbar's settings travel along. Args belong to one story: a link to a story has the args that story has.
   const linkSearch = useLinkSearch();
   const link = (row: Row): To => ({
-    to: pathTo(row, panel),
+    to: pathTo(row),
     search: linkSearch(row[2] === 's' ? row[0] : undefined),
   });
   const go = (row: Row | undefined) => row && navigate(link(row));

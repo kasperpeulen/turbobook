@@ -24,12 +24,14 @@ declare global {
 }
 
 export function start(routes: Routes) {
-  const { basename, live, search } = window.__turbobook;
+  const { basename, live, url } = window.__turbobook;
 
-  // A static file is the same for every query string. Hydrate at the URL the server rendered, then move to the real one.
+  // A file of a static build answers more than the URL it was rendered for: every query of its
+  // path, and `404.html` every address that has no file of its own. The page comes to life at the
+  // URL the server rendered, and then moves to the real one.
   const actual = location.pathname + location.search + location.hash;
-  if (location.search !== search)
-    history.replaceState(history.state, '', location.pathname + search + location.hash);
+  if (location.pathname + location.search !== url)
+    history.replaceState(history.state, '', url + location.hash);
 
   const { router, queryClient } = createAppRouter(routes, window.__turbobook);
 

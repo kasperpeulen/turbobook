@@ -13,7 +13,7 @@ declare const window: Window & typeof globalThis & { __shifts: number[] };
 
 const base = process.argv[2];
 const isStatic = process.argv.includes('--static');
-const story = `${base}/story/example-button--primary/controls`;
+const story = `${base}/story/example-button--primary`;
 const browser = await chromium.launch({ channel: 'chrome' });
 const out = { problems: [] as string[] };
 const expect = (name: string, actual: unknown, expected: unknown) => {
@@ -227,7 +227,7 @@ for (const [name, remembered, expected] of layouts) {
   // What is behind a drawer cannot be reached, by the keyboard either: the attribute every browser knows.
   expect('narrow, behind the sidebar drawer', await inert(page), ['bar', 'main']);
   await page.getByTestId('sidebar').getByRole('treeitem', { name: 'Secondary' }).click();
-  await page.waitForURL('**/example-button--secondary/**');
+  await page.waitForURL(/example-button--secondary/);
   // The drawer slides out; then it is gone.
   await page.getByTestId('sidebar').waitFor({ state: 'hidden' });
   await page.getByRole('button', { name: 'Open addon panel' }).click();
@@ -272,7 +272,7 @@ for (const [name, remembered, expected] of layouts) {
   // A drawer belongs to the page it was opened on.
   await page.getByRole('button', { name: 'Open addon panel' }).click();
   await page.goBack();
-  await page.waitForURL('**/example-button--primary/**');
+  await page.waitForURL(/example-button--primary/);
   // The URL is there before the page is: the router shows a page once its answers have arrived.
   await page
     .waitForFunction(() => !document.documentElement.dataset.drawer, null, { timeout: 2000 })
@@ -294,7 +294,7 @@ for (const [name, remembered, expected] of layouts) {
 // 5. An error inside the shell. A static build has no page for a story that does not exist.
 if (!isStatic) {
   const page = await open();
-  await page.goto(`${base}/story/nope--nope/controls`);
+  await page.goto(`${base}/story/nope--nope`);
   expect(
     'unknown story, the message',
     await page.getByRole('alert').innerText(),
@@ -310,9 +310,7 @@ if (!isStatic) {
     [],
   );
   // The same when the browser gets there by itself, as after a click on a row whose story is gone.
-  await page.evaluate(() =>
-    window.__turbobookRouter.navigate({ to: '/story/nope--nope/controls' }),
-  );
+  await page.evaluate(() => window.__turbobookRouter.navigate({ to: '/story/nope--nope' }));
   expect(
     'unknown story after a navigation, the message',
     await page.getByRole('alert').innerText(),

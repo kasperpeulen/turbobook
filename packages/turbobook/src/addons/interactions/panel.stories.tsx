@@ -99,8 +99,8 @@ const FAILED: Step[] = [
 
 const panel = (answer: unknown, more: Manager = {}) =>
   inManager({
-    path: 'story/$storyId/interactions',
-    url: `/story/${ID}/interactions`,
+    path: 'story/$storyId',
+    url: `/story/${ID}?panel=interactions`,
     ...more,
     answers: { [`story/${ID}`]: entry(), [`interactions/${ID}`]: answer, ...more.answers },
   });

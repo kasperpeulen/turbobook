@@ -50,7 +50,7 @@ await context.addInitScript(() => {
   });
 });
 const page = await context.newPage();
-await page.goto(`${base}/story/example-button--primary/controls`);
+await page.goto(`${base}/story/example-button--primary`);
 await page
   .frameLocator('iframe[data-story-frame]')
   .getByRole('button', { name: 'Button' })

@@ -20,7 +20,7 @@ const run = (more: Partial<TestRun> = {}): TestRun => ({
   ...more,
 });
 /** A manager with a server that stays (dev), the run it tells of, and what the runs found. */
-const server = (tests: TestRun, found = {}, url = '/story/example-button--primary/controls') =>
+const server = (tests: TestRun, found = {}, url = '/story/example-button--primary') =>
   inManager({ url, live: true, panels: PANELS, answers: { tests, found } });
 
 const meta = preview.meta({
@@ -70,7 +70,7 @@ export const WithFailures = meta.story({
     expect(canvas.getByTestId('tests-said')).toHaveTextContent('Ran 59 tests in 4.1 s');
     expect(canvas.getByTestId('tests-found-interactions')).toHaveAttribute(
       'href',
-      '/story/example-forms-subscribe--fails-an-assertion/interactions',
+      '/story/example-forms-subscribe--fails-an-assertion?panel=interactions',
     );
     expect(canvas.getByTestId('tests-errors')).toHaveTextContent('1');
   },
@@ -81,7 +81,7 @@ export const NarrowedToErrors = meta.story({
   parameters: server(
     run({ total: 59, done: 59, ms: 4100 }),
     FOUND,
-    at('/story/example-button--primary/controls', { status: 'error' }),
+    at('/story/example-button--primary', { status: 'error' }),
   ),
   args: { counts: { error: 1, warning: 1 } },
   play: async ({ canvas, userEvent, expect, waitFor, loaded }) => {
@@ -107,7 +107,7 @@ export const Watching = meta.story({
 /** A static build: the run of its build, and nothing to ask for. */
 export const InAStaticBuild = meta.story({
   parameters: inManager({
-    url: '/story/example-button--primary/controls',
+    url: '/story/example-button--primary',
     panels: PANELS,
     answers: { tests: run({ total: 59, done: 59, ms: 4100 }), found: FOUND },
   }),
