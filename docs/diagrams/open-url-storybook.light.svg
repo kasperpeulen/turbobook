@@ -1,0 +1,63 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 440 490" width="440" height="490" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans', Helvetica, Arial, sans-serif" role="img">
+<title>Opening a story URL in Storybook today: an empty page, then the manager’s JavaScript, then the index, then the preview frame, its JavaScript, the index again and the story. Each step is found by running the one before.</title>
+<rect x="0.5" y="0.5" width="439" height="489" rx="10" fill="#f6f8fa" stroke="#d1d9e0"/>
+<text x="14" y="29" font-size="14" font-weight="600" fill="#1f2328" text-anchor="start" xml:space="preserve" ><tspan>You open the URL of a story</tspan></text>
+<text x="14" y="48" font-size="12" font-weight="400" fill="#59636e" text-anchor="start" xml:space="preserve" ><tspan>Storybook </tspan><tspan>today: </tspan><tspan>each </tspan><tspan>step </tspan><tspan>is </tspan><tspan>found </tspan><tspan>by </tspan><tspan>running </tspan><tspan>the </tspan><tspan>one </tspan><tspan>before</tspan></text>
+<rect x="14" y="62" width="132" height="40" rx="6" fill="#1a7f37" fill-opacity="0.12" stroke="#1a7f37" stroke-opacity="0.55"/>
+<text x="80" y="80" font-size="13" font-weight="600" fill="#1a7f37" text-anchor="middle" xml:space="preserve" ><tspan>Server</tspan></text>
+<text x="80" y="95" font-size="10.5" font-weight="400" fill="#59636e" text-anchor="middle" xml:space="preserve" ><tspan>or a file server</tspan></text>
+<rect x="154" y="62" width="132" height="40" rx="6" fill="#0969da" fill-opacity="0.12" stroke="#0969da" stroke-opacity="0.55"/>
+<text x="220" y="80" font-size="13" font-weight="600" fill="#0969da" text-anchor="middle" xml:space="preserve" ><tspan>Manager</tspan></text>
+<text x="220" y="95" font-size="10.5" font-weight="400" fill="#59636e" text-anchor="middle" xml:space="preserve" ><tspan>the top page</tspan></text>
+<rect x="294" y="62" width="132" height="40" rx="6" fill="#8250df" fill-opacity="0.12" stroke="#8250df" stroke-opacity="0.55"/>
+<text x="360" y="80" font-size="13" font-weight="600" fill="#8250df" text-anchor="middle" xml:space="preserve" ><tspan>Preview</tspan></text>
+<text x="360" y="95" font-size="10.5" font-weight="400" fill="#59636e" text-anchor="middle" xml:space="preserve" ><tspan>iframe.html</tspan></text>
+<line x1="80" y1="108" x2="80" y2="476" stroke="#c8d1da" stroke-width="1.5"/>
+<line x1="220" y1="108" x2="220" y2="476" stroke="#c8d1da" stroke-width="1.5"/>
+<line x1="360" y1="108" x2="360" y2="476" stroke="#c8d1da" stroke-width="1.5"/>
+<circle cx="22" cy="124" r="8.5" fill="#1a7f37"/>
+<text x="22" y="128" font-size="10.5" font-weight="700" fill="#f6f8fa" text-anchor="middle">1</text>
+<text x="38" y="128" font-size="12.5" font-weight="400" fill="#1f2328" text-anchor="start" xml:space="preserve" paint-order="stroke" stroke="#f6f8fa" stroke-width="5" stroke-linejoin="round"><tspan>The </tspan><tspan>same </tspan><tspan>HTML </tspan><tspan>for </tspan><tspan>every </tspan><tspan>URL: </tspan><tspan>an </tspan><tspan>empty </tspan><tspan font-family="ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, monospace" font-size="11.5">&lt;div </tspan><tspan font-family="ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, monospace" font-size="11.5">id="root"&gt;</tspan></text>
+<line x1="80" y1="142" x2="213" y2="142" stroke="#1a7f37" stroke-width="2"/>
+<polygon points="220,142 211,137 211,147" fill="#1a7f37"/>
+<circle cx="80" cy="142" r="3.5" fill="#1a7f37"/>
+<circle cx="22" cy="168" r="8.5" fill="#0969da"/>
+<text x="22" y="172" font-size="10.5" font-weight="700" fill="#f6f8fa" text-anchor="middle">2</text>
+<text x="38" y="172" font-size="12.5" font-weight="400" fill="#1f2328" text-anchor="start" xml:space="preserve" paint-order="stroke" stroke="#f6f8fa" stroke-width="5" stroke-linejoin="round"><tspan>Loads </tspan><tspan>the </tspan><tspan>manager's </tspan><tspan>JavaScript </tspan><tspan>and </tspan><tspan>runs </tspan><tspan>it</tspan></text>
+<line x1="220" y1="186" x2="87" y2="186" stroke="#0969da" stroke-width="2"/>
+<polygon points="80,186 89,181 89,191" fill="#0969da"/>
+<circle cx="220" cy="186" r="3.5" fill="#0969da"/>
+<circle cx="22" cy="212" r="8.5" fill="#0969da"/>
+<text x="22" y="216" font-size="10.5" font-weight="700" fill="#f6f8fa" text-anchor="middle">3</text>
+<text x="38" y="216" font-size="12.5" font-weight="400" fill="#1f2328" text-anchor="start" xml:space="preserve" paint-order="stroke" stroke="#f6f8fa" stroke-width="5" stroke-linejoin="round"><tspan>Fetches </tspan><tspan font-family="ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, monospace" font-size="11.5">index.json</tspan><tspan>, </tspan><tspan>for </tspan><tspan>the </tspan><tspan>sidebar</tspan></text>
+<line x1="220" y1="230" x2="87" y2="230" stroke="#0969da" stroke-width="2"/>
+<polygon points="80,230 89,225 89,235" fill="#0969da"/>
+<circle cx="220" cy="230" r="3.5" fill="#0969da"/>
+<circle cx="22" cy="256" r="8.5" fill="#0969da"/>
+<text x="22" y="260" font-size="10.5" font-weight="700" fill="#f6f8fa" text-anchor="middle">4</text>
+<text x="38" y="260" font-size="12.5" font-weight="400" fill="#1f2328" text-anchor="start" xml:space="preserve" paint-order="stroke" stroke="#f6f8fa" stroke-width="5" stroke-linejoin="round"><tspan>Renders </tspan><tspan>the </tspan><tspan>UI, </tspan><tspan>and </tspan><tspan>in </tspan><tspan>it </tspan><tspan>the </tspan><tspan>frame: </tspan><tspan font-family="ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, monospace" font-size="11.5">iframe.html?id=…</tspan></text>
+<line x1="220" y1="274" x2="353" y2="274" stroke="#0969da" stroke-width="2"/>
+<polygon points="360,274 351,269 351,279" fill="#0969da"/>
+<circle cx="220" cy="274" r="3.5" fill="#0969da"/>
+<circle cx="22" cy="300" r="8.5" fill="#8250df"/>
+<text x="22" y="304" font-size="10.5" font-weight="700" fill="#f6f8fa" text-anchor="middle">5</text>
+<text x="38" y="304" font-size="12.5" font-weight="400" fill="#1f2328" text-anchor="start" xml:space="preserve" paint-order="stroke" stroke="#f6f8fa" stroke-width="5" stroke-linejoin="round"><tspan>Loads </tspan><tspan>the </tspan><tspan>preview's </tspan><tspan>JavaScript </tspan><tspan>and </tspan><tspan>runs </tspan><tspan>it</tspan></text>
+<line x1="360" y1="318" x2="87" y2="318" stroke="#8250df" stroke-width="2"/>
+<polygon points="80,318 89,313 89,323" fill="#8250df"/>
+<circle cx="360" cy="318" r="3.5" fill="#8250df"/>
+<circle cx="22" cy="344" r="8.5" fill="#8250df"/>
+<text x="22" y="348" font-size="10.5" font-weight="700" fill="#f6f8fa" text-anchor="middle">6</text>
+<text x="38" y="348" font-size="12.5" font-weight="400" fill="#1f2328" text-anchor="start" xml:space="preserve" paint-order="stroke" stroke="#f6f8fa" stroke-width="5" stroke-linejoin="round"><tspan>Fetches </tspan><tspan font-family="ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, monospace" font-size="11.5">index.json</tspan><tspan> </tspan><tspan>again, </tspan><tspan>then </tspan><tspan>imports </tspan><tspan>the </tspan><tspan>story</tspan></text>
+<line x1="360" y1="362" x2="87" y2="362" stroke="#8250df" stroke-width="2"/>
+<polygon points="80,362 89,357 89,367" fill="#8250df"/>
+<circle cx="360" cy="362" r="3.5" fill="#8250df"/>
+<rect x="14" y="384" width="412" height="24" rx="12" fill="#1a7f37" fill-opacity="0.14" stroke="#1a7f37" stroke-opacity="0.6"/>
+<text x="220" y="400" font-size="12.5" font-weight="600" fill="#1a7f37" text-anchor="middle" xml:space="preserve" ><tspan>The story is painted</tspan></text>
+<circle cx="22" cy="428" r="8.5" fill="#8250df"/>
+<text x="22" y="432" font-size="10.5" font-weight="700" fill="#f6f8fa" text-anchor="middle">7</text>
+<text x="38" y="432" font-size="12.5" font-weight="400" fill="#1f2328" text-anchor="start" xml:space="preserve" paint-order="stroke" stroke="#f6f8fa" stroke-width="5" stroke-linejoin="round"><tspan>Says </tspan><tspan>what </tspan><tspan>the </tspan><tspan>story </tspan><tspan>is </tspan><tspan>(</tspan><tspan font-family="ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, monospace" font-size="11.5">storyPrepared</tspan><tspan>): </tspan><tspan>now </tspan><tspan>the </tspan></text>
+<text x="38" y="448" font-size="12.5" font-weight="400" fill="#1f2328" text-anchor="start" xml:space="preserve" paint-order="stroke" stroke="#f6f8fa" stroke-width="5" stroke-linejoin="round"><tspan>Controls </tspan><tspan>panel </tspan><tspan>has </tspan><tspan>its </tspan><tspan>rows</tspan></text>
+<line x1="360" y1="462" x2="227" y2="462" stroke="#8250df" stroke-width="2" stroke-dasharray="5 4"/>
+<polygon points="220,462 229,457 229,467" fill="#8250df"/>
+<circle cx="360" cy="462" r="3.5" fill="#8250df"/>
+</svg>

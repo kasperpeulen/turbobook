@@ -1,0 +1,45 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 440 390" width="440" height="390" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans', Helvetica, Arial, sans-serif" role="img">
+<title>Saving a file in dev: Vite updates the story page in place, the server works out which stories the file reaches from Vite’s module graph, and tells every open manager which answers to ask again.</title>
+<rect x="0.5" y="0.5" width="439" height="389" rx="10" fill="#f6f8fa" stroke="#d1d9e0"/>
+<text x="14" y="29" font-size="14" font-weight="600" fill="#1f2328" text-anchor="start" xml:space="preserve" ><tspan>You save a file, in dev</tspan></text>
+<rect x="14" y="46" width="132" height="40" rx="6" fill="#1a7f37" fill-opacity="0.12" stroke="#1a7f37" stroke-opacity="0.55"/>
+<text x="80" y="64" font-size="13" font-weight="600" fill="#1a7f37" text-anchor="middle" xml:space="preserve" ><tspan>Server</tspan></text>
+<text x="80" y="79" font-size="10.5" font-weight="400" fill="#59636e" text-anchor="middle" xml:space="preserve" ><tspan>Node, in the app's Vite</tspan></text>
+<rect x="154" y="46" width="132" height="40" rx="6" fill="#0969da" fill-opacity="0.12" stroke="#0969da" stroke-opacity="0.55"/>
+<text x="220" y="64" font-size="13" font-weight="600" fill="#0969da" text-anchor="middle" xml:space="preserve" ><tspan>Manager</tspan></text>
+<text x="220" y="79" font-size="10.5" font-weight="400" fill="#59636e" text-anchor="middle" xml:space="preserve" ><tspan>the top page</tspan></text>
+<rect x="294" y="46" width="132" height="40" rx="6" fill="#8250df" fill-opacity="0.12" stroke="#8250df" stroke-opacity="0.55"/>
+<text x="360" y="64" font-size="13" font-weight="600" fill="#8250df" text-anchor="middle" xml:space="preserve" ><tspan>Story page</tspan></text>
+<text x="360" y="79" font-size="10.5" font-weight="400" fill="#59636e" text-anchor="middle" xml:space="preserve" ><tspan>in a frame</tspan></text>
+<line x1="80" y1="92" x2="80" y2="376" stroke="#c8d1da" stroke-width="1.5"/>
+<line x1="220" y1="92" x2="220" y2="376" stroke="#c8d1da" stroke-width="1.5"/>
+<line x1="360" y1="92" x2="360" y2="376" stroke="#c8d1da" stroke-width="1.5"/>
+<circle cx="22" cy="108" r="8.5" fill="#1a7f37"/>
+<text x="22" y="112" font-size="10.5" font-weight="700" fill="#f6f8fa" text-anchor="middle">1</text>
+<text x="38" y="112" font-size="12.5" font-weight="400" fill="#1f2328" text-anchor="start" xml:space="preserve" paint-order="stroke" stroke="#f6f8fa" stroke-width="5" stroke-linejoin="round"><tspan>Vite's </tspan><tspan>hot </tspan><tspan>update: </tspan><tspan>a </tspan><tspan>component </tspan><tspan>renders </tspan><tspan>again, </tspan><tspan>a </tspan><tspan>story </tspan></text>
+<text x="38" y="128" font-size="12.5" font-weight="400" fill="#1f2328" text-anchor="start" xml:space="preserve" paint-order="stroke" stroke="#f6f8fa" stroke-width="5" stroke-linejoin="round"><tspan>file </tspan><tspan>runs </tspan><tspan>its </tspan><tspan>story </tspan><tspan>again</tspan></text>
+<line x1="80" y1="142" x2="353" y2="142" stroke="#1a7f37" stroke-width="2"/>
+<polygon points="360,142 351,137 351,147" fill="#1a7f37"/>
+<circle cx="80" cy="142" r="3.5" fill="#1a7f37"/>
+<rect x="14" y="164" width="412" height="24" rx="12" fill="#1a7f37" fill-opacity="0.14" stroke="#1a7f37" stroke-opacity="0.6"/>
+<text x="220" y="180" font-size="12.5" font-weight="600" fill="#1a7f37" text-anchor="middle" xml:space="preserve" ><tspan>The story shows the change</tspan></text>
+<circle cx="22" cy="208" r="8.5" fill="#1a7f37"/>
+<text x="22" y="212" font-size="10.5" font-weight="700" fill="#f6f8fa" text-anchor="middle">2</text>
+<text x="38" y="212" font-size="12.5" font-weight="400" fill="#1f2328" text-anchor="start" xml:space="preserve" paint-order="stroke" stroke="#f6f8fa" stroke-width="5" stroke-linejoin="round"><tspan>Reads </tspan><tspan>from </tspan><tspan>Vite's </tspan><tspan>module </tspan><tspan>graph </tspan><tspan>which </tspan><tspan>stories </tspan><tspan>the </tspan><tspan>file </tspan></text>
+<text x="38" y="228" font-size="12.5" font-weight="400" fill="#1f2328" text-anchor="start" xml:space="preserve" paint-order="stroke" stroke="#f6f8fa" stroke-width="5" stroke-linejoin="round"><tspan>reaches, </tspan><tspan>and </tspan><tspan>bumps </tspan><tspan font-family="ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, monospace" font-size="11.5">story:&lt;id&gt;</tspan><tspan> </tspan><tspan>for </tspan><tspan>each</tspan></text>
+<rect x="75" y="236" width="10" height="12" rx="3" fill="#1a7f37"/>
+<circle cx="22" cy="268" r="8.5" fill="#1a7f37"/>
+<text x="22" y="272" font-size="10.5" font-weight="700" fill="#f6f8fa" text-anchor="middle">3</text>
+<text x="38" y="272" font-size="12.5" font-weight="400" fill="#1f2328" text-anchor="start" xml:space="preserve" paint-order="stroke" stroke="#f6f8fa" stroke-width="5" stroke-linejoin="round"><tspan>The </tspan><tspan>change </tspan><tspan>signal: </tspan><tspan>the </tspan><tspan>addresses </tspan><tspan>that </tspan><tspan>were </tspan><tspan>computed </tspan><tspan>from </tspan></text>
+<text x="38" y="288" font-size="12.5" font-weight="400" fill="#1f2328" text-anchor="start" xml:space="preserve" paint-order="stroke" stroke="#f6f8fa" stroke-width="5" stroke-linejoin="round"><tspan>that </tspan><tspan>key</tspan></text>
+<line x1="80" y1="302" x2="213" y2="302" stroke="#1a7f37" stroke-width="2" stroke-dasharray="5 4"/>
+<polygon points="220,302 211,297 211,307" fill="#1a7f37"/>
+<circle cx="80" cy="302" r="3.5" fill="#1a7f37"/>
+<circle cx="22" cy="328" r="8.5" fill="#0969da"/>
+<text x="22" y="332" font-size="10.5" font-weight="700" fill="#f6f8fa" text-anchor="middle">4</text>
+<text x="38" y="332" font-size="12.5" font-weight="400" fill="#1f2328" text-anchor="start" xml:space="preserve" paint-order="stroke" stroke="#f6f8fa" stroke-width="5" stroke-linejoin="round"><tspan>Asks </tspan><tspan>again </tspan><tspan>for </tspan><tspan>the </tspan><tspan>ones </tspan><tspan>it </tspan><tspan>holds: </tspan></text>
+<text x="38" y="348" font-size="12.5" font-weight="400" fill="#1f2328" text-anchor="start" xml:space="preserve" paint-order="stroke" stroke="#f6f8fa" stroke-width="5" stroke-linejoin="round"><tspan font-family="ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, monospace" font-size="11.5">api/controls/&lt;id&gt;.json</tspan></text>
+<line x1="220" y1="362" x2="87" y2="362" stroke="#0969da" stroke-width="2"/>
+<polygon points="80,362 89,357 89,367" fill="#0969da"/>
+<circle cx="220" cy="362" r="3.5" fill="#0969da"/>
+</svg>

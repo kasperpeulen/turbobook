@@ -1,0 +1,45 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 440 490" width="440" height="490" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans', Helvetica, Arial, sans-serif" role="img">
+<title>Three runtimes: the server, the manager and the story page. The server gives the manager pages and data, and says what changed. The manager gives a story page its state by navigating its frame to a URL. A story page reports with postMessage to whoever shows it. The story page and its modules are served by the app’s own Vite.</title>
+<rect x="0.5" y="0.5" width="439" height="489" rx="10" fill="#f6f8fa" stroke="#d1d9e0"/>
+<text x="14" y="29" font-size="14" font-weight="600" fill="#1f2328" text-anchor="start" xml:space="preserve" ><tspan>Three runtimes, and what crosses between them</tspan></text>
+<rect x="14" y="46" width="352" height="68" rx="8" fill="#1a7f37" fill-opacity="0.12" stroke="#1a7f37" stroke-opacity="0.6"/>
+<text x="26" y="67" font-size="14" font-weight="700" fill="#1a7f37" text-anchor="start" xml:space="preserve" ><tspan>Server</tspan></text>
+<text x="26" y="85" font-size="12" font-weight="400" fill="#59636e" text-anchor="start" xml:space="preserve" ><tspan>Node: a Vite plugin in the app's own dev server</tspan></text>
+<text x="26" y="101" font-size="12" font-weight="400" fill="#1f2328" text-anchor="start" xml:space="preserve" ><tspan>Owns the story index, component meta, reports</tspan></text>
+<rect x="14" y="210" width="290" height="68" rx="8" fill="#0969da" fill-opacity="0.12" stroke="#0969da" stroke-opacity="0.6"/>
+<text x="26" y="231" font-size="14" font-weight="700" fill="#0969da" text-anchor="start" xml:space="preserve" ><tspan>Manager</tspan></text>
+<text x="26" y="249" font-size="12" font-weight="400" fill="#59636e" text-anchor="start" xml:space="preserve" ><tspan>The top page, with its own React</tspan></text>
+<text x="26" y="265" font-size="12" font-weight="400" fill="#1f2328" text-anchor="start" xml:space="preserve" ><tspan>Owns the session: story, args, globals</tspan></text>
+<rect x="14" y="374" width="352" height="68" rx="8" fill="#8250df" fill-opacity="0.12" stroke="#8250df" stroke-opacity="0.6"/>
+<text x="26" y="395" font-size="14" font-weight="700" fill="#8250df" text-anchor="start" xml:space="preserve" ><tspan>Story page</tspan></text>
+<text x="26" y="413" font-size="12" font-weight="400" fill="#59636e" text-anchor="start" xml:space="preserve" ><tspan>In a frame, with the app's React</tspan></text>
+<text x="26" y="429" font-size="12" font-weight="400" fill="#1f2328" text-anchor="start" xml:space="preserve" ><tspan>Runs one story. Owns nothing that outlives it</tspan></text>
+<polyline points="34,114 34,202" fill="none" stroke="#1a7f37" stroke-width="2" stroke-linejoin="round"/>
+<polygon points="34,210 29,200 39,200" fill="#1a7f37"/>
+<text x="48" y="146" font-size="12" font-weight="600" fill="#1f2328" text-anchor="start" xml:space="preserve" paint-order="stroke" stroke="#f6f8fa" stroke-width="5" stroke-linejoin="round"><tspan>Pages and data</tspan></text>
+<text x="48" y="161" font-size="12" font-weight="400" fill="#59636e" text-anchor="start" xml:space="preserve" paint-order="stroke" stroke="#f6f8fa" stroke-width="5" stroke-linejoin="round"><tspan>HTML, and JSON at</tspan></text>
+<text x="48" y="176" font-size="12" font-weight="400" fill="#59636e" text-anchor="start" xml:space="preserve" paint-order="stroke" stroke="#f6f8fa" stroke-width="5" stroke-linejoin="round"><tspan font-family="ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, monospace" font-size="11">api/&lt;path&gt;.json</tspan></text>
+<polyline points="204,114 204,202" fill="none" stroke="#1a7f37" stroke-width="2" stroke-linejoin="round" stroke-dasharray="5 4"/>
+<polygon points="204,210 199,200 209,200" fill="#1a7f37"/>
+<text x="218" y="146" font-size="12" font-weight="600" fill="#1f2328" text-anchor="start" xml:space="preserve" paint-order="stroke" stroke="#f6f8fa" stroke-width="5" stroke-linejoin="round"><tspan>“This changed”</tspan></text>
+<text x="218" y="161" font-size="12" font-weight="400" fill="#59636e" text-anchor="start" xml:space="preserve" paint-order="stroke" stroke="#f6f8fa" stroke-width="5" stroke-linejoin="round"><tspan>server-sent events,</tspan></text>
+<text x="218" y="176" font-size="12" font-weight="400" fill="#59636e" text-anchor="start" xml:space="preserve" paint-order="stroke" stroke="#f6f8fa" stroke-width="5" stroke-linejoin="round"><tspan>in dev only</tspan></text>
+<polyline points="34,278 34,366" fill="none" stroke="#0969da" stroke-width="2" stroke-linejoin="round"/>
+<polygon points="34,374 29,364 39,364" fill="#0969da"/>
+<text x="48" y="310" font-size="12" font-weight="600" fill="#1f2328" text-anchor="start" xml:space="preserve" paint-order="stroke" stroke="#f6f8fa" stroke-width="5" stroke-linejoin="round"><tspan>Page state</tspan></text>
+<text x="48" y="325" font-size="12" font-weight="400" fill="#59636e" text-anchor="start" xml:space="preserve" paint-order="stroke" stroke="#f6f8fa" stroke-width="5" stroke-linejoin="round"><tspan>a navigation of the</tspan></text>
+<text x="48" y="340" font-size="12" font-weight="400" fill="#59636e" text-anchor="start" xml:space="preserve" paint-order="stroke" stroke="#f6f8fa" stroke-width="5" stroke-linejoin="round"><tspan>frame to a URL</tspan></text>
+<polyline points="204,374 204,286" fill="none" stroke="#8250df" stroke-width="2" stroke-linejoin="round"/>
+<polygon points="204,278 209,288 199,288" fill="#8250df"/>
+<text x="218" y="310" font-size="12" font-weight="600" fill="#1f2328" text-anchor="start" xml:space="preserve" paint-order="stroke" stroke="#f6f8fa" stroke-width="5" stroke-linejoin="round"><tspan>Reports</tspan></text>
+<text x="218" y="325" font-size="12" font-weight="400" fill="#59636e" text-anchor="start" xml:space="preserve" paint-order="stroke" stroke="#f6f8fa" stroke-width="5" stroke-linejoin="round"><tspan font-family="ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, monospace" font-size="11">postMessage</tspan><tspan> to</tspan></text>
+<text x="218" y="340" font-size="12" font-weight="400" fill="#59636e" text-anchor="start" xml:space="preserve" paint-order="stroke" stroke="#f6f8fa" stroke-width="5" stroke-linejoin="round"><tspan>whoever shows it</tspan></text>
+<polyline points="366,80 398,80 398,408 374,408" fill="none" stroke="#1a7f37" stroke-width="2" stroke-linejoin="round"/>
+<polygon points="366,408 376,403 376,413" fill="#1a7f37"/>
+<text x="314" y="228" font-size="12" font-weight="600" fill="#1f2328" text-anchor="start" xml:space="preserve" paint-order="stroke" stroke="#f6f8fa" stroke-width="5" stroke-linejoin="round"><tspan>The page</tspan></text>
+<text x="314" y="243" font-size="12" font-weight="400" fill="#59636e" text-anchor="start" xml:space="preserve" paint-order="stroke" stroke="#f6f8fa" stroke-width="5" stroke-linejoin="round"><tspan>and its</tspan></text>
+<text x="314" y="258" font-size="12" font-weight="400" fill="#59636e" text-anchor="start" xml:space="preserve" paint-order="stroke" stroke="#f6f8fa" stroke-width="5" stroke-linejoin="round"><tspan>modules, by</tspan></text>
+<text x="314" y="273" font-size="12" font-weight="400" fill="#59636e" text-anchor="start" xml:space="preserve" paint-order="stroke" stroke="#f6f8fa" stroke-width="5" stroke-linejoin="round"><tspan>the app's Vite</tspan></text>
+<text x="14" y="460" font-size="12" font-weight="400" fill="#59636e" text-anchor="start" xml:space="preserve" ><tspan>A </tspan><tspan>static </tspan><tspan>build </tspan><tspan>is </tspan><tspan>the </tspan><tspan>server </tspan><tspan>frozen </tspan><tspan>as </tspan><tspan>files: </tspan><tspan>the </tspan><tspan>same </tspan><tspan>pages </tspan></text>
+<text x="14" y="476" font-size="12" font-weight="400" fill="#59636e" text-anchor="start" xml:space="preserve" ><tspan>and </tspan><tspan>the </tspan><tspan>same </tspan><tspan>answers, </tspan><tspan>at </tspan><tspan>the </tspan><tspan>same </tspan><tspan>addresses.</tspan></text>
+</svg>
