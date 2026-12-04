@@ -1,8 +1,10 @@
-// Revisions against a real Vite server that watches a small project, wired as the plugin wires
-// them: Vite hears of a file, tells its module graph, and calls `hotUpdate`. No browser, and no
-// code of the project runs.
+// Revisions against a real Vite server over a small project, wired as the plugin wires them: Vite
+// hears of a file, tells its module graph, and calls `hotUpdate`. No browser, and no code of the
+// project runs. The server watches nothing: a test says when Vite hears of a file, as Vite's watcher
+// would. With the real watcher a test raced it (a file written before the watcher had read the
+// folder is never heard of, and a second word about one save passed for the next save).
 import assert from 'node:assert/strict';
-import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { onTestFinished, test } from 'vitest';
@@ -52,21 +54,25 @@ async function start(root = realpathSync(mkdtempSync(path.join(tmpdir(), 'turbob
       },
     },
   ];
-  const server = await createServer({ root, configFile: false, logLevel: 'silent', plugins, optimizeDeps: { noDiscovery: true }, server: { middlewareMode: true, ws: false }, appType: 'custom' });
+  const server = await createServer({ root, configFile: false, logLevel: 'silent', plugins, optimizeDeps: { noDiscovery: true }, server: { middlewareMode: true, ws: false, watch: null }, appType: 'custom' });
   onTestFinished(() => server.close());
   revisions = createRevisions(server.environments.client, 'seed');
 
-  /** Vite has heard of this file and has told its module graph. */
-  const notices = (file: string) => new Promise<void>((resolve) => (noticed = (heard) => heard === path.join(root, file) && resolve()));
-  /** Writes a file (or removes it), waits until Vite has noticed, and settles: the roots whose revision is another one now. */
+  /** Vite hears of a file, as its watcher would tell it. Resolves when it has told its module graph. */
+  const hears = async (event: 'add' | 'change' | 'unlink', file: string) => {
+    const told = new Promise<void>((resolve) => (noticed = (heard) => heard === path.join(root, file) && resolve()));
+    server.watcher.emit(event, path.join(root, file));
+    await told;
+  };
+  /** Writes a file (or removes it), lets Vite hear of it, and settles: the roots whose revision is another one now. */
   const change = async (file: string, content?: string) => {
-    const done = notices(file);
+    const event = content === undefined ? 'unlink' : existsSync(path.join(root, file)) ? 'change' : 'add';
     if (content === undefined) rmSync(path.join(root, file));
     else write(file, content);
-    await done;
+    await hears(event, file);
     return revisions.settle();
   };
-  return { root, revisions, change, write, notices };
+  return { root, revisions, change, write, hears };
 }
 
 test('a revision is the same after a restart', async () => {
@@ -94,14 +100,13 @@ test('a save that changes nothing changes no revision', async () => {
 });
 
 test('a file that is saved but that Vite has not noticed yet is not in the revision', async () => {
-  const { revisions, write, notices } = await start();
+  const { revisions, write, hears } = await start();
   const before = await revisions.of(A);
   // On disk, and no word from the watcher yet: Vite still serves what it compiled before, and a run would see that.
-  const noticed = notices('src/shared.ts');
   write('src/shared.ts', `export const shared = 9;\n`);
   assert.equal(await revisions.of(A), before);
   // Vite hears of it. From here on it serves the new code, and the revision is another one.
-  await noticed;
+  await hears('change', 'src/shared.ts');
   assert.notEqual(await revisions.of(A), before);
 });
 

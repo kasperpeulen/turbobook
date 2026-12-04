@@ -146,7 +146,7 @@ export function createServerApi({ root, base, stories, declared, resolve, rev, s
   let quiet: NodeJS.Timeout | undefined;
   /**
    * Runs every story that has no run of its current revision, a few at a time, behind whatever a
-   * page asks for. Resolves to how many it ran, which of those failed, and which did not run.
+   * page asks for. Resolves to how many it ran, which of those failed, and which still have no run.
    */
   async function fill() {
     const fill = ++fills;
@@ -158,7 +158,7 @@ export function createServerApi({ root, base, stories, declared, resolve, rev, s
         for (let story = waiting.shift(); story && fill === fills; story = waiting.shift()) {
           const render = await collect(story, true).catch(() => undefined);
           if (render) result.ran++;
-          else result.missed.push(story.id);
+          else if (!store.valid(story.id, await rev(story))[defs.render.kind]) result.missed.push(story.id);
           if (render?.phase === 'failed') result.failed.push({ id: story.id, message: render.error?.message ?? 'It failed.' });
         }
       }),
