@@ -32,7 +32,11 @@ export declare const Markdown: Block<{ children: string }>;
 /** The first story of the page's component, in a canvas with its toolbar. */
 export declare const Primary: Block;
 /** A story in a canvas: its frame and its code. `sourceState`: `shown` opens the code, `none` leaves it out. `withToolbar`: reload, zoom, and a link to the story's own page, above it. */
-export declare const Canvas: Block<{ of: Story; sourceState?: 'hidden' | 'shown' | 'none'; withToolbar?: boolean }>;
+export declare const Canvas: Block<{
+  of: Story;
+  sourceState?: 'hidden' | 'shown' | 'none';
+  withToolbar?: boolean;
+}>;
 /** A story, and nothing around it. */
 export declare const Story: Block<{ of: Story }>;
 /** A story as it is written, or any code, in `language` (`tsx` when it says none). */

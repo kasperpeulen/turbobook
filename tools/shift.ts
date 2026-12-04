@@ -2,6 +2,7 @@
 //   docs page: layout-shift entries and the height of every story frame over time, on load, reload and scroll
 //   story view: what the canvas shows, frame by frame, while switching stories (old story, blank, new story)
 import { mkdirSync, writeFileSync } from 'node:fs';
+
 import { chromium, type Page } from 'playwright-core';
 
 /** A layout shift, as Chrome reports it. Not in TypeScript's own types of the DOM. */
@@ -9,10 +10,17 @@ type LayoutShift = PerformanceEntry & { value: number; hadRecentInput: boolean }
 type Shift = { at: number; value: number; input: boolean };
 type Heights = { at: number; heights: number[] };
 /** What this script keeps on the manager's page: the layout shifts, the heights of the frames, and what the canvas showed. */
-declare const window: Window & typeof globalThis & { __shifts: Shift[]; __heights: Heights[]; __canvas: { at: number; state: string }[] };
+declare const window: Window &
+  typeof globalThis & {
+    __shifts: Shift[];
+    __heights: Heights[];
+    __canvas: { at: number; state: string }[];
+  };
 
 const [base, label, ...rest] = process.argv.slice(2);
-const docs = rest.includes('--docs') ? rest[rest.indexOf('--docs') + 1] : '/docs/example-button--docs';
+const docs = rest.includes('--docs')
+  ? rest[rest.indexOf('--docs') + 1]
+  : '/docs/example-button--docs';
 mkdirSync(`shots/film-${label}`, { recursive: true });
 const browser = await chromium.launch({ channel: 'chrome' });
 const out: Record<string, unknown> = { label };
@@ -22,17 +30,35 @@ const watchLayout = () => {
   window.__shifts = [];
   window.__heights = [];
   new PerformanceObserver((list) => {
-    for (const entry of list.getEntries() as LayoutShift[]) window.__shifts.push({ at: Math.round(entry.startTime), value: Number(entry.value.toFixed(4)), input: entry.hadRecentInput });
+    for (const entry of list.getEntries() as LayoutShift[])
+      window.__shifts.push({
+        at: Math.round(entry.startTime),
+        value: Number(entry.value.toFixed(4)),
+        input: entry.hadRecentInput,
+      });
   }).observe({ type: 'layout-shift', buffered: true });
   const tick = () => {
-    const heights = [...document.querySelectorAll('iframe')].map((frame) => Math.round(frame.getBoundingClientRect().height));
-    if (JSON.stringify(window.__heights.at(-1)?.heights) !== JSON.stringify(heights)) window.__heights.push({ at: Math.round(performance.now()), heights });
+    const heights = [...document.querySelectorAll('iframe')].map((frame) =>
+      Math.round(frame.getBoundingClientRect().height),
+    );
+    if (JSON.stringify(window.__heights.at(-1)?.heights) !== JSON.stringify(heights))
+      window.__heights.push({ at: Math.round(performance.now()), heights });
     requestAnimationFrame(tick);
   };
   document.addEventListener('DOMContentLoaded', tick);
 };
-const read = (page: Page) => page.evaluate(() => ({ shifts: window.__shifts.filter((shift) => !shift.input), heights: window.__heights }));
-const summarize = ({ shifts, heights }: { shifts: Shift[]; heights: Heights[] }) => ({ layoutShifts: shifts.length, shiftSum: Number(shifts.reduce((sum, shift) => sum + shift.value, 0).toFixed(4)), shifts, frameHeightChanges: heights.length - 1, heights: heights.slice(0, 6) });
+const read = (page: Page) =>
+  page.evaluate(() => ({
+    shifts: window.__shifts.filter((shift) => !shift.input),
+    heights: window.__heights,
+  }));
+const summarize = ({ shifts, heights }: { shifts: Shift[]; heights: Heights[] }) => ({
+  layoutShifts: shifts.length,
+  shiftSum: Number(shifts.reduce((sum, shift) => sum + shift.value, 0).toFixed(4)),
+  shifts,
+  frameHeightChanges: heights.length - 1,
+  heights: heights.slice(0, 6),
+});
 
 // Docs: first load, reload, then scrolling to the end.
 {
@@ -54,7 +80,11 @@ const summarize = ({ shifts, heights }: { shifts: Shift[]; heights: Heights[] })
   }
   await page.waitForTimeout(800);
   const scrolled = await read(page);
-  out.docsScroll = { layoutShifts: scrolled.shifts.length, shiftSum: Number(scrolled.shifts.reduce((sum, shift) => sum + shift.value, 0).toFixed(4)), finalHeights: scrolled.heights.at(-1)?.heights };
+  out.docsScroll = {
+    layoutShifts: scrolled.shifts.length,
+    shiftSum: Number(scrolled.shifts.reduce((sum, shift) => sum + shift.value, 0).toFixed(4)),
+    finalHeights: scrolled.heights.at(-1)?.heights,
+  };
   await context.close();
 }
 
@@ -71,7 +101,13 @@ const summarize = ({ shifts, heights }: { shifts: Shift[]; heights: Heights[] })
     window.__shifts.length = 0;
     const sample = () => {
       // The frame the user sees: the last one that is not hidden.
-      const frames = [...document.querySelectorAll<HTMLIFrameElement>('.turbobook-canvas iframe')].filter((frame) => getComputedStyle(frame).visibility !== 'hidden' && getComputedStyle(frame).opacity !== '0');
+      const frames = [
+        ...document.querySelectorAll<HTMLIFrameElement>('.turbobook-canvas iframe'),
+      ].filter(
+        (frame) =>
+          getComputedStyle(frame).visibility !== 'hidden' &&
+          getComputedStyle(frame).opacity !== '0',
+      );
       const frame = frames.at(-1);
       let state: string | undefined = 'no frame';
       try {
@@ -80,7 +116,8 @@ const summarize = ({ shifts, heights }: { shifts: Shift[]; heights: Heights[] })
       } catch {
         state = 'blank';
       }
-      if (window.__canvas.at(-1)?.state !== state) window.__canvas.push({ at: Math.round(performance.now()), state: state! });
+      if (window.__canvas.at(-1)?.state !== state)
+        window.__canvas.push({ at: Math.round(performance.now()), state: state! });
       requestAnimationFrame(sample);
     };
     sample();
@@ -96,10 +133,28 @@ const summarize = ({ shifts, heights }: { shifts: Shift[]; heights: Heights[] })
     await page.waitForTimeout(600);
   }
   await cdp.send('Page.stopScreencast');
-  frames.forEach((data, i) => writeFileSync(`shots/film-${label}/switch-${String(i).padStart(3, '0')}.jpg`, Buffer.from(data, 'base64')));
+  frames.forEach((data, i) =>
+    writeFileSync(
+      `shots/film-${label}/switch-${String(i).padStart(3, '0')}.jpg`,
+      Buffer.from(data, 'base64'),
+    ),
+  );
   const timeline = await page.evaluate(() => window.__canvas);
-  const blanks = timeline.map((entry, i) => (entry.state === 'blank' || entry.state === 'no frame' ? (timeline[i + 1]?.at ?? entry.at) - entry.at : 0)).filter(Boolean);
-  out.storySwitch = { switches: 4, blankPeriods: blanks.length, blankMs: blanks, timeline: timeline.slice(0, 14), layoutShifts: (await read(page)).shifts.length, filmFrames: frames.length };
+  const blanks = timeline
+    .map((entry, i) =>
+      entry.state === 'blank' || entry.state === 'no frame'
+        ? (timeline[i + 1]?.at ?? entry.at) - entry.at
+        : 0,
+    )
+    .filter(Boolean);
+  out.storySwitch = {
+    switches: 4,
+    blankPeriods: blanks.length,
+    blankMs: blanks,
+    timeline: timeline.slice(0, 14),
+    layoutShifts: (await read(page)).shifts.length,
+    filmFrames: frames.length,
+  };
   await context.close();
 }
 console.log(JSON.stringify(out, null, 1));

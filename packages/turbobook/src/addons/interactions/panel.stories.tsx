@@ -6,7 +6,22 @@ import preview from '../../../.turbobook/preview.tsx';
 import InteractionsPanel from './panel.tsx';
 
 const ID = 'example-forms-subscribe--subscribes';
-const entry = (more: Record<string, unknown> = {}) => story(ID, { title: 'Example/Forms/Subscribe', name: 'Subscribes', importPath: '/src/stories/Subscribe.stories.tsx', prepared: { name: 'Subscribes', args: {}, argTypes: {}, parameters: {}, tags: [], globals: {}, tested: true }, ...more });
+const entry = (more: Record<string, unknown> = {}) =>
+  story(ID, {
+    title: 'Example/Forms/Subscribe',
+    name: 'Subscribes',
+    importPath: '/src/stories/Subscribe.stories.tsx',
+    prepared: {
+      name: 'Subscribes',
+      args: {},
+      argTypes: {},
+      parameters: {},
+      tags: [],
+      globals: {},
+      tested: true,
+    },
+    ...more,
+  });
 
 const input = { $element: 'input#email' };
 const button = { $element: 'button.subscribe' };
@@ -14,26 +29,81 @@ const button = { $element: 'button.subscribe' };
 const STEPS: Extract<Step, { status: 'passed' | 'failed' }>[] = [
   { id: 1, name: 'step', args: ['Fill in the form'], waits: true, status: 'passed', ms: 96 },
   { id: 2, parent: 1, name: 'canvas.getByLabelText', args: ['Email'], status: 'passed', ms: 3 },
-  { id: 3, parent: 1, name: 'userEvent.type', args: [input, 'ada@example.com'], waits: true, status: 'passed', ms: 82 },
+  {
+    id: 3,
+    parent: 1,
+    name: 'userEvent.type',
+    args: [input, 'ada@example.com'],
+    waits: true,
+    status: 'passed',
+    ms: 82,
+  },
   { id: 4, parent: 1, name: 'step', args: ['Send it'], waits: true, status: 'passed', ms: 9 },
-  { id: 5, parent: 4, name: 'userEvent.click', args: [button], waits: true, status: 'passed', ms: 8 },
+  {
+    id: 5,
+    parent: 4,
+    name: 'userEvent.click',
+    args: [button],
+    waits: true,
+    status: 'passed',
+    ms: 8,
+  },
   { id: 6, name: 'step', args: ['The form says thanks'], waits: true, status: 'passed', ms: 14 },
-  { id: 7, parent: 6, name: 'canvas.findByRole', args: ['status'], waits: true, status: 'passed', ms: 12 },
-  { id: 8, parent: 6, name: 'expect.toHaveTextContent', args: ['on its way to ada@example.com'], subject: { $element: 'p.thanks' }, status: 'passed', ms: 0 },
-  { id: 9, parent: 6, name: 'expect.toHaveBeenCalledWith', args: ['ada@example.com'], subject: { $fn: 'onSubscribe' }, status: 'passed', ms: 0 },
+  {
+    id: 7,
+    parent: 6,
+    name: 'canvas.findByRole',
+    args: ['status'],
+    waits: true,
+    status: 'passed',
+    ms: 12,
+  },
+  {
+    id: 8,
+    parent: 6,
+    name: 'expect.toHaveTextContent',
+    args: ['on its way to ada@example.com'],
+    subject: { $element: 'p.thanks' },
+    status: 'passed',
+    ms: 0,
+  },
+  {
+    id: 9,
+    parent: 6,
+    name: 'expect.toHaveBeenCalledWith',
+    args: ['ada@example.com'],
+    subject: { $fn: 'onSubscribe' },
+    status: 'passed',
+    ms: 0,
+  },
 ];
 
 const error = {
-  message: 'expect(element).toHaveTextContent()\n\nExpected element to have text content:\n  Thanks!\nReceived:\n  Enter an email address.',
+  message:
+    'expect(element).toHaveTextContent()\n\nExpected element to have text content:\n  Thanks!\nReceived:\n  Enter an email address.',
   at: { file: '/src/stories/Subscribe.stories.tsx', line: 46, column: 39 },
 };
 const FAILED: Step[] = [
   ...STEPS.slice(0, 7),
-  { id: 8, parent: 6, name: 'expect.toHaveTextContent', args: ['Thanks!'], subject: { $element: 'p.thanks' }, status: 'failed', ms: 1, error },
+  {
+    id: 8,
+    parent: 6,
+    name: 'expect.toHaveTextContent',
+    args: ['Thanks!'],
+    subject: { $element: 'p.thanks' },
+    status: 'failed',
+    ms: 1,
+    error,
+  },
 ].map((step) => (step.id === 6 ? { ...step, status: 'failed', error } : step)) as Step[];
 
 const panel = (answer: unknown, more: Manager = {}) =>
-  inManager({ path: 'story/$storyId/interactions', url: `/story/${ID}/interactions`, ...more, answers: { [`story/${ID}`]: entry(), [`interactions/${ID}`]: answer, ...more.answers } });
+  inManager({
+    path: 'story/$storyId/interactions',
+    url: `/story/${ID}/interactions`,
+    ...more,
+    answers: { [`story/${ID}`]: entry(), [`interactions/${ID}`]: answer, ...more.answers },
+  });
 const passed = { test: { status: 'success', count: STEPS.length, steps: STEPS }, error: null };
 
 const meta = preview.meta({
@@ -65,7 +135,10 @@ export const Failed = meta.story({
 
 /** With a dev server, a place in the author's code is a button that opens it in their editor. */
 export const FailedInDev = meta.story({
-  parameters: panel({ test: { status: 'error', count: FAILED.length, steps: FAILED }, error }, { live: true }),
+  parameters: panel(
+    { test: { status: 'error', count: FAILED.length, steps: FAILED }, error },
+    { live: true },
+  ),
   play: ({ canvas, expect }) => {
     expect(canvas.getAllByRole('button', { name: /Subscribe\.stories\.tsx/ })).toHaveLength(3);
   },
@@ -73,9 +146,17 @@ export const FailedInDev = meta.story({
 
 /** A play function can throw outside every step. Then the run says what it failed with. */
 export const FailedOutsideAStep = meta.story({
-  parameters: panel({ test: null, error: { message: "Cannot read properties of undefined (reading 'email')", at: { file: '/src/stories/Subscribe.stories.tsx', line: 31, column: 12 } } }),
+  parameters: panel({
+    test: null,
+    error: {
+      message: "Cannot read properties of undefined (reading 'email')",
+      at: { file: '/src/stories/Subscribe.stories.tsx', line: 31, column: 12 },
+    },
+  }),
   play: ({ canvas, expect }) => {
-    expect(canvas.getByTestId('run-error')).toHaveTextContent('The story failed outside a step of its test');
+    expect(canvas.getByTestId('run-error')).toHaveTextContent(
+      'The story failed outside a step of its test',
+    );
   },
 });
 
@@ -84,7 +165,11 @@ export const Running = meta.story({
   parameters: panel(passed, {
     reports: [
       { def: reports.render, storyId: ID, value: { phase: 'rendered', ms: 20 } },
-      ...STEPS.slice(0, 3).map(({ status, ms, ...call }) => ({ def: reports.steps, storyId: ID, value: { ...call, status: 'running' } })),
+      ...STEPS.slice(0, 3).map(({ status, ms, ...call }) => ({
+        def: reports.steps,
+        storyId: ID,
+        value: { ...call, status: 'running' },
+      })),
       { def: reports.steps, storyId: ID, value: { id: 2, status: 'passed', ms: 3 } },
     ],
   }),
@@ -101,7 +186,9 @@ export const HeldBeforeAStep = meta.story({
       { def: reports.render, storyId: ID, value: { phase: 'rendered', ms: 20 } },
       ...STEPS.slice(0, 3).flatMap(({ status, ms, ...call }) => [
         { def: reports.steps, storyId: ID, value: { ...call, status: 'running' } },
-        ...(call.id === 1 ? [] : [{ def: reports.steps, storyId: ID, value: { id: call.id, status, ms } }]),
+        ...(call.id === 1
+          ? []
+          : [{ def: reports.steps, storyId: ID, value: { id: call.id, status, ms } }]),
       ]),
     ],
   }),
@@ -115,11 +202,30 @@ export const HeldBeforeAStep = meta.story({
 });
 
 export const NoTest = meta.story({
-  parameters: panel({ test: null, error: null }, { answers: { [`story/${ID}`]: entry({ prepared: { name: 'Empty', args: {}, argTypes: {}, parameters: {}, tags: [], globals: {}, tested: false } }) } }),
+  parameters: panel(
+    { test: null, error: null },
+    {
+      answers: {
+        [`story/${ID}`]: entry({
+          prepared: {
+            name: 'Empty',
+            args: {},
+            argTypes: {},
+            parameters: {},
+            tags: [],
+            globals: {},
+            tested: false,
+          },
+        }),
+      },
+    },
+  ),
   play: ({ canvas, expect }) => {
     expect(canvas.getByText('This story has no test')).toBeVisible();
   },
 });
 
 /** A test that used none of the tools of its context has run, and has nothing to list. */
-export const NoSteps = meta.story({ parameters: panel({ test: { status: 'success', count: 0, steps: [] }, error: null }) });
+export const NoSteps = meta.story({
+  parameters: panel({ test: { status: 'success', count: 0, steps: [] }, error: null }),
+});

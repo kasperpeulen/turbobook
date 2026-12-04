@@ -1,6 +1,6 @@
-import { useEffect, useRef, useState, type CSSProperties, type KeyboardEvent } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
+import { useEffect, useRef, useState, type CSSProperties, type KeyboardEvent } from 'react';
 
 import type { Status, Statuses } from '../../../shared/contracts.ts';
 import { isLeaf, LOUD, type Row } from '../../../shared/tree.ts';
@@ -43,20 +43,61 @@ const MENU_KEYS = 'Meta+Shift+U Control+Shift+U';
  * one, and the stylesheet decides when it shows. So is the mark of a component or a group, where a
  * server stays to run the stories below it.
  */
-function TreeRow({ row, to, search, status, menu, runs, open, current, place, of, line, tabbable, onToggle, onMenu }: RowProps) {
+function TreeRow({
+  row,
+  to,
+  search,
+  status,
+  menu,
+  runs,
+  open,
+  current,
+  place,
+  of,
+  line,
+  tabbable,
+  onToggle,
+  onMenu,
+}: RowProps) {
   const [, name, type, depth] = row;
-  const said = { role: 'treeitem', 'aria-level': depth + 1, 'aria-posinset': place, 'aria-setsize': of };
-  const shared = { ...said, className: 'turbobook-row', style: { '--depth': depth } as CSSProperties, 'data-type': type, 'data-line': line || undefined, tabIndex: tabbable ? 0 : -1 };
+  const said = {
+    role: 'treeitem',
+    'aria-level': depth + 1,
+    'aria-posinset': place,
+    'aria-setsize': of,
+  };
+  const shared = {
+    ...said,
+    className: 'turbobook-row',
+    style: { '--depth': depth } as CSSProperties,
+    'data-type': type,
+    'data-line': line || undefined,
+    tabIndex: tabbable ? 0 : -1,
+  };
   if (to === undefined) {
     // A branch shows only what needs someone's attention.
     const below = LOUD.find((loud) => loud === status);
     const asks = runs && (type === 'c' || type === 'g');
     return (
-      <button type="button" aria-expanded={open} aria-description={below && `Worst status below: ${below}`} aria-keyshortcuts={asks ? MENU_KEYS : undefined} onClick={() => onToggle(row)} {...shared}>
+      <button
+        type="button"
+        aria-expanded={open}
+        aria-description={below && `Worst status below: ${below}`}
+        aria-keyshortcuts={asks ? MENU_KEYS : undefined}
+        onClick={() => onToggle(row)}
+        {...shared}
+      >
         {name}
         {/* A press on the mark is not a press on the row: the branch stays as it is. */}
         {asks ? (
-          <span className="turbobook-mark" data-status={below} data-menu="" data-open={menu || undefined} aria-hidden="true" onClick={(event) => (event.stopPropagation(), onMenu(row, event.currentTarget))} />
+          <span
+            className="turbobook-mark"
+            data-status={below}
+            data-menu=""
+            data-open={menu || undefined}
+            aria-hidden="true"
+            onClick={(event) => (event.stopPropagation(), onMenu(row, event.currentTarget))}
+          />
         ) : (
           below && <span className="turbobook-mark" data-status={below} aria-hidden="true" />
         )}
@@ -64,10 +105,26 @@ function TreeRow({ row, to, search, status, menu, runs, open, current, place, of
     );
   }
   return (
-    <Link to={to} search={search} aria-selected={current} aria-description={status && `Status: ${status}`} aria-keyshortcuts={type === 's' ? MENU_KEYS : undefined} {...shared}>
+    <Link
+      to={to}
+      search={search}
+      aria-selected={current}
+      aria-description={status && `Status: ${status}`}
+      aria-keyshortcuts={type === 's' ? MENU_KEYS : undefined}
+      {...shared}
+    >
       {name}
       {/* A press on a story's mark is not a press on its link: the link leaves a click alone that something has taken. */}
-      {type === 's' && <span className="turbobook-mark" data-status={status} data-menu="" data-open={menu || undefined} aria-hidden="true" onClick={(event) => (event.preventDefault(), onMenu(row, event.currentTarget))} />}
+      {type === 's' && (
+        <span
+          className="turbobook-mark"
+          data-status={status}
+          data-menu=""
+          data-open={menu || undefined}
+          aria-hidden="true"
+          onClick={(event) => (event.preventDefault(), onMenu(row, event.currentTarget))}
+        />
+      )}
     </Link>
   );
 }
@@ -81,7 +138,8 @@ function places(rows: Row[]): [place: number, of: number][] {
   // The rows met so far that still wait for the end of their set, by depth.
   const sets: number[][] = [];
   const close = (depth: number) => {
-    for (const set of sets.splice(depth)) set?.forEach((index, at) => (result[index] = [at + 1, set.length]));
+    for (const set of sets.splice(depth))
+      set?.forEach((index, at) => (result[index] = [at + 1, set.length]));
   };
   rows.forEach((row, index) => {
     close(row[3] + 1);
@@ -131,7 +189,9 @@ function onKeyDown(event: KeyboardEvent<HTMLElement>) {
   else if (event.key === 'ArrowRight' && open === 'false') row.click();
   else if (event.key === 'ArrowRight' && open === 'true') to = row.nextElementSibling;
   else if (event.key === 'ArrowLeft' && open === 'true') row.click();
-  else if (event.key === 'ArrowLeft') for (to = row.previousElementSibling; to && levelOf(to) >= levelOf(row); ) to = to.previousElementSibling;
+  else if (event.key === 'ArrowLeft')
+    for (to = row.previousElementSibling; to && levelOf(to) >= levelOf(row);)
+      to = to.previousElementSibling;
   // Enter opens a link by itself, the space bar does not.
   else if (event.key === ' ' && open === null) row.click();
   else return;
@@ -166,7 +226,10 @@ export function Tree({ rows, statuses, current, isOpen, onToggle, link, below }:
     asked.current = row[0];
     // A story's menu says what the server knows of the story, so it opens once that is here. The pointer
     // was on the row first, and a link asks for its answers then: as a rule there is nothing to wait for.
-    void Promise.resolve(row[2] === 's' && queryClient.ensureQueryData(story(row[0]))).then(() => asked.current === row[0] && setMenu({ row, mark }), () => {});
+    void Promise.resolve(row[2] === 's' && queryClient.ensureQueryData(story(row[0]))).then(
+      () => asked.current === row[0] && setMenu({ row, mark }),
+      () => {},
+    );
   };
   const closeMenu = () => {
     asked.current = undefined;
@@ -189,14 +252,24 @@ export function Tree({ rows, statuses, current, isOpen, onToggle, link, below }:
     storyMenu: () => {
       const focused = [...tree.current!.children].indexOf(document.activeElement!);
       const index = focused < 0 ? at : focused;
-      const mark = tree.current!.children[index]?.querySelector<HTMLElement>('.turbobook-mark[data-menu]');
+      const mark = tree.current!.children[index]?.querySelector<HTMLElement>(
+        '.turbobook-mark[data-menu]',
+      );
       if (rows[index] && mark) openMenu(rows[index], mark);
     },
   });
 
   return (
     <>
-      <div ref={tree} id="turbobook-explorer-tree" role="tree" aria-label="Stories" className="turbobook-tree" style={{ '--line-depth': depth } as CSSProperties} onKeyDown={onKeyDown}>
+      <div
+        ref={tree}
+        id="turbobook-explorer-tree"
+        role="tree"
+        aria-label="Stories"
+        className="turbobook-tree"
+        style={{ '--line-depth': depth } as CSSProperties}
+        onKeyDown={onKeyDown}
+      >
         {rows.map((row, index) => (
           <TreeRow
             key={row[0]}
@@ -218,7 +291,17 @@ export function Tree({ rows, statuses, current, isOpen, onToggle, link, below }:
         ))}
       </div>
       <script id={PLACED} dangerouslySetInnerHTML={{ __html: PLACE }} />
-      {menu && (menu.row[2] === 's' ? <StoryMenu storyId={menu.row[0]} mark={menu.mark} onClose={closeMenu} /> : <BranchMenu name={menu.row[1]} storyIds={below(menu.row[0])} mark={menu.mark} onClose={closeMenu} />)}
+      {menu &&
+        (menu.row[2] === 's' ? (
+          <StoryMenu storyId={menu.row[0]} mark={menu.mark} onClose={closeMenu} />
+        ) : (
+          <BranchMenu
+            name={menu.row[1]}
+            storyIds={below(menu.row[0])}
+            mark={menu.mark}
+            onClose={closeMenu}
+          />
+        ))}
     </>
   );
 }

@@ -6,9 +6,15 @@ import { execFileSync } from 'node:child_process';
 import path from 'node:path';
 
 // The whole repository, wherever this is run from. `-z`: git writes a name as it is, also one with a letter outside ASCII.
-const files = execFileSync('git', ['ls-files', '-z', '--cached', '--others', '--exclude-standard'], { cwd: path.join(import.meta.dirname, '..'), encoding: 'utf8' }).split('\0');
+const files = execFileSync(
+  'git',
+  ['ls-files', '-z', '--cached', '--others', '--exclude-standard'],
+  { cwd: path.join(import.meta.dirname, '..'), encoding: 'utf8' },
+).split('\0');
 const javascript = files.filter((file) => /\.[cm]?jsx?$/.test(file));
 if (javascript.length > 0) {
-  console.error(`TypeScript only: ${javascript.join(', ')}\nRename it to .ts (or .tsx) and type it. Node runs a .ts file as it is: pnpm node tools/<script>.ts`);
+  console.error(
+    `TypeScript only: ${javascript.join(', ')}\nRename it to .ts (or .tsx) and type it. Node runs a .ts file as it is: pnpm node tools/<script>.ts`,
+  );
   process.exit(1);
 }

@@ -1,7 +1,6 @@
-import preview from '../../../../.turbobook/preview.tsx';
-
 import { ROWS, STATUSES } from '../../../../.turbobook/fixtures.ts';
 import { at, inManager } from '../../../../.turbobook/in-manager.tsx';
+import preview from '../../../../.turbobook/preview.tsx';
 import { Filter } from './filter.tsx';
 
 const meta = preview.meta({
@@ -22,7 +21,10 @@ export const Default = meta.story({
     await userEvent.click(play);
     await waitFor(() => expect(loaded.manager.router.state.location.search.tags).toBe('play-fn'));
     // The menu stays open, so more than one can be chosen.
-    expect(screen.getByRole('menuitemcheckbox', { name: /Play/ })).toHaveAttribute('aria-checked', 'true');
+    expect(screen.getByRole('menuitemcheckbox', { name: /Play/ })).toHaveAttribute(
+      'aria-checked',
+      'true',
+    );
     expect(screen.getByRole('menuitem', { name: 'Show everything' })).toBeInTheDocument();
   },
 });
@@ -44,7 +46,10 @@ export const ByStatus = meta.story({
   parameters: inManager({ url: at('/', { status: 'error' }) }),
   play: async ({ canvas, screen, userEvent, expect }) => {
     await userEvent.click(canvas.getByRole('button', { name: 'Tag filters' }));
-    expect(await screen.findByRole('menuitemcheckbox', { name: /Errors/ })).toHaveAttribute('aria-checked', 'true');
+    expect(await screen.findByRole('menuitemcheckbox', { name: /Errors/ })).toHaveAttribute(
+      'aria-checked',
+      'true',
+    );
   },
 });
 

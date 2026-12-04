@@ -12,7 +12,18 @@ import { useLocation, useRouter, type AnyRouter } from '@tanstack/react-router';
 import { useSyncExternalStore } from 'react';
 
 import { sameArg } from '../shared/conditions.ts';
-import { decodeValue, encodeValue, MANAGER_GAP_MS, pageStateFor, type Args, type Encoded, type Globals, type PageState, type SessionState, type StoryId } from '../shared/contracts.ts';
+import {
+  decodeValue,
+  encodeValue,
+  MANAGER_GAP_MS,
+  pageStateFor,
+  type Args,
+  type Encoded,
+  type Globals,
+  type PageState,
+  type SessionState,
+  type StoryId,
+} from '../shared/contracts.ts';
 import type { ManagerTool } from './addon.ts';
 import { useManager } from './context.tsx';
 import { projectTools } from './read.ts';
@@ -30,10 +41,15 @@ type Name = 'args' | 'globals';
 function read(search: Search, name: Name): Record<string, unknown> {
   const value = decodeValue((search[name] ?? {}) as Encoded);
   // Anything else is a link someone edited by hand.
-  return typeof value === 'object' && value !== null && !Array.isArray(value) ? (value as Record<string, unknown>) : {};
+  return typeof value === 'object' && value !== null && !Array.isArray(value)
+    ? (value as Record<string, unknown>)
+    : {};
 }
 
-const put = (search: Search, name: Name, value: Record<string, unknown>): Search => ({ ...search, [name]: Object.keys(value).length > 0 ? encodeValue(value) : undefined });
+const put = (search: Search, name: Name, value: Record<string, unknown>): Search => ({
+  ...search,
+  [name]: Object.keys(value).length > 0 ? encodeValue(value) : undefined,
+});
 
 /** A record without one of its keys. */
 function without<T>(record: Record<string, T>, key: string): Record<string, T> {
@@ -45,12 +61,23 @@ function without<T>(record: Record<string, T>, key: string): Record<string, T> {
 const storyOf = ({ pathname }: Url): StoryId | undefined => /^\/story\/([^/]+)/.exec(pathname)?.[1];
 
 /** A session in which a story has these args, or these globals of its own. A story with neither is not in it. */
-function withStory(session: SessionState, storyId: StoryId, part: { args?: Args; globals?: Globals }): SessionState {
+function withStory(
+  session: SessionState,
+  storyId: StoryId,
+  part: { args?: Args; globals?: Globals },
+): SessionState {
   const { [storyId]: before = { args: {}, globals: {} }, ...stories } = session.stories;
   const story = { ...before, ...part };
-  return { ...session, stories: Object.keys(story.args).length + Object.keys(story.globals).length > 0 ? { ...stories, [storyId]: story } : stories };
+  return {
+    ...session,
+    stories:
+      Object.keys(story.args).length + Object.keys(story.globals).length > 0
+        ? { ...stories, [storyId]: story }
+        : stories,
+  };
 }
-const withArgs = (session: SessionState, storyId: StoryId, args: Args) => withStory(session, storyId, { args });
+const withArgs = (session: SessionState, storyId: StoryId, args: Args) =>
+  withStory(session, storyId, { args });
 
 /** The session after arriving at a URL: the globals are the URL's, and so are the args of the story it shows. */
 function arrive(session: SessionState, url: Url): SessionState {
@@ -102,8 +129,14 @@ function tabOf(router: AnyRouter): Tab {
   if (!tab) {
     const session = arrive(EMPTY, here(router));
     const listeners = new Set<() => void>();
-    const subscribe = (listener: () => void) => (listeners.add(listener), () => void listeners.delete(listener));
-    tabs.set(router, (tab = { session, rendered: session, at: said(here(router)), subscribe, listeners }));
+    const subscribe = (listener: () => void) => (
+      listeners.add(listener),
+      () => void listeners.delete(listener)
+    );
+    tabs.set(
+      router,
+      (tab = { session, rendered: session, at: said(here(router)), subscribe, listeners }),
+    );
     // The router arrived at another URL: a link, back and forward, a URL that is replaced. Its
     // history says so at once, and nothing renders before that is over: the session has arrived
     // by the time a component reads it.
@@ -126,7 +159,8 @@ function arrived(router: AnyRouter, tab: Tab) {
   // A URL that says what the last one said (another panel, another tag filter) was not made to change the session.
   if (tab.at === before) return;
   // A link made from the session, as the sidebar's are, says nothing the session does not hold already.
-  if (tab.at !== said({ ...url, search: project(url.search, tab.session, storyOf(url)) })) change(tab, arrive(tab.session, url));
+  if (tab.at !== said({ ...url, search: project(url.search, tab.session, storyOf(url)) }))
+    change(tab, arrive(tab.session, url));
 }
 
 /**
@@ -164,7 +198,11 @@ const useTab = () => tabOf(useRouter());
 export function useSession(): SessionState {
   const tab = useTab();
   // The browser starts from the URL the server rendered, so the first render is the same on both.
-  return useSyncExternalStore(tab.subscribe, () => tab.session, () => tab.rendered);
+  return useSyncExternalStore(
+    tab.subscribe,
+    () => tab.session,
+    () => tab.rendered,
+  );
 }
 
 /**
@@ -181,14 +219,32 @@ export function usePageState(storyId: StoryId, { own = false } = {}): PageState 
 }
 
 /** The args that replace a story's own, a way to set some, and a way to take some of them, or all, out again. */
-export function useArgs(storyId: StoryId): [args: Args, setArgs: (patch: Args) => void, resetArgs: (names?: string[]) => void] {
+export function useArgs(
+  storyId: StoryId,
+): [args: Args, setArgs: (patch: Args) => void, resetArgs: (names?: string[]) => void] {
   const { args } = usePageState(storyId);
   const router = useRouter();
-  const replace = (next: (args: Args) => Args) => update((session) => withArgs(session, storyId, next(session.stories[storyId]?.args ?? {})), router);
-  return [args, (patch) => replace((args) => ({ ...args, ...patch })), (names) => replace((args) => (names ? Object.fromEntries(Object.entries(args).filter(([name]) => !names.includes(name))) : {}))];
+  const replace = (next: (args: Args) => Args) =>
+    update(
+      (session) => withArgs(session, storyId, next(session.stories[storyId]?.args ?? {})),
+      router,
+    );
+  return [
+    args,
+    (patch) => replace((args) => ({ ...args, ...patch })),
+    (names) =>
+      replace((args) =>
+        names
+          ? Object.fromEntries(Object.entries(args).filter(([name]) => !names.includes(name)))
+          : {},
+      ),
+  ];
 }
 
-const withoutKeys = (record: Globals, keys: string[]): Globals => (keys.some((key) => key in record) ? Object.fromEntries(Object.entries(record).filter(([key]) => !keys.includes(key))) : record);
+const withoutKeys = (record: Globals, keys: string[]): Globals =>
+  keys.some((key) => key in record)
+    ? Object.fromEntries(Object.entries(record).filter(([key]) => !keys.includes(key)))
+    : record;
 
 /**
  * The toolbar's tools, as one list: those of the core and the addons, from their manager entries,
@@ -203,7 +259,10 @@ const withoutKeys = (record: Globals, keys: string[]): Globals => (keys.some((ke
 export function useTools() {
   const { tools } = useManager();
   const { data } = useSuspenseQuery(projectTools);
-  return { ...toolsOf([...tools, ...(data.tools as ManagerTool[])], data.initialGlobals), problems: data.problems };
+  return {
+    ...toolsOf([...tools, ...(data.tools as ManagerTool[])], data.initialGlobals),
+    problems: data.problems,
+  };
 }
 
 /** One tool per name, the later in the list in the place of the earlier; and what each value is while the session does not hold it. */
@@ -213,7 +272,16 @@ function toolsOf(list: ManagerTool[], initialGlobals: Globals) {
   const all = [...byName.values()];
   return {
     tools: all,
-    defaults: { ...initialGlobals, ...Object.fromEntries(all.flatMap((tool) => (tool.reader === 'manager' && tool.default !== undefined ? [[tool.name, tool.default]] : []))) } as Globals,
+    defaults: {
+      ...initialGlobals,
+      ...Object.fromEntries(
+        all.flatMap((tool) =>
+          tool.reader === 'manager' && tool.default !== undefined
+            ? [[tool.name, tool.default]]
+            : [],
+        ),
+      ),
+    } as Globals,
     mine: all.filter((tool) => tool.reader === 'manager').map((tool) => tool.name),
   };
 }
@@ -227,7 +295,11 @@ const useInitialGlobals = (): Globals => useTools().defaults;
  */
 function useHeldGlobals(): Globals {
   const tab = useTab();
-  return useSyncExternalStore(tab.subscribe, () => tab.session.globals, () => tab.rendered.globals);
+  return useSyncExternalStore(
+    tab.subscribe,
+    () => tab.session.globals,
+    () => tab.rendered.globals,
+  );
 }
 
 /** Every global as a story sees it: the tools' defaults, with the session's on top, and none of what only the manager reads. */
@@ -242,11 +314,16 @@ export function useGlobals(): Globals {
  * as the canvas reads `zoom`. It is its tool's default while the session does not hold it, and
  * there is a way to set it. (A link can name a value that is the default. It is held until one is set.)
  */
-export function useGlobal<T>(key: string): [value: T | undefined, setGlobal: (value: T | undefined) => void] {
+export function useGlobal<T>(
+  key: string,
+): [value: T | undefined, setGlobal: (value: T | undefined) => void] {
   const initial = useInitialGlobals();
   const globals = useHeldGlobals();
   const setGlobals = useSetGlobals();
-  return [(key in globals ? globals[key] : initial[key]) as T | undefined, (value) => setGlobals({ [key]: value })];
+  return [
+    (key in globals ? globals[key] : initial[key]) as T | undefined,
+    (value) => setGlobals({ [key]: value }),
+  ];
 }
 
 /**
@@ -256,13 +333,18 @@ export function useGlobal<T>(key: string): [value: T | undefined, setGlobal: (va
  * manager or link to the story, so the server never renders with it. `undefined` takes it out,
  * and it lasts while the story is open (`leaveStory`).
  */
-export function useStoryGlobal<T>(storyId: StoryId, key: string): [value: T | undefined, setGlobal: (value: T | undefined) => void] {
+export function useStoryGlobal<T>(
+  storyId: StoryId,
+  key: string,
+): [value: T | undefined, setGlobal: (value: T | undefined) => void] {
   const value = useSession().stories[storyId]?.globals[key] as T | undefined;
   const router = useRouter();
   const set = (next: T | undefined) =>
     update((session) => {
       const rest = without(session.stories[storyId]?.globals ?? {}, key);
-      return withStory(session, storyId, { globals: next === undefined ? rest : { ...rest, [key]: next } });
+      return withStory(session, storyId, {
+        globals: next === undefined ? rest : { ...rest, [key]: next },
+      });
     }, router);
   return [value, set];
 }
@@ -284,8 +366,16 @@ export function leaveStory(router: AnyRouter, storyId: StoryId) {
 export function useSetGlobals(): (patch: Globals) => void {
   const initial = useInitialGlobals();
   const router = useRouter();
-  const differs = ([key, value]: [string, unknown]) => value !== undefined && !sameArg(value, initial[key]);
-  return (patch) => update(({ globals, ...session }) => ({ ...session, globals: Object.fromEntries(Object.entries({ ...globals, ...patch }).filter(differs)) }), router);
+  const differs = ([key, value]: [string, unknown]) =>
+    value !== undefined && !sameArg(value, initial[key]);
+  return (patch) =>
+    update(
+      ({ globals, ...session }) => ({
+        ...session,
+        globals: Object.fromEntries(Object.entries({ ...globals, ...patch }).filter(differs)),
+      }),
+      router,
+    );
 }
 
 /**
@@ -308,5 +398,6 @@ export function useLinkSearch(): (storyId?: StoryId) => Search {
   };
   useSyncExternalStore(tab.subscribe, others, others);
   const bare = project(url.search, tab.session);
-  return (storyId) => (storyId && tab.session.stories[storyId] ? project(url.search, tab.session, storyId) : bare);
+  return (storyId) =>
+    storyId && tab.session.stories[storyId] ? project(url.search, tab.session, storyId) : bare;
 }

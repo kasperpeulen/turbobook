@@ -1,16 +1,30 @@
-import { useState } from 'react';
 import { Link, useLocation, useNavigate } from '@tanstack/react-router';
+import { useState } from 'react';
 
 import type { Statuses } from '../../shared/contracts.ts';
-import { ALL, countStatuses, filterRows, storiesBelow, isOpenIn, leadingTo, neighbour, readFilter, rowStatuses, visibleRows, type Filter as RowFilter, type Row, type Sidebar as SidebarData } from '../../shared/tree.ts';
+import {
+  ALL,
+  countStatuses,
+  filterRows,
+  storiesBelow,
+  isOpenIn,
+  leadingTo,
+  neighbour,
+  readFilter,
+  rowStatuses,
+  visibleRows,
+  type Filter as RowFilter,
+  type Row,
+  type Sidebar as SidebarData,
+} from '../../shared/tree.ts';
 import { pathTo } from '../router.tsx';
 import { useLinkSearch, type Search as Query } from '../session.ts';
 import { useShortcuts } from '../shortcuts.ts';
 import { Brand } from './brand.tsx';
 import { Filter } from './sidebar/filter.tsx';
 import { Search } from './sidebar/search.tsx';
-import { TestWidget } from './sidebar/test-widget.tsx';
 import { SettingsMenu } from './sidebar/settings-menu.tsx';
+import { TestWidget } from './sidebar/test-widget.tsx';
 import { Tree } from './sidebar/tree.tsx';
 
 type Props = {
@@ -30,7 +44,12 @@ export type To = { to: string; search: Query };
  * The rows the tree shows, each with the status it shows. What the page came with is filtered
  * already; the two full lists take its place once both are here, by the same rules.
  */
-function shownLists(rendered: SidebarData, all: Row[] | undefined, known: Statuses | undefined, filter: RowFilter): [rows: Row[], statuses: Statuses] {
+function shownLists(
+  rendered: SidebarData,
+  all: Row[] | undefined,
+  known: Statuses | undefined,
+  filter: RowFilter,
+): [rows: Row[], statuses: Statuses] {
   if (!all || !known) return [rendered.rows, rendered.statuses];
   const rows = filterRows(all, filter, known);
   return [rows, rowStatuses(rows, known)];
@@ -70,11 +89,15 @@ export function Sidebar({ rendered, rows: all, statuses: known, current, panel }
     setOpen((before) => ({ ...before, ...leadingTo(rows, here) }));
   }
   const visible = visibleRows(rows, isOpenIn(open));
-  const toggle = (row: Row) => setOpen((before) => ({ ...before, [row[0]]: !isOpenIn(before)(row) }));
+  const toggle = (row: Row) =>
+    setOpen((before) => ({ ...before, [row[0]]: !isOpenIn(before)(row) }));
 
   // The globals, the filter and the toolbar's settings travel along. Args belong to one story: a link to a story has the args that story has.
   const linkSearch = useLinkSearch();
-  const link = (row: Row): To => ({ to: pathTo(row, panel), search: linkSearch(row[2] === 's' ? row[0] : undefined) });
+  const link = (row: Row): To => ({
+    to: pathTo(row, panel),
+    search: linkSearch(row[2] === 's' ? row[0] : undefined),
+  });
   const go = (row: Row | undefined) => row && navigate(link(row));
   const settings = (page: string): To => ({ to: `/settings/${page}`, search: linkSearch() });
   // A settings page goes back to the page it was opened from.
@@ -98,16 +121,35 @@ export function Sidebar({ rendered, rows: all, statuses: known, current, panel }
       <Brand>
         <SettingsMenu settings={settings} from={from} />
       </Brand>
-      <Search rows={rows} current={current} link={link} tools={<Filter rows={all} statuses={known} />}>
+      <Search
+        rows={rows}
+        current={current}
+        link={link}
+        tools={<Filter rows={all} statuses={known} />}
+      >
         {rows.length === 0 && (tags || status) && (
           <p className="text-muted-foreground px-5 pb-3 text-[13px]" data-testid="sidebar-empty">
             The filter leaves no page.{' '}
-            <Link to="." search={(before: Query) => ({ ...before, tags: undefined, status: undefined })} replace resetScroll={false} className="text-primary no-underline hover:underline">
+            <Link
+              to="."
+              search={(before: Query) => ({ ...before, tags: undefined, status: undefined })}
+              replace
+              resetScroll={false}
+              className="text-primary no-underline hover:underline"
+            >
               Show everything
             </Link>
           </p>
         )}
-        <Tree rows={visible} statuses={statuses} current={current} isOpen={isOpenIn(open)} onToggle={toggle} link={link} below={below} />
+        <Tree
+          rows={visible}
+          statuses={statuses}
+          current={current}
+          isOpen={isOpenIn(open)}
+          onToggle={toggle}
+          link={link}
+          below={below}
+        />
       </Search>
       <TestWidget counts={counts} />
     </nav>

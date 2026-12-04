@@ -7,8 +7,9 @@ import assert from 'node:assert/strict';
 import { existsSync, mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { onTestFinished, test } from 'vitest';
+
 import { createServer, type Plugin } from 'vite';
+import { onTestFinished, test } from 'vitest';
 
 import { createRevisions, type Revisions } from './revisions.ts';
 
@@ -28,7 +29,9 @@ const B = '/src/b.stories.ts';
 const C = '/src/c.stories.ts';
 
 /** A project of its own per test, and a server that is closed with it. */
-async function start(root = realpathSync(mkdtempSync(path.join(tmpdir(), 'turbobook-revisions-')))) {
+async function start(
+  root = realpathSync(mkdtempSync(path.join(tmpdir(), 'turbobook-revisions-'))),
+) {
   const write = (file: string, content: string) => {
     mkdirSync(path.dirname(path.join(root, file)), { recursive: true });
     writeFileSync(path.join(root, file), content);
@@ -54,19 +57,30 @@ async function start(root = realpathSync(mkdtempSync(path.join(tmpdir(), 'turbob
       },
     },
   ];
-  const server = await createServer({ root, configFile: false, logLevel: 'silent', plugins, optimizeDeps: { noDiscovery: true }, server: { middlewareMode: true, ws: false, watch: null }, appType: 'custom' });
+  const server = await createServer({
+    root,
+    configFile: false,
+    logLevel: 'silent',
+    plugins,
+    optimizeDeps: { noDiscovery: true },
+    server: { middlewareMode: true, ws: false, watch: null },
+    appType: 'custom',
+  });
   onTestFinished(() => server.close());
   revisions = createRevisions(server.environments.client, 'seed');
 
   /** Vite hears of a file, as its watcher would tell it. Resolves when it has told its module graph. */
   const hears = async (event: 'add' | 'change' | 'unlink', file: string) => {
-    const told = new Promise<void>((resolve) => (noticed = (heard) => heard === path.join(root, file) && resolve()));
+    const told = new Promise<void>(
+      (resolve) => (noticed = (heard) => heard === path.join(root, file) && resolve()),
+    );
     server.watcher.emit(event, path.join(root, file));
     await told;
   };
   /** Writes a file (or removes it), lets Vite hear of it, and settles: the roots whose revision is another one now. */
   const change = async (file: string, content?: string) => {
-    const event = content === undefined ? 'unlink' : existsSync(path.join(root, file)) ? 'change' : 'add';
+    const event =
+      content === undefined ? 'unlink' : existsSync(path.join(root, file)) ? 'change' : 'add';
     if (content === undefined) rmSync(path.join(root, file));
     else write(file, content);
     await hears(event, file);
@@ -128,7 +142,10 @@ test('a stylesheet counts by what it compiles to', async () => {
 test('a new import is followed', async () => {
   const { revisions, change } = await start();
   await Promise.all([revisions.of(A), revisions.of(B)]);
-  assert.deepEqual(await change('src/b.ts', `import { shared } from './shared';\nexport const b = shared;\n`), [B]);
+  assert.deepEqual(
+    await change('src/b.ts', `import { shared } from './shared';\nexport const b = shared;\n`),
+    [B],
+  );
   assert.deepEqual((await change('src/shared.ts', `export const shared = 7;\n`)).sort(), [A, B]);
 });
 

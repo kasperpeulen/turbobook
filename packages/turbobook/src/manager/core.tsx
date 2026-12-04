@@ -3,7 +3,14 @@
 // and no story page is sent them. The story page paints `grid` and `background` (`preview/globals.ts`),
 // so those are globals. The value of an item is what its reader needs: no list of names has to be
 // known on the other side.
-import { BrowserIcon, GridIcon, GrowIcon, MobileIcon, PhotoIcon, TabletIcon } from '@storybook/icons';
+import {
+  BrowserIcon,
+  GridIcon,
+  GrowIcon,
+  MobileIcon,
+  PhotoIcon,
+  TabletIcon,
+} from '@storybook/icons';
 
 import { defineManagerAddon } from './addon.ts';
 import About from './routes/about.tsx';
@@ -17,7 +24,14 @@ export default defineManagerAddon({
     { path: 'settings/shortcuts', component: Shortcuts },
   ],
   tools: [
-    { name: 'zoom', reader: 'manager', title: 'Zoom', dynamicTitle: true, default: 1, items: [0.5, 0.75, 1, 1.25, 1.5, 2].map(percent) },
+    {
+      name: 'zoom',
+      reader: 'manager',
+      title: 'Zoom',
+      dynamicTitle: true,
+      default: 1,
+      items: [0.5, 0.75, 1, 1.25, 1.5, 2].map(percent),
+    },
     { name: 'grid', reader: 'story', title: 'Grid', icon: GridIcon },
     {
       name: 'background',

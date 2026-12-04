@@ -1,7 +1,15 @@
-import { useEffect, useEffectEvent, useRef, useState } from 'react';
 import { useLocation, useNavigate } from '@tanstack/react-router';
+import { useEffect, useEffectEvent, useRef, useState } from 'react';
 
-import { decodeValue, FRAME_GAP_MS, reports, SHOWN_ONLY, storyPageUrl, type Args, type Up } from '../../shared/contracts.ts';
+import {
+  decodeValue,
+  FRAME_GAP_MS,
+  reports,
+  SHOWN_ONLY,
+  storyPageUrl,
+  type Args,
+  type Up,
+} from '../../shared/contracts.ts';
 import { rerunPage, showPage } from '../../shared/navigate.ts';
 import { useManager } from '../context.tsx';
 import { listen, record, useReport } from '../reports.ts';
@@ -56,12 +64,24 @@ const PRESSED = 'a, button, [role=checkbox], [role=radio], [role=switch]';
  * So a frame is not tied to a story. Give it another `storyId` and it shows that story: a list of
  * frames that keeps its keys while its stories change is a pool.
  */
-export function StoryFrame({ storyId, title, reruns = 0, own, shownOnly, height: known, scale = 1, className }: Props) {
+export function StoryFrame({
+  storyId,
+  title,
+  reruns = 0,
+  own,
+  shownOnly,
+  height: known,
+  scale = 1,
+  className,
+}: Props) {
   const { basename } = useManager();
   const frame = useRef<HTMLIFrameElement>(null);
   // The story page's URL is its whole input: the session's globals, and the args it holds for this story.
   const state = usePageState(storyId, { own });
-  const url = storyPageUrl(basename, shownOnly ? { ...state, globals: { ...state.globals, [SHOWN_ONLY]: true } } : state);
+  const url = storyPageUrl(
+    basename,
+    shownOnly ? { ...state, globals: { ...state.globals, [SHOWN_ONLY]: true } } : state,
+  );
   const [src, setSrc] = useState(url);
   const sent = useRef({ url, reruns, storyId, at: 0 });
   const heard = useRef<ReturnType<typeof listen>>(undefined);
@@ -94,7 +114,12 @@ export function StoryFrame({ storyId, title, reruns = 0, own, shownOnly, height:
       timer = setTimeout(
         () => {
           if (doc && joined.doc() === doc) return void (retried = false);
-          if (retried) return record(reports.render, sent.current.storyId, { phase: 'failed', status: 'error', error: { message: 'The story page loaded, and reported nothing.' } });
+          if (retried)
+            return record(reports.render, sent.current.storyId, {
+              phase: 'failed',
+              status: 'error',
+              error: { message: 'The story page loaded, and reported nothing.' },
+            });
           retried = true;
           page.location.replace(sent.current.url);
         },
@@ -127,7 +152,8 @@ export function StoryFrame({ storyId, title, reruns = 0, own, shownOnly, height:
       else if (last.url !== url) showPage(page, url);
       else rerunPage(page, url);
       // Another state of the same story and a rerun, asked for in one gap: the rerun follows a gap later.
-      const owed = last.url !== url && last.storyId === storyId && !isBlank(page) && last.reruns !== reruns;
+      const owed =
+        last.url !== url && last.storyId === storyId && !isBlank(page) && last.reruns !== reruns;
       sent.current = { url, reruns: owed ? last.reruns : reruns, storyId, at: performance.now() };
       if (owed) timer = setTimeout(go, FRAME_GAP_MS);
     };
@@ -151,7 +177,8 @@ export function StoryFrame({ storyId, title, reruns = 0, own, shownOnly, height:
   useEffect(() => {
     if (!running) return;
     const keep = (event: MouseEvent) => {
-      if (document.activeElement === frame.current && (event.target as Element).closest(PRESSED)) event.preventDefault();
+      if (document.activeElement === frame.current && (event.target as Element).closest(PRESSED))
+        event.preventDefault();
     };
     document.addEventListener('mousedown', keep, true);
     return () => document.removeEventListener('mousedown', keep, true);
@@ -159,7 +186,10 @@ export function StoryFrame({ storyId, title, reruns = 0, own, shownOnly, height:
 
   // Docs: the frame is as tall as its story.
   const reported = useReport(reports.height, storyId)?.height;
-  const start = () => (known === undefined ? undefined : (measured.get(storyId) ?? (known === 'unknown' ? DEFAULT_HEIGHT : known)));
+  const start = () =>
+    known === undefined
+      ? undefined
+      : (measured.get(storyId) ?? (known === 'unknown' ? DEFAULT_HEIGHT : known));
   let [sized, setSized] = useState(() => ({ storyId, height: start() }));
   // The frame was given another story: it starts at that story's height.
   if (sized.storyId !== storyId) setSized((sized = { storyId, height: start() }));
@@ -169,14 +199,33 @@ export function StoryFrame({ storyId, title, reruns = 0, own, shownOnly, height:
     if (known === undefined || reported === undefined || scale !== 1) return;
     measured.set(storyId, reported);
     // What is on screen does not move. A frame that was never seen (it is below the viewport) can still become right.
-    if (frame.current!.getBoundingClientRect().top >= window.innerHeight) setSized({ storyId, height: reported });
+    if (frame.current!.getBoundingClientRect().top >= window.innerHeight)
+      setSized({ storyId, height: reported });
   }, [storyId, reported, scale]);
 
   // Zoomed: the page inside is `scale` times the frame's size, drawn at `1 / scale`. A margin gives back the height the scaling took, or takes what it added.
   // In whole pixels, as a frame's height is: the margin is then exactly what the frame is short of, or over.
   const inner = height === undefined ? undefined : Math.round(height * scale);
-  const zoomed = height !== undefined && inner !== undefined && scale !== 1 ? { width: `${scale * 100}%`, transform: `scale(${1 / scale})`, transformOrigin: '0 0', marginBottom: height - inner } : undefined;
-  return <iframe ref={frame} title={title} src={src} className={className} style={zoomed} data-story-frame={storyId} {...(height !== undefined && { loading: 'lazy' as const, height: inner })} />;
+  const zoomed =
+    height !== undefined && inner !== undefined && scale !== 1
+      ? {
+          width: `${scale * 100}%`,
+          transform: `scale(${1 / scale})`,
+          transformOrigin: '0 0',
+          marginBottom: height - inner,
+        }
+      : undefined;
+  return (
+    <iframe
+      ref={frame}
+      title={title}
+      src={src}
+      className={className}
+      style={zoomed}
+      data-story-frame={storyId}
+      {...(height !== undefined && { loading: 'lazy' as const, height: inner })}
+    />
+  );
 }
 
 /**
@@ -193,8 +242,14 @@ function useProposals(storyId: string) {
   return ({ state, history }: Extract<Up, { type: 'propose' }>) => {
     if (state.storyId && state.storyId !== storyId) {
       // On a story, the panel that is open stays open.
-      const next = pathname.startsWith(`/story/${storyId}`) ? pathname.replace(`/story/${storyId}`, `/story/${state.storyId}`) : `/story/${state.storyId}`;
-      return void navigate({ to: next, search: linkSearch(state.storyId), replace: history === 'replace' });
+      const next = pathname.startsWith(`/story/${storyId}`)
+        ? pathname.replace(`/story/${storyId}`, `/story/${state.storyId}`)
+        : `/story/${state.storyId}`;
+      return void navigate({
+        to: next,
+        search: linkSearch(state.storyId),
+        replace: history === 'replace',
+      });
     }
     if (state.globals) setGlobals(decodeValue(state.globals) as Args);
     if (state.args) {

@@ -6,10 +6,18 @@ import { chromium } from 'playwright-core';
 /** What this script keeps on a story page: when its story was painted. */
 declare const window: Window & typeof globalThis & { __painted?: number };
 
-const [base, route = '/docs/example-swatch--docs'] = process.argv.slice(2).filter((arg) => !arg.startsWith('--') && !/^\d+$/.test(arg));
-const runs = Number(process.argv.includes('--runs') ? process.argv[process.argv.indexOf('--runs') + 1] : 5);
-const median = (values: number[]) => values.toSorted((a, b) => a - b)[Math.floor(values.length / 2)];
-const browser = await chromium.launch({ channel: 'chrome', args: ['--enable-precise-memory-info'] });
+const [base, route = '/docs/example-swatch--docs'] = process.argv
+  .slice(2)
+  .filter((arg) => !arg.startsWith('--') && !/^\d+$/.test(arg));
+const runs = Number(
+  process.argv.includes('--runs') ? process.argv[process.argv.indexOf('--runs') + 1] : 5,
+);
+const median = (values: number[]) =>
+  values.toSorted((a, b) => a - b)[Math.floor(values.length / 2)];
+const browser = await chromium.launch({
+  channel: 'chrome',
+  args: ['--enable-precise-memory-info'],
+});
 const results = [];
 
 for (let i = 0; i < runs; i++) {
@@ -18,8 +26,14 @@ for (let i = 0; i < runs; i++) {
     if (window === window.top) return;
     const attach = () => {
       const check = () => {
-        if (window.__painted || !((document.getElementById('turbobook-root')?.childElementCount ?? 0) > 0)) return false;
-        requestAnimationFrame(() => setTimeout(() => (window.__painted = performance.timeOrigin + performance.now()), 0));
+        if (
+          window.__painted ||
+          !((document.getElementById('turbobook-root')?.childElementCount ?? 0) > 0)
+        )
+          return false;
+        requestAnimationFrame(() =>
+          setTimeout(() => (window.__painted = performance.timeOrigin + performance.now()), 0),
+        );
         return true;
       };
       if (check()) return;
@@ -34,7 +48,10 @@ for (let i = 0; i < runs; i++) {
   const heap = async () => {
     await cdp.send('HeapProfiler.collectGarbage');
     // Chrome's own, and not in the standard.
-    return page.evaluate(() => (performance as Performance & { memory: { usedJSHeapSize: number } }).memory.usedJSHeapSize);
+    return page.evaluate(
+      () =>
+        (performance as Performance & { memory: { usedJSHeapSize: number } }).memory.usedJSHeapSize,
+    );
   };
   await page.goto(`${base}${route}`, { waitUntil: 'load' });
   await page.waitForTimeout(1500);
@@ -49,13 +66,23 @@ for (let i = 0; i < runs; i++) {
           return null;
         }
       });
-      const inView = frames.map((frame) => frame.getBoundingClientRect().top < innerHeight && frame.getBoundingClientRect().bottom > 0);
+      const inView = frames.map(
+        (frame) =>
+          frame.getBoundingClientRect().top < innerHeight &&
+          frame.getBoundingClientRect().bottom > 0,
+      );
       return {
         frames: frames.length,
         inView: inView.filter(Boolean).length,
         loaded: painted.filter((at) => at !== null).length,
-        inViewPainted: Math.round(Math.max(...painted.filter((at, index) => inView[index] && at !== null).map(Number))),
-        articleVisible: Math.round(performance.getEntriesByType('paint').find((paint) => paint.name === 'first-contentful-paint')?.startTime ?? NaN),
+        inViewPainted: Math.round(
+          Math.max(...painted.filter((at, index) => inView[index] && at !== null).map(Number)),
+        ),
+        articleVisible: Math.round(
+          performance
+            .getEntriesByType('paint')
+            .find((paint) => paint.name === 'first-contentful-paint')?.startTime ?? NaN,
+        ),
         headings: document.querySelectorAll('[data-testid=docs] h3').length,
       };
     });
@@ -70,7 +97,12 @@ for (let i = 0; i < runs; i++) {
   await page.waitForTimeout(1000);
   const atEnd = await read();
   const heapAtEnd = await heap();
-  results.push({ ...atLoad, loadedAtEnd: atEnd.loaded, heapAtLoadMB: heapAtLoad / 1e6, heapAtEndMB: heapAtEnd / 1e6 });
+  results.push({
+    ...atLoad,
+    loadedAtEnd: atEnd.loaded,
+    heapAtLoadMB: heapAtLoad / 1e6,
+    heapAtEndMB: heapAtEnd / 1e6,
+  });
   await context.close();
 }
 const first = results[0];
@@ -86,7 +118,15 @@ console.log(
     storiesInViewPaintedMs: median(results.map((result) => result.inViewPainted)),
     heapOnLoadMB: round(median(results.map((result) => result.heapAtLoadMB))),
     heapWithAllFramesMB: round(median(results.map((result) => result.heapAtEndMB))),
-    heapPerFrameMB: round(median(results.map((result) => (result.heapAtEndMB - result.heapAtLoadMB) / Math.max(1, result.loadedAtEnd - result.loaded)))),
+    heapPerFrameMB: round(
+      median(
+        results.map(
+          (result) =>
+            (result.heapAtEndMB - result.heapAtLoadMB) /
+            Math.max(1, result.loadedAtEnd - result.loaded),
+        ),
+      ),
+    ),
     framesLoadedAtEnd: first.loadedAtEnd,
   }),
 );

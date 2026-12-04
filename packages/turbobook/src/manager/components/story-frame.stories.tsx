@@ -1,11 +1,11 @@
-import preview from '../../../.turbobook/preview.tsx';
-
 import { SHOWN } from '../../../.turbobook/fixtures.ts';
 import { at, inManager, NOT_IN_FRAMES } from '../../../.turbobook/in-manager.tsx';
+import preview from '../../../.turbobook/preview.tsx';
 import { StoryFrame } from './story-frame.tsx';
 
 /** What the frame shows, once its story page has rendered: the page is a real one, of this Turbobook. */
-const shown = (frame: HTMLElement) => (frame as HTMLIFrameElement).contentDocument?.querySelector('#turbobook-root button');
+const shown = (frame: HTMLElement) =>
+  (frame as HTMLIFrameElement).contentDocument?.querySelector('#turbobook-root button');
 
 const meta = preview.meta({
   title: 'Shell/Story Frame',
@@ -16,7 +16,9 @@ const meta = preview.meta({
 
 /** Without a height the frame fills what it is in: the canvas. Its URL is the story page's, which is its whole input. */
 export const InACanvas = meta.story({
-  decorators: [(Story) => <div className="turbobook-canvas border-border h-48 border">{Story()}</div>],
+  decorators: [
+    (Story) => <div className="turbobook-canvas border-border h-48 border">{Story()}</div>,
+  ],
   play: async ({ canvas, expect, waitFor }) => {
     const frame = canvas.getByTitle('Shadcn/Button / Variants');
     expect(frame).toHaveAttribute('src', expect.stringMatching(new RegExp(`/preview/${SHOWN}/$`)));
@@ -26,11 +28,18 @@ export const InACanvas = meta.story({
 
 /** The globals of the session are in the frame's URL: the story page reads them from there. */
 export const WithGlobals = meta.story({
-  parameters: { ...NOT_IN_FRAMES, ...inManager({ url: at('/', { globals: { theme: 'dark', grid: true } }) }) },
-  decorators: [(Story) => <div className="turbobook-canvas border-border h-48 border">{Story()}</div>],
+  parameters: {
+    ...NOT_IN_FRAMES,
+    ...inManager({ url: at('/', { globals: { theme: 'dark', grid: true } }) }),
+  },
+  decorators: [
+    (Story) => <div className="turbobook-canvas border-border h-48 border">{Story()}</div>,
+  ],
   play: async ({ canvas, expect, waitFor }) => {
     const frame = canvas.getByTitle('Shadcn/Button / Variants') as HTMLIFrameElement;
-    await waitFor(() => expect(frame.contentDocument?.documentElement.dataset.theme).toBe('dark'), { timeout: 10_000 });
+    await waitFor(() => expect(frame.contentDocument?.documentElement.dataset.theme).toBe('dark'), {
+      timeout: 10_000,
+    });
   },
 });
 
@@ -43,4 +52,6 @@ export const AsTallAsItsStory = meta.story({
 });
 
 /** A story no browser has measured yet gets a default height. */
-export const HeightNotKnown = meta.story({ args: { height: 'unknown', className: 'border-border block w-full border' } });
+export const HeightNotKnown = meta.story({
+  args: { height: 'unknown', className: 'border-border block w-full border' },
+});

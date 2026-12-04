@@ -5,14 +5,18 @@ import { mkdtempSync, readdirSync, rmSync, statSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 
-// The plugin's own Vite: the root of the repository has none.
-import { version } from '../packages/turbobook/node_modules/vite/dist/node/index.js';
-import { link } from '../packages/turbobook/plugin/link.ts';
+import file from '../outside-addon/addon.ts';
 import a11y from '../packages/addon-a11y/addon.ts';
 import outline from '../packages/addon-outline/addon.ts';
-import { clientEntryModule, collectAddons, serverEntryModule } from '../packages/turbobook/plugin/addons.ts';
+// The plugin's own Vite: the root of the repository has none.
+import { version } from '../packages/turbobook/node_modules/vite/dist/node/index.js';
+import {
+  clientEntryModule,
+  collectAddons,
+  serverEntryModule,
+} from '../packages/turbobook/plugin/addons.ts';
 import { BUILT_IN } from '../packages/turbobook/plugin/builtin.ts';
-import file from '../outside-addon/addon.ts';
+import { link } from '../packages/turbobook/plugin/link.ts';
 
 const repo = path.join(import.meta.dirname, '..');
 
@@ -38,8 +42,23 @@ for (let run = 0; run < Number(runs); run++) {
   await linked.server();
   times.push(Math.round(performance.now() - started));
   const files = readdirSync(path.join(workDir, 'client/assets'));
-  out = { files: files.length, clientKB: Math.round(files.reduce((sum, file) => sum + statSync(path.join(workDir, 'client/assets', file)).size, 0) / 1000), serverKB: Math.round(statSync(path.join(workDir, 'server/server.mjs')).size / 1000) };
+  out = {
+    files: files.length,
+    clientKB: Math.round(
+      files.reduce(
+        (sum, file) => sum + statSync(path.join(workDir, 'client/assets', file)).size,
+        0,
+      ) / 1000,
+    ),
+    serverKB: Math.round(statSync(path.join(workDir, 'server/server.mjs')).size / 1000),
+  };
   rmSync(workDir, { recursive: true });
 }
 // The first run also loads Vite, Rolldown and Tailwind into the process.
-console.log(JSON.stringify({ vite: version, linkMs: { first: times[0], rest: times.slice(1).sort((a, b) => a - b) }, ...out }));
+console.log(
+  JSON.stringify({
+    vite: version,
+    linkMs: { first: times[0], rest: times.slice(1).sort((a, b) => a - b) },
+    ...out,
+  }),
+);

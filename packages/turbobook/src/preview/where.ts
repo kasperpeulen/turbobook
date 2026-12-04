@@ -12,7 +12,8 @@ const patience = () => ({ signal: AbortSignal.timeout(2000) });
 
 /** Vite's dev server names a script's source map in its last line, and has the map inside that line. A build writes it next to the script. */
 async function mapOf(url: string) {
-  const [, named = `${url}.map`] = /\/\/# sourceMappingURL=(\S+)\s*$/.exec(await (await fetch(url, patience())).text()) ?? [];
+  const [, named = `${url}.map`] =
+    /\/\/# sourceMappingURL=(\S+)\s*$/.exec(await (await fetch(url, patience())).text()) ?? [];
   return new TraceMap(await (await fetch(new URL(named, url), patience())).json(), url);
 }
 
@@ -24,10 +25,13 @@ export async function where(stack = ''): Promise<SourceLocation | undefined> {
     if (!maps.has(url)) maps.set(url, mapOf(url));
     const map = await maps.get(url);
     // A stack counts columns from 1, a source map from 0.
-    const found = map && originalPositionFor(map, { line: Number(line), column: Number(column) - 1 });
+    const found =
+      map && originalPositionFor(map, { line: Number(line), column: Number(column) - 1 });
     if (!found?.source) return;
     const file = new URL(found.source).pathname;
-    return file.includes('/node_modules/') ? undefined : { file, line: found.line, column: found.column + 1 };
+    return file.includes('/node_modules/')
+      ? undefined
+      : { file, line: found.line, column: found.column + 1 };
   } catch {
     return;
   }
@@ -43,6 +47,9 @@ export type Site = { stack?: string };
  */
 export function callerOf(callee: (...args: never[]) => unknown): Site {
   const site: Site = {};
-  (Error as { captureStackTrace?: (site: Site, callee: unknown) => void }).captureStackTrace?.(site, callee);
+  (Error as { captureStackTrace?: (site: Site, callee: unknown) => void }).captureStackTrace?.(
+    site,
+    callee,
+  );
   return site;
 }

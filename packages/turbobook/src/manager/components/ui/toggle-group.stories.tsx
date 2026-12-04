@@ -1,6 +1,6 @@
-import preview from '../../../../.turbobook/preview.tsx';
 import { fn } from 'turbobook/test';
 
+import preview from '../../../../.turbobook/preview.tsx';
 import { ToggleGroup, ToggleGroupItem } from './toggle-group.tsx';
 
 const items = ['left', 'center', 'right'].map((side) => (
@@ -34,7 +34,8 @@ export const Multiple = meta.story({
   args: { multiple: true, defaultValue: ['left', 'right'] },
   play: async ({ canvas, userEvent, expect }) => {
     await userEvent.click(canvas.getByRole('button', { name: 'center' }));
-    for (const side of ['left', 'center', 'right']) expect(canvas.getByRole('button', { name: side })).toHaveAttribute('aria-pressed', 'true');
+    for (const side of ['left', 'center', 'right'])
+      expect(canvas.getByRole('button', { name: side })).toHaveAttribute('aria-pressed', 'true');
   },
 });
 
@@ -42,5 +43,7 @@ export const Outline = meta.story({ args: { variant: 'outline' } });
 /** Without room between them the items are one control. */
 export const Joined = meta.story({ args: { variant: 'outline', spacing: 0 } });
 export const Small = meta.story({ args: { variant: 'outline', spacing: 0, size: 'sm' } });
-export const Vertical = meta.story({ args: { variant: 'outline', spacing: 0, orientation: 'vertical' } });
+export const Vertical = meta.story({
+  args: { variant: 'outline', spacing: 0, orientation: 'vertical' },
+});
 export const Disabled = meta.story({ args: { variant: 'outline', disabled: true } });

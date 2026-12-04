@@ -1,6 +1,6 @@
-import preview from '../../../../.turbobook/preview.tsx';
 import { fn } from 'turbobook/test';
 
+import preview from '../../../../.turbobook/preview.tsx';
 import { Input } from './input.tsx';
 
 const meta = preview.meta({
@@ -22,6 +22,19 @@ export const Empty = meta.story({
 
 export const WithValue = meta.story({ args: { defaultValue: 'Ada Lovelace' } });
 export const Disabled = meta.story({ args: { defaultValue: 'Ada Lovelace', disabled: true } });
-export const Invalid = meta.story({ args: { defaultValue: 'ada at example', 'aria-invalid': true } });
-export const Number = meta.story({ args: { type: 'number', 'aria-label': 'Count', placeholder: 'Edit number...', defaultValue: 42, min: 0, max: 100 } });
-export const File = meta.story({ args: { type: 'file', 'aria-label': 'Avatar', placeholder: undefined } });
+export const Invalid = meta.story({
+  args: { defaultValue: 'ada at example', 'aria-invalid': true },
+});
+export const Number = meta.story({
+  args: {
+    type: 'number',
+    'aria-label': 'Count',
+    placeholder: 'Edit number...',
+    defaultValue: 42,
+    min: 0,
+    max: 100,
+  },
+});
+export const File = meta.story({
+  args: { type: 'file', 'aria-label': 'Avatar', placeholder: undefined },
+});

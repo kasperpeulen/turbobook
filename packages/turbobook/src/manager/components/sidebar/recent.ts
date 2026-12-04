@@ -48,5 +48,6 @@ export function useRecent(): string[] {
   return parse(stored);
 }
 
-export const addRecent = (id: string) => write([id, ...parse(read()).filter((other) => other !== id)].slice(0, LIMIT));
+export const addRecent = (id: string) =>
+  write([id, ...parse(read()).filter((other) => other !== id)].slice(0, LIMIT));
 export const clearRecent = () => write([]);

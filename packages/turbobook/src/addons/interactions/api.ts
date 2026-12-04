@@ -14,7 +14,14 @@ export default createApi().get('/interactions/:storyId', everyStory, async (c) =
   const render = story.reports[reports.render.kind]?.value as RenderFact | undefined;
   return c.json({
     /** `null`: the story has no test, or no run of this revision has finished one yet. */
-    test: test ? { ...test, steps: test.steps.map((step) => (step.status === 'failed' && step.error ? { ...step, error: shown(step.error) } : step)) } : null,
+    test: test
+      ? {
+          ...test,
+          steps: test.steps.map((step) =>
+            step.status === 'failed' && step.error ? { ...step, error: shown(step.error) } : step,
+          ),
+        }
+      : null,
     /** What the run failed with. The step that threw it says the same; a play function can also throw outside any step. */
     error: render?.phase === 'failed' && render.error ? shown(render.error) : null,
   });

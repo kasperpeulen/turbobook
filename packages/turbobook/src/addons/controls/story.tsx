@@ -19,6 +19,16 @@ export function StoryControls({ storyId, data }: { storyId: string; data: StoryC
   // As the story sees them: a row with `if: { global }` is there when the story gets the arg.
   const globals = useGlobals();
   // The session holds only what differs from the story's own args: a value that is typed back is no longer held.
-  const change = (name: string, value: unknown) => (sameArg(value, own[name]) ? resetArgs([name]) : setArgs({ [name]: value }));
-  return <ControlsTable rows={rows} own={own} args={args} globals={globals} onChange={change} onReset={() => resetArgs()} />;
+  const change = (name: string, value: unknown) =>
+    sameArg(value, own[name]) ? resetArgs([name]) : setArgs({ [name]: value });
+  return (
+    <ControlsTable
+      rows={rows}
+      own={own}
+      args={args}
+      globals={globals}
+      onChange={change}
+      onReset={() => resetArgs()}
+    />
+  );
 }

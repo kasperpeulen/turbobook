@@ -14,7 +14,15 @@ import type { ServerApi } from '../shared/server-api.ts';
 
 export { ssgParams } from 'hono/ssg';
 export type { ServerApi };
-export type { BlockProp, DocsEntry, DocsPart, Entry, ImportRef, Prop, StoryEntry } from '../shared/server-api.ts';
+export type {
+  BlockProp,
+  DocsEntry,
+  DocsPart,
+  Entry,
+  ImportRef,
+  Prop,
+  StoryEntry,
+} from '../shared/server-api.ts';
 
 /** `c.var.turbobook` is Turbobook's own data: the index, a story with what its last run reported, component meta. */
 export type Env = { Variables: { turbobook: ServerApi } };
@@ -29,10 +37,18 @@ export const createApi = () => new Hono<Env>();
  * For a route with `:storyId` in its path: a static build writes its answer for every story that
  * has a page in the manager. An inline story of a docs page has none: its docs page says all of it.
  */
-export const everyStory = ssgParams<Env>(async (c) => [...(await c.var.turbobook.index()).entries.values()].filter((entry) => entry.type === 'story' && !isInline(entry)).map((story) => ({ storyId: story.id })));
+export const everyStory = ssgParams<Env>(async (c) =>
+  [...(await c.var.turbobook.index()).entries.values()]
+    .filter((entry) => entry.type === 'story' && !isInline(entry))
+    .map((story) => ({ storyId: story.id })),
+);
 
 /** The same for `:docsId` and every docs page. */
-export const everyDocsPage = ssgParams<Env>(async (c) => [...(await c.var.turbobook.index()).entries.values()].filter((entry) => entry.type === 'docs').map((page) => ({ docsId: page.id })));
+export const everyDocsPage = ssgParams<Env>(async (c) =>
+  [...(await c.var.turbobook.index()).entries.values()]
+    .filter((entry) => entry.type === 'docs')
+    .map((page) => ({ docsId: page.id })),
+);
 
 /** What an endpoint answers when it has nothing: the manager shows the message where the answer would be. */
 export const missing = (message: string) => ({ message });
@@ -54,8 +70,12 @@ export const core = createApi()
     '/tests/run',
     validator('json', ({ storyIds }: { storyIds?: unknown }, c) => {
       if (storyIds === undefined) return {};
-      if (Array.isArray(storyIds) && storyIds.every((id) => typeof id === 'string')) return { storyIds: storyIds as string[] };
-      return c.json(missing('`storyIds` is a list of story ids. Without it every story runs.'), 400);
+      if (Array.isArray(storyIds) && storyIds.every((id) => typeof id === 'string'))
+        return { storyIds: storyIds as string[] };
+      return c.json(
+        missing('`storyIds` is a list of story ids. Without it every story runs.'),
+        400,
+      );
     }),
     async (c) => {
       await c.var.turbobook.run(c.req.valid('json').storyIds);
@@ -70,7 +90,11 @@ export const core = createApi()
   /** Watch mode, on or off: while it is on, a change to the source asks for a run of the stories it reached. */
   .post(
     '/tests/watch',
-    validator('json', ({ watching }: { watching?: unknown }, c) => (typeof watching === 'boolean' ? { watching } : c.json(missing('`watching` is true or false.'), 400))),
+    validator('json', ({ watching }: { watching?: unknown }, c) =>
+      typeof watching === 'boolean'
+        ? { watching }
+        : c.json(missing('`watching` is true or false.'), 400),
+    ),
     async (c) => {
       c.var.turbobook.watch(c.req.valid('json').watching);
       return c.json(await c.var.turbobook.tests());
@@ -90,14 +114,44 @@ export const core = createApi()
   .get('/story/:storyId', everyStory, async (c) => {
     const story = await c.var.turbobook.story(c.req.param('storyId'));
     if (!story) return c.json(missing(`There is no story "${c.req.param('storyId')}".`), 404);
-    const { id, title, name, exportName, importPath, componentId, tags, description, rev, page, prepared, status, reports } = story;
+    const {
+      id,
+      title,
+      name,
+      exportName,
+      importPath,
+      componentId,
+      tags,
+      description,
+      rev,
+      page,
+      prepared,
+      status,
+      reports,
+    } = story;
     // What a tab shows of a fact, for every fact that says it (`FactFields`). The facts themselves are their panels' to ask for.
     const facts: Record<string, FactFields> = {};
     for (const [kind, { value }] of Object.entries(reports)) {
-      const { status, count } = (typeof value === 'object' && value !== null ? value : {}) as FactFields;
+      const { status, count } = (
+        typeof value === 'object' && value !== null ? value : {}
+      ) as FactFields;
       if (status !== undefined || count !== undefined) facts[kind] = { status, count };
     }
-    return c.json({ id, title, name, exportName, importPath, componentId, tags, description, rev, page, prepared, status, facts });
+    return c.json({
+      id,
+      title,
+      name,
+      exportName,
+      importPath,
+      componentId,
+      tags,
+      description,
+      rev,
+      page,
+      prepared,
+      status,
+      facts,
+    });
   });
 
 export type Core = typeof core;

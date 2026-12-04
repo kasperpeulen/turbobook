@@ -62,7 +62,11 @@ export const PANELS = [
 
 /** What the runs of the project above found: a test that failed, and a finding of the accessibility check. */
 export const FOUND: Found = {
-  'core/test': { status: 'error', count: 1, storyId: 'example-forms-subscribe--fails-an-assertion' },
+  'core/test': {
+    status: 'error',
+    count: 1,
+    storyId: 'example-forms-subscribe--fails-an-assertion',
+  },
   'a11y/result': { status: 'warning', count: 1, storyId: 'example-button--large' },
 };
 
@@ -80,7 +84,15 @@ export const story = (id: string, more: Record<string, unknown> = {}) => ({
   tags: [],
   rev: 'fixture',
   page: `/preview/${id}/`,
-  prepared: { name: 'Primary', args: { primary: true, label: 'Button', onClick: { $fn: 'onClick' } }, argTypes: {}, parameters: {}, tags: [], globals: {}, tested: false },
+  prepared: {
+    name: 'Primary',
+    args: { primary: true, label: 'Button', onClick: { $fn: 'onClick' } },
+    argTypes: {},
+    parameters: {},
+    tags: [],
+    globals: {},
+    tested: false,
+  },
   status: 'success',
   facts: {},
   ...more,

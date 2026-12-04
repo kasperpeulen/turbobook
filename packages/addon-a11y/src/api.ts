@@ -9,5 +9,7 @@ export default createApi().get('/a11y/:storyId', everyStory, async (c) => {
   const story = await c.var.turbobook.story(c.req.param('storyId'));
   if (!story) return c.json(missing(`There is no story "${c.req.param('storyId')}".`), 404);
   /** `null`: the story is not checked, or no run of this revision has been checked yet. */
-  return c.json({ result: (story.reports[a11yResult.kind]?.value as A11yResult | undefined) ?? null });
+  return c.json({
+    result: (story.reports[a11yResult.kind]?.value as A11yResult | undefined) ?? null,
+  });
 });

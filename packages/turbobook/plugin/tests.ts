@@ -14,7 +14,10 @@ import type { Fact } from './collector.ts';
  * when all have reported, or when `signal` says to stop: what had not started then does not start.
  * It rejects when there is nothing to run a story in, with why.
  */
-export type Runner = (storyIds: StoryId[], options: { signal: AbortSignal; reported: (storyId: StoryId, facts: Fact[]) => void }) => Promise<void>;
+export type Runner = (
+  storyIds: StoryId[],
+  options: { signal: AbortSignal; reported: (storyId: StoryId, facts: Fact[]) => void },
+) => Promise<void>;
 
 type Options = {
   run: Runner;
@@ -103,7 +106,14 @@ export function createTests({ run, rev, keep, changed, quiet = 1_000 }: Options)
       );
       const reports: Promise<void>[] = [];
       const given = [...handed.keys()];
-      await (stopping.signal.aborted ? Promise.resolve() : run(given, { signal: stopping.signal, reported: (storyId, facts) => void reports.push(report(storyId, facts)) })).catch((reason) => {
+      await (
+        stopping.signal.aborted
+          ? Promise.resolve()
+          : run(given, {
+              signal: stopping.signal,
+              reported: (storyId, facts) => void reports.push(report(storyId, facts)),
+            })
+      ).catch((reason) => {
         error = String((reason as Error)?.message ?? reason);
         drop();
       });
@@ -119,7 +129,9 @@ export function createTests({ run, rev, keep, changed, quiet = 1_000 }: Options)
 
   /** Asks for a run of these stories. While a run is under way they join it. */
   function ask(storyIds: StoryId[]) {
-    const added = [...new Set(storyIds)].filter((storyId) => !waiting.has(storyId) && !handed.has(storyId));
+    const added = [...new Set(storyIds)].filter(
+      (storyId) => !waiting.has(storyId) && !handed.has(storyId),
+    );
     if (added.length === 0) return;
     for (const storyId of added) waiting.add(storyId);
     if (working) return set({ total: state.total + added.length });
