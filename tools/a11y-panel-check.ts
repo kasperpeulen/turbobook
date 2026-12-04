@@ -14,6 +14,7 @@ import {
   reports,
   type Args,
 } from '../packages/turbobook/src/shared/contracts.ts';
+import { askRun } from './ask-run.ts';
 import type { CoreFact, Heard } from './heard.ts';
 
 const args = process.argv.slice(2);
@@ -21,6 +22,9 @@ const base = args.find((arg) => arg.startsWith('http')) ?? 'http://localhost:670
 const live = !args.includes('--static');
 const browserName = args.includes('--browser') ? args[args.indexOf('--browser') + 1] : 'chrome';
 const basename = new URL(base).pathname.replace(/\/$/, '');
+// What the panel and the sidebar say of a story is what a run of it found: this asks for the
+// stories it reads, the one tagged `!test` too.
+await askRun(base, { files: ['src/stories/Notice.stories', 'src/stories/EventCard.stories'] });
 
 /** A layout shift, as Chrome reports it. Not in TypeScript's own types of the DOM. */
 type LayoutShift = PerformanceEntry & { value: number; hadRecentInput: boolean };

@@ -12,8 +12,8 @@ import path from 'node:path';
 
 import { chromium } from 'playwright-core';
 
-import type { TestRun } from '../packages/turbobook/src/shared/contracts.ts';
 import type { Row } from '../packages/turbobook/src/shared/tree.ts';
+import { askRun } from './ask-run.ts';
 import { project, projectFile } from './project.ts';
 
 /** What this script keeps on a page: a mark that a reload would lose. The manager's own router is declared where it is set (`manager/client.tsx`). */
@@ -24,18 +24,16 @@ const base = (
   args.find((arg) => arg.startsWith('http')) ?? 'http://localhost:6700/__turbobook'
 ).replace(/\/$/, '');
 const isStatic = args.includes('--static');
-// What a docs page knows of its stories before a tab runs them (how tall each is) is what a run
-// found. A static build ran them when it was built. A dev server runs nothing until someone asks:
-// this asks for the inline story of the page it looks at, which a run of every test leaves out.
-if (!isStatic) {
-  await fetch(`${base}/api/tests/run.json`, {
-    method: 'POST',
-    headers: { 'content-type': 'application/json' },
-    body: JSON.stringify({ storyIds: ['example-header--docs-inline-1'] }),
-  });
-  while (((await (await fetch(`${base}/api/tests.json`)).json()) as TestRun).running)
-    await new Promise((resolve) => setTimeout(resolve, 100));
-}
+// What a docs page knows of its stories (how tall each is, whether a story's code can be written from
+// its args) is what a run found: this asks for every story of the pages it reads, inline ones too.
+await askRun(base, {
+  files: [
+    'src/stories/Button.stories',
+    'src/stories/Header.stories',
+    'src/stories/Header.mdx',
+    'src/stories/Notice.stories',
+  ],
+});
 
 const problems: string[] = [];
 const check = (name: string, ok: boolean, detail?: unknown) => {
