@@ -163,10 +163,12 @@
     *,
     ::before,
     ::after {
-      animation-duration: 0s !important;
-      animation-delay: 0s !important;
+      /* An animation still ends, and says so (`animationend`). A transition is 0s: every element
+         has one, of every property, so at 0.01ms each change of a size would be one. */
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
       transition-duration: 0s !important;
-      transition-delay: 0s !important;
+      scroll-behavior: auto !important;
     }
   }
 }
