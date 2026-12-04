@@ -280,7 +280,7 @@ pnpm node tools/story-page.mjs http://localhost:6700/__turbobook   # the story p
 pnpm node tools/toolbar-check.mjs http://localhost:6701 --static   # the toolbar on every page before any script ran, and every tool against the story, the session and both URLs
 pnpm node tools/a11y-check.mjs http://localhost:6700/__turbobook   # the accessibility addon on the story page: what it reports, `parameters.a11y`, the highlight by URL, the first paint, the same result from the server's browser (the static build's address for the build, --browser webkit)
 pnpm node tools/interactions-check.mjs http://localhost:6700/__turbobook   # the Interactions panel: the steps in the first HTML, how they read, a failure, the tab, the step debugger against the story (--static, --browser webkit)
-pnpm node tools/docs-check.mjs http://localhost:6700/__turbobook   # docs pages in MDX: the first HTML, the author's JSX on a story page, blocks that work, a save that shows without a reload (--static for the build)
+pnpm node tools/docs-check.ts http://localhost:6700/__turbobook   # docs pages in MDX: the first HTML, the author's JSX on a story page, blocks that work, a save that shows without a reload (--static for the build)
 ```
 
 `pnpm test` is Node's own runner over `packages/**/*.test.ts`. Node strips the types and knows no JSX, so it can test what has no `.tsx` in its imports (`src/shared`, most of `plugin`): a test that imports a `.tsx` module fails, and a `*.test.tsx` is not found at all. Tests of components need a runner that is not here yet.
@@ -686,21 +686,21 @@ So the manager is sent data and never runs the author's code, and the author's J
 
 **A story on a docs page is shown, and not played.** Its frame is the story's page with one more word in its URL, the global `shownOnly` (`SHOWN_ONLY` in the contracts): no play function, no `afterEach`, so no check of an addon either, and none of what those need is loaded. As in Storybook, and for what was measured here: a play function that focuses an element scrolled the whole page to its frame (a page of ten frames, six of them stories that play, was 3,000 px down after load), and every frame ran the accessibility check for a result that no docs page shows. The link above a story opens its own page, where it runs as always.
 
-**In dev a save shows without a reload.** The prose and the blocks: the page's answer is asked again, by the change key `docs:<id>`, and only that answer. The author's JSX: its frame takes Vite's hot update, as for any story file. A new piece of JSX is a new frame. `tools/docs-check.mjs` saves all three and looks that neither the manager nor the frame was loaded again.
+**In dev a save shows without a reload.** The prose and the blocks: the page's answer is asked again, by the change key `docs:<id>`, and only that answer. The author's JSX: its frame takes Vite's hot update, as for any story file. A new piece of JSX is a new frame. `tools/docs-check.ts` saves all three and looks that neither the manager nor the frame was loaded again.
 
 **What is wrong is said on the page**, where the piece stands, with the line, and the rest of the page is shown:
 
 ```
-<Story> on line 30 is inside something else. A block is drawn by Storybook itself, so it stands on its own in the file:
+<Story> on line 30 is inside something else. A block is drawn by the manager, so it stands on its own in the file:
 not inside your own JSX, which runs on a story page, and not inside a sentence, a list or a quote.
 
 <Canvas> on line 12: its prop `of` is `pick()`, which is neither a literal nor something this file imports.
-A block is drawn by Storybook itself, from data, and none of this file runs there.
+A block is drawn by the manager, from data, and none of this file runs there.
 ```
 
 **JSX inside a sentence** takes its paragraph with it into a frame, since the paragraph is then the author's code. The server warns, with the line. On the story page only what Markdown made is styled as docs text, element by element (`src/shared/prose.css`, which the manager uses for a whole page): the author's components there look as the app makes them look.
 
-**What it costs**, on the static build, against `main` before this, where the same page was Markdown read as data. `pnpm node tools/docs-cost.mjs <base> <page>`: the median of 9 loads in a browser with nothing cached, bytes over the wire. All of it is in `tools/results/docs-cost.json`.
+**What it costs**, on the static build, against `main` before this, where the same page was Markdown read as data. `pnpm node tools/docs-cost.ts <base> <page>`: the median of 9 loads in a browser with nothing cached, bytes over the wire. All of it is in `tools/results/docs-cost.json`.
 
 | The Introduction page | `main`: Markdown | Now: MDX, with one piece of JSX added |
 | -- | -- | -- |
@@ -739,7 +739,7 @@ A block is drawn by Storybook itself, from data, and none of this file runs ther
 
 Not there: `Subtitle`, `Markdown`, `Unstyled` and the blocks for design tokens (`ColorPalette`, `IconGallery`, `Typeset`), a table of contents, anchors on headings, GitHub's Markdown (tables, task lists), coloured code, a second written page per component (`<Meta name>`), and the zoom and reload buttons of a canvas.
 
-`host/src/stories/Introduction.mdx` is a page of its own, `Header.mdx` a component's page with every block and JSX in a sentence, `Notice.mdx` a page of stories that play. `tools/docs-check.mjs` checks them, in dev and with `--static`, and `packages/turbobook/plugin/mdx.test.ts` holds the rules of the split.
+`host/src/stories/Introduction.mdx` is a page of its own, `Header.mdx` a component's page with every block and JSX in a sentence, `Notice.mdx` a page of stories that play. `tools/docs-check.ts` checks them, in dev and with `--static`, and `packages/turbobook/plugin/mdx.test.ts` holds the rules of the split.
 
 ## Compare it with the real Storybook
 
@@ -835,7 +835,7 @@ What is not there yet:
 pnpm node tools/measure.mjs http://localhost:6701 static  # HTML without JavaScript, request waves, JavaScript bytes
 pnpm node tools/profile.mjs http://localhost:6701/story/example-button--primary/controls --label static --net fast4g
 pnpm node tools/docs-measure.mjs http://localhost:6701    # a docs page with 24 story frames: timing and memory
-pnpm node tools/docs-cost.mjs http://localhost:6701 /docs/example-header--docs   # what a docs page costs to load: bytes and requests of the manager's page and of its frames, when it is complete, how long the thread was busy (--tall: every frame in view)
+pnpm node tools/docs-cost.ts http://localhost:6701 /docs/example-header--docs   # what a docs page costs to load: bytes and requests of the manager's page and of its frames, when it is complete, how long the thread was busy (--tall: every frame in view)
 pnpm node tools/link-time.mjs                             # how long the manager takes to link
 pnpm node tools/save-to-seen.mjs http://localhost:6700/__turbobook   # from saving an addon file to seeing it
 pnpm node tools/generate.mjs 2000 && (cd generated/large && npx vite build --mode turbobook)

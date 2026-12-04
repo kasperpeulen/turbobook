@@ -120,7 +120,7 @@ function split({ file, blocks, resolve, out }: { file: string; blocks: string[];
     };
     const misplaced = ({ name, line }: { name: string; line?: number }): DocsPart => ({
       type: 'problem',
-      message: `<${name}> on line ${line ?? 0} is inside something else. A block is drawn by Storybook itself, so it stands on its own in the file: not inside your own JSX, which runs on a story page, and not inside a sentence, a list or a quote.`,
+      message: `<${name}> on line ${line ?? 0} is inside something else. A block is drawn by the manager, so it stands on its own in the file: not inside your own JSX, which runs on a story page, and not inside a sentence, a list or a quote.`,
     });
 
     /** An expression as data: a literal, or something the file imports, as a reference. */
@@ -160,7 +160,7 @@ function split({ file, blocks, resolve, out }: { file: string; blocks: string[];
 
     const block = (node: Node, name: string): DocsPart => {
       const line = node.position?.start.line ?? 0;
-      const problem = (what: string): DocsPart => ({ type: 'problem', message: `<${node.name}> on line ${line}: ${what} A block is drawn by Storybook itself, from data, and none of this file runs there.` });
+      const problem = (what: string): DocsPart => ({ type: 'problem', message: `<${node.name}> on line ${line}: ${what} A block is drawn by the manager, from data, and none of this file runs there.` });
       if (some({ type: 'root', children: node.children }, (child) => child.type !== 'root' && !(child.type === 'text' && !child.value.trim()))) return problem('it has something inside it.');
       const props: Record<string, BlockProp> = {};
       for (const attribute of node.attributes as Node[]) {
