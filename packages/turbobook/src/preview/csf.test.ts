@@ -36,13 +36,17 @@ test('args replace each other, parameters and argTypes merge all the way down', 
   assert.deepEqual(story.composed.argTypes, { a: { control: 'range', description: 'A' } });
 });
 
-test('a tag is taken away with !tag, and the last word counts', () => {
-  assert.deepEqual(
-    compose([{ tags: ['dev', 'test'] }, { tags: ['autodocs'] }, { tags: ['!test', 'play'] }])
-      .composed.tags,
-    ['dev', 'autodocs', 'play'],
-  );
-  assert.deepEqual(compose([{ tags: ['!test'] }, { tags: ['test'] }]).composed.tags, ['test']);
+test('a story starts with dev and test, a tag is taken away with !tag, and the last word counts', () => {
+  assert.deepEqual(compose([{}, {}]).composed.tags, ['dev', 'test']);
+  assert.deepEqual(compose([{ tags: ['autodocs'] }, { tags: ['!test', 'play'] }]).composed.tags, [
+    'dev',
+    'autodocs',
+    'play',
+  ]);
+  assert.deepEqual(compose([{ tags: ['!test'] }, { tags: ['test'] }]).composed.tags, [
+    'dev',
+    'test',
+  ]);
 });
 
 test('a parameter that is undefined changes nothing; every item of a list is mapped', () => {
@@ -230,7 +234,7 @@ test('addons are the outermost levels: the preview file goes over them, and both
   assert.deepEqual(story.composed.parameters, { a11y: { test: 'error' }, addon: true });
   assert.deepEqual(story.globals({ outline: true }), { outline: true, theme: 'dark' });
   assert.deepEqual(story.composed.globals, { theme: 'dark' });
-  assert.deepEqual(story.composed.tags, ['addon']);
+  assert.deepEqual(story.composed.tags, ['dev', 'test', 'addon']);
 });
 
 test('a play function that takes mount shows the story itself; the innermost play function counts', () => {

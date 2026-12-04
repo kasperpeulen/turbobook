@@ -109,13 +109,17 @@ export function encodeValue(value: unknown): Encoded {
     }
     if (!Array.isArray(value)) {
       const object = value as Record<string, unknown>;
-      if ('$$typeof' in object) {
-        const type = object.type as { displayName?: unknown; name?: unknown } | string | undefined;
+      // An element of a renderer: React's (`$$typeof`) or Vue's (`__v_isVNode`). The one place the core knows both.
+      if ('$$typeof' in object || '__v_isVNode' in object) {
+        const type = object.type as
+          | { displayName?: unknown; name?: unknown; __name?: unknown }
+          | string
+          | undefined;
         return {
           $jsx:
             typeof type === 'string'
               ? type
-              : named(type?.displayName, named(type?.name, 'element')),
+              : named(type?.displayName, named(type?.name, named(type?.__name, 'element'))),
         };
       }
       if (!isPlain(object)) return { $instance: named(object.constructor?.name, 'object') };
@@ -160,7 +164,7 @@ export const isOpaque = (json: unknown): json is Opaque =>
  * Arg overrides: only what differs from the story's own args. Decoded values. `undefined` is a
  * value like any other, so the overrides of a story are always given whole, on every crossing:
  * leaving a key out is the only way to drop it, and `{}` is "reset". A helper inside one runtime
- * may take a patch (`updateArgs`, `useArgs`): it merges with the overrides at hand and gives the whole.
+ * may take a patch (`useArgs`): it merges with the overrides at hand and gives the whole.
  */
 export type Args = Record<string, unknown>;
 /** Decoded values. A global is changed by key, and `undefined` takes the key out. */
@@ -416,24 +420,11 @@ export type Up = { turbobook: 2 } & Run &
   (
     | { type: 'report'; kind: string; scope: ReportScope; mode: ReportMode; value: Json }
     /**
-     * The page asks its host for another page state: `updateArgs`, `updateGlobals`, a link to a story.
-     *   storyId   show that story. Its args are what the session has for it.
-     *   args      all the overrides of the story that is then shown, whole (see `Args`). The page
-     *             builds them from its own state, which can be one gap behind the session's: a
-     *             proposal sent in that gap wins over a newer value of another arg.
-     *   globals   a change by key to the session-wide globals (see `Globals`), always. What the
-     *             session keeps for one story is not touched, and stays on top for that story.
-     * A host answers by navigating the page. Values are encoded, as in a URL.
+     * A link to another story (`showStory`): the one thing a page asks of its host, which answers
+     * by navigating it, with an entry in its history. Its args and globals are the session's. A
+     * page never asks for args or globals: the manager owns them, and is their one writer.
      */
-    | {
-        type: 'propose';
-        state: {
-          storyId?: StoryId;
-          args?: Record<string, Encoded>;
-          globals?: Record<string, Encoded>;
-        };
-        history: 'replace' | 'push';
-      }
+    | { type: 'show'; to: StoryId }
     /** A key press outside an input, for the host's shortcuts. */
     | { type: 'key'; key: KeyInfo }
   );
@@ -459,7 +450,7 @@ export const isUp = (data: unknown): data is Up => {
     Number.isInteger(run) &&
     typeof storyId === 'string' &&
     typeof url === 'string' &&
-    (type === 'report' || type === 'propose' || type === 'key')
+    (type === 'report' || type === 'show' || type === 'key')
   );
 };
 
@@ -701,7 +692,10 @@ export type StoryEntry = {
   exportName: string;
   /** The id of the title, which the stories of one file share. It is the part of `id` before the `--`. */
   componentId: string;
-  /** Tags of the story and its meta, from the text, plus the project's from the plugin options. */
+  /**
+   * Its tags as Storybook combines them (`combineTags`): `dev` and `test`, then the preview file's,
+   * the meta's and the story's own, read from the text. `play-fn` is there when it has a play function.
+   */
   tags: string[];
   /** The doc comment above the story's export, from the text. */
   description?: string;
@@ -730,11 +724,27 @@ export const INLINE_TAG = 'inline';
 export const inlineStoryId = (docsId: string, n: number): StoryId => `${docsId}-inline-${n}`;
 export const isInline = (entry: { tags: string[] }): boolean => entry.tags.includes(INLINE_TAG);
 /**
+ * The tags every story starts with, as in Storybook, and what each means when it is taken away:
+ *   dev        it is in the sidebar. `!dev` leaves it out there; its address and its test stay.
+ *   test       it is a test. `!test`: it is not run as one, and has no status.
+ * `autodocs` is not one of them: it asks for a docs page of the component, and a story that has
+ * it is on that page (`!autodocs` leaves it off).
+ */
+export const DEFAULT_TAGS = ['dev', 'test'];
+/** The tags of the levels, from the first to the last: `!tag` takes one away, and a later level gives it back. The last word counts. */
+export const combineTags = (...tags: string[]): string[] => {
+  const result = new Set<string>();
+  for (const tag of tags)
+    if (tag.startsWith('!')) result.delete(tag.slice(1));
+    else result.add(tag);
+  return [...result];
+};
+/**
  * A story is a test, as in Storybook, unless it is tagged `!test`. An inline story of a docs page is
  * none: it is a piece of a page. A run of every story is a run of these.
  */
 export const isTest = (entry: { tags: string[] }): boolean =>
-  !isInline(entry) && !entry.tags.includes('!test');
+  !isInline(entry) && entry.tags.includes('test');
 
 /**
  * What the split makes of an MDX file for the manager: its parts from top to bottom, as a tree of
@@ -776,7 +786,7 @@ export type ImportRef = { $import: { file: string; name: string } };
 /** A docs page as the server has it. `parts` is not there for a generated page: its addon says what such a page is made of. */
 export type DocsPage = DocsEntry & { parts?: DocsPart[] };
 export type IndexEntry = StoryEntry | DocsEntry;
-/** In sidebar order (the `order` plugin option). The list is read from source alone: nothing a run reported is in it. */
+/** In sidebar order. The list is read from source alone: nothing a run reported is in it. */
 export type Index = { entries: IndexEntry[] };
 
 /**
@@ -1215,8 +1225,6 @@ export type PreviewChannel = {
    * `encodeValue`, and types them `Encoded`. Only the definition knows which fields those are.
    */
   report<T>(def: ReportDef<T>, value: T): void;
-  /** Decoded values in; the channel encodes them. What each part means is on `Up`. */
-  propose(state: Partial<PageState>, options?: { history?: 'replace' | 'push' }): void;
   /** The current page state, and every later one. For code that is not a decorator. */
   state(): PageState;
   onState(listener: (state: PageState) => void): () => void;

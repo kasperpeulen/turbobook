@@ -60,6 +60,8 @@ type Options = {
   reportsFile?: string;
   /** False in a static build: nothing changes after it. */
   live: boolean;
+  /** Tags every story starts with, after Storybook's own: `screenshot` when the project compares every story with its picture. */
+  tags?: string[];
 };
 
 /** Statuses that change within this time are told as one change: a round of runs can change many. */
@@ -100,6 +102,7 @@ export function createServerApi({
   refresh = async () => {},
   reportsFile,
   live,
+  tags = [],
 }: Options) {
   /** The project's tools, kept for the text of the preview file they were read from. */
   let tools: { code: string; read: ProjectTools } | undefined;
@@ -114,7 +117,7 @@ export function createServerApi({
   // wrong. With no earlier index there is nothing to keep, and the error is the answer.
   let lastIndex: StoryIndex | undefined;
   const readIndex = () =>
-    buildIndex(root, stories, resolve, parsed).then(
+    buildIndex(root, stories, resolve, parsed, undefined, tags).then(
       (read) => (lastIndex = read),
       (error) => {
         if (!lastIndex) throw error;
@@ -350,11 +353,19 @@ export function createServerApi({
         touch(`component:${ref.file}`);
         const key = `${ref.file}#${ref.exportName}`;
         if (!meta.has(key)) {
-          // The renderer reads them: what a component's props are depends on its framework.
-          const found = renderer().then(
-            async (found) =>
-              found && { ref, ...(await found.node.component(ref.file, ref.exportName, root)) },
-          );
+          // The renderer reads them: what a component's props are depends on its framework. What it
+          // cannot read has no props: a page that shows them is shown without, and the reason is said here.
+          const found = renderer()
+            .then(
+              async (found) =>
+                found && { ref, ...(await found.node.component(ref.file, ref.exportName, root)) },
+            )
+            .catch(
+              (error) =>
+                void console.warn(
+                  `Turbobook: the props of ${ref.name} (${path.relative(root, ref.file)}) could not be read. ${error?.message ?? error}`,
+                ),
+            );
           meta.set(key, found);
         }
         return meta.get(key)!;
@@ -386,9 +397,12 @@ export function createServerApi({
         JSON.stringify([...(await getIndex()).entries.values()], (key, value) =>
           key === 'line' || key === 'code' || key === 'parts' ? undefined : value,
         );
+      // A preview file's tags are where the tags of its stories start.
       if (
-        files.some((file) =>
-          stories.some((pattern) => path.matchesGlob(path.relative(root, file), pattern)),
+        files.some(
+          (file) =>
+            stories.some((pattern) => path.matchesGlob(path.relative(root, file), pattern)) ||
+            lastIndex?.previews.includes(file),
         )
       ) {
         // A list nobody asked for yet is in no answer.

@@ -2,7 +2,13 @@
 // its meta and its preview, and the steps of its lifecycle. The semantics are Storybook's own
 // (`composeStory` and `prepareStory`); what was left out is listed in docs/reference.md.
 import { meets } from '../shared/conditions.ts';
-import { isOpaque, type DeclaredArgType, type GlobalType } from '../shared/contracts.ts';
+import {
+  combineTags,
+  DEFAULT_TAGS,
+  isOpaque,
+  type DeclaredArgType,
+  type GlobalType,
+} from '../shared/contracts.ts';
 import { taken } from './takes.ts';
 
 export type Args = Record<string, any>;
@@ -205,10 +211,7 @@ export function compose(levels: ProjectAnnotations[], projectLevels = 1) {
   const all = <T>(pick: (level: Annotations) => OneOrMore<T> | undefined) =>
     levels.flatMap((level) => [pick(level) ?? []].flat() as T[]);
   // A tag is taken away with `!tag`, and given back by a level after that: the last word counts.
-  const tags = new Set<string>();
-  for (const tag of all((level) => level.tags))
-    if (tag.startsWith('!')) tags.delete(tag.slice(1));
-    else tags.add(tag);
+  const tags = combineTags(...DEFAULT_TAGS, ...all((level) => level.tags));
   const composed = {
     args: Object.assign({}, ...levels.map((level) => level.args)) as Args,
     argTypes: levels.reduce((merged, level) => deepMerge(merged, level.argTypes), {}) as Record<
@@ -219,7 +222,7 @@ export function compose(levels: ProjectAnnotations[], projectLevels = 1) {
       (merged, level) => deepMerge(merged, level.parameters),
       {},
     ) as Parameters,
-    tags: [...tags],
+    tags,
     globals: Object.assign(
       {},
       ...levels.slice(projectLevels).map((level) => level.globals),

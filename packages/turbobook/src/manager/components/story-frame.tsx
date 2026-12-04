@@ -2,18 +2,16 @@ import { useLocation, useNavigate } from '@tanstack/react-router';
 import { useEffect, useEffectEvent, useRef, useState } from 'react';
 
 import {
-  decodeValue,
   FRAME_GAP_MS,
   reports,
   SHOWN_ONLY,
   storyPageUrl,
-  type Args,
-  type Up,
+  type StoryId,
 } from '../../shared/contracts.ts';
 import { rerunPage, showPage } from '../../shared/navigate.ts';
 import { useManager } from '../context.tsx';
 import { listen, record, useReport } from '../reports.ts';
-import { useArgs, useLinkSearch, usePageState, useSetGlobals } from '../session.ts';
+import { useLinkSearch, usePageState } from '../session.ts';
 
 type Props = {
   storyId: string;
@@ -85,16 +83,15 @@ export function StoryFrame({
   const [src, setSrc] = useState(url);
   const sent = useRef({ url, reruns, storyId, at: 0 });
   const heard = useRef<ReturnType<typeof listen>>(undefined);
-  // What a page asks for is answered with what this frame holds now, not with what it held when it started listening.
-  const answer = useProposals(storyId);
-  const propose = useEffectEvent(answer);
+  // A link is followed from where this frame is now, not from where it was when it started listening.
+  const show = useEffectEvent(useShowStory(storyId));
 
   useEffect(() => {
     const element = frame.current!;
     const page = element.contentWindow!;
     // Joined once for the frame, with the story it was first sent to. A later one it is told (`shows`).
     const joined = (heard.current = listen(page, sent.current.storyId, (message) => {
-      if (message.type === 'propose') propose(message);
+      if (message.type === 'show') show(message.to);
     }));
 
     // A document that loads is owed a report. One that stays silent is not a story page that works:
@@ -230,35 +227,21 @@ export function StoryFrame({
 }
 
 /**
- * What a story page asks for goes to the session, which holds it, and comes back to the page as
- * its next URL. A link to another story is a navigation of the manager. The router is used here
- * and nowhere else in this file.
+ * A story page that asks to show another story: a navigation of the manager, with an entry in its
+ * history. On a story, the panel that is open stays open. The router is used here and nowhere else
+ * in this file.
  */
-function useProposals(storyId: string) {
+function useShowStory(storyId: string) {
   const navigate = useNavigate();
   const pathname = useLocation({ select: (location) => location.pathname });
   const linkSearch = useLinkSearch();
-  const [args, setArgs, resetArgs] = useArgs(storyId);
-  const setGlobals = useSetGlobals();
-  return ({ state, history }: Extract<Up, { type: 'propose' }>) => {
-    if (state.storyId && state.storyId !== storyId) {
-      // On a story, the panel that is open stays open.
-      const next = pathname.startsWith(`/story/${storyId}`)
-        ? pathname.replace(`/story/${storyId}`, `/story/${state.storyId}`)
-        : `/story/${state.storyId}`;
-      return void navigate({
-        to: next,
-        search: linkSearch(state.storyId),
-        replace: history === 'replace',
-      });
-    }
-    if (state.globals) setGlobals(decodeValue(state.globals) as Args);
-    if (state.args) {
-      // A story's args come whole: what is not among them is dropped.
-      const asked = decodeValue(state.args) as Args;
-      const dropped = Object.keys(args).filter((name) => !(name in asked));
-      if (dropped.length > 0) resetArgs(dropped);
-      setArgs(asked);
-    }
+  return (next: StoryId) => {
+    if (next === storyId) return;
+    void navigate({
+      to: pathname.startsWith(`/story/${storyId}`)
+        ? pathname.replace(`/story/${storyId}`, `/story/${next}`)
+        : `/story/${next}`,
+      search: linkSearch(next),
+    });
   };
 }

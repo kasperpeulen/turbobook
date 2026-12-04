@@ -14,6 +14,7 @@ import { chromium } from 'playwright-core';
 
 import type { TestRun } from '../packages/turbobook/src/shared/contracts.ts';
 import type { Row } from '../packages/turbobook/src/shared/tree.ts';
+import { project, projectFile } from './project.ts';
 
 /** What this script keeps on a page: a mark that a reload would lose. The manager's own router is declared where it is set (`manager/client.tsx`). */
 declare const window: Window & typeof globalThis & { __kept?: true };
@@ -35,7 +36,6 @@ if (!isStatic) {
   while (((await (await fetch(`${base}/api/tests.json`)).json()) as TestRun).running)
     await new Promise((resolve) => setTimeout(resolve, 100));
 }
-const host = path.join(import.meta.dirname, '../host');
 
 const problems: string[] = [];
 const check = (name: string, ok: boolean, detail?: unknown) => {
@@ -334,7 +334,7 @@ check('nothing threw in the manager', errors.length === 0, errors);
 
 let said: string | null | undefined;
 if (!isStatic) {
-  const file = path.join(host, 'src/stories/Header.mdx');
+  const file = path.join(project, projectFile('src/stories/Header.mdx'));
   const source = readFileSync(file, 'utf8');
   await page.goto(`${base}/docs/example-header--docs`, { waitUntil: 'load' });
   // Both documents are marked: one that is loaded again has lost its mark.
@@ -385,7 +385,7 @@ if (!isStatic) {
     check('a new piece of JSX is a new frame of the page', (await kept()).manager, await kept());
 
     // The page shows a story as it is written: a save of the story's own file reaches the page.
-    const storyFile = path.join(host, 'src/stories/Header.stories.tsx');
+    const storyFile = path.join(project, projectFile('src/stories/Header.stories'));
     const stories = readFileSync(storyFile, 'utf8');
     writeFileSync(file, source);
     try {

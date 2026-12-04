@@ -4,6 +4,7 @@
 // A story tagged `!test` (Storybook's tag) may fail, and has no status to say so.
 // Usage: node tools/stories-report.ts <base>     e.g. http://localhost:6700/__turbobook
 import { a11yResult, type A11yParameters } from '../packages/addon-a11y/src/report.ts';
+import { isTest } from '../packages/turbobook/src/shared/contracts.ts';
 import type {
   ErrorInfo,
   FactFields,
@@ -67,9 +68,7 @@ for (const [id, story] of answers) {
         .join('\n') ?? (found?.status === 'error' ? 'accessibility' : 'unknown'),
   });
 }
-const notEnded = stories.filter(
-  (id) => !answers.get(id)!.tags.includes('!test') && !ended(answers.get(id)!),
-);
+const notEnded = stories.filter((id) => isTest(answers.get(id)!) && !ended(answers.get(id)!));
 console.log(
   JSON.stringify(
     {

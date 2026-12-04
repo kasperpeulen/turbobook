@@ -3,6 +3,7 @@
 // Usage: node tools/interactions-check.ts [base] [--static] [--browser chrome|webkit]      base: http://localhost:6700/__turbobook (dev) or http://localhost:6701 (static)
 // Prints JSON. `failed` and `problems` should be empty.
 import { readFileSync } from 'node:fs';
+import path from 'node:path';
 
 import { chromium, webkit, type Locator } from 'playwright-core';
 
@@ -13,6 +14,7 @@ import {
   type TestRun,
 } from '../packages/turbobook/src/shared/contracts.ts';
 import type { Heard } from './heard.ts';
+import { placeOf, project, projectFile } from './project.ts';
 
 const args = process.argv.slice(2);
 const base = args.find((arg) => arg.startsWith('http')) ?? 'http://localhost:6700/__turbobook';
@@ -371,16 +373,16 @@ await expect('the tab says how the test went with another panel open', tabSays, 
 const FAILS = 'fixture-subscribe--fails-an-assertion';
 // Where the assertion that fails is, read from the file, so a line added above it does not break this check.
 const PLACE = (() => {
-  const file = 'src/stories/Subscribe.stories.tsx';
-  const lines = readFileSync(new URL(`../host/${file}`, import.meta.url), 'utf8').split('\n');
+  const file = projectFile('src/stories/Subscribe.stories');
+  const lines = readFileSync(path.join(project, file), 'utf8').split('\n');
   const line = lines.findIndex((text) => text.includes("toHaveTextContent('Thanks!')"));
-  return `${file}:${line + 1}:${lines[line].indexOf('toHaveTextContent') + 1}`;
+  return `${placeOf(file, live).slice(1)}:${line + 1}:${lines[line].indexOf('toHaveTextContent') + 1}`;
 })();
 // The line of the throw in the story that fails by itself, read from the file in the same way.
 const THROWS = (() => {
-  const file = 'src/stories/Counter.stories.tsx';
-  const lines = readFileSync(new URL(`../host/${file}`, import.meta.url), 'utf8').split('\n');
-  return `${file}:${lines.findIndex((text) => text.includes('throw new Error(')) + 1}`;
+  const file = projectFile('src/stories/Counter.stories');
+  const lines = readFileSync(path.join(project, file), 'utf8').split('\n');
+  return `${placeOf(file, live).slice(1)}:${lines.findIndex((text) => text.includes('throw new Error(')) + 1}`;
 })();
 const failedStep = () => page.locator('[data-testid=step][data-status=failed]');
 await go(FAILS);
@@ -422,17 +424,14 @@ if (live) {
   await expect(
     'the place opens in the editor: Vite is asked, with the file from the project’s root',
     () => opened.at(-1),
-    `?file=${PLACE}`,
+    `?file=${PLACE.replace(/^@fs/, '')}`,
   );
+  const stories = projectFile('src/stories/Subscribe.stories');
   await page
     .getByTestId('interactions')
-    .getByRole('button', { name: 'Subscribe.stories.tsx', exact: true })
+    .getByRole('button', { name: path.basename(stories), exact: true })
     .click();
-  await expect(
-    'and so does the story’s file',
-    () => opened.at(-1),
-    '?file=src/stories/Subscribe.stories.tsx',
-  );
+  await expect('and so does the story’s file', () => opened.at(-1), `?file=${stories}`);
 } else {
   await expect(
     'a static build has no editor to open: the place is text',
