@@ -435,13 +435,6 @@ export type Status = 'pending' | 'success' | 'warning' | 'error';
 export const STATUS_ORDER: Status[] = ['error', 'warning', 'pending', 'success'];
 /** Any fact may carry these. The sidebar and a panel's tab read nothing else of an addon's fact. */
 export type FactFields = { status?: Status; count?: number };
-/** These two of a fact's value, when it has either. */
-export function factFields(value: unknown): FactFields | undefined {
-  const { status, count } = (typeof value === 'object' && value !== null ? value : {}) as FactFields;
-  return status !== undefined || count !== undefined ? { status, count } : undefined;
-}
-/** The status of a story whose facts have these values: the worst `status` among them, if any has one. */
-export const worstStatus = (values: unknown[]): Status | undefined => STATUS_ORDER.find((status) => values.some((value) => factFields(value)?.status === status));
 
 /**
  * Where in the author's code. `file` is as a browser imports it from the dev server: root-relative

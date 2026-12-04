@@ -7,7 +7,7 @@
 import { Hono } from 'hono';
 import { ssgParams } from 'hono/ssg';
 
-import { factFields, type FactFields } from '../shared/contracts.ts';
+import type { FactFields } from '../shared/contracts.ts';
 import type { ServerApi } from '../shared/server-api.ts';
 
 export { ssgParams } from 'hono/ssg';
@@ -51,8 +51,8 @@ export const core = createApi()
     // What a tab shows of a fact, for every fact that says it (`FactFields`). The facts themselves are their panels' to ask for.
     const facts: Record<string, FactFields> = {};
     for (const [kind, { value }] of Object.entries(reports)) {
-      const fields = factFields(value);
-      if (fields) facts[kind] = fields;
+      const { status, count } = (typeof value === 'object' && value !== null ? value : {}) as FactFields;
+      if (status !== undefined || count !== undefined) facts[kind] = { status, count };
     }
     return c.json({ id, title, name, exportName, importPath, componentId, tags, description, rev, page, prepared, status, facts });
   });

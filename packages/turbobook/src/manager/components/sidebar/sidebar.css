@@ -99,6 +99,13 @@
   .turbobook-row[aria-selected='true'] > .turbobook-mark {
     --status: currentColor;
   }
+  /* As in Storybook, the name of a row with an error or a warning has the colour of it. */
+  .turbobook-row:not([aria-selected='true']):has(> .turbobook-mark[data-status='error']) {
+    color: var(--destructive);
+  }
+  .turbobook-row:not([aria-selected='true']):has(> .turbobook-mark[data-status='warning']) {
+    color: var(--warning-foreground);
+  }
   .turbobook-row[aria-selected='true']::after {
     display: none;
   }

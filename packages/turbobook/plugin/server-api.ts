@@ -8,9 +8,11 @@ import { getDescription, getProps } from 'component-meta';
 import {
   COLLECT_WAIT_MS,
   reports as defs,
+  STATUS_ORDER,
   storyPageUrl,
   type ChangeKey,
   type ComponentMeta,
+  type FactFields,
   type Prepared,
   type ProjectFacts,
   type RenderFact,
@@ -18,7 +20,6 @@ import {
   type Status,
   type Statuses,
   type Tool,
-  worstStatus,
 } from '../src/shared/contracts.ts';
 import type { ServerApi } from '../src/shared/server-api.ts';
 import type { Collector, Fact } from './collector.ts';
@@ -51,7 +52,7 @@ const QUIET_MS = 5_000;
 /** Statuses that change within this time are told as one change: a round of runs can change many. */
 const STATUSES_MS = 1_000;
 
-const worst = (facts: ServerReport[]): Status | undefined => worstStatus(facts.map((fact) => fact.value));
+const worst = (facts: ServerReport[]): Status | undefined => STATUS_ORDER.find((status) => facts.some((fact) => (fact.value as FactFields | null)?.status === status));
 
 /** The toolbar as the preview file declares it: every global type that asks for a place in it. */
 const toolsOf = (facts: ProjectFacts | undefined): Tool[] =>
