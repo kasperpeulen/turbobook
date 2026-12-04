@@ -4,7 +4,7 @@ import { rmSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { chromium } from 'playwright-core';
 
-const origin = process.argv[2] ?? 'http://localhost:6700/__storybook';
+const origin = process.argv[2] ?? 'http://localhost:6700/__turbobook';
 const isStatic = process.argv.includes('--static');
 const host = path.join(import.meta.dirname, '../host');
 const browser = await chromium.launch({ channel: 'chrome' });
@@ -29,7 +29,7 @@ await label.fill('');
 // Per keystroke: from the key event in the manager until the story page has painted the new label.
 await frame().locator('body').evaluate(() => {
   window.__paints = [];
-  new MutationObserver(() => requestAnimationFrame(() => window.__paints.push({ text: document.querySelector('button').textContent, at: performance.timeOrigin + performance.now() }))).observe(document.getElementById('storybook-root'), { subtree: true, characterData: true, childList: true });
+  new MutationObserver(() => requestAnimationFrame(() => window.__paints.push({ text: document.querySelector('button').textContent, at: performance.timeOrigin + performance.now() }))).observe(document.getElementById('turbobook-root'), { subtree: true, characterData: true, childList: true });
 });
 await page.evaluate(() => {
   window.__keys = [];
@@ -61,7 +61,7 @@ out.uiChange.afterReset = { url: page.url().replace(origin, ''), label: await la
 await page.goto(`${origin}/story/example-button--primary/controls?args=${encodeURIComponent(JSON.stringify({ label: 'From the URL' }))}`);
 await frame().getByRole('button', { name: 'From the URL' }).waitFor();
 await page.waitForFunction(() => document.querySelector('[aria-label="Set label"]').value === 'From the URL');
-out.uiChange.argsFromUrl = { control: await label.inputValue(), hydrationErrors: await page.evaluate(() => window.__sbRecoverable) };
+out.uiChange.argsFromUrl = { control: await label.inputValue(), hydrationErrors: await page.evaluate(() => window.__turbobookRecoverable) };
 await page.goto(`${origin}/story/example-button--primary/controls`);
 await frame().getByRole('button', { name: 'Button' }).waitFor();
 
@@ -83,7 +83,7 @@ if (!isStatic) {
   await page.goto(`${origin}/story/example-button--primary/controls`);
   await page.evaluate(() => (window.__marker = 'same document'));
   const file = path.join(host, 'src/stories/Extra.stories.tsx');
-  const story = (title) => `import preview from '../../.storybook/preview';\nimport { Button } from './Button';\nconst meta = preview.meta({ title: '${title}', component: Button });\nexport const Fresh = meta.story({ args: { label: 'Fresh' } });\n`;
+  const story = (title) => `import preview from '../../.turbobook/preview';\nimport { Button } from './Button';\nconst meta = preview.meta({ title: '${title}', component: Button });\nexport const Fresh = meta.story({ args: { label: 'Fresh' } });\n`;
   try {
     let started = Date.now();
     writeFileSync(file, story('Example/Extra'));

@@ -1,16 +1,16 @@
 // Checks on the accessibility addon: its half for the story page (`packages/addon-a11y/src/preview.ts`).
 // Usage: node tools/a11y-check.mjs [base] [--browser chrome|webkit]
-//   base   http://localhost:6700/__storybook for the dev server, http://localhost:6701 for a static build
+//   base   http://localhost:6700/__turbobook for the dev server, http://localhost:6701 for a static build
 //
 // A story page is opened as a host that is not the manager meets it: alone, heard through a
 // listener added before load. The same stories are then run by the server's collector, which must
 // hear the same. It prints JSON. `problems` should be empty.
 import { chromium, webkit } from 'playwright-core';
 
-import { createCollector } from '../packages/sb/plugin/collector.ts';
+import { createCollector } from '../packages/turbobook/plugin/collector.ts';
 
 const args = process.argv.slice(2);
-const base = args.find((arg) => arg.startsWith('http')) ?? 'http://localhost:6700/__storybook';
+const base = args.find((arg) => arg.startsWith('http')) ?? 'http://localhost:6700/__turbobook';
 const browserName = args.includes('--browser') ? args[args.indexOf('--browser') + 1] : 'chrome';
 const origin = new URL(base).origin;
 const pageUrl = (storyId, query = {}) => {
@@ -39,14 +39,14 @@ await page.addInitScript(() => {
   window.__checkStarted = {};
   const post = window.postMessage.bind(window);
   window.postMessage = (message, ...rest) => {
-    if (message?.sb === 2 && message.kind === 'core/render' && message.value.phase === 'rendered') window.__renderedAt[message.run] = performance.now();
+    if (message?.turbobook === 2 && message.kind === 'core/render' && message.value.phase === 'rendered') window.__renderedAt[message.run] = performance.now();
     return post(message, ...rest);
   };
   const frame = window.requestAnimationFrame.bind(window);
   window.requestAnimationFrame = (callback) => frame((time) => (window.__frames.push(performance.now()), callback(time)));
   /** Whether the browser made a frame between the story being put on the page and its check. */
   window.__paintedFirst = (run) => window.__frames.some((at) => at >= window.__renderedAt[run] && at <= window.__checkStarted[run]);
-  window.addEventListener('message', (event) => event.data?.sb === 2 && window.__heard.push({ ...event.data, at: performance.now() }));
+  window.addEventListener('message', (event) => event.data?.turbobook === 2 && window.__heard.push({ ...event.data, at: performance.now() }));
   let axe;
   Object.defineProperty(window, 'axe', {
     configurable: true,
@@ -144,7 +144,7 @@ await page.evaluate(() => {
   for (let i = 0; i < 120; i++) document.body.append(Object.assign(document.createElement('button'), { textContent: `Extra ${i}` }));
   window.__heard.length = 0;
   // A fresh page would not have the buttons, so the story runs again in this one.
-  window.navigation ? window.navigation.reload({ info: { sb: 2 } }).finished.catch(() => {}) : (window.__noNavigation = true);
+  window.navigation ? window.navigation.reload({ info: { turbobook: 2 } }).finished.catch(() => {}) : (window.__noNavigation = true);
 });
 if (!(await page.evaluate(() => window.__noNavigation))) {
   await page.waitForFunction(ended);
@@ -161,14 +161,14 @@ ran = await run('fixture-greeting--throws');
 check('a story that threw while rendering is not checked', ran.a11y.length === 0 && ran.render.phase === 'failed', ran.said);
 
 // 7. Highlighting is state: a global in the page's URL, for one finding. No message goes down.
-const outline = (selector) => page.locator(`#storybook-root ${selector}`).evaluate((element) => `${getComputedStyle(element).outlineStyle} ${getComputedStyle(element).outlineColor}`);
+const outline = (selector) => page.locator(`#turbobook-root ${selector}`).evaluate((element) => `${getComputedStyle(element).outlineStyle} ${getComputedStyle(element).outlineColor}`);
 ran = await run('fixture-notice--hard-to-read', { globals: { a11yHighlight: CONTRAST } });
 out.highlight = { finding: { p: await outline('p'), button: await outline('button') } };
 check('highlight: the element of the finding has a line around it, and no other', out.highlight.finding.p === 'solid rgb(212, 57, 0)' && !out.highlight.finding.button.startsWith('solid'), out.highlight.finding);
 if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/a11y-highlight-finding.png`, clip: { x: 0, y: 0, width: 520, height: 200 } });
 if (await page.evaluate(() => Boolean(window.navigation))) {
   const show = async (query) => {
-    await page.evaluate((url) => void window.navigation.navigate(url, { history: 'replace', info: { sb: 2 } }).finished.catch(() => {}), pageUrl('fixture-notice--hard-to-read', query));
+    await page.evaluate((url) => void window.navigation.navigate(url, { history: 'replace', info: { turbobook: 2 } }).finished.catch(() => {}), pageUrl('fixture-notice--hard-to-read', query));
     await page.waitForTimeout(150);
   };
   await page.evaluate(() => (window.__mark = 'same document'));
@@ -194,7 +194,7 @@ if (await page.evaluate(() => Boolean(window.navigation))) {
     window.__heard.length = 0;
     window.__slow = 500;
   });
-  const go = (storyId) => page.evaluate((url) => (window.navigation.navigate(url, { history: 'replace', info: { sb: 2 } }).finished.catch(() => {}), performance.now()), pageUrl(storyId));
+  const go = (storyId) => page.evaluate((url) => (window.navigation.navigate(url, { history: 'replace', info: { turbobook: 2 } }).finished.catch(() => {}), performance.now()), pageUrl(storyId));
   await go('example-page--logged-out');
   await page.waitForFunction(() => 2 in window.__checkStarted);
   await page.evaluate(() => (window.__slow = 0));

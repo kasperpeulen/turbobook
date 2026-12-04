@@ -1,4 +1,4 @@
-import type { Decorator, PreviewAddon } from 'sb/react';
+import type { Decorator, PreviewAddon } from 'turbobook/react';
 
 import './outline.css';
 
@@ -8,7 +8,7 @@ import './outline.css';
  * with whichever React the project has.
  */
 const withOutline: Decorator = (Story, { globals }) => {
-  document.documentElement.toggleAttribute('data-sb-outline', Boolean(globals.outline));
+  document.documentElement.toggleAttribute('data-turbobook-outline', Boolean(globals.outline));
   return (Story as () => ReturnType<Decorator>)();
 };
 

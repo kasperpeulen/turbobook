@@ -19,7 +19,7 @@ import { gzipSync } from 'node:zlib';
 import { chromium, firefox, webkit } from 'playwright-core';
 
 const args = process.argv.slice(2);
-const base = args.find((arg) => arg.startsWith('http')) ?? 'http://localhost:6700/__storybook';
+const base = args.find((arg) => arg.startsWith('http')) ?? 'http://localhost:6700/__turbobook';
 const isStatic = args.includes('--static');
 const only = args.includes('--only') ? args[args.indexOf('--only') + 1].split(',') : ['alone', 'play', 'manager', 'hot'];
 const noNavigation = args.includes('--no-navigation');
@@ -55,16 +55,16 @@ if (only.includes('alone')) {
   // What a host that is not the manager does: listen on the page itself, before it loads.
   await page.addInitScript(() => {
     window.__heard = [];
-    window.addEventListener('message', (event) => event.data?.sb === 2 && window.__heard.push(event.data));
+    window.addEventListener('message', (event) => event.data?.turbobook === 2 && window.__heard.push(event.data));
   });
   const heard = () => page.evaluate(() => window.__heard);
   const phases = (messages) => messages.filter((message) => message.kind === 'core/render').map((message) => message.value.phase);
   const mark = () => page.evaluate(() => (window.__mark = 'same document'));
   const sameDocument = () => page.evaluate(() => window.__mark === 'same document');
   /** As `showPage` in `src/shared/navigate.ts` does it. */
-  const show = (url) => page.evaluate((url) => void window.navigation.navigate(url, { history: 'replace', info: { sb: 2 } }).finished.catch(() => {}), url);
-  const rerun = () => page.evaluate(() => void window.navigation.reload({ info: { sb: 2 } }).finished.catch(() => {}));
-  const greeting = () => page.locator('#storybook-root p').first().innerText();
+  const show = (url) => page.evaluate((url) => void window.navigation.navigate(url, { history: 'replace', info: { turbobook: 2 } }).finished.catch(() => {}), url);
+  const rerun = () => page.evaluate(() => void window.navigation.reload({ info: { turbobook: 2 } }).finished.catch(() => {}));
+  const greeting = () => page.locator('#turbobook-root p').first().innerText();
   const alone = (out.alone = {});
 
   // 1. A run, from its first report to its last.
@@ -75,7 +75,7 @@ if (only.includes('alone')) {
   const height = messages.findLast((message) => message.kind === 'core/height')?.value;
   alone.firstRun = {
     order: messages.filter((message) => message.type === 'report').map((message) => (message.kind === 'core/render' ? message.value.phase : message.kind)),
-    envelope: (({ sb, doc, run, storyId, url }) => ({ sb, doc: typeof doc, run, storyId, url }))(messages[0]),
+    envelope: (({ turbobook, doc, run, storyId, url }) => ({ turbobook, doc: typeof doc, run, storyId, url }))(messages[0]),
     prepared: prepared && { name: prepared.name, args: prepared.args, tested: prepared.tested, tags: prepared.tags, layout: prepared.parameters.layout },
     project: messages.find((message) => message.kind === 'core/project')?.value,
     height,
@@ -129,7 +129,7 @@ if (only.includes('alone')) {
     await page.locator('[data-theme="dark"]').waitFor();
     await show(pageUrl('fixture-greeting--dark', { globals: { theme: 'light' } }));
     await page.waitForFunction(() => window.__heard.some((message) => message.storyId === 'fixture-greeting--dark' && message.value?.phase === 'played'));
-    alone.globals = { ownGlobalsWin: await page.locator('#storybook-root [data-theme]').getAttribute('data-theme'), prepared: (await heard()).findLast((message) => message.kind === 'core/prepared').value.globals };
+    alone.globals = { ownGlobalsWin: await page.locator('#turbobook-root [data-theme]').getAttribute('data-theme'), prepared: (await heard()).findLast((message) => message.kind === 'core/prepared').value.globals };
     check('globals: a story own globals win', alone.globals.ownGlobalsWin === 'dark' && alone.globals.prepared.theme === 'dark', alone.globals);
 
     // 7. What the story does with its own URL is its own business.
@@ -160,17 +160,17 @@ if (only.includes('alone')) {
     await show(pageUrl('fixture-greeting--throws'));
     await page.waitForFunction(() => window.__heard.some((message) => message.value?.phase === 'failed'));
     const failed = (await heard()).findLast((message) => message.kind === 'core/render').value;
-    alone.throws = { fact: { phase: failed.phase, status: failed.status, message: failed.error?.message }, page: (await page.locator('#storybook-error').innerText()).split('\n')[0], rootHidden: await page.locator('#storybook-root').isHidden() };
+    alone.throws = { fact: { phase: failed.phase, status: failed.status, message: failed.error?.message }, page: (await page.locator('#turbobook-error').innerText()).split('\n')[0], rootHidden: await page.locator('#turbobook-root').isHidden() };
     check('throws: failed, with status and message, shown on the page', failed.status === 'error' && /throws while it renders/.test(failed.error?.message) && /throws while it renders/.test(alone.throws.page) && alone.throws.rootHidden, alone.throws);
     await show(pageUrl('fixture-greeting--default'));
     await page.getByText('Hi, world!').waitFor();
-    check('throws: the next story shows, in place', (await page.locator('#storybook-error').isHidden()) && (await sameDocument()));
+    check('throws: the next story shows, in place', (await page.locator('#turbobook-error').isHidden()) && (await sameDocument()));
 
     // 10. A play function that fails: the story stays.
     await show(pageUrl('fixture-greeting--fails-in-play'));
     await page.waitForFunction(() => window.__heard.some((message) => message.storyId === 'fixture-greeting--fails-in-play' && message.value?.phase === 'failed'));
     messages = (await heard()).filter((message) => message.storyId === 'fixture-greeting--fails-in-play');
-    alone.failsInPlay = { phases: phases(messages), storyStays: await page.locator('#storybook-root p').first().isVisible() };
+    alone.failsInPlay = { phases: phases(messages), storyStays: await page.locator('#turbobook-root p').first().isVisible() };
     check('play fails: rendered, then failed, story stays', alone.failsInPlay.phases.join() === 'loading,rendered,failed' && alone.failsInPlay.storyStays, alone.failsInPlay);
 
     // 11. A play function that goes on: stopped when the story changes.
@@ -215,10 +215,10 @@ if (only.includes('alone')) {
     // 16. A render in place that throws, after the run was played: it fails then, and the next good state runs it again.
     await show(pageUrl('fixture-greeting--default', { args: { name: { not: 'text' } } }));
     await page.waitForFunction(() => window.__heard.at(-1)?.value?.phase === 'failed');
-    const thrown = { shown: await page.locator('#storybook-error').isVisible(), message: (await heard()).at(-1).value.error.message.slice(0, 60) };
+    const thrown = { shown: await page.locator('#turbobook-error').isVisible(), message: (await heard()).at(-1).value.error.message.slice(0, 60) };
     await show(pageUrl('fixture-greeting--default', { args: { name: 'Ada' } }));
     await page.getByText('Hi, Ada!').waitFor();
-    alone.throwsInPlace = { ...thrown, recovered: await page.locator('#storybook-error').isHidden(), sameDocument: await sameDocument() };
+    alone.throwsInPlace = { ...thrown, recovered: await page.locator('#turbobook-error').isHidden(), sameDocument: await sameDocument() };
     check('throws in place: reported, shown, and gone with the next state', thrown.shown && alone.throwsInPlace.recovered && alone.throwsInPlace.sameDocument, alone.throwsInPlace);
 
     // 17. A play function that failed left its story on the page: other args show it again, they do not run it again.
@@ -241,10 +241,10 @@ if (only.includes('alone')) {
     });
     await show(pageUrl('fixture-greeting--sized'));
     await settle(page, 50);
-    const inert = await page.evaluate(() => document.getElementById('storybook-root').inert);
+    const inert = await page.evaluate(() => document.getElementById('turbobook-root').inert);
     await show(pageUrl('fixture-greeting--dark'));
     await page.locator('[data-theme="dark"]').waitFor();
-    alone.slowStory = { leavingStoryTakesNoInput: inert, wentOnInPlace: await sameDocument(), inputAgain: !(await page.evaluate(() => document.getElementById('storybook-root').inert)) };
+    alone.slowStory = { leavingStoryTakesNoInput: inert, wentOnInPlace: await sameDocument(), inputAgain: !(await page.evaluate(() => document.getElementById('turbobook-root').inert)) };
     check('slow story: the leaving one is inert, and the next switch stays in place', inert && alone.slowStory.wentOnInPlace && alone.slowStory.inputAgain, alone.slowStory);
     await page.unroute('**/fixture-greeting--sized/entry.js*');
 
@@ -279,7 +279,7 @@ if (only.includes('play')) {
   const page = await context.newPage();
   await page.addInitScript(() => {
     window.__heard = [];
-    window.addEventListener('message', (event) => event.data?.sb === 2 && window.__heard.push(event.data));
+    window.addEventListener('message', (event) => event.data?.turbobook === 2 && window.__heard.push(event.data));
   });
   const play = (out.play = {});
   const ended = () => window.__heard.some((message) => message.value?.phase === 'played' || message.value?.phase === 'failed');
@@ -339,7 +339,7 @@ if (only.includes('play')) {
     step: failedStep && { id: failedStep.id, name: failedStep.name, at: failedStep.error.at },
     expectedAt,
     after: named(ran.steps.filter((step) => step.id > failedStep?.id)),
-    page: await page.locator('#storybook-error').innerText().then((text) => text.split('\n\n').slice(0, 3).join(' | ')),
+    page: await page.locator('#turbobook-error').innerText().then((text) => text.split('\n\n').slice(0, 3).join(' | ')),
     storyStays: await page.getByRole('alert').isVisible(),
   };
   check('fails: the run failed, during play, with status error', ran.render.phase === 'failed' && ran.render.status === 'error' && ran.render.during === 'play', ran.render);
@@ -451,7 +451,7 @@ if (only.includes('play')) {
     return {
       fact: (({ phase, during, error }) => ({ phase, during: during ?? null, message: error.message }))(window.__heard[failed].value),
       saidAfterwards: window.__heard.slice(failed + 1).map((message) => message.kind),
-      storyStays: !document.getElementById('storybook-root').hidden,
+      storyStays: !document.getElementById('turbobook-root').hidden,
       // The test was under way: it says what it had got to, right before the run says that it failed.
       summary: summary.kind === 'core/test' && { status: summary.value.status, count: summary.value.count, steps: window.__heard.filter((message) => message.kind === 'core/steps' && message.value.status === 'running').length, lastStep: summary.value.steps.at(-1)?.status },
     };
@@ -471,7 +471,7 @@ if (only.includes('play')) {
 
   // 7. A story that throws while it renders is not a failed play function.
   ran = await run('fixture-greeting--throws');
-  play.renderFails = { phase: ran.render.phase, during: ran.render.during ?? null, steps: ran.steps.length, rootHidden: await page.locator('#storybook-root').isHidden() };
+  play.renderFails = { phase: ran.render.phase, during: ran.render.during ?? null, steps: ran.steps.length, rootHidden: await page.locator('#turbobook-root').isHidden() };
   check('render throws: failed, not during play, the error where the story would be', ran.render.phase === 'failed' && ran.render.during === undefined && play.renderFails.rootHidden, play.renderFails);
 
   // 8. The step debugger is a global: the play function is held after the step it names.
@@ -489,7 +489,7 @@ if (only.includes('play')) {
   play.pause = { after3: { phase: await phaseNow(), steps: await stepsNow() } };
   check('pause: held after step 3, the run not over', play.pause.after3.phase === 'rendered' && play.pause.after3.steps.join() === '1 step running,2 canvas.getByLabelText passed,3 userEvent.type passed', play.pause.after3);
   if (await page.evaluate(() => Boolean(window.navigation))) {
-    const show = (url) => page.evaluate((url) => void window.navigation.navigate(url, { history: 'replace', info: { sb: 2 } }).finished.catch(() => {}), url);
+    const show = (url) => page.evaluate((url) => void window.navigation.navigate(url, { history: 'replace', info: { turbobook: 2 } }).finished.catch(() => {}), url);
     await page.evaluate(() => (window.__mark = 'same document'));
     await show(pageUrl('fixture-subscribe--subscribes', { globals: { pauseAfter: 6 } }));
     await page.waitForFunction(() => window.__heard.some((message) => message.kind === 'core/steps' && message.value.id === 6 && message.value.status === 'passed'));
@@ -501,7 +501,7 @@ if (only.includes('play')) {
     check('pause: another number moves the hold, none lets the play function finish, all in one run', play.pause.after6.phase === 'rendered' && play.pause.after6.steps === 6 && play.pause.released.phase === 'played' && play.pause.released.steps === 16 && play.pause.released.runs === 1 && play.pause.released.sameDocument, play.pause);
     // Going back is a rerun with a lower number.
     await show(pageUrl('fixture-subscribe--subscribes', { globals: { pauseAfter: 1 } }));
-    await page.evaluate(() => void window.navigation.reload({ info: { sb: 2 } }).finished.catch(() => {}));
+    await page.evaluate(() => void window.navigation.reload({ info: { turbobook: 2 } }).finished.catch(() => {}));
     await page.waitForFunction(() => window.__heard.some((message) => message.run === 2 && message.kind === 'core/steps' && message.value.id === 2 && message.value.status === 'passed'));
     await settle(page, 300);
     play.pause.back = { phase: await phaseNow(), steps: await stepsNow() };
@@ -537,7 +537,7 @@ if (only.includes('play')) {
     });
     await fresh.addInitScript(() => {
       window.__heard = [];
-      window.addEventListener('message', (event) => event.data?.sb === 2 && window.__heard.push(event.data));
+      window.addEventListener('message', (event) => event.data?.turbobook === 2 && window.__heard.push(event.data));
     });
     await fresh.goto(origin + pageUrl(storyId));
     await fresh.waitForFunction(ended);
@@ -559,7 +559,7 @@ if (only.includes('play')) {
 
   // 11. Dev only: the server's own browser ran the same stories, and kept how they ended. A stream is not kept.
   if (!isStatic) {
-    const kept = JSON.parse(readFileSync(path.join(host, 'node_modules/.cache/storybook/reports.json'), 'utf8'));
+    const kept = JSON.parse(readFileSync(path.join(host, 'node_modules/.cache/turbobook/reports.json'), 'utf8'));
     const render = (storyId) => kept.find((report) => report.storyId === storyId && report.kind === 'core/render')?.value;
     const failed = render('fixture-subscribe--fails-an-assertion');
     play.server = { failed: failed && { phase: failed.phase, status: failed.status, during: failed.during, at: failed.error?.at }, passed: render('fixture-subscribe--subscribes')?.phase, kinds: [...new Set(kept.map((report) => report.kind))].sort() };
@@ -581,7 +581,7 @@ if (only.includes('manager')) {
   await page.addInitScript(() => {
     if (window !== window.top) return;
     window.__heard = [];
-    window.addEventListener('message', (event) => event.data?.sb === 2 && window.__heard.push(event.data));
+    window.addEventListener('message', (event) => event.data?.turbobook === 2 && window.__heard.push(event.data));
   });
   const frame = () => page.frameLocator('iframe[data-story-frame]');
   const inFrame = (fn, arg) => frame().locator('body').evaluate(fn, arg);
@@ -640,7 +640,7 @@ if (only.includes('manager')) {
   // 6. A story that fails: the frame shows why, and the shell says so.
   await page.goto(`${base}/story/fixture-greeting--throws/controls`);
   await page.getByTestId('story-status').waitFor();
-  manager.failure = { status: await page.getByTestId('story-status').innerText(), title: await page.getByTestId('story-status').getAttribute('title'), frame: (await frame().locator('#storybook-error').innerText()).split('\n')[0] };
+  manager.failure = { status: await page.getByTestId('story-status').innerText(), title: await page.getByTestId('story-status').getAttribute('title'), frame: (await frame().locator('#turbobook-error').innerText()).split('\n')[0] };
   check('manager failure', /throws while it renders/.test(manager.failure.title) && /throws while it renders/.test(manager.failure.frame), manager.failure);
   await sidebar('Default').click();
   await frame().getByText('Hi, world!').waitFor();
@@ -650,7 +650,7 @@ if (only.includes('manager')) {
   // 6b. An assertion that fails in a play function: the story stays in the frame with the reason under it, and the shell says so.
   await page.goto(`${base}/story/fixture-subscribe--fails-an-assertion/controls`);
   await page.getByTestId('story-status').waitFor();
-  manager.assertion = { status: await page.getByTestId('story-status').innerText(), title: (await page.getByTestId('story-status').getAttribute('title')).split('\n\n').slice(0, 2).join(' | '), storyStays: await frame().getByRole('alert').isVisible(), frame: (await frame().locator('#storybook-error').innerText()).split('\n\n').slice(0, 3).join(' | ') };
+  manager.assertion = { status: await page.getByTestId('story-status').innerText(), title: (await page.getByTestId('story-status').getAttribute('title')).split('\n\n').slice(0, 2).join(' | '), storyStays: await frame().getByRole('alert').isVisible(), frame: (await frame().locator('#turbobook-error').innerText()).split('\n\n').slice(0, 3).join(' | ') };
   check('manager assertion: the shell says the run failed, with the message', /Expected element to have text content/.test(manager.assertion.title) && manager.assertion.storyStays && /at \/src\/stories\/Subscribe\.stories\.tsx:\d+:\d+/.test(manager.assertion.frame), manager.assertion);
   await page.screenshot({ path: process.env.SHOTS ? `${process.env.SHOTS}/play-fails-manager.png` : undefined }).catch(() => {});
   await page.goto(`${base}/story/fixture-subscribe--subscribes/controls`);
@@ -688,31 +688,31 @@ if (only.includes('manager')) {
   // The page that loads there is not a story page. The frame sends it back at once.
   await page.waitForFunction(() => {
     const story = document.querySelector('iframe[data-story-frame]').contentWindow;
-    return story.__mark === undefined && story.location.pathname.includes('/preview/fixture-greeting--default') && story.document.querySelector('#storybook-root p');
+    return story.__mark === undefined && story.location.pathname.includes('/preview/fixture-greeting--default') && story.document.querySelector('#turbobook-root p');
   });
   manager.silentPage = { backAfterMs: Date.now() - started, shows: await frame().locator('p').first().innerText() };
 
   // 10. Docs: the frames of a page are a pool. On the next page they show other stories, and those that had loaded are not loaded again.
-  const docs = (id) => page.evaluate((id) => void window.__sbRouter.navigate({ to: `/docs/${id}` }), id);
+  const docs = (id) => page.evaluate((id) => void window.__turbobookRouter.navigate({ to: `/docs/${id}` }), id);
   const docFrames = () =>
     page.evaluate(() =>
       [...document.querySelectorAll('iframe[data-story-frame]')].map((frame) => ({
         story: frame.dataset.storyFrame,
         loaded: frame.contentWindow.location.href !== 'about:blank',
         kept: frame.contentWindow.__mark === 'same story page',
-        shows: frame.contentDocument.getElementById('storybook-root')?.innerText.trim().slice(0, 30),
+        shows: frame.contentDocument.getElementById('turbobook-root')?.innerText.trim().slice(0, 30),
       })),
     );
   await page.goto(`${base}/docs/example-button--docs`);
-  await page.waitForFunction(() => [...document.querySelectorAll('iframe[data-story-frame]')].every((frame) => frame.contentDocument?.querySelector('#storybook-root button')));
+  await page.waitForFunction(() => [...document.querySelectorAll('iframe[data-story-frame]')].every((frame) => frame.contentDocument?.querySelector('#turbobook-root button')));
   await page.evaluate(() => document.querySelectorAll('iframe[data-story-frame]').forEach((frame) => (frame.contentWindow.__mark = 'same story page')));
   const first = await docFrames();
   await docs('example-swatch--docs');
-  await page.waitForFunction(() => document.querySelectorAll('iframe[data-story-frame]').length > 4 && document.querySelector('iframe[data-story-frame]').contentDocument?.querySelector('#storybook-root > *') && document.querySelector('iframe[data-story-frame]').dataset.storyFrame.startsWith('example-swatch'));
+  await page.waitForFunction(() => document.querySelectorAll('iframe[data-story-frame]').length > 4 && document.querySelector('iframe[data-story-frame]').contentDocument?.querySelector('#turbobook-root > *') && document.querySelector('iframe[data-story-frame]').dataset.storyFrame.startsWith('example-swatch'));
   await page.waitForTimeout(500);
   const second = await docFrames();
   await docs('example-button--docs');
-  await page.waitForFunction((frames) => document.querySelectorAll('iframe[data-story-frame]').length === frames && [...document.querySelectorAll('iframe[data-story-frame]')].every((frame) => frame.contentDocument?.querySelector('#storybook-root button')), first.length);
+  await page.waitForFunction((frames) => document.querySelectorAll('iframe[data-story-frame]').length === frames && [...document.querySelectorAll('iframe[data-story-frame]')].every((frame) => frame.contentDocument?.querySelector('#turbobook-root button')), first.length);
   const third = await docFrames();
   manager.docsPool = {
     firstPage: { frames: first.length, loaded: first.filter((frame) => frame.loaded).length },
@@ -736,7 +736,7 @@ if (only.includes('hot') && !isStatic && browserName === 'chrome') {
   await page.addInitScript(() => {
     if (window !== window.top) return;
     window.__heard = [];
-    window.addEventListener('message', (event) => event.data?.sb === 2 && window.__heard.push(event.data));
+    window.addEventListener('message', (event) => event.data?.turbobook === 2 && window.__heard.push(event.data));
   });
   const frame = () => page.frameLocator('iframe[data-story-frame]');
   const inFrame = (fn, arg) => frame().locator('body').evaluate(fn, arg);
@@ -769,7 +769,7 @@ if (only.includes('hot') && !isStatic && browserName === 'chrome') {
     await frame().getByText('Good day, Storybook!').waitFor();
 
     // The story's file while another story is on screen: the edit is there when it is shown again.
-    const go = (to) => page.evaluate((to) => void window.__sbRouter.navigate({ to }), to);
+    const go = (to) => page.evaluate((to) => void window.__turbobookRouter.navigate({ to }), to);
     await go('/story/example-button--primary/controls');
     await frame().getByRole('button', { name: 'Button' }).waitFor();
     before = await runs();
@@ -794,7 +794,7 @@ if (only.includes('hot') && !isStatic && browserName === 'chrome') {
     await page.waitForTimeout(500);
     await page.goto(`${base}/story/fixture-greeting--played/controls`);
     await page.getByTestId('story-status').waitFor();
-    hot.brokenAtLoad = { reason: (await page.getByTestId('story-status').getAttribute('title')).split('\n')[0].slice(0, 200), page: (await frame().locator('#storybook-error').innerText()).split('\n')[0].slice(0, 200) };
+    hot.brokenAtLoad = { reason: (await page.getByTestId('story-status').getAttribute('title')).split('\n')[0].slice(0, 200), page: (await frame().locator('#turbobook-error').innerText()).split('\n')[0].slice(0, 200) };
     writeFileSync(storyFile, story);
     await frame().getByText('Hello, Storybook!').waitFor({ timeout: 10000 });
     hot.brokenAtLoad.recovered = (await page.getByTestId('story-status').count()) === 0;

@@ -2,14 +2,14 @@
 // with its elements and what to do about it, the tab, the highlight of one finding and of all of
 // them against the story, what the panel says after the story changed, and a story nothing is
 // known of.
-// Usage: node tools/a11y-panel-check.mjs [base] [--static] [--browser chrome|webkit]      base: http://localhost:6700/__storybook (dev) or http://localhost:6701 (static)
+// Usage: node tools/a11y-panel-check.mjs [base] [--static] [--browser chrome|webkit]      base: http://localhost:6700/__turbobook (dev) or http://localhost:6701 (static)
 // Prints JSON. `failed` and `problems` should be empty.
 import { chromium, webkit } from 'playwright-core';
 
-import { parseManagerHref, parseStoryPageUrl } from '../packages/sb/src/shared/contracts.ts';
+import { parseManagerHref, parseStoryPageUrl } from '../packages/turbobook/src/shared/contracts.ts';
 
 const args = process.argv.slice(2);
-const base = args.find((arg) => arg.startsWith('http')) ?? 'http://localhost:6700/__storybook';
+const base = args.find((arg) => arg.startsWith('http')) ?? 'http://localhost:6700/__turbobook';
 const live = !args.includes('--static');
 const browserName = args.includes('--browser') ? args[args.indexOf('--browser') + 1] : 'chrome';
 const basename = new URL(base).pathname.replace(/\/$/, '');
@@ -23,7 +23,7 @@ let blocked = false;
 async function open() {
   const context = await browser.newContext({ viewport: { width: 1440, height: 1100 } });
   // A tall panel, so a whole list is on screen.
-  await context.addInitScript(() => localStorage.setItem('sb:layout', JSON.stringify({ '--panel-height': '600px' })));
+  await context.addInitScript(() => localStorage.setItem('turbobook:layout', JSON.stringify({ '--panel-height': '600px' })));
   const page = await context.newPage();
   page.setDefaultTimeout(5000);
   const meant = /\.stories|Failed to load resource/;
@@ -33,7 +33,7 @@ async function open() {
     if (window.top !== window) return;
     // The stories whose run in this tab has said its last word, as the manager hears it.
     window.__ended = [];
-    addEventListener('message', ({ data }) => data?.sb === 2 && data.kind === 'core/render' && /played|failed/.test(data.value?.phase) && window.__ended.push(data.storyId));
+    addEventListener('message', ({ data }) => data?.turbobook === 2 && data.kind === 'core/render' && /played|failed/.test(data.value?.phase) && window.__ended.push(data.storyId));
     window.__shifts = [];
     try {
       new PerformanceObserver((list) => window.__shifts.push(...list.getEntries().filter((entry) => !entry.hadRecentInput).map((entry) => entry.value))).observe({ type: 'layout-shift', buffered: true });
@@ -67,7 +67,7 @@ const at = (storyId, panel = 'accessibility') => `${base}/story/${storyId}/${pan
 /** Opens a story, and waits until the page is alive and the story's run in the tab is over. */
 const go = async (storyId, panel) => {
   await page.goto(at(storyId, panel), { waitUntil: 'load' });
-  await page.waitForFunction((id) => window.__sbHydrated && window.__ended.includes(id), storyId);
+  await page.waitForFunction((id) => window.__turbobookHydrated && window.__ended.includes(id), storyId);
 };
 const story = () => page.frameLocator('iframe[data-story-frame]');
 const panel = () => page.getByTestId('a11y');
@@ -79,13 +79,13 @@ const rules = () =>
     .getByTestId('a11y-rule')
     .evaluateAll((rules) => rules.map((rule) => [rule.dataset.rule, rule.querySelector('.capitalize')?.textContent ?? null, Number(rule.querySelector('[aria-label$=element], [aria-label$=elements]').textContent), rule.querySelector('[aria-expanded]').getAttribute('aria-expanded') === 'true']));
 const rule = (id) => panel().locator(`[data-rule="${id}"]`);
-const boxes = () => page.locator('a.sb-tab, [data-testid=a11y] [role=tab], [data-testid=a11y-rule]').evaluateAll((parts) => parts.map((part) => [part.dataset.rule ?? part.firstChild.textContent, ...Object.values(part.getBoundingClientRect().toJSON()).slice(0, 4).map(Math.round)]));
+const boxes = () => page.locator('a.turbobook-tab, [data-testid=a11y] [role=tab], [data-testid=a11y-rule]').evaluateAll((parts) => parts.map((part) => [part.dataset.rule ?? part.firstChild.textContent, ...Object.values(part.getBoundingClientRect().toJSON()).slice(0, 4).map(Math.round)]));
 /** What the Accessibility tab of the panel bar says: its count and its status. */
-const tabSays = () => page.locator('a.sb-tab', { hasText: 'Accessibility' }).locator('.sb-fact').evaluate((fact) => [fact.textContent, fact.dataset.status ?? null]);
+const tabSays = () => page.locator('a.turbobook-tab', { hasText: 'Accessibility' }).locator('.turbobook-fact').evaluate((fact) => [fact.textContent, fact.dataset.status ?? null]);
 /** The highlight the story page was given: the story's own global, in the URL of its frame. */
 const highlight = () => page.locator('iframe[data-story-frame]').evaluate((element) => element.contentWindow.location.href).then((href) => parseStoryPageUrl(basename, href)?.globals.a11yHighlight ?? null);
 /** How many elements of the story have a line around them. */
-const lined = (selector = '*') => story().locator(`#storybook-root ${selector}`).evaluateAll((elements) => elements.filter((element) => getComputedStyle(element).outlineStyle === 'solid').length);
+const lined = (selector = '*') => story().locator(`#turbobook-root ${selector}`).evaluateAll((elements) => elements.filter((element) => getComputedStyle(element).outlineStyle === 'solid').length);
 const scripts = /\.m?js(\?|$)|\/@m\/|\/@id\/|\/@fs\/|\.tsx?(\?|$)/;
 
 const HARD = 'fixture-notice--hard-to-read';
@@ -110,7 +110,7 @@ const of = (result) => (list) => result[list].map(({ id, impact, total }) => [id
   else await expect('alive, the tab’s own check finds the same rule', async () => [(await rules()).map(([id]) => id), await tabSays()], [['color-contrast'], first.tab]);
   await expect('and nothing moved: no tab, no list, no rule', boxes, first.boxes);
   await expect('the browser saw no layout shift', () => page.evaluate(() => window.__shifts), []);
-  await expect('hydration found nothing to repair', () => page.evaluate(() => window.__sbRecoverable), []);
+  await expect('hydration found nothing to repair', () => page.evaluate(() => window.__turbobookRecoverable), []);
 
   // ───────────── A rule, its elements, and what to do about it ─────────────
   const [contrast] = result.violations;
@@ -151,7 +151,7 @@ const of = (result) => (list) => result[list].map(({ id, impact, total }) => [id
   await go('fixture-notice--default');
   await expect('a story with no finding: its tab says none, and the list says no rule failed', async () => [await tabSays(), await panel().locator('> p').innerText()], [['0', 'success'], 'No rule failed.']);
   await go('fixture-notice--not-checked');
-  await expect('a story that is not checked says so, and its tab says nothing', async () => [await panel().getByText('This story is not checked').count(), await counts(), await page.locator('a.sb-tab', { hasText: 'Accessibility' }).locator('.sb-fact').textContent()], [1, [['Violations', null, true], ['Passes', null, false], ['Inconclusive', null, false]], '']);
+  await expect('a story that is not checked says so, and its tab says nothing', async () => [await panel().getByText('This story is not checked').count(), await counts(), await page.locator('a.turbobook-tab', { hasText: 'Accessibility' }).locator('.turbobook-fact').textContent()], [1, [['Violations', null, true], ['Passes', null, false], ['Inconclusive', null, false]], '']);
 }
 
 // ───────────── The story changed after it was checked ─────────────
@@ -187,7 +187,7 @@ const of = (result) => (list) => result[list].map(({ id, impact, total }) => [id
     const first = new Map();
     const look = () => {
       // Every tab of the panel bar and of the three lists: where each was when it was first seen.
-      for (const part of document.querySelectorAll('a.sb-tab, [data-testid=a11y] [role=tab], [data-testid=a11y] [aria-label^=Highlight]')) {
+      for (const part of document.querySelectorAll('a.turbobook-tab, [data-testid=a11y] [role=tab], [data-testid=a11y] [aria-label^=Highlight]')) {
         const key = part.getAttribute('href')?.replace(/^.*\//, '') ?? part.getAttribute('aria-label') ?? part.firstChild.textContent;
         const { x, y, width } = part.getBoundingClientRect();
         const box = [x, y, width].map(Math.round).join();

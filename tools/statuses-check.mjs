@@ -1,14 +1,14 @@
 // The sidebar's statuses: the mark of a story and of what is below a component and a group, in the
 // first HTML and alive; when a mark shows; the filter by status, in the URL and rendered by the
 // server; the menu of a story; and that nothing moves when statuses arrive later.
-// Usage: node tools/statuses-check.mjs [base] [--static] [--browser chrome|webkit]      base: http://localhost:6700/__storybook (dev) or http://localhost:6701 (static)
+// Usage: node tools/statuses-check.mjs [base] [--static] [--browser chrome|webkit]      base: http://localhost:6700/__turbobook (dev) or http://localhost:6701 (static)
 // Prints JSON. `failed` and `problems` should be empty.
 import { chromium, webkit } from 'playwright-core';
 
-import { filterRows, isLeaf, isOpenIn, leadingTo, rowStatuses, visibleRows } from '../packages/sb/src/shared/tree.ts';
+import { filterRows, isLeaf, isOpenIn, leadingTo, rowStatuses, visibleRows } from '../packages/turbobook/src/shared/tree.ts';
 
 const args = process.argv.slice(2);
-const base = args.find((arg) => arg.startsWith('http')) ?? 'http://localhost:6700/__storybook';
+const base = args.find((arg) => arg.startsWith('http')) ?? 'http://localhost:6700/__turbobook';
 const live = !args.includes('--static');
 const browserName = args.includes('--browser') ? args[args.indexOf('--browser') + 1] : 'chrome';
 const browser = await (browserName === 'webkit' ? webkit.launch() : chromium.launch({ channel: 'chrome' }));
@@ -31,7 +31,7 @@ async function open() {
   await page.addInitScript(() => {
     if (window.top !== window) return;
     window.__ended = [];
-    addEventListener('message', ({ data }) => data?.sb === 2 && data.kind === 'core/render' && /played|failed/.test(data.value?.phase) && window.__ended.push(data.storyId));
+    addEventListener('message', ({ data }) => data?.turbobook === 2 && data.kind === 'core/render' && /played|failed/.test(data.value?.phase) && window.__ended.push(data.storyId));
     window.__shifts = [];
     try {
       new PerformanceObserver((list) => window.__shifts.push(...list.getEntries().filter((entry) => !entry.hadRecentInput).map((entry) => entry.value))).observe({ type: 'layout-shift', buffered: true });
@@ -74,16 +74,16 @@ const shown = (current, filter = NOTHING, opened = {}, known = statuses) => {
   return visibleRows(rows, isOpenIn({ ...leadingTo(rows, current), ...opened })).map((row) => [row[1], isLeaf(row) || LOUD.includes(marks[row[0]]) ? (marks[row[0]] ?? null) : null]);
 };
 /** What the tree shows: every row with the status of its mark. */
-const tree = (target = page) => target.locator('.sb-row').evaluateAll((rows) => rows.map((row) => [row.firstChild.textContent, row.querySelector('.sb-mark')?.dataset.status ?? null]));
+const tree = (target = page) => target.locator('.turbobook-row').evaluateAll((rows) => rows.map((row) => [row.firstChild.textContent, row.querySelector('.turbobook-mark')?.dataset.status ?? null]));
 /** Where every row is, and where its name is cut off. */
-const boxes = (target = page) => target.locator('.sb-row').evaluateAll((rows) => rows.map((row) => [row.firstChild.textContent, ...Object.values(row.getBoundingClientRect().toJSON()).slice(0, 4).map(Math.round), getComputedStyle(row).paddingRight]));
+const boxes = (target = page) => target.locator('.turbobook-row').evaluateAll((rows) => rows.map((row) => [row.firstChild.textContent, ...Object.values(row.getBoundingClientRect().toJSON()).slice(0, 4).map(Math.round), getComputedStyle(row).paddingRight]));
 const row = (name) => page.getByRole('treeitem', { name, exact: true });
-const mark = (name) => row(name).locator('.sb-mark');
+const mark = (name) => row(name).locator('.turbobook-mark');
 const shows = (name) => mark(name).evaluate((element) => getComputedStyle(element).opacity === '1');
 const at = (storyId, query = '') => `${base}/story/${storyId}/controls${query}`;
 const go = async (storyId, query) => {
   await page.goto(at(storyId, query), { waitUntil: 'load' });
-  await page.waitForFunction((id) => window.__sbHydrated && window.__ended.includes(id), storyId);
+  await page.waitForFunction((id) => window.__turbobookHydrated && window.__ended.includes(id), storyId);
 };
 const scripts = /\.m?js(\?|$)|\/@m\/|\/@id\/|\/@fs\/|\.tsx?(\?|$)/;
 /** Loads a page as the server sent it: no script of it ever runs. */
@@ -118,7 +118,7 @@ await expect('the server has run the stories this check is about', () => [status
   await expect('alive, the tree says the same', tree, first.tree);
   await expect('and no row moved', boxes, first.boxes);
   await expect('the browser saw no layout shift', () => page.evaluate(() => window.__shifts), []);
-  await expect('hydration found nothing to repair', () => page.evaluate(() => window.__sbRecoverable), []);
+  await expect('hydration found nothing to repair', () => page.evaluate(() => window.__turbobookRecoverable), []);
 }
 
 // ───────────── When a mark shows ─────────────
@@ -130,10 +130,10 @@ await expect('a row says its status to a screen reader', async () => [await row(
 
 // ───────────── The menu of a story ─────────────
 const menu = () => page.getByTestId('story-menu');
-const items = () => menu().getByRole('menuitem').evaluateAll((items) => items.map((item) => [[...item.childNodes].find((node) => node.nodeType === 3).textContent, item.querySelector('.sb-fact')?.textContent ?? null, item.querySelector('.sb-fact')?.dataset.status ?? null]));
+const items = () => menu().getByRole('menuitem').evaluateAll((items) => items.map((item) => [[...item.childNodes].find((node) => node.nodeType === 3).textContent, item.querySelector('.turbobook-fact')?.textContent ?? null, item.querySelector('.turbobook-fact')?.dataset.status ?? null]));
 {
   const story = await json(`story/${FAILS}`);
-  const tabs = await page.locator('a.sb-tab').evaluateAll((tabs) => tabs.map((tab) => [tab.firstChild.textContent, tab.getAttribute('href').split('/').at(-1).split('?')[0]]));
+  const tabs = await page.locator('a.turbobook-tab').evaluateAll((tabs) => tabs.map((tab) => [tab.firstChild.textContent, tab.getAttribute('href').split('/').at(-1).split('?')[0]]));
   const facts = { 'Interactions': story.facts['core/test'], 'Accessibility': story.facts['a11y/result'] };
   await row('Hard To Read Is An Error').hover();
   await mark('Hard To Read Is An Error').click();
@@ -206,7 +206,7 @@ const items = () => menu().getByRole('menuitem').evaluateAll((items) => items.ma
   const before = await boxes();
   await page.evaluate(() => (window.__shifts.length = 0));
   known = true;
-  await page.evaluate(() => window.__sbQueries.invalidateQueries({ queryKey: ['statuses'] }));
+  await page.evaluate(() => window.__turbobookQueries.invalidateQueries({ queryKey: ['statuses'] }));
   await expect('the statuses arrive: every row gets its mark', tree, shown(QUIET));
   await expect('and no row moved, and no name is cut off at another place', boxes, before);
   await expect('the browser saw no layout shift', () => page.evaluate(() => window.__shifts), []);

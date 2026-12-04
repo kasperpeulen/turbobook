@@ -1,4 +1,4 @@
-import type { Addon } from 'sb/contracts';
+import type { Addon } from 'turbobook/contracts';
 
 /**
  * Accessibility: every story is checked with axe once it has run, and what that found is a report

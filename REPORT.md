@@ -10,7 +10,7 @@ A second builder later replaced how the manager is built and served ("Linking th
 
 | Design point | Verdict |
 | -- | -- |
-| Storybook is a Vite plugin | Holds. One `storybook()` line in the user's `vite.config.ts`; dev under `/__storybook/`, static build with `vite build --mode storybook`. **[V]** |
+| Turbobook is a Vite plugin | Holds. One `turbobook()` line in the user's `vite.config.ts`; dev under `/__turbobook/`, static build with `vite build --mode turbobook`. **[V]** |
 | The manager is a guest in the user's Vite | **Replaced.** As an environment in the user's config it leaked in four places. It is now linked next to the user's Vite, with a config of its own, and three of the four leaks are gone (below). **[V]** |
 | React Router as a library, server rendering, server loaders | Holds. Clean hydration, redirects and errors travel in the data protocol. **[V]** |
 | No shells with waterfalls | Holds for the manager: 2 request waves in dev and in the static build. The story page is a second document, so its scripts are wave 3. **[V]** |
@@ -37,7 +37,7 @@ And Vite's dev server serves only its `client` environment, so the plugin served
 **Now.** The plugin links the manager: one Vite app build (`createBuilder`) with a config of its own, using the user's installed Vite and nothing of the user's: not their Vite config, not a `tsconfig.json` or a PostCSS config near a linked file. The core, both halves of every addon and the user's manager file are one module graph. Two environments are built from that one config: the files the browser loads, and one module the server renders pages with. Dev and the static build run the same link; in dev it watches its files and links again. The output is plain files, and the page is tied to them through the build's manifest, which is Vite's documented way to link a built client from a server-rendered page. **[V]**
 
 - **Leaks 1, 2 and 3 are gone**, with the module server, the `sbcore://` scheme, the React facade files, the `.mjs` naming, the patching of the host's plugins, the two environments, the publish-time build and the second Vite server of the static build. Leak 4 is about the story page and is still there. **[V]**
-- **An addon is plain imports.** `outside-addon/` has no `package.json`, no dependencies and no build. It imports `react` and `sb/manager` (any export of `sb` resolves, through the package's own `exports`), uses the manager's Tailwind classes and brings a CSS file of its own. Its state hook works (one React), its styles are in the first paint with JavaScript disabled, and its page still loads in two request waves. A missing export fails when linking, with the file and the line. **[V]**
+- **An addon is plain imports.** `outside-addon/` has no `package.json`, no dependencies and no build. It imports `react` and `turbobook/manager` (any export of `turbobook` resolves, through the package's own `exports`), uses the manager's Tailwind classes and brings a CSS file of its own. Its state hook works (one React), its styles are in the first paint with JavaScript disabled, and its page still loads in two request waves. A missing export fails when linking, with the file and the line. **[V]**
 - **The server render is part of the link**, not left in the user's Vite. Left there, a host that sets a JSX import source of its own (as Emotion and Preact users do) made every manager page an HTTP 500, because the manager's source was compiled with the host's settings. **[V]**
 - **Tailwind is compiled at link time**, over the core and the folder of every addon. That puts Tailwind on the user's machine. In return a class used only by an addon just works, and there is one stylesheet with one order. **[V]**
 
@@ -63,7 +63,7 @@ The bundler drops almost nothing today: the core already uses nearly all it ship
 - **Vite decides "production" from `NODE_ENV`, once, for the whole process**, and a dev server has set that to `development`. Without care the link inside a dev server is a development build: React's development JSX against a production React, and the router's development files. The link sets `NODE_ENV` to `production` while Vite resolves its config and puts it back, during the plugin's own start-up hook, before the dev server does anything else. A link in a process of its own would not need this. **[V]**
 - Each environment has its own watcher. A link counts as done when neither is building; in every edit traced the two started within 2 ms of each other. If one ever started after the other finished, a page could be rendered by a server module that is one link behind the browser's files, and would reload twice. Building both again from one watcher of our own would rule that out. **[V]** for the trace, **[J]** for the rest.
 - **A link that fails changes nothing.** Vite prints the error (twice, once per environment), open pages stay, and the last link that worked keeps serving until a link works again. Only when the very first link fails is there nothing to serve, and the page shows the error. **[V]**
-- **What is linked is decided once, when the dev server starts.** A change to the list of addons, to an `addon.ts`, or adding or removing `.storybook/manager.*` needs a restart of the dev server; removing the manager file without one makes every link fail. **[V]**
+- **What is linked is decided once, when the dev server starts.** A change to the list of addons, to an `addon.ts`, or adding or removing `.turbobook/manager.*` needs a restart of the dev server; removing the manager file without one makes every link fail. **[V]**
 - **The link runs wherever the plugin's dev server is created**, also when a tool only loads the user's Vite config to start a server of its own. **[D]**
 - **The manager in dev is the production build**: minified, with React's production build, so a hydration mismatch is "Minified React error #418" without the diff. The browser's files have source maps in dev. **[V]**
 - **The dev server's memory grows with every link.** In three runs of 200 saves it went from about 570 MB to between 1.6 and 2.4 GB, most of it in the first 40. The server's module is imported under a new name after every link, and Node never forgets a module; with the code from packages in a file of its own that import costs about 0.4 MB (4 MB as one file). The rest is in the bundler's watch mode, and is not tracked down. A day of work on the manager needs a restart now and then. **[V]** for the numbers, **[J]** for where the rest is.
@@ -90,7 +90,7 @@ The host page reports React 18.3.1; the manager runs 19.3.1. **[V]**
 
 **What changed.**
 
-- **The server knows the height.** A browser measures each story once and the server puts the number in the page. The static build opens every story page in the system's Chrome and writes the heights down (`plugin/measure.ts`). In dev the story frames report them and the server keeps them in `node_modules/.cache/storybook/heights.json`.
+- **The server knows the height.** A browser measures each story once and the server puts the number in the page. The static build opens every story page in the system's Chrome and writes the heights down (`plugin/measure.ts`). In dev the story frames report them and the server keeps them in `node_modules/.cache/turbobook/heights.json`.
 - **A frame never changes height while it is on screen.** A frame that was never seen (below the viewport) may still become right.
 - **The canvas has two frames.** The next story loads behind the one on screen and takes its place once it has painted.
 - The web fonts are `font-display: optional` and preloaded, so text is not swapped after the first paint.
@@ -229,7 +229,7 @@ About 1,850 lines, without the UI components, the routes and the addons.
 - **Hot module replacement for the manager.** An edit to the core or an addon links again and reloads the page, about 0.2 s. **[V]**
 - **A deploy-anywhere static build.** The linked files are relative now, but the pages are still rendered for Vite's `base`. **[V]**
 - **An addon with a dependency of its own**, to check that the bundler takes a CommonJS package as it takes React. **[J]**, not tested.
-- **A user's manager file that does something.** `.storybook/manager.ts` is imported by the browser's entry, and a CSS file it imports lands in the stylesheet. There is no API yet for it to call, and the server does not import it. **[V]**
+- **A user's manager file that does something.** `.turbobook/manager.ts` is imported by the browser's entry, and a CSS file it imports lands in the stylesheet. There is no API yet for it to call, and the server does not import it. **[V]**
 - **Most of CSF**: globals, loaders, `beforeEach`, deep parameter merging, testing-library in play functions, more than one renderer.
 - **Controls for args the index cannot read** (anything that is not a literal).
 - Tests and statuses, accessibility, viewport presets, resizable panels, search without JavaScript, MDX, composition.

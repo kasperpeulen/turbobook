@@ -13,14 +13,14 @@ import path from 'node:path';
 import { gzipSync } from 'node:zlib';
 import { chromium } from 'playwright-core';
 
-import { createCollector } from '../packages/sb/plugin/collector.ts';
+import { createCollector } from '../packages/turbobook/plugin/collector.ts';
 
 const args = process.argv.slice(2);
 const option = (name) => (args.includes(name) ? args[args.indexOf(name) + 1] : undefined);
-const dir = path.resolve(args[0] ?? 'host/storybook-static');
+const dir = path.resolve(args[0] ?? 'host/turbobook-static');
 const times = Number(option('--times') ?? 9);
 const stories = (option('--stories') ?? 'example-button--primary,fixture-deep-deeper-deepest-counter--default,fixture-subscribe--subscribes,example-page--logged-out').split(',');
-const origin = 'http://storybook.localhost';
+const origin = 'http://turbobook.localhost';
 const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.svg': 'image/svg+xml', '.woff2': 'font/woff2' };
 const file = async (pathname) => {
   const found = path.join(dir, pathname, path.extname(pathname) ? '' : 'index.html');
@@ -47,7 +47,7 @@ for (const storyId of stories) {
       window.__at = {};
       window.addEventListener('message', (event) => {
         const { kind, value } = event.data ?? {};
-        if (event.data?.sb !== 2 || event.data.type !== 'report') return;
+        if (event.data?.turbobook !== 2 || event.data.type !== 'report') return;
         const name = kind === 'core/render' ? value.phase : kind;
         // The first time a phase is said, and the last time anything else is.
         if (kind !== 'core/render' || !(name in window.__at)) window.__at[name] = performance.now();
@@ -82,7 +82,7 @@ const everyStory = readdirSync(path.join(dir, 'preview'));
   await page.exposeFunction('__checked', (ms, first) => checks.push({ ms, first }));
   await page.addInitScript(() => {
     window.__heard = [];
-    addEventListener('message', (event) => event.data?.sb === 2 && window.__heard.push(event.data));
+    addEventListener('message', (event) => event.data?.turbobook === 2 && window.__heard.push(event.data));
     // axe puts itself on the window, and gets its `run` after that. Each run is timed; the first of a document is told apart.
     let axe;
     let runs = 0;
@@ -106,7 +106,7 @@ const everyStory = readdirSync(path.join(dir, 'preview'));
   });
   const over = () => window.__heard.some((message) => message.value?.phase === 'played' || message.value?.phase === 'failed');
   const show = async (url) => {
-    await page.evaluate((url) => ((window.__heard.length = 0), void window.navigation.navigate(url, { history: 'replace', info: { sb: 2 } }).finished.catch(() => {})), url);
+    await page.evaluate((url) => ((window.__heard.length = 0), void window.navigation.navigate(url, { history: 'replace', info: { turbobook: 2 } }).finished.catch(() => {})), url);
     await page.waitForFunction(over, null, { timeout: 15_000 }).catch(() => {});
   };
   await page.goto(`${origin}/preview/${everyStory[0]}/`);
@@ -125,7 +125,7 @@ const everyStory = readdirSync(path.join(dir, 'preview'));
         const table = document.body.appendChild(document.createElement('table'));
         table.innerHTML = Array.from({ length: rows }, (_, i) => `<tr><td>${i}</td><td>Row ${i}</td><td>ada@example.com</td><td>Amsterdam</td><td>active</td></tr>`).join('');
         window.__heard.length = 0;
-        void window.navigation.reload({ info: { sb: 2 } }).finished.catch(() => {});
+        void window.navigation.reload({ info: { turbobook: 2 } }).finished.catch(() => {});
         return document.body.querySelectorAll('*').length;
       }, rows);
       await page.waitForFunction(over, null, { timeout: 60_000 });

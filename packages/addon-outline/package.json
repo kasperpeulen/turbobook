@@ -1,9 +1,9 @@
 {
-  "name": "sb-addon-outline",
+  "name": "turbobook-addon-outline",
   "version": "0.0.0",
   "private": true,
   "type": "module",
   "exports": { "./addon": "./addon.ts", "./preview": "./src/preview.ts", "./package.json": "./package.json" },
-  "peerDependencies": { "sb": "workspace:*" },
-  "devDependencies": { "sb": "workspace:*" }
+  "peerDependencies": { "turbobook": "workspace:*" },
+  "devDependencies": { "turbobook": "workspace:*" }
 }

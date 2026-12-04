@@ -13,13 +13,13 @@ import http from 'node:http';
 import path from 'node:path';
 import * as playwright from 'playwright-core';
 
-import { ALL, countTags, DOCS_TAG, filterRows, isLeaf, isOpenIn, leadingTo, neighbour, rowStatuses, visibleRows } from '../packages/sb/src/shared/tree.ts';
+import { ALL, countTags, DOCS_TAG, filterRows, isLeaf, isOpenIn, leadingTo, neighbour, rowStatuses, visibleRows } from '../packages/turbobook/src/shared/tree.ts';
 
 /** What the tag filter leaves of some rows. */
 const filterByTags = (rows, tags) => filterRows(rows, { tags, statuses: [] }, {});
 
 const option = (name) => (process.argv.includes(name) ? process.argv[process.argv.indexOf(name) + 1] : undefined);
-const origin = process.argv[2]?.startsWith('http') ? process.argv[2] : 'http://localhost:6700/__storybook';
+const origin = process.argv[2]?.startsWith('http') ? process.argv[2] : 'http://localhost:6700/__turbobook';
 const engine = option('--browser') ?? 'chromium';
 const shots = option('--shots');
 if (shots) mkdirSync(shots, { recursive: true });
@@ -29,7 +29,7 @@ const context = await browser.newContext({ viewport: { width: 1440, height: 900 
 await context.addInitScript(() => {
   if (window.top !== window) return;
   window.__ended = [];
-  addEventListener('message', ({ data }) => data?.sb === 2 && data.kind === 'core/render' && /played|failed/.test(data.value?.phase) && window.__ended.push(data.storyId));
+  addEventListener('message', ({ data }) => data?.turbobook === 2 && data.kind === 'core/render' && /played|failed/.test(data.value?.phase) && window.__ended.push(data.storyId));
 });
 const page = await context.newPage();
 const problems = [];
@@ -58,7 +58,7 @@ const frame = () => page.frameLocator('[data-testid="canvas"] iframe');
 /** Where the page is, from the manager's root on: `/story/<id>/<panel>`. */
 const pathname = () => new URL(page.url()).pathname.slice(new URL(origin).pathname.replace(/\/$/, '').length);
 const currentId = () => pathname().split('/')[2];
-const ready = (page) => page.waitForFunction(() => window.__sbHydrated);
+const ready = (page) => page.waitForFunction(() => window.__turbobookHydrated);
 const open = async (url) => {
   await page.goto(`${origin}${url}`);
   await ready(page);
@@ -153,7 +153,7 @@ const start = 'example-button--primary';
   const after = await whole.newPage();
   watch(after);
   await after.goto(url);
-  await after.waitForFunction(() => window.__sbHydrated && window.__sbQueries.getQueryData(['sidebar']));
+  await after.waitForFunction(() => window.__turbobookHydrated && window.__turbobookQueries.getQueryData(['sidebar']));
   const hydrated = (out.firstPaint.hydrated = await read(after));
   await expect('nothing moves the tree until after hydration', () => hydrated.painted, [asSent.scrollTop]);
   await expect('the selected row is still in view after hydration', () => hydrated.inView, true);
@@ -164,7 +164,7 @@ const start = 'example-button--primary';
     const answer = await fetch(new URL(request.url, origin));
     const body = Buffer.from(await answer.arrayBuffer());
     response.writeHead(answer.status, { 'content-type': answer.headers.get('content-type') ?? '' });
-    const cut = body.indexOf('<script id="sb-tree-placed"');
+    const cut = body.indexOf('<script id="turbobook-tree-placed"');
     if (cut < 0) return response.end(body);
     response.write(body.subarray(0, cut));
     setTimeout(() => response.end(body.subarray(cut)), 400);
@@ -188,7 +188,7 @@ const start = 'example-button--primary';
 
   // A sidebar that is hidden when the page arrives has no tree to scroll. It is placed when it is shown.
   const hidden = await browser.newContext(low);
-  await hidden.addInitScript(() => localStorage.setItem('sb:layout', JSON.stringify({ nav: 'hidden' })));
+  await hidden.addInitScript(() => localStorage.setItem('turbobook:layout', JSON.stringify({ nav: 'hidden' })));
   const later = await hidden.newPage();
   watch(later);
   await later.goto(url);
@@ -278,7 +278,7 @@ await shot('search-recent');
 await search.fill(component[1].slice(0, -2).toLowerCase());
 await expect('a component is found by the start of its name', async () => (await results()).includes(`${component[1]} | ${pathTo(component)}`), true);
 await expect('and stands for its pages', async () => (await results()).filter((result) => result.endsWith(` | ${pathTo(story)}`)), []);
-await expect('the match is marked', () => sidebar.locator('.sb-result mark').first().innerText(), component[1].slice(0, -2));
+await expect('the match is marked', () => sidebar.locator('.turbobook-result mark').first().innerText(), component[1].slice(0, -2));
 await shot('search-results');
 // The same name with a letter missing, and the start of the story's.
 out.search.typo = `${component[1].slice(0, 2)}${component[1].slice(3)} ${story[1].slice(0, 4)}`.toLowerCase();
@@ -376,7 +376,7 @@ await expect('closing a settings page goes back', pathname, `/story/${start}/con
 await page.keyboard.press('ControlOrMeta+,');
 await page.waitForURL(/settings\/about/);
 
-out.hydrationErrors = await page.evaluate(() => window.__sbRecoverable);
+out.hydrationErrors = await page.evaluate(() => window.__turbobookRecoverable);
 out.problems = problems;
 console.log(JSON.stringify(out, null, 2));
 await browser.close();

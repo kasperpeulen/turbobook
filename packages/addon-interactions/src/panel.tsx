@@ -1,7 +1,7 @@
 import { CheckIcon, FastForwardIcon, PlayBackIcon, PlayIcon, PlayNextIcon, RewindIcon, StopAltIcon, SyncIcon } from '@storybook/icons';
 import { useEffect, useMemo, useRef, useState, type ReactElement } from 'react';
-import { foldSteps, PAUSE_AFTER, reports, type ErrorInfo, type SourceLocation, type Step } from 'sb/contracts';
-import { api, cn, read, rerun, Tool, useOpenInEditor, useParams, useReport, useStoryGlobal, useStream, useSuspenseQuery, type LoaderArgs } from 'sb/manager';
+import { foldSteps, PAUSE_AFTER, reports, type ErrorInfo, type SourceLocation, type Step } from 'turbobook/contracts';
+import { api, cn, read, rerun, Tool, useOpenInEditor, useParams, useReport, useStoryGlobal, useStream, useSuspenseQuery, type LoaderArgs } from 'turbobook/manager';
 
 import type server from './api.ts';
 import { debuggerOf, rowsOf, type Move, type Row, type Run } from './steps.ts';

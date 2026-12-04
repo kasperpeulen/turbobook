@@ -1,7 +1,7 @@
 // What the accessibility check says about a story, and the state that highlights one finding in it.
 // Both halves of the addon read this file: the story page writes the report, a panel reads it.
 import type { ContextSpec, RunOptions, Spec } from 'axe-core';
-import { defineReport, type ErrorInfo, type FactFields } from 'sb/contracts';
+import { defineReport, type ErrorInfo, type FactFields } from 'turbobook/contracts';
 
 /** An element a rule looked at. */
 export type A11yNode = {

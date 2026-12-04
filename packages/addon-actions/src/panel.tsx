@@ -1,5 +1,5 @@
-import { actionCalls, api, Button, clearStream, read, useParams, useReport, useStream, useSuspenseQuery, type LoaderArgs } from 'sb/manager';
-import { reports } from 'sb/contracts';
+import { actionCalls, api, Button, clearStream, read, useParams, useReport, useStream, useSuspenseQuery, type LoaderArgs } from 'turbobook/manager';
+import { reports } from 'turbobook/contracts';
 
 import { handlersOf } from './handlers.ts';
 
