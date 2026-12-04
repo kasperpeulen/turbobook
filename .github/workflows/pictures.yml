@@ -1,7 +1,8 @@
 name: Pictures
 # The pictures of the stories, made where they are compared: on CI's Linux. A picture depends on the
 # machine that made it (its fonts, how it draws them), so nobody makes them by hand. This runs every
-# story that is a test with `vitest run -u` and commits the pictures that changed to the branch.
+# story that is a test with `vitest run -u`, removes the pictures of stories that have none any more
+# (`tools/prune-pictures.ts`), and commits what changed to the branch.
 # Ask for it with the label `pictures` on a pull request, or `gh workflow run pictures.yml --ref <branch>`.
 # A commit pushed from here starts no other workflow (GitHub's rule): push again, or run `check` again.
 on:
@@ -26,7 +27,7 @@ jobs:
       - uses: pnpm/setup@731dfb6463bbd11c11fd0ee11fe00ed0e36d48a1 # v3.2.0
         with:
           cache: true
-      - run: pnpm test:stories -u
+      - run: pnpm test:stories -u --reporter=default --reporter=../tools/prune-pictures.ts
       - name: Commit the pictures that changed
         run: |
           git add --all -- '*/__screenshots__/*'
