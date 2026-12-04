@@ -109,17 +109,19 @@ test('afterEach: the story own first, then its meta, then the preview; every hoo
   assert.deepEqual(compose([{ beforeEach: () => {} }, {}]).afterEach, { test: [], rest: [] });
 });
 
-test('the test of a story: its play function, and its afterEach hooks up to the last that takes a tool', () => {
+test('the test of a story: its play function, and its afterEach hooks that take a tool', () => {
   const check = ({ parameters }: StoryContext) => parameters;
   const asserts = ({ expect }: PlayContext) => expect;
   const plain = () => {};
   // No tool is taken: nothing of the test API is loaded, and the story has no steps.
   assert.deepEqual(compose([{ afterEach: check }, { afterEach: plain }, {}]).afterEach, { test: [], rest: [plain, check] });
   assert.equal(compose([{ afterEach: check }, {}]).tested, false);
-  // The hooks of an addon come last, so its check looks at the story after the test, and is not part of it.
+  // A hook that takes a tool is the test, wherever it is declared. The others run after it, in their order.
   const story = compose([{ afterEach: check }, { afterEach: asserts }, { afterEach: plain }, {}], 2);
-  assert.deepEqual(story.afterEach, { test: [plain, asserts], rest: [check] });
+  assert.deepEqual(story.afterEach, { test: [asserts], rest: [plain, check] });
   assert.equal(story.tested, true);
+  // So an addon's check is after the test also when an addon listed before it tests something.
+  assert.deepEqual(compose([{ afterEach: asserts }, { afterEach: check }, {}], 2).afterEach, { test: [asserts], rest: [check] });
   // A hook that takes its context whole may use any tool.
   const whole = (context: PlayContext) => context;
   assert.deepEqual(compose([{ afterEach: whole }, {}]).afterEach, { test: [whole], rest: [] });

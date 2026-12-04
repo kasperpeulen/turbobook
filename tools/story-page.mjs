@@ -407,7 +407,17 @@ if (only.includes('play')) {
     ran.render.during === 'play' && waited?.status === 'failed' && waited.ms >= 300 && waited.ms < 600 && waited.error.message === 'expect(element).toHaveTextContent()\n\nExpected element to have text content:\n  Thanks!\nReceived:\n  Enter an email address.' && waited.error.at?.file === play.failsWaiting.expectedAt.file && waited.error.at.line === play.failsWaiting.expectedAt.line && JSON.stringify(waited.error) === JSON.stringify(ran.render.error),
     play.failsWaiting,
   );
+  check('waitFor: the arguments of the call, its callback first', JSON.stringify(waited?.args) === '[{"$fn":"anonymous"},{"timeout":300}]', waited?.args);
   check('waitFor fails: no try of its callback is a step', play.failsWaiting.steps.join() === 'canvas.getByRole,userEvent.click,waitFor,afterEach,4>canvas.queryAllByRole,4>canvas.queryAllByRole,4>expect.toBeLessThanOrEqual', play.failsWaiting.steps);
+
+  // 5d. A `waitFor` that gives up on a callback which is still waiting: what the play function does next is reported like the rest.
+  ran = await run('fixture-subscribe--gives-up-waiting');
+  play.givesUp = { phase: ran.render.phase, steps: ran.steps.map((step) => `${step.name} ${step.status}`), summary: ran.tests[0]?.value.status };
+  check(
+    'waitFor gives up on a callback that is still waiting: the steps after it are all there',
+    play.givesUp.phase === 'played' && play.givesUp.steps.join() === 'waitFor failed,expect.rejects.toThrow passed,canvas.getByLabelText passed,userEvent.type passed,canvas.getByRole passed,userEvent.click passed,canvas.findByRole passed,expect.toHaveTextContent passed,afterEach passed,canvas.queryAllByRole passed,canvas.queryAllByRole passed,expect.toBeLessThanOrEqual passed' && summed(ran) && play.givesUp.summary === 'success',
+    play.givesUp,
+  );
 
   // 6. A play function that throws by itself, and a query that finds nothing.
   ran = await run('fixture-deep-deeper-deepest-counter--play-fails');
@@ -437,8 +447,16 @@ if (only.includes('play')) {
   await settle(page, 400);
   play.uncaught = await page.evaluate(() => {
     const failed = window.__heard.findIndex((message) => message.value?.phase === 'failed');
-    return { fact: (({ phase, during, error }) => ({ phase, during: during ?? null, message: error.message }))(window.__heard[failed].value), saidAfterwards: window.__heard.slice(failed + 1).map((message) => message.kind), storyStays: !document.getElementById('storybook-root').hidden };
+    const summary = window.__heard[failed - 1];
+    return {
+      fact: (({ phase, during, error }) => ({ phase, during: during ?? null, message: error.message }))(window.__heard[failed].value),
+      saidAfterwards: window.__heard.slice(failed + 1).map((message) => message.kind),
+      storyStays: !document.getElementById('storybook-root').hidden,
+      // The test was under way: it says what it had got to, right before the run says that it failed.
+      summary: summary.kind === 'core/test' && { status: summary.value.status, count: summary.value.count, steps: window.__heard.filter((message) => message.kind === 'core/steps' && message.value.status === 'running').length, lastStep: summary.value.steps.at(-1)?.status },
+    };
   });
+  check('uncaught while playing: the test says what it had got to, as an error, before the run fails', play.uncaught.summary && play.uncaught.summary.status === 'error' && play.uncaught.summary.count === play.uncaught.summary.steps && play.uncaught.summary.count > 3, play.uncaught.summary);
   check('uncaught while playing: failed, not during play, the story stays and its play function says no more', play.uncaught.fact.phase === 'failed' && play.uncaught.fact.during === null && play.uncaught.fact.message === 'Nobody caught this.' && play.uncaught.storyStays && !play.uncaught.saidAfterwards.includes('core/steps') && !play.uncaught.saidAfterwards.includes('core/render'), play.uncaught);
 
   // 6d. A build: a source map that never answers does not keep a failed run from ending.

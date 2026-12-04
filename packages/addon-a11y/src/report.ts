@@ -5,13 +5,18 @@ import { defineReport, type ErrorInfo, type FactFields } from 'sb/contracts';
 
 /** An element a rule looked at. */
 export type A11yNode = {
-  /** A CSS selector that finds the element in the story page. */
-  target: string;
-  /** The element as it is written, cut short. */
-  html: string;
-  /** Of a rule that failed or could not be decided: what is wrong with this element, in axe's words. */
+  /**
+   * Where the element is: a CSS selector per tree, outermost first. One selector: the element is
+   * in the page itself, and that selector finds it. More: it is inside a shadow tree or a frame.
+   */
+  target: string[];
+  /** Of a rule that failed or could not be decided: the element as it is written, cut short. */
+  html?: string;
+  /** And what is wrong with it, in axe's words. */
   summary?: string;
 };
+/** How many of its elements a rule lists. A table of a thousand rows has a thousand cells that pass. */
+export const NODES = 50;
 
 export type A11yRule = {
   /** axe's name of the rule: `color-contrast`. */
@@ -25,6 +30,9 @@ export type A11yRule = {
   impact?: 'minor' | 'moderate' | 'serious' | 'critical';
   /** What the rule belongs to: `wcag2aa`, `best-practice`. */
   tags: string[];
+  /** How many elements the rule has in this list. */
+  total: number;
+  /** The first `NODES` of them. */
   nodes: A11yNode[];
 };
 
@@ -47,7 +55,7 @@ export type A11yParameters = {
    * `off`: the story is not checked.
    */
   test?: 'off' | 'todo' | 'error';
-  /** What is checked: a selector, or `{ include, exclude }`. Left out, the whole page. */
+  /** What is checked: a selector, or `{ include, exclude }`. Left out, the body of the page. */
   context?: ContextSpec;
   /** What axe is configured with (`axe.configure`): `{ rules: [{ id: 'color-contrast', enabled: false }] }`. */
   config?: Spec;
@@ -57,8 +65,8 @@ export type A11yParameters = {
 
 /**
  * Highlighting is state, not a message: this global, set for one story. The page draws a line
- * around the elements that the rule has in that list, in what its own last check found.
- * Without it nothing is highlighted.
+ * around the elements that the rule has in that list (`nodes`), in what its own last check found.
+ * Without it nothing is highlighted. An element inside a shadow tree or a frame gets no line.
  */
 export const HIGHLIGHT = 'a11yHighlight';
 export type A11yHighlight = { list: A11yList; rule: string };

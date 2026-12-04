@@ -37,7 +37,9 @@ const isPlain = (value: object) => {
 const named = (name: unknown, fallback: string) => (typeof name === 'string' && name ? name : fallback);
 
 export function encodeValue(value: unknown): Encoded {
-  // It never throws: what a story hands a report is not checked first.
+  // It does not throw: what a story hands a report is not checked first. A value that cannot be
+  // looked at is a marker: `Storage.prototype`, whose `length` throws when it is read, a getter of
+  // the user's own, a proxy that was revoked.
   // Three things end a walk early, each with a marker in place of the value:
   //   a cycle       the arrays and objects the walk is inside of are kept; meeting one again is a cycle
   //   depth         past 12 levels
@@ -46,7 +48,21 @@ export function encodeValue(value: unknown): Encoded {
   // An object that is merely used twice is encoded twice: that is what it is.
   const inside = new Set<object>();
   let room = 10_000;
+  const unreadable = (value: unknown): Json => {
+    try {
+      return { $instance: named((value as { constructor?: { name?: unknown } }).constructor?.name, 'object') };
+    } catch {
+      return { $instance: 'object' };
+    }
+  };
   const encode = (value: unknown): Json => {
+    try {
+      return walk(value);
+    } catch {
+      return unreadable(value);
+    }
+  };
+  const walk = (value: unknown): Json => {
     if (value === undefined) return { $undefined: true };
     if (value === null || typeof value === 'boolean' || typeof value === 'string') return value;
     if (typeof value === 'number') return Number.isFinite(value) ? value : { $instance: String(value) };
@@ -76,9 +92,6 @@ export function encodeValue(value: unknown): Encoded {
       const out: { [key: string]: Json } = Object.fromEntries(Object.entries(value).map(([key, item]) => [key, encode(item)]));
       // A user object that happens to have a `$` key is wrapped, so it is never read as a tag.
       return Object.keys(out).some((key) => key.startsWith('$')) ? { $escaped: out } : out;
-    } catch {
-      // A property that throws when it is read: `Storage.prototype.length`, a getter of the user's own.
-      return { $instance: named((value as { constructor?: { name?: unknown } }).constructor?.name, 'object') };
     } finally {
       inside.delete(value);
     }
@@ -373,8 +386,8 @@ export const isUp = (data: unknown): data is Up => {
 //   5. the story's test: play, then the `afterEach` hooks that take a tool of the play context.
 //      What they do is the stream `core/steps`, as it happens. When the test is over, report
 //      `core/test`: how it went, and its steps as one list. A story without a test reports neither.
-//   6. the `afterEach` hooks that are left: those after the last one that takes a tool. An addon's
-//      check of the story is one of these (`a11y/result`), and reports a fact of its own.
+//   6. the `afterEach` hooks that take no tool. An addon's check of the story is one of these
+//      (`a11y/result`), and reports a fact of its own.
 //   7. report `core/render` { phase: 'played' } or { phase: 'failed' }, with `during: 'play'` when
 //      it was the test that failed. This is the last word of a run: a host waits for it.
 //   `core/height` whenever the height changes.
@@ -446,7 +459,7 @@ type StepCall = {
    * after the play function.
    */
   name: string;
-  /** The arguments of the call. Of a `step`, its name only. */
+  /** The arguments of the call. Of a `step`, its name only: its body is the steps in it. */
   args: Encoded[];
   /** The group this step happened in. */
   parent?: number;
@@ -480,6 +493,10 @@ export const foldSteps = (entries: StepEntry[]): Step[] => {
  * server keeps it: a page that was not there for the run has the steps, and the sidebar a status.
  * `status` is `success` or `error`, `count` the number of steps. A story without a test (no play
  * function, and no `afterEach` that takes a tool) does not report this.
+ * A run that fails with its test under way (the story throws on a click, something is caught by
+ * nobody) says it then, with `error` and the steps so far: one that had not ended is `running`.
+ * What a test failed with outside any step (a play function that throws by itself) is not here:
+ * it is the `error` of `core/render`.
  */
 export type TestFact = FactFields & { steps: Step[] };
 

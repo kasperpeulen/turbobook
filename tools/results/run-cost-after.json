@@ -1,100 +1,180 @@
 {
+  "of": "this piece (SB-2663), with the accessibility addon; the server's browser over the 59 stories that main has too (--same-as)",
   "dir": "host/storybook-static",
   "times": 9,
   "pages": {
     "example-button--primary": {
       "scripts": 10,
-      "gzipKb": 235.6,
-      "firstPaintMs": 40,
+      "gzipKb": 238.8,
+      "firstPaintMs": 44,
       "renderedMs": 27,
-      "overMs": 89,
-      "checkedMs": 89
+      "overMs": 99,
+      "checkedMs": 99
     },
     "fixture-deep-deeper-deepest-counter--default": {
       "scripts": 7,
-      "gzipKb": 232.1,
-      "firstPaintMs": 36,
-      "renderedMs": 23,
-      "overMs": 85,
-      "checkedMs": 85
+      "gzipKb": 235.4,
+      "firstPaintMs": 40,
+      "renderedMs": 24,
+      "overMs": 97,
+      "checkedMs": 97
     },
     "fixture-subscribe--subscribes": {
       "scripts": 10,
-      "gzipKb": 343.2,
-      "firstPaintMs": 40,
-      "renderedMs": 24,
-      "overMs": 364,
-      "checkedMs": 364
+      "gzipKb": 346.7,
+      "firstPaintMs": 36,
+      "renderedMs": 25,
+      "overMs": 368,
+      "checkedMs": 368
     },
     "example-page--logged-out": {
       "scripts": 9,
-      "gzipKb": 233.6,
-      "firstPaintMs": 44,
-      "renderedMs": 27,
-      "overMs": 98,
-      "checkedMs": 98
+      "gzipKb": 236.8,
+      "firstPaintMs": 40,
+      "renderedMs": 29,
+      "overMs": 109,
+      "checkedMs": 109
     },
     "fixture-notice--not-checked": {
       "scripts": 8,
-      "gzipKb": 163.1,
-      "firstPaintMs": 40,
-      "renderedMs": 24,
-      "overMs": 55
+      "gzipKb": 163.3,
+      "firstPaintMs": 32,
+      "renderedMs": 23,
+      "overMs": 53
     }
+  },
+  "check": {
+    "stories": 62,
+    "ms": {
+      "min": 2,
+      "median": 4,
+      "max": 13
+    },
+    "large": [
+      {
+        "elements": 3007,
+        "checkMs": 206,
+        "factKb": 5.5
+      },
+      {
+        "elements": 12007,
+        "checkMs": 760,
+        "factKb": 5.5
+      }
+    ]
   },
   "collector": [
     {
-      "stories": 67,
+      "stories": 59,
       "concurrency": 8,
-      "ms": 3798,
+      "ms": 3828,
       "rounds": [
-        3807,
-        3798,
-        3751,
-        3826,
-        3778
+        3800,
+        3828,
+        3837,
+        3779,
+        3876
       ],
-      "perStoryMs": 56.7,
+      "perStoryMs": 64.9,
       "facts": {
-        "core/render": 67,
-        "core/prepared": 67,
-        "core/project": 67,
-        "core/height": 65,
-        "a11y/result": 64,
-        "core/test": 20
+        "core/render": {
+          "stories": 59,
+          "medianKb": 0,
+          "averageKb": 0.2,
+          "maxKb": 3.6
+        },
+        "core/prepared": {
+          "stories": 59,
+          "medianKb": 0.2,
+          "averageKb": 0.2,
+          "maxKb": 2
+        },
+        "core/project": {
+          "stories": 59,
+          "medianKb": 0.3,
+          "averageKb": 0.3,
+          "maxKb": 0.3
+        },
+        "core/height": {
+          "stories": 57,
+          "medianKb": 0,
+          "averageKb": 0,
+          "maxKb": 0
+        },
+        "a11y/result": {
+          "stories": 57,
+          "medianKb": 1.8,
+          "averageKb": 3.1,
+          "maxKb": 10.5
+        },
+        "core/test": {
+          "stories": 13,
+          "medianKb": 0.7,
+          "averageKb": 2.3,
+          "maxKb": 15.9
+        }
       }
     },
     {
-      "stories": 67,
+      "stories": 59,
       "concurrency": 1,
-      "ms": 9206,
+      "ms": 8230,
       "rounds": [
-        9456,
-        9393,
-        9200,
-        9206,
-        9153
+        8169,
+        8199,
+        8230,
+        8231,
+        8245
       ],
-      "perStoryMs": 137.4,
+      "perStoryMs": 139.5,
       "facts": {
-        "core/render": 67,
-        "core/prepared": 67,
-        "core/project": 67,
-        "core/height": 65,
-        "a11y/result": 64,
-        "core/test": 20
+        "core/render": {
+          "stories": 59,
+          "medianKb": 0,
+          "averageKb": 0.2,
+          "maxKb": 3.6
+        },
+        "core/prepared": {
+          "stories": 59,
+          "medianKb": 0.2,
+          "averageKb": 0.2,
+          "maxKb": 2
+        },
+        "core/project": {
+          "stories": 59,
+          "medianKb": 0.3,
+          "averageKb": 0.3,
+          "maxKb": 0.3
+        },
+        "core/height": {
+          "stories": 57,
+          "medianKb": 0,
+          "averageKb": 0,
+          "maxKb": 0
+        },
+        "a11y/result": {
+          "stories": 57,
+          "medianKb": 1.8,
+          "averageKb": 3.1,
+          "maxKb": 10.5
+        },
+        "core/test": {
+          "stories": 13,
+          "medianKb": 0.7,
+          "averageKb": 2.3,
+          "maxKb": 15.9
+        }
       }
     }
   ],
   "buildReport": {
-    "link manager": 243,
-    "bundle story pages": 61,
+    "link manager": 222,
+    "bundle story pages": 96,
     "index": 7,
-    "story pages": 16,
-    "run stories": 4224,
-    "answers": 287,
-    "render": 567,
-    "total": 5426
-  },
-  "of": "this piece (SB-2663), with the accessibility addon"
+    "story pages": 20,
+    "run stories": 4223,
+    "answers": 285,
+    "render": 559,
+    "total": 5422
+  }
 }

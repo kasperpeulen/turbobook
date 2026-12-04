@@ -421,9 +421,9 @@ beforeEach() {
 
 So a list is `steps[id] = { ...steps[id], ...entry }`, which is `foldSteps` of the contracts. `name` is what was called (`canvas.findByRole`, `expect.not.toBeInTheDocument`, `mount`, `waitFor`, `spyOn`). Two names are groups: `step`, which the author named with its first argument, and `afterEach`, the hooks after the play function. `parent` is the group a step happened in. Arguments are in the contracts' encoding, where an element is `{ $element: 'button#save.primary' }` and a function `{ $fn }`. A step that the debugger can hold before says `waits: true`. A stream is kept in the tab; the server keeps none.
 
-**The summary.** When the test is over, the run says it once more as a fact, `core/test`: `{ status: 'success' | 'error', count, steps }`, with the steps as the list above. A fact is what the server's browser keeps, so a panel has the steps of a run it was not there for in its first HTML, and a story whose test passed has a status: `success`. The test is the play function and the `afterEach` hooks up to the last one that takes a tool. A story without a test reports no steps and no summary, and `Prepared.tested` says which of the two a story is. A play function that uses no tool (plain DOM and `throw`) is a test with no steps: when it throws, the summary says `error`, and what it threw is in `core/render`.
+**The summary.** When the test is over, the run says it once more as a fact, `core/test`: `{ status: 'success' | 'error', count, steps }`, with the steps as the list above. A fact is what the server's browser keeps, so a panel has the steps of a run it was not there for in its first HTML, and a story whose test passed has a status: `success`. The test is the play function and the `afterEach` hooks that take a tool. A story without a test reports no steps and no summary, and `Prepared.tested` says which of the two a story is. A play function that uses no tool (plain DOM and `throw`) is a test with no steps: when it throws, the summary says `error`, and what it threw is in `core/render`. A run that fails with its test under way (the story throws on a click) says the summary then, with the steps so far.
 
-**`waitFor` and `spyOn`.** `waitFor(() => expect(spy).toHaveBeenCalled())` is one step. What its callback does is tried again and again, and none of that is a step. When its time is up it fails with what the callback last threw, at the place of the `waitFor`; Testing Library's own message would add the whole page. `spyOn(object, 'method')` is a step too, and the spy is its run's: when the next story comes, or the run has failed, the method is the object's own again.
+**`waitFor` and `spyOn`.** `waitFor(() => expect(spy).toHaveBeenCalled())` is one step. What its callback does is tried again and again, and none of that is a step. (A callback that is itself still waiting when the `waitFor` gives up goes on by itself, and what it does from then on is a step again.) When its time is up it fails with what the callback last threw, at the place of the `waitFor`; Testing Library's own message would add the whole page. `spyOn(object, 'method')` is a step too, and the spy is its run's: when the next story comes, or the run has failed, the method is the object's own again.
 
 **A failure** is a failed run: `core/render` `failed`, `status: 'error'`, `during: 'play'`, with the same error as the step that failed. The message is the library's, without the colour codes Chrome is given, and with the two values as a diff where an assertion compared two (Vitest's own `processError`). `at` is the place in the author's file: the call that threw, found from the stack and taken back to the source through the script's source map (Vite's own in dev, and a `.map` next to each script of a static build, which holds no source text and which no page loads until a play function fails). The page shows the story with the error under it, the manager's canvas says "Story failed" as for any failed run, and the server's collector keeps the fact, so the story's status is `error`.
 
@@ -435,7 +435,7 @@ So a list is `steps[id] = { ...steps[id], ...entry }`, which is `foldSteps` of t
 
 **To know.**
 
-- **A hook gets the tools it takes.** An `afterEach` that takes one in its parameter, `({ canvas, expect }) => …`, is part of the test, and so is one that takes its context whole, `(context) => …`. One that takes none, `({ parameters }) => …` or `() => …`, loads none and is not: it runs after the test, and what it throws fails the run, not the test. That is how an addon's check of a story costs a story nothing it does not use. The rule is `takes.ts`, the one that finds `mount`.
+- **A hook gets the tools it takes.** An `afterEach` that takes one in its parameter, `({ canvas, expect }) => …`, is part of the test, and so is one that takes its context whole, `(context) => …`. One that takes none, `({ parameters }) => …` or `() => …`, loads none and is not: it runs after the test, wherever it is declared, and what it throws fails the run, not the test. That is how an addon's check of a story costs a story nothing it does not use. The rule is `takes.ts`, the one that finds `mount`.
 - `afterEach` is not a cleanup. It does not run when the story was never shown (it threw while rendering, or a play function never called `mount`) or when the run was stopped. What has to be undone in any case is what a `beforeEach` returns.
 - Steps that run at the same time (`Promise.all` of two `step`s) are not told apart: a step is put in the group that started last. The real Storybook has the same.
 - `mount` is found in the play function's source, as Vitest and Playwright find a test's fixtures: it has to be taken in the parameter, `({ mount }) => …`. Called without that, it fails and says so.
@@ -484,13 +484,13 @@ export default definePreview({
 ```
 
 - **Each addon is a level of annotations outside the preview file's own**, in the order they are listed. So its decorators go around the project's, its `beforeEach` runs before the project's and its `afterEach` after, its parameters are what the project's, a meta's and a story's go over, and its `initialGlobals` are the project's. Nothing else is new: a theme is a decorator, a mock is a `beforeEach` that returns its undoing, a check is an `afterEach`.
-- **Nothing is injected.** A story carries all it needs through the imports of its own file, so it is the same story in a test runner or another tool. The price is that an addon is named twice: in `vite.config.ts` for what Node reads, and in the preview file for the story page. The plugin reads the preview file's imports each time it compiles it, and says so when one is missing: `The addon "sb-addon-a11y" has a half for the story page, … and .storybook/preview.tsx does not import it.` It looks at that file's own imports, so the import has to be there and not in a file it imports.
-- **It costs a story page what the half imports**, and an addon that is not listed costs nothing. A half that needs something large asks for it when it uses it, as the accessibility check does.
+- **Nothing is injected.** A story carries all it needs through the imports of its own file, so it is the same story in a test runner or another tool. The price is that an addon is named twice: in `vite.config.ts` for what Node reads, and in the preview file for the story page. The plugin reads the preview file's `import` statements each time it compiles it, and says so when one is missing: `The addon "sb-addon-a11y" has a half for the story page, … and .storybook/preview.tsx does not import it.` It looks at that file's own imports, so the import has to be there and not in a file it imports. It does not look whether what was imported is also listed in `addons`.
+- **It costs a story page what the half imports**, and an addon that is not listed costs nothing. A half that needs something large asks for it when it uses it, with an `import()` of its own, as the accessibility check does.
 - **What it says is a report**: `channel.report(definition, value)` from `sb/preview`, with a definition (`defineReport`) that the addon's two halves share. A fact is kept by the server's browser like the core's own: an endpoint of the addon reads it as `(await c.var.sb.story(id)).reports['a11y/result']`, and its `status` counts towards the story's.
 - **What it is told is state.** A decorator and a hook get `globals` and `parameters` in their context. Code that is neither listens to `channel.onState`. Nothing sends a half a message.
 - **Its type** is `PreviewAddon`: of `sb/preview` for a half that needs no renderer, of `sb/react` for one with decorators.
 
-Not there: `vite` in the manifest, plugins of an addon for the user's graph. One thing needs it today. A half that imports a CommonJS package makes Vite prepare that package when the first story page asks for it, and load the page again, once after every cold start. The plugin prepares its own test libraries up front; an addon cannot ask for that yet. The accessibility addon does not need it, because it loads axe as a file.
+Not there: `vite` in the manifest, plugins of an addon for the user's graph. Nothing needed it: Vite prepares a CommonJS package that a half imports (axe is one) when the first story page asks for it, and on a cold start that did not load the page again (tried twice on Vite 8.4.1).
 
 ## Accessibility
 
@@ -510,13 +510,14 @@ parameters: {
 
 The names are the real Storybook's, so the story files that both run say the same to both.
 
-**The report** is the fact `a11y/result` (`sb-addon-a11y/report`): three lists of rules, `violations`, `incomplete` (what a rule could not decide, such as text on a gradient) and `passes`. A rule has axe's `id`, `help`, `description`, `helpUrl`, `impact` and `tags`, and its elements: a selector, the element as written (cut at 300 characters) and, where something is wrong, what. `count` is the number of rules that failed; `status` is `success`, or `warning` or `error` as `test` says. A finding does not fail the run. From `Fixture/Notice`, Hard To Read:
+**The report** is the fact `a11y/result` (`sb-addon-a11y/report`): three lists of rules, `violations`, `incomplete` (what a rule could not decide, such as text on a gradient) and `passes`. A rule has axe's `id`, `help`, `description`, `helpUrl`, `impact` and `tags`, how many elements it has there (`total`) and the first 50 of them (`nodes`). An element is its selector, and where something is wrong also the element as written (cut at 300 characters) and what is wrong. `count` is the number of rules that failed; `status` is `success`, or `warning` or `error` as `test` says. A finding does not fail the run. From `Fixture/Notice`, Hard To Read:
 
 ```json
 { "status": "warning", "count": 1,
   "violations": [{ "id": "color-contrast", "impact": "serious", "help": "Elements must meet minimum color contrast ratio thresholds", "helpUrl": "https://dequeuniversity.com/rules/axe/4.14/color-contrast?application=axeAPI",
-    "nodes": [{ "target": "p", "html": "<p style=\"…\">After that, your projects can be read and not changed, …</p>", "summary": "Fix any of the following:\n  Element has insufficient color contrast of 1.91 (foreground color: #b8bcc0, background color: #ffffff, …). Expected contrast ratio of 4.5:1" }] }],
-  "incomplete": [], "passes": [ … 13 rules … ] }
+    "total": 1, "nodes": [{ "target": ["p"], "html": "<p style=\"…\">After that, your projects can be read and not changed, …</p>", "summary": "Fix any of the following:\n  Element has insufficient color contrast of 1.91 (foreground color: #b8bcc0, background color: #ffffff, …). Expected contrast ratio of 4.5:1" }] }],
+  "incomplete": [],
+  "passes": [{ "id": "button-name", "help": "Buttons must have discernible text", "total": 1, "nodes": [{ "target": ["button"] }] }, "… 12 more rules …"] }
 ```
 
 The server's browser hears the same as a tab and keeps it, and the story's status counts it: the sidebar marks a story with a finding. A panel's endpoint reads the fact from `c.var.sb.story(id)`.
@@ -527,33 +528,34 @@ The server's browser hears the same as a tab and keeps it, and the story's statu
 <base>/preview/fixture-notice--hard-to-read/?globals={"a11yHighlight":{"list":"violations","rule":"color-contrast"}}
 ```
 
-The line is a rule in a style sheet of the page's own (`adoptedStyleSheets`), by the element's selector. So nothing of the story is touched, and an element that is rendered again keeps its line.
+The line is a rule in a style sheet of the page's own (`adoptedStyleSheets`), by the element's selector. So nothing of the story is touched, and an element that is rendered again keeps its line. The line is of the last check: after other args, which are not checked again, it can be around something that is no finding any more.
 
-**When it runs.** After the story is painted (the browser has made a frame of it), after its test, and before the run's last word, `played` or `failed`: a host that waits for the end of a run has the result. A test that failed leaves a story to check; a story that never came up does not. Other args or globals are not a run, so they are not checked again: running the story again is. A story that is replaced while its check is under way does not wait for it, and what that check finds is dropped.
+**When it runs.** After the browser has made a frame of the story, after its test, and before the run's last word, `played` or `failed`: a host that waits for the end of a run has the result. It waits for that frame 100 ms at most: a story frame below the fold, or in a tab nobody looks at, gets no frame for seconds. A test that failed leaves a story to check; a story that never came up does not. Other args or globals are not a run, so they are not checked again: running the story again is. A story that is replaced while its check is under way does not wait for it, and what that check finds is dropped.
 
-**What it costs**, on the static build of this repository, against `main` without the addon (`node tools/run-cost.mjs <dir>`, the median of 9 loads in a browser with nothing cached; the two runs are `tools/results/run-cost-before.json` and `run-cost-after.json`):
+**What it costs**, on the static build of this repository, against `main` without the addon. `node tools/run-cost.mjs <dir>` measures it: the median of 9 loads in a browser with nothing cached. Every number below is in `tools/results/run-cost-before.json` or `run-cost-after.json`.
 
 | A story page | JavaScript, gzip | First paint | Story on the page | Run over |
 | -- | -- | -- | -- | -- |
-| Button, before | 55.0 KB | 44 ms | 28 ms | 28 ms |
-| Button, now | 235.6 KB | 40 ms | 27 ms | 89 ms |
-| Page, before | 53.5 KB | 44 ms | 27 ms | 28 ms |
-| Page, now | 233.6 KB | 44 ms | 27 ms | 98 ms |
-| Subscribe (plays), before | 162.4 KB | 40 ms | 24 ms | 283 ms |
-| Subscribe (plays), now | 343.2 KB | 40 ms | 24 ms | 364 ms |
-| a story that plays, with `test: 'off'`, now | 163.1 KB | 40 ms | 24 ms | 55 ms |
+| Button, before | 55.0 KB | 40 ms | 27 ms | 28 ms |
+| Button, now | 238.8 KB | 44 ms | 27 ms | 99 ms |
+| Page, before | 53.5 KB | 44 ms | 27 ms | 27 ms |
+| Page, now | 236.8 KB | 40 ms | 29 ms | 109 ms |
+| Subscribe (plays), before | 162.4 KB | 44 ms | 26 ms | 283 ms |
+| Subscribe (plays), now | 346.7 KB | 36 ms | 25 ms | 368 ms |
+| a story that plays, with `test: 'off'`, now | 163.3 KB | 32 ms | 23 ms | 53 ms |
 
-- **axe is 180 KB of JavaScript over the wire (650 KB to parse), for every story page of a project that lists the addon.** It is one file with one address, so a browser fetches it once. It is asked for after the story is on the page, so the story is on the page and painted when it was before: the first paint moves by what two runs of the same code differ by (a paint lands on a frame, so it is 36, 40 or 44 ms).
-- **A run is over 60 to 80 ms later** on a first load: waiting for the frame, then fetching and compiling axe. That is what a host waits longer for. The check itself is short on the stories here: 2 to 14 ms, 4 ms in the middle, over all 67 in one page.
-- **The check runs on the page's own thread.** A story frame shares that thread with the manager, so the manager does nothing for those few milliseconds either, once per run of a story. A page with thousands of elements takes longer; that was not measured.
-- **The server's browser**: the 67 stories of this repository with the check off and on. Eight at a time, as a build does: 3.5 s and 3.8 s. One at a time: 7.2 s and 9.2 s, so about 31 ms a story: every story is a fresh page there, which compiles axe again.
-- **The fact is 5 to 20 KB of JSON per story**, 7 KB on average here, and more than four fifths of it is the rules that passed. The server keeps it; no page reads it until a panel's endpoint serves it, and that endpoint decides how much of it.
+- **axe is 184 KB of JavaScript over the wire (660 KB to parse), for every story page of a project that lists the addon.** It is one chunk with one address, so a browser fetches it once. The page asks for it once the story is on the page, so a story is there and painted when it was before. A paint lands on a frame, so it is 32 to 44 ms, before and now.
+- **A run is over 70 to 85 ms later** in a fresh page: a frame, then fetching and compiling axe. That is what a host waits longer for.
+- **The check itself is short on small stories and long on large pages**, and it runs on the page's own thread, which a story frame shares with the manager. In a page that has axe already: 2 to 13 ms over the stories here, 4 ms in the middle. Next to a table of 500 rows (3,000 elements): 0.2 s. Of 2,000 rows (12,000 elements): 0.8 s. For that long the story and the manager do nothing, once per run of that story.
+- **The server's browser**, over the 59 stories that `main` has too: 3.5 s before and 3.8 s now, eight at a time as a build runs them. One at a time 6.4 s and 8.2 s, about 32 ms a story, because every story is a fresh page there and compiles axe again.
+- **The fact is small**: 1.8 KB of JSON in the middle, 3.1 KB on average, 10.5 KB at most here, and 5.5 KB next to the table of 2,000 rows, because a rule lists 50 of its elements and counts the rest. The server keeps it; no page reads it until a panel's endpoint serves it. The summary of a test, `core/test`, is 0.7 KB in the middle and 16 KB for a play function of 150 steps.
 - **A project without the addon pays nothing**: no file of it is in a story page.
 
 To know:
 
 - The body is checked, not the document: a rule about a whole page (its title, its one `main`, its first heading) is not asked of a story, and `region` is switched off for the same reason. What a story puts outside its root, a dialog in a portal, is checked.
-- An element in a shadow tree or in a frame is in the report, and cannot be highlighted: its selector crosses a boundary that a style sheet does not.
+- An element in a shadow tree or in a frame is in the report, with a selector per tree, and cannot be highlighted: a style sheet of the page does not reach into the next tree.
+- A rule lists the first 50 of its elements. The highlight draws those.
 - The line is drawn with `outline`, so an element that is see-through has a see-through line, and an ancestor that clips its content clips the line.
 - The same engine gives the same result in a tab and in the server's browser. Another engine finds the same rules and can write an element differently.
 

@@ -23,7 +23,7 @@ export type StoryContext<TArgs = Args> = {
   /** What the loaders returned, merged. */
   loaded: Record<string, any>;
   canvasElement: HTMLElement;
-  /** Aborted when another run takes the place of this one. */
+  /** Aborted when another run takes the place of this one, and when the run has failed: its `reason` is then what it failed with. */
   abortSignal: AbortSignal;
 };
 
@@ -83,8 +83,8 @@ export type Annotations<TArgs = Args> = {
    * failed. Not when the story was never shown or the run was stopped: what has to be undone in
    * any case is what a `beforeEach` returns.
    * A hook gets the tools it takes in its parameter, `({ canvas, expect }) => …`, and is then part
-   * of the story's test. One that takes none (`({ parameters }) => …`) loads none: an addon's
-   * check of the story is such a hook.
+   * of the story's test. One that takes none (`({ parameters }) => …`) loads none and runs after
+   * the test: an addon's check of the story is such a hook.
    */
   afterEach?: OneOrMore<AfterEach<TArgs>>;
 };
@@ -147,8 +147,6 @@ export function compose(levels: ProjectAnnotations[], projectLevels = 1) {
   const beforeEach = all((level) => level.beforeEach);
   // The story's own first: what was set up last is looked at first.
   const afterEach = all((level) => level.afterEach).reverse();
-  // Only a hook that takes a tool can have steps. The test ends with the last of those.
-  const tests = afterEach.findLastIndex(takesTools) + 1;
 
   return {
     composed,
@@ -162,12 +160,12 @@ export function compose(levels: ProjectAnnotations[], projectLevels = 1) {
     /** The play function shows the story itself, so it is called before the story is on the page. */
     mountsItself: Boolean(play && taken(play)?.has('mount')),
     /**
-     * The hooks that run after the play function. `test`: those that are part of the story's test,
-     * up to the last one that takes a tool. `rest`: what comes after, which takes none.
+     * The hooks that run after the play function. `test`: those that take a tool, which are part
+     * of the story's test, as only they can have steps. `rest`: the others, which run after it.
      */
-    afterEach: { test: afterEach.slice(0, tests), rest: afterEach.slice(tests) },
+    afterEach: { test: afterEach.filter(takesTools), rest: afterEach.filter((hook) => !takesTools(hook)) },
     /** The story has a test: a play function, or an `afterEach` that takes a tool. Only then are the tools loaded. */
-    tested: Boolean(play) || tests > 0,
+    tested: Boolean(play) || afterEach.some(takesTools),
 
     /**
      * The args a story is shown with. A marker for a value that could not leave the page is not an

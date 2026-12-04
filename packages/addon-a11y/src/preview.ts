@@ -7,33 +7,31 @@
 // It is an `afterEach` that takes no tool of a play function, so it is not part of the story's
 // test and loads none of what a test needs. A story or the project sets `parameters.a11y`.
 import type { AxeResults, Result } from 'axe-core';
-// axe is 650 KB of script. It is a file of its own, which a page asks for after its first story is shown.
-import axeUrl from 'axe-core/axe.min.js?url';
 import { channel, type PreviewAddon, type StoryContext } from 'sb/preview';
 
-import { a11yResult, HIGHLIGHT, type A11yHighlight, type A11yList, type A11yParameters, type A11yResult, type A11yRule } from './report.ts';
+import { a11yResult, HIGHLIGHT, NODES, type A11yHighlight, type A11yList, type A11yParameters, type A11yResult, type A11yRule } from './report.ts';
 
-type Axe = typeof import('axe-core');
+/** How long the check waits for the browser to draw the story. A frame nobody sees is drawn late, or never. */
+const PAINT_MS = 100;
 
-let loading: Promise<Axe> | undefined;
-const load = () =>
-  (loading ??= new Promise<Axe>((resolve, reject) => {
-    const onload = () => resolve((window as unknown as { axe: Axe }).axe);
-    const onerror = () => {
-      loading = undefined;
-      reject(new Error(`axe could not be loaded from ${axeUrl}.`));
-    };
-    document.head.append(Object.assign(document.createElement('script'), { src: axeUrl, onload, onerror }));
-  }));
-
-/** Resolves once the browser has painted what is on the page. At once when it paints nothing: a tab that is not looked at. */
-const painted = () => new Promise<void>((resolve) => (document.hidden ? resolve() : requestAnimationFrame(() => setTimeout(resolve))));
+/**
+ * Resolves once the browser has made a frame of what is on the page, so the check does not hold up
+ * the story's first paint. It does not wait long: a frame below the fold or in a tab that is not
+ * looked at gets no frame for seconds. And not at all for a run that is replaced.
+ */
+const painted = (signal: AbortSignal) =>
+  new Promise<void>((resolve) => {
+    requestAnimationFrame(() => setTimeout(resolve));
+    setTimeout(resolve, PAINT_MS);
+    signal.addEventListener('abort', () => resolve(), { once: true });
+  });
 
 /** axe does one check at a time, and a check cannot be stopped: the next one starts when the last is over. */
-let checking: Promise<A11yResult | undefined> = Promise.resolve(undefined);
+let checking: Promise<unknown> = Promise.resolve();
 
 async function check({ context, config, options }: A11yParameters): Promise<AxeResults> {
-  const axe = await load();
+  // axe is 650 KB of script: a page asks for it when its first story is checked, not before.
+  const { default: axe } = await import('axe-core');
   axe.reset();
   // A story is a piece of a page. Whether everything is inside a landmark is asked of a page.
   axe.configure({ ...config, rules: [{ id: 'region', enabled: false }, ...(config?.rules ?? [])] });
@@ -43,6 +41,7 @@ async function check({ context, config, options }: A11yParameters): Promise<AxeR
 }
 
 const HTML = 300;
+/** `wrong`: of a rule that failed or could not be decided an element also says what it is and what is wrong with it. */
 const rulesOf = (results: Result[], wrong: boolean): A11yRule[] =>
   results.map(({ id, help, description, helpUrl, impact, tags, nodes }) => ({
     id,
@@ -51,10 +50,10 @@ const rulesOf = (results: Result[], wrong: boolean): A11yRule[] =>
     helpUrl,
     ...(impact && { impact }),
     tags,
-    nodes: nodes.map((node) => ({
-      // An element in a shadow tree or a frame has a selector per tree. Only the first kind can be highlighted.
-      target: node.target.flat().join(' '),
-      html: node.html.length > HTML ? `${node.html.slice(0, HTML)}…` : node.html,
+    total: nodes.length,
+    nodes: nodes.slice(0, NODES).map((node) => ({
+      target: node.target.flat(),
+      ...(wrong && { html: node.html.length > HTML ? `${node.html.slice(0, HTML)}…` : node.html }),
       ...(wrong && node.failureSummary && { summary: node.failureSummary }),
     })),
   }));
@@ -75,9 +74,9 @@ let found: { storyId: string; result: A11yResult } | undefined;
 async function afterEach({ storyId, parameters, abortSignal }: StoryContext) {
   const a11y: A11yParameters = parameters.a11y ?? {};
   if (a11y.test === 'off') return;
-  // The check keeps the page busy for a moment. Not before the story can be seen.
-  await painted();
-  const checked = (checking = checking.then(() => (abortSignal.aborted ? undefined : check(a11y).then((results) => resultOf(results, a11y.test), failed))));
+  await painted(abortSignal);
+  const checked = checking.then(() => (abortSignal.aborted ? undefined : check(a11y).then((results) => resultOf(results, a11y.test)).catch(failed)));
+  checking = checked;
   // A story that is replaced does not wait for its check, and what that finds is nobody's.
   const result = await Promise.race([checked, new Promise<void>((resolve) => abortSignal.addEventListener('abort', () => resolve(), { once: true }))]);
   if (!result || abortSignal.aborted) return;
@@ -95,8 +94,10 @@ function highlight() {
   const { storyId, globals } = channel.state();
   const { list, rule } = (globals[HIGHLIGHT] ?? {}) as Partial<A11yHighlight>;
   const nodes = (list && found?.storyId === storyId && found.result[list]?.find(({ id }) => id === rule)?.nodes) || [];
+  // An element inside a shadow tree or a frame has a selector per tree, and a style sheet of the page reaches the first tree only.
+  const selectors = nodes.flatMap(({ target }) => (target.length === 1 ? target : []));
   // A rule per element: a selector the page cannot read then leaves the others their line.
-  sheet.replaceSync(nodes.map(({ target }) => `${target} { outline: 2px solid ${COLOURS[list!]} !important; outline-offset: 2px !important; box-shadow: 0 0 0 5px rgb(255 255 255 / 0.7) !important; }`).join('\n'));
+  sheet.replaceSync(selectors.map((selector) => `${selector} { outline: 2px solid ${COLOURS[list!]} !important; outline-offset: 2px !important; box-shadow: 0 0 0 5px rgb(255 255 255 / 0.7) !important; }`).join('\n'));
 }
 channel.onState(highlight);
 

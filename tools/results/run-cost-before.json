@@ -1,26 +1,27 @@
 {
+  "of": "main at 41fbb55, without the accessibility addon",
   "dir": "host/storybook-static",
   "times": 9,
   "pages": {
     "example-button--primary": {
       "scripts": 10,
       "gzipKb": 55,
-      "firstPaintMs": 44,
-      "renderedMs": 28,
+      "firstPaintMs": 40,
+      "renderedMs": 27,
       "overMs": 28
     },
     "fixture-deep-deeper-deepest-counter--default": {
       "scripts": 7,
       "gzipKb": 52.1,
-      "firstPaintMs": 32,
+      "firstPaintMs": 36,
       "renderedMs": 23,
       "overMs": 23
     },
     "fixture-subscribe--subscribes": {
       "scripts": 10,
       "gzipKb": 162.4,
-      "firstPaintMs": 40,
-      "renderedMs": 24,
+      "firstPaintMs": 44,
+      "renderedMs": 26,
       "overMs": 283
     },
     "example-page--logged-out": {
@@ -28,46 +29,86 @@
       "gzipKb": 53.5,
       "firstPaintMs": 44,
       "renderedMs": 27,
-      "overMs": 28
+      "overMs": 27
     }
   },
   "collector": [
     {
       "stories": 59,
       "concurrency": 8,
-      "ms": 3466,
+      "ms": 3452,
       "rounds": [
-        3429,
-        3439,
-        3466,
-        3490,
-        3470
+        3452,
+        3447,
+        3467,
+        3479,
+        3445
       ],
-      "perStoryMs": 58.7,
+      "perStoryMs": 58.5,
       "facts": {
-        "core/render": 59,
-        "core/prepared": 59,
-        "core/project": 59,
-        "core/height": 57
+        "core/render": {
+          "stories": 59,
+          "medianKb": 0,
+          "averageKb": 0.2,
+          "maxKb": 3.6
+        },
+        "core/prepared": {
+          "stories": 59,
+          "medianKb": 0.2,
+          "averageKb": 0.2,
+          "maxKb": 2
+        },
+        "core/project": {
+          "stories": 59,
+          "medianKb": 0.3,
+          "averageKb": 0.3,
+          "maxKb": 0.3
+        },
+        "core/height": {
+          "stories": 57,
+          "medianKb": 0,
+          "averageKb": 0,
+          "maxKb": 0
+        }
       }
     },
     {
       "stories": 59,
       "concurrency": 1,
-      "ms": 6318,
+      "ms": 6378,
       "rounds": [
-        6281,
-        6360,
+        6351,
+        6401,
+        6378,
         6316,
-        6334,
-        6318
+        6617
       ],
-      "perStoryMs": 107.1,
+      "perStoryMs": 108.1,
       "facts": {
-        "core/render": 59,
-        "core/prepared": 59,
-        "core/project": 59,
-        "core/height": 57
+        "core/render": {
+          "stories": 59,
+          "medianKb": 0,
+          "averageKb": 0.2,
+          "maxKb": 3.6
+        },
+        "core/prepared": {
+          "stories": 59,
+          "medianKb": 0.2,
+          "averageKb": 0.2,
+          "maxKb": 2
+        },
+        "core/project": {
+          "stories": 59,
+          "medianKb": 0.3,
+          "averageKb": 0.3,
+          "maxKb": 0.3
+        },
+        "core/height": {
+          "stories": 57,
+          "medianKb": 0,
+          "averageKb": 0,
+          "maxKb": 0
+        }
       }
     }
   ],
@@ -80,6 +121,5 @@
     "answers": 482,
     "render": 441,
     "total": 5281
-  },
-  "of": "main at 41fbb55, without the accessibility addon"
+  }
 }

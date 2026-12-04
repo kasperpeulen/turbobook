@@ -78,6 +78,16 @@ export const WaitsAndSpies = meta.story({
   },
 });
 
+/** A `waitFor` that gives up on a callback which is itself still waiting. What the play function does after that is reported like the rest. */
+export const GivesUpWaiting = meta.story({
+  play: async ({ canvas, userEvent, expect, waitFor }) => {
+    await expect(waitFor(() => canvas.findByRole('status', {}, { timeout: 250 }), { timeout: 50 })).rejects.toThrow();
+    await userEvent.type(canvas.getByLabelText('Email'), 'ada@example.com');
+    await userEvent.click(canvas.getByRole('button', { name: 'Subscribe' }));
+    expect(await canvas.findByRole('status')).toHaveTextContent('ada@example.com');
+  },
+});
+
 /** Fails on purpose: what it waits for never comes. */
 export const FailsWaiting = meta.story({
   play: async ({ canvas, userEvent, expect, waitFor }) => {

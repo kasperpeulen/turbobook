@@ -339,7 +339,7 @@ What is still ours here: the call of the typed client as query options (`read`),
 | Revisions after a restart | Edit a fixture while the server is down; the story's reports must be invalid at start. |
 | The first load of a docs page with many visible frames | Measure at 300 and 1,000 modules, with heights from the cache. |
 | The step debugger on state alone | Build it on a story global. If it needs an event, the reserved `Down` shape is there. **The page's side is built that way (SB-2654):** the global `pauseAfter` holds a play function after step n, moves the hold and lets go, and going back is a rerun. No event was needed. Open: the controls, and that a step which cannot wait (`getBy`, a plain `expect`) runs on to the next one that can. |
-| An addon's check on a page that is busy | The accessibility check runs axe on the story page's own thread, after the story is painted and its test is over: 2 to 14 ms on the example stories once axe is in the page, and 60 to 80 ms more in a fresh page, most of it fetching and compiling axe. A frame shares that thread with the manager. Measure it on a page with thousands of elements, and decide then whether the check should wait for idle time or for someone to ask. |
+| An addon's check on a large page | The accessibility check runs axe on the story page's own thread, after the browser has made a frame of the story and its test is over. On the example stories that is 2 to 13 ms once axe is in the page. Next to a table of 2,000 rows it is 0.8 s, and a frame shares that thread with the manager. Decide with a real project whether the check should wait for idle time, run in a worker's copy of the page, or wait until someone asks. |
 
 ## 8. Files
 

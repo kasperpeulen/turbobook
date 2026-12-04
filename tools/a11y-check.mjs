@@ -65,8 +65,8 @@ await page.addInitScript(() => {
     },
   });
 });
-// The script itself. In dev a small module that only knows its address has the same name with `?url` after it.
-const AXE = /axe\.min[\w.-]*\.js$/;
+// axe's own script: a prepared dependency of the dev server (`…/deps/axe-core.js?v=…`), a chunk of a build (`assets/axe-<hash>.js`).
+const AXE = /\/axe(-core)?[\w.-]*\.js(\?|$)/;
 const ended = () => window.__heard.some((message) => message.value?.phase === 'played' || message.value?.phase === 'failed');
 /** A fresh page for a story. Resolves to what its run said. */
 const run = async (storyId, query) => {
@@ -90,7 +90,7 @@ check('passes: one result, between rendered and played', ran.a11y.length === 1 &
 check('passes: success, with no rule failed and the rules that passed', result?.status === 'success' && result.count === 0 && result.violations.length === 0 && result.passes.length > 5, out.passes);
 check(
   'passes: a rule says what it asks, where it is explained, and on which elements',
-  out.passes.rule?.help === 'Buttons must have discernible text' && /^https:\/\/dequeuniversity\.com\/rules\/axe\/[\d.]+\/button-name/.test(out.passes.rule.helpUrl) && out.passes.rule.tags.includes('wcag2a') && out.passes.rule.nodes.length === 1 && out.passes.rule.nodes[0].target === 'button' && out.passes.rule.nodes[0].html.startsWith('<button type="button"') && !('summary' in out.passes.rule.nodes[0]),
+  out.passes.rule?.help === 'Buttons must have discernible text' && /^https:\/\/dequeuniversity\.com\/rules\/axe\/[\d.]+\/button-name/.test(out.passes.rule.helpUrl) && out.passes.rule.tags.includes('wcag2a') && out.passes.rule.total === 1 && JSON.stringify(out.passes.rule.nodes) === '[{"target":["button"]}]',
   out.passes.rule,
 );
 check('passes: no rule about a whole page is asked of a story', !['landmark-one-main', 'page-has-heading-one', 'region', 'document-title', 'html-has-lang'].some((id) => [...out.passes.violations, ...out.passes.passes, ...out.passes.incomplete].includes(id)), out.passes);
@@ -101,7 +101,9 @@ out.timing = await page.evaluate((AXE) => {
   const axe = performance.getEntriesByType('resource').find((entry) => new RegExp(AXE).test(entry.name))?.startTime;
   return { rendered: Math.round(window.__renderedAt[1]), axeAskedFor: axe && Math.round(axe), firstPaint: paint && Math.round(paint), checkStarted: Math.round(window.__checkStarted[1]), frameBetween: window.__paintedFirst(1) };
 }, AXE.source);
-check('first paint: axe is asked for once the story is on the page, and looks after the browser has made a frame of it', out.timing.axeAskedFor >= out.timing.rendered && out.timing.frameBetween, out.timing);
+// What this proves: the check asks for a frame and takes one before it looks, and axe is not asked for
+// before the story is on the page. That the first paint is where it was is a measurement: `tools/run-cost.mjs`.
+check('first paint: axe is asked for once the story is on the page, and looks a frame later', out.timing.axeAskedFor >= out.timing.rendered && out.timing.frameBetween, out.timing);
 // WebKit does not say when it painted.
 check('first paint: it is there before the check starts', out.timing.firstPaint === undefined || out.timing.checkStarted > out.timing.firstPaint, out.timing);
 
@@ -112,7 +114,7 @@ out.finding = { said: ran.said, status: result?.status, count: result?.count, vi
 check('finding: the check comes after the test', out.finding.said.join() === 'loading,core/prepared,core/project,rendered,core/test,a11y/result,played', out.finding.said);
 check(
   'finding: a warning, with the rule, the element and what is wrong with it',
-  result?.status === 'warning' && result.count === 1 && result.violations.length === 1 && out.finding.violation.id === 'color-contrast' && out.finding.violation.impact === 'serious' && out.finding.violation.nodes.length === 1 && out.finding.violation.nodes[0].target === 'p' && /insufficient color contrast/.test(out.finding.violation.nodes[0].summary),
+  result?.status === 'warning' && result.count === 1 && result.violations.length === 1 && out.finding.violation.id === 'color-contrast' && out.finding.violation.impact === 'serious' && out.finding.violation.total === 1 && out.finding.violation.nodes.length === 1 && out.finding.violation.nodes[0].target.join() === 'p' && out.finding.violation.nodes[0].html.startsWith('<p style=') && /insufficient color contrast/.test(out.finding.violation.nodes[0].summary),
   out.finding,
 );
 check('finding: the run itself did not fail', ran.render.phase === 'played' && ran.render.status === undefined, ran.render);
@@ -131,8 +133,25 @@ check('parameters: a rule that is switched off is in no list', out.ruleOff.statu
 
 // 5. What a rule cannot decide is a list of its own, and no finding.
 ran = await run('fixture-notice--cannot-be-decided');
-out.undecided = { status: ran.a11y[0]?.status, incomplete: ran.a11y[0]?.incomplete.map((rule) => ({ id: rule.id, target: rule.nodes[0].target, summary: rule.nodes[0].summary })) };
+out.undecided = { status: ran.a11y[0]?.status, incomplete: ran.a11y[0]?.incomplete.map((rule) => ({ id: rule.id, target: rule.nodes[0].target.join(), summary: rule.nodes[0].summary })) };
 check('undecided: the rule is in `incomplete` with its element and why, and the story is not marked', out.undecided.status === 'success' && out.undecided.incomplete?.[0]?.id === 'color-contrast' && out.undecided.incomplete[0].target === 'p' && /background/.test(out.undecided.incomplete[0].summary), out.undecided);
+
+// 5b. A rule lists the first 50 of its elements, and says how many it has: a page with a thousand
+// cells does not make a report of a megabyte. Here 120 buttons are put next to the story before it runs again.
+await page.goto(origin + pageUrl('fixture-notice--default'));
+await page.waitForFunction(ended);
+await page.evaluate(() => {
+  for (let i = 0; i < 120; i++) document.body.append(Object.assign(document.createElement('button'), { textContent: `Extra ${i}` }));
+  window.__heard.length = 0;
+  // A fresh page would not have the buttons, so the story runs again in this one.
+  window.navigation ? window.navigation.reload({ info: { sb: 2 } }).finished.catch(() => {}) : (window.__noNavigation = true);
+});
+if (!(await page.evaluate(() => window.__noNavigation))) {
+  await page.waitForFunction(ended);
+  const many = (await page.evaluate(() => window.__heard.find((message) => message.kind === 'a11y/result').value)).passes.find((rule) => rule.id === 'button-name');
+  out.many = { total: many.total, listed: many.nodes.length };
+  check('a rule with many elements lists fifty of them, and says how many there are', many.total === 121 && many.nodes.length === 50, out.many);
+}
 
 // 6. A test that failed leaves a story to check; a story that never came up does not.
 ran = await run('fixture-subscribe--fails-an-assertion');

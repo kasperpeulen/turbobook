@@ -4,7 +4,7 @@
 // stands in front of the library that does the work. Only a story that has a test loads this.
 import { waitFor, within } from '@testing-library/dom';
 import { userEvent, type UserEvent } from '@testing-library/user-event';
-import { spyOn, type Mock } from '@vitest/spy';
+import { restoreAllMocks, spyOn } from '@vitest/spy';
 import { processError } from '@vitest/utils/error';
 
 import { encodeValue, foldSteps, PAUSE_AFTER, reports, type ErrorInfo, type StepEntry } from '../shared/contracts.ts';
@@ -30,18 +30,29 @@ const isThenable = (value: unknown): value is PromiseLike<unknown> => typeof (va
 export async function play(story: Story, context: StoryContext, { mount, describe }: Options): Promise<{ error: unknown; says: ErrorInfo } | undefined> {
   const signal = context.abortSignal;
   let shown = !mount;
-  const { playing, locate, group, steps } = playContext(context, describe, () => {
+  const { playing, locate, group, steps, settled } = playContext(context, describe, () => {
     if (!mount) throw new Error('This story was shown before its play function ran. A play function that shows the story itself takes `mount` in its parameter: `play: async ({ mount }) => { … }`.');
     mount();
     shown = true;
   });
   let failure: { error: unknown; says: ErrorInfo } | undefined;
+  /** The summary is said once: when the test is over, or when the run fails with the test under way. */
+  let summed = false;
+  const sum = (status: 'success' | 'error') => {
+    if (summed) return;
+    summed = true;
+    const list = steps();
+    report(reports.test, { status, count: list.length, steps: list });
+  };
+  // A run also fails outside its test: the story throws on a click, something is caught by nobody.
+  // Its signal then has what it failed with as its reason, where a run that is replaced has an
+  // `AbortError`. The test says what it had got to, before the run says that it failed.
+  signal.addEventListener('abort', () => void ((signal.reason as { name?: string } | undefined)?.name === 'AbortError' || sum('error')), { once: true });
   const attempt = async (part: () => unknown) => {
     try {
       await part();
     } catch (error) {
       if (signal.aborted) return;
-      // Asked for after the step that threw it asked, so the step has said that it failed before the run goes on.
       const says = await locate(error);
       failure ??= { error, says };
     }
@@ -56,8 +67,10 @@ export async function play(story: Story, context: StoryContext, { mount, describ
     await attempt(() => group('afterEach', [], {}, () => runAfterEach(story.afterEach.test, playing)));
     if (signal.aborted) return;
   }
-  const list = steps();
-  report(reports.test, { status: failure ? 'error' : 'success', count: list.length, steps: list });
+  // What a step that failed says comes a moment after it failed. The summary has all of it.
+  await settled();
+  if (signal.aborted) return;
+  sum(failure ? 'error' : 'success');
   return failure;
 }
 
@@ -83,6 +96,10 @@ function playContext(context: StoryContext, describe: Options['describe'], mount
   const inside: number[] = [];
   /** How many `waitFor` callbacks the play function is inside of. */
   let trying = 0;
+  /** What steps that failed are still to say. */
+  const saying: Promise<unknown>[] = [];
+  // A spy made with `spyOn` is this run's: when the run is replaced, or has failed, every method is its object's own again.
+  signal.addEventListener('abort', () => restoreAllMocks(), { once: true });
 
   /**
    * Where an error came from: the call that threw it (`site` is the stack of that call), or else
@@ -143,7 +160,7 @@ function playContext(context: StoryContext, describe: Options['describe'], mount
     const failed = (error: unknown) => {
       // The step is over now. What its error says comes a moment later.
       const end = ended();
-      void locate(error, options.site.stack).then((error) => say({ ...end, status: 'failed', error }));
+      saying.push(locate(error, options.site.stack).then((error) => say({ ...end, status: 'failed', error })));
     };
     say({ id, ...(inside.length > 0 && { parent: inside.at(-1) }), name, args: args.map(encodeValue), ...('subject' in options && { subject: encodeValue(options.subject) }), ...(options.waits && { waits: true as const }), status: 'running' });
     let result: T;
@@ -199,36 +216,41 @@ function playContext(context: StoryContext, describe: Options['describe'], mount
   const step = (label: string, body: (context: PlayContext) => unknown) => group('step', [label], callerOf(step), () => body(playing));
   const mountStory = () => record('mount', [], async () => (mount(), canvas), { site: callerOf(mountStory), waits: true });
 
-  /** One try of a `waitFor` callback: `trying` counts it until it is over, also when that is later. */
-  const tried = <T>(callback: () => T): T => {
-    trying++;
-    let later = false;
-    try {
-      const result = callback();
-      if (!isThenable(result)) return result;
-      later = true;
-      return Promise.resolve(result).finally(() => void trying--) as T;
-    } finally {
-      if (!later) trying--;
-    }
-  };
-  // When the time is up the error is the callback's own. Testing Library would add the whole page to its message.
   const waitForIt: typeof waitFor = (callback, options) =>
-    record('waitFor', options ? [options] : [], () => waitFor(() => tried(callback), { onTimeout: (error) => error, ...options }), { site: callerOf(waitForIt), waits: true });
-
-  // The spy is this run's: when the run is replaced, or has failed, the method is the object's own again.
-  const spyOnIt: typeof spyOn = (...args: unknown[]) =>
     record(
-      'spyOn',
-      args,
+      'waitFor',
+      options ? [callback, options] : [callback],
       () => {
-        const spy = (spyOn as (...args: unknown[]) => Mock)(...args);
-        signal.addEventListener('abort', () => spy.mockRestore(), { once: true });
-        return spy;
+        // The tries of this `waitFor` that are under way. A try can outlive it: Testing Library
+        // gives up on a callback that is still waiting when the time is up. What that one does
+        // from then on is a step again, as nothing tells it from the play function going on.
+        let open = 0;
+        let over = false;
+        const tried = () => {
+          const done = () => void (over || (trying--, open--));
+          trying++;
+          open++;
+          let result: ReturnType<typeof callback>;
+          try {
+            result = callback();
+          } catch (error) {
+            done();
+            throw error;
+          }
+          if (!isThenable(result)) done();
+          return isThenable(result) ? Promise.resolve(result).finally(done) : result;
+        };
+        // When the time is up the error is the callback's own. Testing Library would add the whole page to its message.
+        return waitFor(tried, { onTimeout: (error) => error, ...options }).finally(() => {
+          over = true;
+          trying -= open;
+        });
       },
-      { site: callerOf(spyOnIt) },
+      { site: callerOf(waitForIt), waits: true },
     );
 
+  const spyOnIt = ((...args: Parameters<typeof record>[1]) => record('spyOn', args, () => (spyOn as (...args: unknown[]) => unknown)(...args), { site: callerOf(spyOnIt) })) as typeof spyOn;
+
   const playing: PlayContext = Object.assign(context, { canvas, userEvent: user(userEvent.setup()), expect: createExpect(record), step, mount: mountStory, waitFor: waitForIt, spyOn: spyOnIt });
-  return { playing, locate, group, steps: () => foldSteps(said) };
+  return { playing, locate, group, steps: () => foldSteps(said), settled: () => Promise.all(saying) };
 }

@@ -105,7 +105,8 @@ function fail(run: Run, reason: unknown, cover: boolean, test?: ErrorInfo) {
   if (run !== current || run.failed) return;
   run.failed = run.done = true;
   run.error = reason;
-  run.abort.abort();
+  // The reason says that the run failed, and was not replaced: its test then says what it had got to.
+  run.abort.abort(reason);
   const error = test ?? describe(reason);
   report(reports.render, { phase: 'failed', status: 'error', error, ...(test && { during: 'play' as const }) });
   if (cover) run.mounted = false;
@@ -217,8 +218,8 @@ async function execute(run: Run, previous: Run | undefined) {
     failure = await play(story, context, { describe, mount: story.mountsItself ? mount : undefined });
     if (signal.aborted) return;
   }
-  // What is left of `afterEach` is not the story's test: hooks that take no tool, as an addon's
-  // check of the story is. They see the story as its test left it, also when that failed.
+  // The `afterEach` hooks that take no tool are not the story's test: an addon's check of the
+  // story is one. They see the story as its test left it, also when that failed.
   if (run.mounted) await runAfterEach(story.afterEach.rest, context).catch((error) => void (failure ??= { error }));
   if (signal.aborted) return;
   if (failure) return fail(run, failure.error, !run.mounted, failure.says);

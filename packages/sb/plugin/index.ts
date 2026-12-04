@@ -152,12 +152,12 @@ export function storybook({ stories = ['src/**/*.stories.tsx'], addons = [], bas
       if (api) return loadEntry(api, id);
     },
 
-    // An addon's half for the story page is the preview file's to import. One that it leaves out is said, every time the file is read.
+    // An addon's half for the story page is the preview file's to import. One that it leaves out is said, every time the file is compiled.
     transform: {
       filter: { id: /\/\.storybook\/preview\.[jt]sx?$/ },
       async handler(code, id) {
         if (path.dirname(path.dirname(id)) !== config.root) return;
-        const missing = await missingHalves(code, (await getAddons()).previews, async (source) => (await this.resolve(source, id))?.id);
+        const missing = await missingHalves(id, code, (await getAddons()).previews, async (source) => (await this.resolve(source, id))?.id);
         for (const { addon, file } of missing) {
           this.warn(`The addon "${addon}" has a half for the story page, ${path.relative(config.root, file)}, and ${path.relative(config.root, id)} does not import it. Until that file imports it and lists it in \`addons\`, the addon does nothing in a story.`);
         }

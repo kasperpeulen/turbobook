@@ -135,6 +135,11 @@ test('a property that throws when it is read does not throw the encoding', () =>
   const prototype = Object.create(Object.prototype, { length: { get: () => { throw new TypeError('Illegal invocation'); }, enumerable: true }, constructor: { value: function Storage() {} } });
   assert.deepEqual(c.encodeValue([prototype, 'setItem']), [{ $instance: 'Storage' }, 'setItem']);
   assert.deepEqual(c.encodeValue({ ok: 1, broken: { get value(): never { throw new Error('no'); } } }), { ok: 1, broken: { $instance: 'Object' } });
+  // A proxy that was revoked throws at every look, and so does one whose traps throw.
+  const { proxy, revoke } = Proxy.revocable({}, {});
+  revoke();
+  const hostile = new Proxy({}, { has: () => { throw new Error('no'); }, get: () => { throw new Error('no'); }, getPrototypeOf: () => { throw new Error('no'); } });
+  assert.deepEqual(c.encodeValue([proxy, hostile, 1]), [{ $instance: 'object' }, { $instance: 'object' }, 1]);
 });
 
 test('the steps of a run are its entries folded: one step per id, in the order they started', () => {
