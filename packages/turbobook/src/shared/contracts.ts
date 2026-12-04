@@ -661,10 +661,41 @@ export type Index = { entries: IndexEntry[] };
  * What the sidebar shows next to a story: the status of every story that has one, which is the
  * worst among its valid server facts (`Story.status`). It is apart from the index because it
  * changes with every run and the index only with the source. The server gives it with
- * `Turbobook.statuses()` and bumps the change key `statuses` when the status of any story changes.
+ * `Turbobook.statuses()` and bumps the change key `statuses` when the status of any fact of any story changes.
  * For a story that a tab has open in a frame, that frame's facts go first, as for everything else.
  */
 export type Statuses = Record<StoryId, Status>;
+
+/**
+ * A run of stories that someone asked for, as the server tells it with `Turbobook.tests()`: a person
+ * at the test widget, a command line, the static build, or watch mode for whoever switched it on.
+ * It says nothing of what runs a story. The change key `tests` says that it changed.
+ */
+export type TestRun = {
+  /** How many stories the run is of, and how many of them have had their run. A run that is joined grows; one that is stopped is of what it ran. */
+  total: number;
+  done: number;
+  running: boolean;
+  /**
+   * How long the run took, in milliseconds, once it is over. Not when: a result is of the story's
+   * current source or it is not there, so its age says nothing, and a page that a server rendered
+   * (and a static build froze) says the same in the browser.
+   */
+  ms?: number;
+  /** Watch mode: a change to the source asks for a run of the stories it reached. */
+  watching: boolean;
+  /** The run could not run its stories: why. */
+  error?: string;
+};
+
+/**
+ * What the runs the server keeps found, by kind of fact, for every kind that says a status
+ * (`core/render`, `core/test`, `a11y/result`): the worst status among the stories, how many
+ * stories have an error or a warning there, and the first story with that worst status. It is the
+ * project's side of what a story's own answer says in `facts`. The server works it out in the pass
+ * that makes `Statuses`, gives it with `Turbobook.found()`, and it changes with the same key, `statuses`.
+ */
+export type Found = Record<string, { status: Status; count: number; storyId: StoryId }>;
 
 /** What kind of value a prop takes, which decides its control. These are the names of Storybook's component meta. */
 export type PropKind = 'boolean' | 'string' | 'number' | 'function' | 'symbol' | 'date' | 'enum' | 'array' | 'object' | 'node' | 'union' | 'intersection' | 'literal' | 'tuple' | 'other';
@@ -758,11 +789,12 @@ export type Project = {
  *   project            the preview file's revision or the project fact changed
  *   story:<id>         that story's revision, or one of its server reports, changed
  *   docs:<id>          the file of that docs page changed: its parts may be other ones
- *   statuses           the status of some story changed (`Statuses`)
+ *   statuses           the status of some story changed (`Statuses`, `Found`)
+ *   tests              the run someone asked for got further, or watch mode was switched (`TestRun`)
  *   component:<file>   the meta of a component in that file changed
  *   link               the manager itself was linked again: reload the page
  */
-export type ChangeKey = 'index' | 'project' | 'statuses' | 'link' | `story:${string}` | `docs:${string}` | `component:${string}`;
+export type ChangeKey = 'index' | 'project' | 'statuses' | 'tests' | 'link' | `story:${string}` | `docs:${string}` | `component:${string}`;
 
 /**
  * Where a manager listens for the signal: server-sent events, one `ChangeSignal` as JSON per event.
@@ -805,8 +837,19 @@ export type Turbobook = {
   statuses(): Promise<Statuses>;
   project(): Promise<Project>;
   component(ref: ComponentRef): Promise<ComponentMeta | undefined>;
-  /** Run these stories in the server's browser and keep what they report. Resolves when done. */
-  collect(storyIds: StoryId[]): Promise<void>;
+  tests(): Promise<TestRun>;
+  found(): Promise<Found>;
+  /**
+   * Asks for a run of these stories, or of every story: each runs again, whatever is kept of it, and
+   * what it reports is kept. It does not wait for the run: `tests()` says how far it is. Stories
+   * asked for while a run is under way join it. What runs a story is not said here: today the
+   * server's own browser.
+   */
+  run(storyIds?: StoryId[]): Promise<void>;
+  /** Stops the run: what waits does not start. Resolves when it is over. */
+  stop(): Promise<void>;
+  /** Switches watch mode (`TestRun.watching`). */
+  watch(watching: boolean): void;
   /** For a run the server started itself (a test run). `storyId` null for a project fact. */
   report<T>(def: ReportDef<T>, storyId: StoryId | null, value: T): void;
 };
