@@ -134,7 +134,7 @@ test('a message up has this version, a whole envelope and a known type', () => {
       value: { phase: 'loading' },
     }),
   );
-  assert.ok(c.isUp({ ...envelope, type: 'propose', state: { args: {} }, history: 'replace' }));
+  assert.ok(c.isUp({ ...envelope, type: 'show', to: 'button--primary' }));
   assert.ok(
     c.isUp({
       ...envelope,

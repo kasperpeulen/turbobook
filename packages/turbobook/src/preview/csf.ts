@@ -8,8 +8,8 @@ import {
   isOpaque,
   type DeclaredArgType,
   type GlobalType,
+  type ToolbarParameters,
 } from '../shared/contracts.ts';
-import type { ToolbarParameters } from '../shared/contracts.ts';
 import { taken } from './takes.ts';
 
 export type Args = Record<string, any>;

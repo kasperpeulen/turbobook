@@ -5,9 +5,8 @@
 import { expect, inject, type TestContext } from 'vitest';
 import { page, server } from 'vitest/browser';
 
-import { hearAs, onProposal, startRun } from '../../src/preview/channel.ts';
+import { hearAs, startRun } from '../../src/preview/channel.ts';
 import type { Story } from '../../src/preview/csf.ts';
-import type { Running } from '../../src/preview/run.ts';
 import { STYLE } from '../../src/preview/style.ts';
 import { isUp, reports, type Up, type StoryId } from '../../src/shared/contracts.ts';
 import type { Fact } from '../tests.ts';
@@ -32,8 +31,6 @@ const FRAME_MS = 1_000;
 
 /** What the page says, for the run that is listening. Set once for the document. */
 let listening: ((message: Up) => void) | undefined;
-/** The run under way, which a story that changes its own args asks to show them. */
-let running: Running | undefined;
 /**
  * One root for the document, as a story page has one: the stories of a file run one after another
  * in it, and the next one takes the last one's place, as in the manager's frame. Made with the story
@@ -51,8 +48,6 @@ function document_() {
     Object.assign(document.createElement('pre'), { id: 'turbobook-error', hidden: true }),
   );
   hearAs((message) => listening?.(message));
-  // A story that changes its own args is shown with them, as its host would answer it.
-  onProposal((state) => running?.update(state));
   return root;
 }
 
@@ -88,7 +83,7 @@ export async function runStory(
     if (message.type === 'report' && message.mode === 'fact')
       facts.set(message.kind, { kind: message.kind, scope: message.scope, value: message.value });
   };
-  running = story.run({ canvas, state, name, signal });
+  const running = story.run({ canvas, state, name, signal });
   await running.ended;
   // Also after a failure: what is on the page has the height a frame would get.
   if (running.mounted) {
