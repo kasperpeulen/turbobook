@@ -1,0 +1,494 @@
+// Checks on the story page and its protocol.
+// Usage: node tools/story-page.mjs [base] [--static] [--browser chrome|firefox|webkit] [--only alone,manager,hot] [--no-navigation]
+//   --no-navigation   takes the Navigation API away, to see what a browser without it gets: a fresh page for every change.
+//
+//   alone      the page as a host that is not the manager meets it (the server's collector, a test
+//              runner): opened as a top-level page, heard through a listener added before load,
+//              and given its next state by navigating it.
+//   manager    the same page in the manager's frame: switching, running again, what a story asks
+//              of its host, keys, failures, a flood of changes, a page that goes silent.
+//   hot        dev only: edits to a story file, on screen and off, and to a component.
+//
+// It prints JSON. `problems` should be empty.
+import { readFileSync, writeFileSync } from 'node:fs';
+import path from 'node:path';
+import { chromium, firefox, webkit } from 'playwright-core';
+
+const args = process.argv.slice(2);
+const base = args.find((arg) => arg.startsWith('http')) ?? 'http://localhost:6700/__storybook';
+const isStatic = args.includes('--static');
+const only = args.includes('--only') ? args[args.indexOf('--only') + 1].split(',') : ['alone', 'manager', 'hot'];
+const noNavigation = args.includes('--no-navigation');
+const browserName = args.includes('--browser') ? args[args.indexOf('--browser') + 1] : 'chrome';
+const host = path.join(import.meta.dirname, '../host');
+
+// Playwright starts Chrome with its protection against a flood of navigations switched off. A user's Chrome has it on.
+const browser = await (browserName === 'firefox' ? firefox.launch() : browserName === 'webkit' ? webkit.launch() : chromium.launch({ channel: 'chrome', ignoreDefaultArgs: ['--disable-ipc-flooding-protection'] }));
+const out = { browser: `${browserName} ${browser.version()}${noNavigation ? ', Navigation API taken away' : ''}`, base };
+const newContext = async (options) => {
+  const context = await browser.newContext(options);
+  if (noNavigation) await context.addInitScript(() => Object.defineProperty(window, 'navigation', { value: undefined }));
+  return context;
+};
+const problems = [];
+const check = (name, ok, detail) => {
+  if (!ok) problems.push(detail === undefined ? name : `${name}: ${JSON.stringify(detail)}`);
+  return ok;
+};
+const pageUrl = (storyId, query = {}) => {
+  const search = new URLSearchParams(Object.entries(query).map(([key, value]) => [key, JSON.stringify(value)]));
+  return `${new URL(base).pathname.replace(/\/$/, '')}/preview/${storyId}/${search.size ? `?${search}` : ''}`;
+};
+const origin = new URL(base).origin;
+const settle = (page, ms = 150) => page.waitForTimeout(ms);
+
+// ───────────────────────────── alone ─────────────────────────────
+if (only.includes('alone')) {
+  const context = await newContext({ viewport: { width: 958, height: 800 } });
+  const page = await context.newPage();
+  const errors = [];
+  page.on('pageerror', (error) => errors.push(error.message));
+  // What a host that is not the manager does: listen on the page itself, before it loads.
+  await page.addInitScript(() => {
+    window.__heard = [];
+    window.addEventListener('message', (event) => event.data?.sb === 2 && window.__heard.push(event.data));
+  });
+  const heard = () => page.evaluate(() => window.__heard);
+  const phases = (messages) => messages.filter((message) => message.kind === 'core/render').map((message) => message.value.phase);
+  const mark = () => page.evaluate(() => (window.__mark = 'same document'));
+  const sameDocument = () => page.evaluate(() => window.__mark === 'same document');
+  /** As `showPage` in `src/shared/navigate.ts` does it. */
+  const show = (url) => page.evaluate((url) => void window.navigation.navigate(url, { history: 'replace', info: { sb: 2 } }).finished.catch(() => {}), url);
+  const rerun = () => page.evaluate(() => void window.navigation.reload({ info: { sb: 2 } }).finished.catch(() => {}));
+  const greeting = () => page.locator('#storybook-root p').first().innerText();
+  const alone = (out.alone = {});
+
+  // 1. A run, from its first report to its last.
+  await page.goto(origin + pageUrl('fixture-greeting--played'));
+  await page.waitForFunction(() => window.__heard.some((message) => message.value?.phase === 'played'));
+  let messages = await heard();
+  const prepared = messages.find((message) => message.kind === 'core/prepared')?.value;
+  const height = messages.findLast((message) => message.kind === 'core/height')?.value;
+  alone.firstRun = {
+    order: messages.filter((message) => message.type === 'report').map((message) => (message.kind === 'core/render' ? message.value.phase : message.kind)),
+    envelope: (({ sb, doc, run, storyId, url }) => ({ sb, doc: typeof doc, run, storyId, url }))(messages[0]),
+    prepared: prepared && { name: prepared.name, args: prepared.args, hasPlay: prepared.hasPlay, tags: prepared.tags, layout: prepared.parameters.layout },
+    project: messages.find((message) => message.kind === 'core/project')?.value,
+    height,
+    shows: await greeting(),
+    beforeEach: await page.evaluate(() => document.documentElement.dataset.before),
+  };
+  check('first run: loading is the first message', messages[0]?.value?.phase === 'loading', messages[0]);
+  check('first run: phases', phases(messages).join() === 'loading,rendered,played', phases(messages));
+  check('first run: prepared before rendered', alone.firstRun.order.indexOf('core/prepared') < alone.firstRun.order.indexOf('rendered'), alone.firstRun.order);
+  check('first run: loader and play function ran', alone.firstRun.shows === 'Hello, Storybook!', alone.firstRun.shows);
+  check('first run: the story reports its real args', prepared?.args.name === 'world' && '$fn' in (prepared?.args.onRename ?? {}) && prepared.hasPlay === true, prepared?.args);
+  check('first run: project facts', alone.firstRun.project?.initialGlobals.theme === 'light' && alone.firstRun.project.globalTypes.theme.toolbar.items.length === 2, alone.firstRun.project);
+  check('first run: height and width', height?.width === 958 && height.height > 50, height);
+
+  if (await page.evaluate(() => Boolean(window.navigation))) {
+    // 2. Another story, in place. The story before it is cleaned up.
+    await mark();
+    await show(pageUrl('fixture-greeting--default'));
+    await page.waitForFunction(() => window.__heard.some((message) => message.run === 2 && message.value?.phase === 'played'));
+    messages = await heard();
+    alone.switch = { sameDocument: await sameDocument(), shows: await greeting(), cleanup: await page.evaluate(() => document.documentElement.dataset.before), url: await page.evaluate(() => location.pathname + location.search), run: messages.at(-1).run };
+    check('switch: in place', alone.switch.sameDocument && alone.switch.shows === 'Hi, world!' && alone.switch.url === pageUrl('fixture-greeting--default'), alone.switch);
+    check('switch: beforeEach cleanup ran', alone.switch.cleanup === 'cleaned up', alone.switch.cleanup);
+    check('switch: one document id', new Set(messages.map((message) => message.doc)).size === 1);
+
+    // 3. Other args: shown again. Not a run, and what the component knows stays.
+    await page.getByRole('button', { name: /Clicked/ }).click();
+    await page.getByRole('button', { name: /Clicked/ }).click();
+    const before = (await heard()).length;
+    await show(pageUrl('fixture-greeting--default', { args: { name: 'Ada' } }));
+    await page.getByText('Hi, Ada!').waitFor();
+    await settle(page);
+    alone.args = { shows: await greeting(), state: await page.getByRole('button', { name: /Clicked/ }).innerText(), messages: (await heard()).slice(before).map((message) => message.kind ?? message.type), sameDocument: await sameDocument() };
+    check('args: state kept, no new run', alone.args.state === 'Clicked 2 times' && alone.args.messages.every((kind) => kind === 'core/height') && alone.args.sameDocument, alone.args);
+
+    // 4. The same URL again is not a change.
+    const quiet = (await heard()).length;
+    await show(pageUrl('fixture-greeting--default', { args: { name: 'Ada' } }));
+    await settle(page);
+    check('same URL again: nothing', (await heard()).length === quiet && (await page.getByRole('button', { name: /Clicked/ }).innerText()) === 'Clicked 2 times');
+
+    // 5. Run again: explicit, in place, with a fresh component.
+    const runBefore = (await heard()).at(-1).run;
+    await rerun();
+    await page.waitForFunction((run) => window.__heard.some((message) => message.run === run + 1 && message.value?.phase === 'played'), runBefore);
+    alone.rerun = { state: await page.getByRole('button', { name: /Clicked/ }).innerText(), shows: await greeting(), sameDocument: await sameDocument() };
+    check('rerun: in place, fresh state, same args', alone.rerun.state === 'Clicked 0 times' && alone.rerun.shows === 'Hi, Ada!' && alone.rerun.sameDocument, alone.rerun);
+
+    // 6. Globals: from the URL, and a story's own on top.
+    await show(pageUrl('fixture-greeting--default', { globals: { theme: 'dark' } }));
+    await page.locator('[data-theme="dark"]').waitFor();
+    await show(pageUrl('fixture-greeting--dark', { globals: { theme: 'light' } }));
+    await page.waitForFunction(() => window.__heard.some((message) => message.storyId === 'fixture-greeting--dark' && message.value?.phase === 'played'));
+    alone.globals = { ownGlobalsWin: await page.locator('#storybook-root > div').getAttribute('data-theme'), prepared: (await heard()).findLast((message) => message.kind === 'core/prepared').value.globals };
+    check('globals: a story own globals win', alone.globals.ownGlobalsWin === 'dark' && alone.globals.prepared.theme === 'dark', alone.globals);
+
+    // 7. What the story does with its own URL is its own business.
+    const calm = (await heard()).filter((message) => message.kind === 'core/render').length;
+    await page.evaluate(() => {
+      history.replaceState(null, '', '?tab=2');
+      history.pushState(null, '', '?tab=3');
+      location.hash = 'section';
+    });
+    await settle(page);
+    alone.ownNavigation = { url: await page.evaluate(() => location.search + location.hash), reran: (await heard()).filter((message) => message.kind === 'core/render').length !== calm, sameDocument: await sameDocument() };
+    check('own navigation: left alone', !alone.ownNavigation.reran && alone.ownNavigation.sameDocument && alone.ownNavigation.url === '?tab=3#section', alone.ownNavigation);
+
+    // 8. A story that shares its document with nothing.
+    await show(pageUrl('fixture-greeting--isolated'));
+    await page.waitForFunction(() => window.__mark === undefined && window.__heard?.some((message) => message.value?.phase === 'played'));
+    await mark();
+    await show(pageUrl('fixture-greeting--isolated', { args: { name: 'Grace' } }));
+    await page.getByText('Hi, Grace!').waitFor();
+    const argsInPlace = await sameDocument();
+    await show(pageUrl('fixture-greeting--default'));
+    await page.waitForFunction(() => window.__mark === undefined && window.__heard?.some((message) => message.value?.phase === 'played'));
+    alone.isolated = { freshOnArrival: true, argsInPlace, freshOnLeaving: true, shows: await greeting() };
+    check('isolated: other args stay in place', argsInPlace);
+
+    // 9. A story that throws while it renders, and the next one after it.
+    await mark();
+    await show(pageUrl('fixture-greeting--throws'));
+    await page.waitForFunction(() => window.__heard.some((message) => message.value?.phase === 'failed'));
+    const failed = (await heard()).findLast((message) => message.kind === 'core/render').value;
+    alone.throws = { fact: { phase: failed.phase, status: failed.status, message: failed.error?.message }, page: (await page.locator('#storybook-error').innerText()).split('\n')[0], rootHidden: await page.locator('#storybook-root').isHidden() };
+    check('throws: failed, with status and message, shown on the page', failed.status === 'error' && /throws while it renders/.test(failed.error?.message) && /throws while it renders/.test(alone.throws.page) && alone.throws.rootHidden, alone.throws);
+    await show(pageUrl('fixture-greeting--default'));
+    await page.getByText('Hi, world!').waitFor();
+    check('throws: the next story shows, in place', (await page.locator('#storybook-error').isHidden()) && (await sameDocument()));
+
+    // 10. A play function that fails: the story stays.
+    await show(pageUrl('fixture-greeting--fails-in-play'));
+    await page.waitForFunction(() => window.__heard.some((message) => message.storyId === 'fixture-greeting--fails-in-play' && message.value?.phase === 'failed'));
+    messages = (await heard()).filter((message) => message.storyId === 'fixture-greeting--fails-in-play');
+    alone.failsInPlay = { phases: phases(messages), storyStays: await page.locator('#storybook-root p').first().isVisible() };
+    check('play fails: rendered, then failed, story stays', alone.failsInPlay.phases.join() === 'loading,rendered,failed' && alone.failsInPlay.storyStays, alone.failsInPlay);
+
+    // 11. A play function that goes on: stopped when the story changes.
+    await show(pageUrl('fixture-greeting--plays-on'));
+    await page.getByRole('button', { name: /Clicked [3-9]/ }).waitFor();
+    await show(pageUrl('fixture-greeting--default'));
+    await page.waitForFunction(() => window.__heard.some((message) => message.storyId === 'fixture-greeting--default' && message.run > 1 && message.value?.phase === 'played') && document.querySelector('p').textContent === 'Hi, world!');
+    await settle(page, 300);
+    alone.playsOn = { sameDocument: await sameDocument(), nextStoryUntouched: await page.getByRole('button', { name: /Clicked/ }).innerText() };
+    check('play goes on: stopped in place, next story untouched', alone.playsOn.sameDocument && alone.playsOn.nextStoryUntouched === 'Clicked 0 times', alone.playsOn);
+
+    // 12. A play function that does not stop when told to: the next story gets a fresh document.
+    await show(pageUrl('fixture-greeting--stops-late'));
+    await page.waitForFunction(() => window.__heard.some((message) => message.storyId === 'fixture-greeting--stops-late' && message.value?.phase === 'rendered'));
+    await show(pageUrl('fixture-greeting--default'));
+    await page.waitForFunction(() => window.__mark === undefined && window.__heard?.some((message) => message.value?.phase === 'played'));
+    alone.stopsLate = { freshDocument: true, shows: await greeting() };
+
+    // 13. Without a host, a story that asks for another state navigates itself.
+    await show(pageUrl('fixture-greeting--updates-its-args'));
+    await page.getByLabel('Name').waitFor();
+    await mark();
+    await page.getByLabel('Name').fill('Linus');
+    await page.waitForFunction(() => location.search.includes('Linus'));
+    alone.propose = { url: decodeURIComponent(await page.evaluate(() => location.search)), proposals: (await heard()).filter((message) => message.type === 'propose').map((message) => message.state), sameDocument: await sameDocument() };
+    check('propose: own args, in place', alone.propose.sameDocument && alone.propose.proposals.at(-1)?.args.name === 'Linus', alone.propose);
+    await show(pageUrl('fixture-greeting--links-to-another'));
+    await page.getByRole('button', { name: 'Show the played story' }).click();
+    await page.getByText('Hello, Storybook!').waitFor();
+    alone.link = { url: await page.evaluate(() => location.pathname), sameDocument: await sameDocument() };
+    check('link: another story, in place', alone.link.sameDocument && alone.link.url === pageUrl('fixture-greeting--played'), alone.link);
+
+    // 14. Keys: what the story does not use goes up. What is typed in a field does not.
+    await show(pageUrl('fixture-greeting--default'));
+    await page.getByText('Hi, world!').waitFor();
+    await page.locator('body').press('f');
+    await page.getByLabel('Name').press('g');
+    await settle(page);
+    alone.keys = (await heard()).filter((message) => message.type === 'key').map((message) => message.key.key);
+    check('keys: only outside a field', alone.keys.join() === 'f', alone.keys);
+
+    // 16. A render in place that throws, after the run was played: it fails then, and the next good state runs it again.
+    await show(pageUrl('fixture-greeting--default', { args: { name: { not: 'text' } } }));
+    await page.waitForFunction(() => window.__heard.at(-1)?.value?.phase === 'failed');
+    const thrown = { shown: await page.locator('#storybook-error').isVisible(), message: (await heard()).at(-1).value.error.message.slice(0, 60) };
+    await show(pageUrl('fixture-greeting--default', { args: { name: 'Ada' } }));
+    await page.getByText('Hi, Ada!').waitFor();
+    alone.throwsInPlace = { ...thrown, recovered: await page.locator('#storybook-error').isHidden(), sameDocument: await sameDocument() };
+    check('throws in place: reported, shown, and gone with the next state', thrown.shown && alone.throwsInPlace.recovered && alone.throwsInPlace.sameDocument, alone.throwsInPlace);
+
+    // 17. A play function that failed left its story on the page: other args show it again, they do not run it again.
+    await show(pageUrl('fixture-greeting--fails-in-play'));
+    await page.waitForFunction(() => window.__heard.some((message) => message.storyId === 'fixture-greeting--fails-in-play' && message.value?.phase === 'failed' && message.run === window.__heard.at(-1).run));
+    await page.getByRole('button', { name: /Clicked/ }).click();
+    const runsBefore = (await heard()).at(-1).run;
+    await show(pageUrl('fixture-greeting--fails-in-play', { args: { name: 'Grace' } }));
+    await page.getByText('Hi, Grace!').waitFor();
+    alone.afterPlayFailed = { state: await page.getByRole('button', { name: /Clicked/ }).innerText(), newRuns: (await heard()).at(-1).run - runsBefore };
+    check('play failed: other args do not run the story again', alone.afterPlayFailed.state === 'Clicked 1 times' && alone.afterPlayFailed.newRuns === 0, alone.afterPlayFailed);
+
+    // 18. A story that is slow to arrive: the one on the page takes no input meanwhile, and going on to
+    // a third story does not wait for the slow one, or load a page.
+    await show(pageUrl('fixture-greeting--default'));
+    await page.getByText('Hi, world!').waitFor();
+    await page.route('**/fixture-greeting--sized/entry.js*', async (route) => {
+      await new Promise((resolve) => setTimeout(resolve, 1000));
+      await route.continue();
+    });
+    await show(pageUrl('fixture-greeting--sized'));
+    await settle(page, 50);
+    const inert = await page.evaluate(() => document.getElementById('storybook-root').inert);
+    await show(pageUrl('fixture-greeting--dark'));
+    await page.locator('[data-theme="dark"]').waitFor();
+    alone.slowStory = { leavingStoryTakesNoInput: inert, wentOnInPlace: await sameDocument(), inputAgain: !(await page.evaluate(() => document.getElementById('storybook-root').inert)) };
+    check('slow story: the leaving one is inert, and the next switch stays in place', inert && alone.slowStory.wentOnInPlace && alone.slowStory.inputAgain, alone.slowStory);
+    await page.unroute('**/fixture-greeting--sized/entry.js*');
+
+    // 19. Without a host a link made an entry in the page's own history: Back shows the story before.
+    await show(pageUrl('fixture-greeting--links-to-another'));
+    await page.getByRole('button', { name: 'Show the played story' }).click();
+    await page.getByText('Hello, Storybook!').waitFor();
+    await page.goBack();
+    await page.getByRole('button', { name: 'Show the played story' }).waitFor();
+    alone.back = { url: await page.evaluate(() => location.pathname), sameDocument: await sameDocument() };
+    check('alone: Back shows the story before', alone.back.url === pageUrl('fixture-greeting--links-to-another'), alone.back);
+
+    // 15. A story that is not there, in place: the run fails and says so.
+    await show(pageUrl('fixture-greeting--not-there'));
+    await page.waitForFunction(() => window.__heard.some((message) => message.storyId === 'fixture-greeting--not-there' && message.value?.phase === 'failed'));
+    alone.notThere = { message: (await heard()).findLast((message) => message.kind === 'core/render').value.error.message.slice(0, 160), sameDocument: await sameDocument() };
+  } else {
+    alone.note = 'This browser has no Navigation API: every change of state is a fresh document.';
+  }
+
+  // A fresh page for a story that is not there.
+  const missing = await page.goto(origin + pageUrl('fixture-greeting--not-there'));
+  alone.missingPage = missing.status();
+  check('missing story: 404', missing.status() === 404);
+  alone.uncaught = errors;
+  await context.close();
+}
+
+// ───────────────────────────── in the manager ─────────────────────────────
+if (only.includes('manager')) {
+  const context = await newContext({ viewport: { width: 1440, height: 900 } });
+  const page = await context.newPage();
+  await page.addInitScript(() => {
+    if (window !== window.top) return;
+    window.__heard = [];
+    window.addEventListener('message', (event) => event.data?.sb === 2 && window.__heard.push(event.data));
+  });
+  const frame = () => page.frameLocator('iframe[data-story-frame]');
+  const inFrame = (fn, arg) => frame().locator('body').evaluate(fn, arg);
+  const sidebar = (name) => page.getByTestId('sidebar').getByRole('link', { name, exact: true });
+  const manager = (out.manager = {});
+  const hasNavigation = await page.evaluate(() => Boolean(window.navigation));
+
+  // 1. Switching stories: one frame, one document.
+  await page.goto(`${base}/story/example-button--primary/controls`);
+  await frame().getByRole('button', { name: 'Button' }).waitFor();
+  await page.evaluate(() => (window.__mark = 'same manager'));
+  await inFrame(() => (window.__mark = 'same story page'));
+  const frames = [];
+  for (const name of ['Secondary', 'Large', 'Small', 'Primary']) {
+    await sidebar(name).click();
+    await page.waitForFunction((name) => document.querySelector('iframe[data-story-frame]').dataset.storyFrame.endsWith(name.toLowerCase()), name);
+    await frame().locator(name === 'Large' ? '.storybook-button--large' : name === 'Small' ? '.storybook-button--small' : name === 'Secondary' ? '.storybook-button--secondary' : '.storybook-button--primary.storybook-button--medium').waitFor();
+    frames.push(await page.locator('iframe').count());
+  }
+  manager.switch = { frames, storyPageKept: await inFrame(() => window.__mark === 'same story page'), managerKept: await page.evaluate(() => window.__mark === 'same manager'), historyLength: await page.evaluate(() => history.length) };
+  check('manager switch: one frame', frames.every((count) => count === 1), frames);
+  if (hasNavigation) check('manager switch: the story page is kept', manager.switch.storyPageKept);
+
+  // 2. The toolbar's "Reload story" runs it again, in place.
+  await page.goto(`${base}/story/fixture-greeting--default/controls`);
+  await frame().getByRole('button', { name: /Clicked/ }).click();
+  await inFrame(() => (window.__mark = 'same story page'));
+  await page.getByRole('button', { name: 'Reload story' }).click();
+  await frame().getByRole('button', { name: 'Clicked 0 times' }).waitFor();
+  manager.rerun = { storyPageKept: await inFrame(() => window.__mark === 'same story page') };
+  if (hasNavigation) check('manager rerun: in place', manager.rerun.storyPageKept);
+
+  // 3. A story changes its own args: they end up in the manager's URL, and come back to the story.
+  await page.goto(`${base}/story/fixture-greeting--updates-its-args/controls`);
+  await frame().getByLabel('Name').fill('Linus');
+  await page.waitForFunction(() => location.search.includes('Linus'));
+  await frame().getByText('Hi, Linus!').waitFor();
+  manager.updateArgs = { url: decodeURIComponent(page.url().split('?')[1] ?? ''), control: await page.getByLabel('Set name').inputValue() };
+  check('manager updateArgs: URL and control follow', manager.updateArgs.control === 'Linus', manager.updateArgs);
+
+  // 4. A link to another story is a navigation of the manager, with a history entry.
+  await page.goto(`${base}/story/fixture-greeting--links-to-another/actions`);
+  await frame().getByRole('button', { name: 'Show the played story' }).click();
+  await frame().getByText('Hello, Storybook!').waitFor();
+  manager.link = { url: page.url().replace(base, '') };
+  await page.goBack();
+  await frame().getByRole('button', { name: 'Show the played story' }).waitFor();
+  manager.link.back = page.url().replace(base, '');
+  check('manager link: URL follows, panel kept, Back returns', manager.link.url === '/story/fixture-greeting--played/actions' && manager.link.back === '/story/fixture-greeting--links-to-another/actions', manager.link);
+
+  // 5. A key pressed in the story reaches the manager's shortcuts: the next story.
+  await frame().locator('body').press('Alt+ArrowRight');
+  await page.waitForURL(/fixture-greeting--isolated/);
+  manager.keys = { shortcutFromTheStory: page.url().replace(base, '') };
+
+  // 6. A story that fails: the frame shows why, and the shell says so.
+  await page.goto(`${base}/story/fixture-greeting--throws/controls`);
+  await page.getByTestId('story-status').waitFor();
+  manager.failure = { status: await page.getByTestId('story-status').innerText(), title: await page.getByTestId('story-status').getAttribute('title'), frame: (await frame().locator('#storybook-error').innerText()).split('\n')[0] };
+  check('manager failure', /throws while it renders/.test(manager.failure.title) && /throws while it renders/.test(manager.failure.frame), manager.failure);
+  await sidebar('Default').click();
+  await frame().getByText('Hi, world!').waitFor();
+  check('manager failure: gone with the next story', (await page.getByTestId('story-status').count()) === 0);
+  await page.screenshot({ path: process.env.SHOTS ? `${process.env.SHOTS}/story-page-failure-next.png` : undefined }).catch(() => {});
+
+  // 7. A flood: a control that changes an arg every 6 ms, 400 times, as a slider that is dragged does.
+  await page.goto(`${base}/story/fixture-greeting--default/controls`);
+  await frame().getByText('Hi, world!').waitFor();
+  await inFrame(() => (window.__mark = 'same story page'));
+  await page.getByLabel('Set name').evaluate(async (field) => {
+    const setValue = Object.getOwnPropertyDescriptor(Object.getPrototypeOf(field), 'value').set;
+    for (let i = 1; i <= 400; i++) {
+      setValue.call(field, `value ${i}`);
+      field.dispatchEvent(new Event('input', { bubbles: true }));
+      await new Promise((resolve) => setTimeout(resolve, 6));
+    }
+  });
+  await page.waitForTimeout(1500);
+  manager.flood = { changes: 400, last: await frame().locator('p').first().innerText(), storyPageKept: await inFrame(() => window.__mark === 'same story page'), managerUrl: new URL(page.url()).searchParams.get('args') };
+  check('manager flood: the last value arrives, in the story and in the URL', manager.flood.last === 'Hi, value 400!' && manager.flood.managerUrl?.includes('value 400'), manager.flood);
+
+  // 8. A story navigates itself away and its page is reloaded there: the frame is sent back to the story.
+  await page.goto(`${base}/story/fixture-greeting--default/controls`);
+  await frame().getByText('Hi, world!').waitFor();
+  await inFrame(() => (window.__mark = 'the page before'));
+  const started = Date.now();
+  await inFrame(() => {
+    history.pushState(null, '', '/somewhere/else');
+    location.reload();
+  });
+  // The page that loads there is not a story page. The frame sends it back at once.
+  await page.waitForFunction(() => {
+    const story = document.querySelector('iframe[data-story-frame]').contentWindow;
+    return story.__mark === undefined && story.location.pathname.includes('/preview/fixture-greeting--default') && story.document.querySelector('#storybook-root p');
+  });
+  manager.silentPage = { backAfterMs: Date.now() - started, shows: await frame().locator('p').first().innerText() };
+
+  // 10. Docs: the frames of a page are a pool. On the next page they show other stories, and those that had loaded are not loaded again.
+  const docs = (id) => page.evaluate((id) => void window.__sbRouter.navigate(`/docs/${id}`), id);
+  const docFrames = () =>
+    page.evaluate(() =>
+      [...document.querySelectorAll('iframe[data-story-frame]')].map((frame) => ({
+        story: frame.dataset.storyFrame,
+        loaded: frame.contentWindow.location.href !== 'about:blank',
+        kept: frame.contentWindow.__mark === 'same story page',
+        shows: frame.contentDocument.getElementById('storybook-root')?.innerText.trim().slice(0, 30),
+      })),
+    );
+  await page.goto(`${base}/docs/example-button--docs`);
+  await page.waitForFunction(() => [...document.querySelectorAll('iframe[data-story-frame]')].every((frame) => frame.contentDocument?.querySelector('#storybook-root button')));
+  await page.evaluate(() => document.querySelectorAll('iframe[data-story-frame]').forEach((frame) => (frame.contentWindow.__mark = 'same story page')));
+  const first = await docFrames();
+  await docs('example-swatch--docs');
+  await page.waitForFunction(() => document.querySelectorAll('iframe[data-story-frame]').length > 4 && document.querySelector('iframe[data-story-frame]').contentDocument?.querySelector('#storybook-root > *') && document.querySelector('iframe[data-story-frame]').dataset.storyFrame.startsWith('example-swatch'));
+  await page.waitForTimeout(500);
+  const second = await docFrames();
+  await docs('example-button--docs');
+  await page.waitForFunction((frames) => document.querySelectorAll('iframe[data-story-frame]').length === frames && [...document.querySelectorAll('iframe[data-story-frame]')].every((frame) => frame.contentDocument?.querySelector('#storybook-root button')), first.length);
+  const third = await docFrames();
+  manager.docsPool = {
+    firstPage: { frames: first.length, loaded: first.filter((frame) => frame.loaded).length },
+    nextPage: { frames: second.length, loaded: second.filter((frame) => frame.loaded).length, keptAlive: second.filter((frame) => frame.kept).length, firstShows: second[0].shows },
+    backAgain: { frames: third.length, keptAlive: third.filter((frame) => frame.kept).length, shows: third.map((frame) => frame.shows) },
+  };
+  if (hasNavigation) check('docs pool: live frames are kept and shown other stories', manager.docsPool.nextPage.keptAlive === first.length && manager.docsPool.backAgain.keptAlive === first.length, manager.docsPool);
+  check('docs pool: a frame out of sight is not loaded by a change of page', manager.docsPool.nextPage.loaded < second.length, manager.docsPool.nextPage);
+
+  // 9. What the story page said before the manager's own script ran is not lost.
+  await page.goto(`${base}/story/example-button--primary/actions`);
+  await page.getByTestId('rendered').waitFor();
+  manager.early = { renderedLine: await page.getByTestId('rendered').innerText(), kinds: [...new Set((await page.evaluate(() => window.__heard)).map((message) => message.kind))] };
+  await context.close();
+}
+
+// ───────────────────────────── hot updates (dev) ─────────────────────────────
+if (only.includes('hot') && !isStatic && browserName === 'chrome') {
+  const context = await newContext({ viewport: { width: 1440, height: 900 } });
+  const page = await context.newPage();
+  await page.addInitScript(() => {
+    if (window !== window.top) return;
+    window.__heard = [];
+    window.addEventListener('message', (event) => event.data?.sb === 2 && window.__heard.push(event.data));
+  });
+  const frame = () => page.frameLocator('iframe[data-story-frame]');
+  const inFrame = (fn, arg) => frame().locator('body').evaluate(fn, arg);
+  const sidebar = (name) => page.getByTestId('sidebar').getByRole('link', { name, exact: true });
+  const runs = () => page.evaluate(() => window.__heard.filter((message) => message.value?.phase === 'loading').length);
+  const hot = (out.hot = {});
+  const storyFile = path.join(host, 'src/stories/Greeting.stories.tsx');
+  const componentFile = path.join(host, 'src/stories/Greeting.tsx');
+  const story = readFileSync(storyFile, 'utf8');
+  const component = readFileSync(componentFile, 'utf8');
+  try {
+    await page.goto(`${base}/story/fixture-greeting--played/controls`);
+    await frame().getByText('Hello, Storybook!').waitFor();
+    await inFrame(() => (window.__mark = 'same story page'));
+
+    // The story's own file, while it is on screen: it runs again in place.
+    let before = await runs();
+    writeFileSync(storyFile, story.replace("greeting: 'Hello'", "greeting: 'Good day'"));
+    await frame().getByText('Good day, Storybook!').waitFor();
+    hot.storyOnScreen = { inPlace: await inFrame(() => window.__mark === 'same story page'), newRuns: (await runs()) - before };
+    check('hot: story on screen runs again in place', hot.storyOnScreen.inPlace && hot.storyOnScreen.newRuns === 1, hot.storyOnScreen);
+
+    // A component under it: Fast Refresh shows it again. Not a run, so the play function does not run again.
+    before = await runs();
+    writeFileSync(componentFile, component.replace("{greeting}, {typed}!", "{greeting}, dear {typed}!"));
+    await frame().getByText('Good day, dear Storybook!').waitFor();
+    hot.component = { inPlace: await inFrame(() => window.__mark === 'same story page'), newRuns: (await runs()) - before };
+    check('hot: a component is refreshed without a run', hot.component.inPlace && hot.component.newRuns === 0, hot.component);
+    writeFileSync(componentFile, component);
+    await frame().getByText('Good day, Storybook!').waitFor();
+
+    // The story's file while another story is on screen: the edit is there when it is shown again.
+    const go = (to) => page.evaluate((to) => void window.__sbRouter.navigate(to), to);
+    await go('/story/example-button--primary/controls');
+    await frame().getByRole('button', { name: 'Button' }).waitFor();
+    before = await runs();
+    writeFileSync(storyFile, story.replace("greeting: 'Hello'", "greeting: 'Welcome back'"));
+    await page.waitForTimeout(500);
+    const ranMeanwhile = (await runs()) - before;
+    await go('/story/fixture-greeting--played/controls');
+    await frame().getByText(/, Storybook!/).waitFor();
+    hot.storyOffScreen = { shows: await frame().locator('p').first().innerText(), inPlace: await inFrame(() => window.__mark === 'same story page'), ranMeanwhile };
+    check('hot: an edit to a story that is off screen is there when it is shown', hot.storyOffScreen.shows === 'Welcome back, Storybook!' && hot.storyOffScreen.inPlace && ranMeanwhile === 0, hot.storyOffScreen);
+
+    // A story file that stops loading while its story is on screen: Vite says why over the story, which stays as it was.
+    const brokenStory = `import './not-there';\n${story}`;
+    writeFileSync(storyFile, brokenStory);
+    await frame().locator('vite-error-overlay').waitFor({ state: 'attached' });
+    hot.breaksOnScreen = { storyStays: await frame().getByText(/, Storybook!/).isVisible(), failed: (await page.getByTestId('story-status').count()) > 0 };
+    writeFileSync(storyFile, story);
+    await frame().getByText('Hello, Storybook!').waitFor({ timeout: 10000 });
+
+    // The same file, broken before the page loads: the run fails with Vite's reason, and runs again once the file is fixed.
+    writeFileSync(storyFile, brokenStory);
+    await page.waitForTimeout(500);
+    await page.goto(`${base}/story/fixture-greeting--played/controls`);
+    await page.getByTestId('story-status').waitFor();
+    hot.brokenAtLoad = { reason: (await page.getByTestId('story-status').getAttribute('title')).split('\n')[0].slice(0, 200), page: (await frame().locator('#storybook-error').innerText()).split('\n')[0].slice(0, 200) };
+    writeFileSync(storyFile, story);
+    await frame().getByText('Hello, Storybook!').waitFor({ timeout: 10000 });
+    hot.brokenAtLoad.recovered = (await page.getByTestId('story-status').count()) === 0;
+    check('hot: a story file that was broken at load says why and recovers', /not-there/.test(hot.brokenAtLoad.reason) && hot.brokenAtLoad.recovered, hot.brokenAtLoad);
+  } finally {
+    writeFileSync(storyFile, story);
+    writeFileSync(componentFile, component);
+  }
+  await context.close();
+}
+
+out.problems = problems;
+console.log(JSON.stringify(out, null, 2));
+await browser.close();
+process.exitCode = problems.length ? 1 : 0;

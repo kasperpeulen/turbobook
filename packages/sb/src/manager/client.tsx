@@ -7,7 +7,6 @@ import { eventsUrl, type ChangeSignal } from '../shared/contracts.ts';
 import { LIVE_HEADER, type Keys, type Live } from '../shared/server-api.ts';
 import { ManagerContext } from './context.tsx';
 import { errorBoundary } from './components/error-page.tsx';
-import { onPreviewChange } from './preview-store.ts';
 
 export type ClientLoaderArgs = Pick<LoaderFunctionArgs, 'params' | 'request'> & { serverLoader: <T = unknown>() => Promise<T> };
 export type RouteModule = { default?: ComponentType; clientLoader?: (args: ClientLoaderArgs) => unknown };
@@ -139,8 +138,6 @@ export async function hydrate(routes: ClientRoute[]) {
     if (route.hasLoader && !route.hydrate && match.route.id! in rendered) answers.set(dataUrl(route, match.params), { data: Promise.resolve(rendered[match.route.id!]), keys: live ? live.keys : undefined });
   }
   const router = createBrowserRouter(routeObjects, { basename });
-
-  onPreviewChange(() => router.revalidate());
 
   function Hydrated() {
     useEffect(() => {

@@ -2,30 +2,20 @@
 // it needs to render itself, through the imports of its own file. Nothing is injected.
 import { Component, type ComponentProps, type ComponentType, type ReactNode } from 'react';
 import { flushSync } from 'react-dom';
-import { createRoot } from 'react-dom/client';
+import { createRoot, type Root } from 'react-dom/client';
 
-import { meets } from '../shared/conditions.ts';
-import type { Condition } from '../shared/contracts.ts';
+import { compose, type Annotations as BaseAnnotations, type Args, type ProjectAnnotations, type Story as BaseStory, type StoryContext } from './csf.ts';
 
-export type Args = Record<string, any>;
-export type Globals = Record<string, any>;
-export type Parameters = Record<string, any>;
-export type StoryContext<TArgs = Args> = { args: TArgs; globals: Globals; parameters: Parameters; canvasElement: HTMLElement };
-/** What a story page is given by its URL: args that replace the story's own, and the globals. */
-export type Input = { args?: Args; globals?: Globals };
-export type Decorator<TArgs = Args> = (Story: ComponentType, context: Omit<StoryContext<TArgs>, 'canvasElement'>) => ReactNode;
+export type { Args, Globals, Parameters, PlayContext, StoryContext } from './csf.ts';
+/**
+ * `Story` is what the decorator wraps: the story itself, or the decorators inside this one. It is
+ * rendered by the app's own React, whose element type this package cannot name, hence `any`.
+ */
+export type Decorator<TArgs = Args> = (Story: () => any, context: StoryContext<TArgs>) => ReactNode;
 
-export type Annotations<TArgs = Args> = {
-  args?: Partial<TArgs>;
-  argTypes?: Partial<Record<keyof TArgs & string, Record<string, unknown>>>;
-  parameters?: Parameters;
+export type Annotations<TArgs = Args> = BaseAnnotations<TArgs> & {
   decorators?: Decorator<TArgs>[];
-  tags?: string[];
-  /** Preview file only: the toolbar menus, and what they start at. */
-  globalTypes?: Record<string, Record<string, unknown>>;
-  initialGlobals?: Record<string, unknown>;
-  render?: (args: TArgs, context: Omit<StoryContext<TArgs>, 'canvasElement'>) => ReactNode;
-  play?: (context: StoryContext<TArgs>) => void | Promise<void>;
+  render?: (args: TArgs, context: StoryContext<TArgs>) => ReactNode;
 };
 
 export type MetaInput<TComponent extends ComponentType<any>> = Annotations<ComponentProps<TComponent>> & {
@@ -34,20 +24,9 @@ export type MetaInput<TComponent extends ComponentType<any>> = Annotations<Compo
 };
 export type StoryInput<TArgs = Args> = Annotations<TArgs> & { name?: string };
 
-export type Mounted = { update(input: Input): void; unmount(): void };
-
-export type Story<TArgs = Args> = {
+export type Story<TArgs = Args> = BaseStory & {
   input: StoryInput<TArgs>;
-  /** The story's own annotations merged with those of its meta and its preview. */
-  composed: { args: Args; argTypes: Record<string, Record<string, unknown>>; parameters: Parameters; tags: string[]; hasPlay: boolean };
-  /** The preview file's own annotations: the outermost level. */
-  project: Annotations;
   extend(input: StoryInput<TArgs>): Story<TArgs>;
-  /** The args the story renders with: its own, then those of `input`, without those whose `if` does not hold. */
-  args(input?: Input): Args;
-  /** Renders the story into an element. */
-  mount(element: HTMLElement, input?: Input, onError?: (error: Error) => void): Mounted;
-  play(context: StoryContext<TArgs>): Promise<void>;
 };
 
 export type Meta<TComponent extends ComponentType<any>> = {
@@ -55,81 +34,67 @@ export type Meta<TComponent extends ComponentType<any>> = {
   story(input?: StoryInput<ComponentProps<TComponent>>): Story<ComponentProps<TComponent>>;
 };
 
+export type PreviewInput = Annotations & ProjectAnnotations;
 export type Preview = {
-  input: Annotations;
+  input: PreviewInput;
   meta<TComponent extends ComponentType<any>>(input: MetaInput<TComponent>): Meta<TComponent>;
 };
 
-export function definePreview(input: Annotations = {}): Preview {
+export function definePreview(input: PreviewInput = {}): Preview {
   return {
     input,
     meta: (metaInput) => ({ input: metaInput, story: (storyInput = {}) => defineStory([input, metaInput, storyInput], metaInput.component) }),
   };
 }
 
-class ErrorBoundary extends Component<{ children: ReactNode; onError?: (error: Error) => void }, { error?: Error }> {
-  state: { error?: Error } = {};
-  static getDerivedStateFromError = (error: Error) => ({ error });
+class ErrorBoundary extends Component<{ children: ReactNode; onError: (error: Error) => void }, { failed: boolean }> {
+  state = { failed: false };
+  static getDerivedStateFromError = () => ({ failed: true });
   componentDidCatch(error: Error) {
-    this.props.onError?.(error);
+    this.props.onError(error);
   }
+  // The page shows the error, as it shows every other way a story can fail.
   render() {
-    return this.state.error ? <pre style={{ color: '#c00', whiteSpace: 'pre-wrap' }}>{String(this.state.error.stack ?? this.state.error)}</pre> : this.props.children;
+    return this.state.failed ? null : this.props.children;
   }
 }
 
+/** One React root per element, for as long as the document lives. The next story replaces the last in one commit. */
+const roots = new WeakMap<HTMLElement, Root>();
+/** The components of a mounted story, by its context. */
+const mounted = new WeakMap<StoryContext, ComponentType>();
+
 /** `levels` runs from the outermost annotations (preview) to the innermost (story). */
-function defineStory(levels: Annotations<any>[], component: ComponentType<any>): Story<any> {
-  const merge = <K extends 'args' | 'argTypes' | 'parameters'>(key: K) => Object.assign({}, ...levels.map((level) => level[key]));
-  const composed = {
-    args: merge('args') as Args,
-    argTypes: merge('argTypes') as Story['composed']['argTypes'],
-    parameters: merge('parameters') as Parameters,
-    tags: levels.flatMap((level) => level.tags ?? []),
-    hasPlay: levels.some((level) => level.play),
-  };
-  // An action is named after the arg it is passed as.
-  for (const [name, value] of Object.entries(composed.args)) {
-    if (value?.isAction) value.actionName ??= name;
-  }
+function defineStory(levels: [PreviewInput, ...Annotations<any>[]], component: ComponentType<any>): Story<any> {
   const render = levels.findLast((level) => level.render)?.render ?? ((args: Args) => createComponent(component, args));
   // The story's own decorators sit closest to the component.
   const decorators = levels.toReversed().flatMap((level) => level.decorators ?? []);
-  const play = levels.findLast((level) => level.play)?.play;
-
-  const resolve = ({ args: overrides, globals }: Input = {}) => {
-    const args = { ...composed.args, ...overrides };
-    return Object.fromEntries(Object.entries(args).filter(([name]) => meets(composed.argTypes[name]?.if as Condition | undefined, args, globals)));
-  };
-
-  const element = (input: Input = {}) => {
-    const args = resolve(input);
-    const context = { args, globals: input.globals ?? {}, parameters: composed.parameters };
-    return decorators.reduce<ComponentType>((Inner, decorator) => () => decorator(Inner, context), () => render(args, context));
-  };
 
   return {
+    ...compose(levels),
     input: levels.at(-1)!,
-    composed,
-    project: levels[0],
     extend: (input) => defineStory([...levels, input], component),
-    args: resolve,
-    mount(target, input, onError) {
-      const root = createRoot(target);
-      const update = (next?: Input) => {
-        const Decorated = element(next);
-        root.render(
+    render(target, context, onError) {
+      let root = roots.get(target);
+      if (!root) roots.set(target, (root = createRoot(target)));
+      let Mounted = mounted.get(context);
+      const first = !Mounted;
+      if (!Mounted) {
+        // Made once per context, so showing it again renders the same components and their state stays.
+        // Another context has other components: React takes the old story away and puts this one in.
+        const Decorated = decorators.reduce<() => ReactNode>((Inner, decorator) => () => decorator(Inner, context), () => render(context.args, context));
+        Mounted = () => (
           <ErrorBoundary onError={onError}>
             <Decorated />
-          </ErrorBoundary>,
+          </ErrorBoundary>
         );
-      };
-      // The first render is there when this returns, so the page can measure it at once.
-      flushSync(() => update(input));
-      return { update, unmount: () => root.unmount() };
-    },
-    play: async (context) => {
-      await play?.(context);
+        mounted.set(context, Mounted);
+      }
+      const Shown = Mounted;
+      // A story that arrives is committed before this returns: the caller reports what is on the page.
+      // Shown again, it is React's to schedule: that may be asked from inside an effect of the story.
+      if (first) flushSync(() => root!.render(<Shown />));
+      else root.render(<Shown />);
     },
   };
 }

@@ -16,7 +16,8 @@ import { addonFile, clientEntryModule, collectRoutes, serverEntryModule, type Ro
 import { createServerApi } from './server-api.ts';
 import { createSignal } from './signal.ts';
 import type { StoryEntry } from './story-index.ts';
-import { STORY } from './story-page.ts';
+import type { ServerApi } from '../src/shared/server-api.ts';
+import { entryId, loadEntry, storyPageBundle } from './story-page.ts';
 
 export type StorybookOptions = {
   /** Globs of story files and hand-written docs pages, from the project root. */
@@ -47,6 +48,8 @@ export function storybook({ stories = ['src/**/*.stories.tsx'], addons = [], bas
   /** What the dev server does with a change to a file, and what it has to end when it closes. */
   let onChange: ((change: Change) => void) | undefined;
   let closeReports: (() => Promise<void>) | undefined;
+  /** The dev server's reads, for the modules of the story pages. */
+  let api: ServerApi | undefined;
   const concurrency = typeof collector === 'object' ? collector.concurrency : undefined;
   const basename = () => (building ? config.base : base).replace(/\/$/, '');
   const getRoutes = () => (routes ??= collectRoutes(config.root, addons));
@@ -88,7 +91,7 @@ export function storybook({ stories = ['src/**/*.stories.tsx'], addons = [], bas
                 outDir,
                 emptyOutDir: false,
                 modulePreload: false,
-                rolldownOptions: { input: Object.fromEntries(storyFiles.map((file: string, i: number) => [`story-${i}`, `${STORY}/${file}`])) },
+                rolldownOptions: storyPageBundle(root, storyFiles),
               },
             },
           },
@@ -118,7 +121,8 @@ export function storybook({ stories = ['src/**/*.stories.tsx'], addons = [], bas
     },
 
     async resolveId(source, importer, options) {
-      if (source.startsWith(STORY)) return `\0${source}`;
+      const entry = entryId(basename(), source);
+      if (entry) return entry;
       // The story page's runtime lives in this package, but it renders the user's components:
       // its React is the host app's React, not the one this package depends on for the manager.
       if (importer?.startsWith(path.join(pkgDir, 'src/preview')) && /^react(-dom)?(\/|$)/.test(source)) {
@@ -127,18 +131,18 @@ export function storybook({ stories = ['src/**/*.stories.tsx'], addons = [], bas
     },
 
     load(id) {
-      if (id.startsWith(`\0${STORY}`)) return `import * as stories from ${JSON.stringify(id.slice(STORY.length + 1))};\nimport { show } from 'sb/preview';\nshow(stories);\n`;
+      if (api) return loadEntry(api, id);
     },
 
     async configureServer(server) {
       const client = server.environments.client;
       const signal = createSignal();
 
-      // A story's revision is that of its page's script; the project's is that of the preview file.
+      // A story's revision is that of its file and all that file loads; the project's is that of the preview file.
       const seed = projectSeed(config);
       const revisions = createRevisions(client, seed);
       const previewFile = ['ts', 'tsx', 'js', 'jsx'].map((extension) => `/.storybook/preview.${extension}`).find((file) => existsSync(path.join(config.root, file)));
-      const rootOf = (story: StoryEntry | null) => (story ? `\0${STORY}${story.importPath}` : previewFile);
+      const rootOf = (story: StoryEntry | null) => (story ? story.importPath : previewFile);
       const rev = (story: StoryEntry | null) => {
         const url = rootOf(story);
         return url ? revisions.of(url) : Promise.resolve(seed);
@@ -168,6 +172,7 @@ export function storybook({ stories = ['src/**/*.stories.tsx'], addons = [], bas
         reportsFile: path.join(config.root, 'node_modules/.cache/storybook/reports.json'),
         live: true,
       });
+      api = state.api;
       // Linked once now, and again whenever a file of the manager's graph changes. The manager has no
       // hot module replacement, so a browser loads the new files by loading the page again.
       const managerDir = path.join(config.root, 'node_modules/.cache/storybook/dev/client');
@@ -222,7 +227,11 @@ export function storybook({ stories = ['src/**/*.stories.tsx'], addons = [], bas
     // Vite calls this after it has told its module graph about the file. A listener on the watcher
     // runs before that, and what it then works out can be the state before the change.
     hotUpdate({ type, file }) {
-      if (this.environment.name === 'client') onChange?.({ type, file });
+      if (this.environment.name !== 'client') return;
+      onChange?.({ type, file });
+      // A story file that is gone: a page that has it loaded keeps what it has. Vite would have the
+      // page import the file again, which can only fail.
+      if (type === 'delete' && stories.some((pattern) => path.matchesGlob(path.relative(config.root, file), pattern))) return [];
     },
 
     // The dev server is closing (or restarting): stop watching the manager's files, write the reports, close the browser.

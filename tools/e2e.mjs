@@ -13,7 +13,7 @@ const problems = [];
 page.on('pageerror', (e) => problems.push(`pageerror: ${e.message}`));
 page.on('console', (m) => m.type() === 'error' && problems.push(`console: ${m.text()}`));
 const out = {};
-const frame = () => page.frameLocator('iframe[data-story-frame]:not([data-loading])');
+const frame = () => page.frameLocator('iframe[data-story-frame]');
 const median = (values) => values.toSorted((a, b) => a - b)[Math.floor(values.length / 2)];
 
 // 1. A change from the UI: typing in a control changes the story, without reloading its page.

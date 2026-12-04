@@ -1,21 +1,20 @@
-import { Button, clearActions, previewState, useLoaderData, useParams, type ActionEvent, type ClientLoaderArgs } from 'sb/manager';
+import { actionCalls, Button, clearStream, useLoaderData, useParams, useReport, useStream } from 'sb/manager';
+import { reports } from 'sb/contracts';
 
+import { handlersOf } from './handlers.ts';
 import type { ActionsData } from './panel.loader.ts';
-
-/**
- * A change from the preview: the story page reports a call, the manager revalidates, and this
- * runs again. It reads the log from the manager's memory, next to what the server already said.
- */
-export async function clientLoader({ params, serverLoader }: ClientLoaderArgs) {
-  const { actions, renderedMs } = previewState(params.storyId!);
-  return { ...(await serverLoader<ActionsData>()), actions, renderedMs };
-}
 
 const show = (value: unknown) => (typeof value === 'string' ? value : JSON.stringify(value));
 
 export default function ActionsPanel() {
-  const { handlers, actions = [], renderedMs } = useLoaderData() as ActionsData & { actions?: ActionEvent[]; renderedMs?: number };
+  const data = useLoaderData() as ActionsData;
   const { storyId } = useParams();
+  // The story page of this tab reports the story too, and what it says is the newest.
+  const reported = useReport(reports.prepared, storyId);
+  const handlers = reported ? handlersOf(reported) : data.handlers;
+  // What the story page of this tab reported: the calls of its newest run, and how that run went.
+  const actions = useStream(actionCalls, storyId!);
+  const renderedMs = useReport(reports.render, storyId)?.ms;
 
   return (
     <div data-testid="actions">
@@ -40,11 +39,11 @@ export default function ActionsPanel() {
       <ol className="font-mono text-[12px]">
         {renderedMs !== undefined && (
           <li className="border-border text-muted-foreground flex gap-3 border-b px-5 py-2" data-testid="rendered">
-            story rendered <span className="flex-1">{renderedMs} ms after its page was requested</span>
+            story rendered <span className="flex-1">{renderedMs} ms after its run started</span>
           </li>
         )}
-        {actions.map((action) => (
-          <li key={action.id} className="border-border flex gap-3 border-b px-5 py-2" data-testid="action">
+        {actions.map((action, i) => (
+          <li key={i} className="border-border flex gap-3 border-b px-5 py-2" data-testid="action">
             <span className="text-primary font-bold">{action.name}</span>
             <span className="text-muted-foreground min-w-0 flex-1 truncate">({action.args.map(show).join(', ')})</span>
             <time className="text-muted-foreground">{new Date(action.at).toLocaleTimeString()}</time>
@@ -53,7 +52,7 @@ export default function ActionsPanel() {
       </ol>
       {actions.length > 0 && (
         <div className="px-5 py-2">
-          <Button variant="outline" size="xs" onClick={() => clearActions(storyId!)}>
+          <Button variant="outline" size="xs" onClick={() => clearStream(actionCalls, storyId!)}>
             Clear
           </Button>
         </div>

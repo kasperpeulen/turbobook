@@ -1,0 +1,18 @@
+{
+  "base": "http://localhost:6790/__storybook",
+  "mode": "fresh document for every switch",
+  "firstVisit": {
+    "switches": 4,
+    "clickToRunStartMs": 13.6,
+    "clickToRenderedMs": 16.4,
+    "clickToPaintedMs": 30.5,
+    "slowestMs": 37
+  },
+  "laterVisits": {
+    "switches": 16,
+    "clickToRunStartMs": 14.5,
+    "clickToRenderedMs": 17.5,
+    "clickToPaintedMs": 27.7,
+    "slowestMs": 32
+  }
+}

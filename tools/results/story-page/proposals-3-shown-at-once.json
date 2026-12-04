@@ -1,0 +1,110 @@
+{
+  "base": "http://localhost:6790/__storybook",
+  "controlled": {
+    "inTheManager": {
+      "speeds": [
+        {
+          "msPerKey": 150,
+          "typed": 30,
+          "arrived": 30,
+          "lost": 0,
+          "intact": true,
+          "jumpedBack": false,
+          "finalValue": "The quick brown fox jumps over"
+        },
+        {
+          "msPerKey": 80,
+          "typed": 30,
+          "arrived": 30,
+          "lost": 0,
+          "intact": true,
+          "jumpedBack": false,
+          "finalValue": "The quick brown fox jumps over"
+        },
+        {
+          "msPerKey": 40,
+          "typed": 30,
+          "arrived": 30,
+          "lost": 0,
+          "intact": true,
+          "jumpedBack": false,
+          "finalValue": "The quick brown fox jumps over"
+        }
+      ],
+      "caret": {
+        "typedInTheMiddleOf": "abcdef",
+        "expected": "abcXYZdef",
+        "got": "abcXYZdef",
+        "caretAt": 6,
+        "caretExpected": 6
+      }
+    },
+    "alone": {
+      "speeds": [
+        {
+          "msPerKey": 150,
+          "typed": 30,
+          "arrived": 30,
+          "lost": 0,
+          "intact": true,
+          "jumpedBack": false,
+          "finalValue": "The quick brown fox jumps over"
+        },
+        {
+          "msPerKey": 80,
+          "typed": 30,
+          "arrived": 30,
+          "lost": 0,
+          "intact": true,
+          "jumpedBack": false,
+          "finalValue": "The quick brown fox jumps over"
+        },
+        {
+          "msPerKey": 40,
+          "typed": 30,
+          "arrived": 30,
+          "lost": 0,
+          "intact": true,
+          "jumpedBack": false,
+          "finalValue": "The quick brown fox jumps over"
+        }
+      ],
+      "caret": {
+        "typedInTheMiddleOf": "abcdef",
+        "expected": "abcXYZdef",
+        "got": "abcXYZdef",
+        "caretAt": 6,
+        "caretExpected": 6
+      }
+    }
+  },
+  "overwrite": {
+    "rounds": 10,
+    "newerValueLost": 10,
+    "sample": [
+      {
+        "expected": "second 0",
+        "inManager": "first 0",
+        "inStory": "first 0"
+      },
+      {
+        "expected": "second 1",
+        "inManager": "first 1",
+        "inStory": "first 1"
+      },
+      {
+        "expected": "second 2",
+        "inManager": "first 2",
+        "inStory": "first 2"
+      }
+    ]
+  },
+  "drag": {
+    "seconds": 6.1,
+    "positionsTheControlShowed": 131,
+    "statesTheStoryShowed": 68,
+    "perSecond": 11.2,
+    "medianMsBetweenStates": 67,
+    "lastValueArrived": true
+  }
+}

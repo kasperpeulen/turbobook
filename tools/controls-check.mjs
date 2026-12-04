@@ -12,7 +12,7 @@ const problems = [];
 page.on('pageerror', (error) => problems.push(`pageerror: ${error.message}`));
 page.on('console', (message) => message.type() === 'error' && problems.push(`console: ${message.text()}`));
 
-const story = page.frameLocator('iframe[data-story-frame]:not([data-loading])');
+const story = page.frameLocator('iframe[data-story-frame]');
 const detail = (name) => story.locator(`[data-detail="${name}"]`);
 const row = (name) => page.locator(`[data-arg="${name}"]`);
 const passed = [];

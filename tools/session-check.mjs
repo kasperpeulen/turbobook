@@ -31,8 +31,8 @@ async function open(from) {
 }
 const page = await open(browser);
 
-const frame = page.locator('iframe[data-story-frame]:not([data-loading])');
-const story = page.frameLocator('iframe[data-story-frame]:not([data-loading])');
+const frame = page.locator('iframe[data-story-frame]');
+const story = page.frameLocator('iframe[data-story-frame]');
 const passed = [];
 const failed = [];
 async function expect(name, read, expected) {
@@ -145,7 +145,8 @@ await expect('args and globals are both in the URL, next to what is not the sess
 await sidebarLink('example-eventcard--unset').click();
 await expect('globals travel to the next story, args do not', () => [sessionOf(), new URL(page.url()).searchParams.get('bg')], [{ storyId: 'example-eventcard--unset', args: {}, globals: { audience: 'staff' } }, 'dark']);
 await expect('the next story’s frame has them too', frameFollows, true);
-await expect('the frame was given the globals when it was made', () => frame.getAttribute('src'), storyPageUrl(basename, { storyId: 'example-eventcard--unset', args: {}, globals: { audience: 'staff' } }));
+// The canvas has one frame for every story: the page inside it went on to the next story's URL.
+await expect('the page in the frame is the next story’s, with the globals', () => frame.evaluate((element) => element.contentWindow.location.pathname + element.contentWindow.location.search), storyPageUrl(basename, { storyId: 'example-eventcard--unset', args: {}, globals: { audience: 'staff' } }));
 
 // A docs page: its frames are given the globals too.
 await page.locator('[data-testid=sidebar] a[href*="/docs/"]').first().click();
@@ -162,7 +163,7 @@ await expect('and globals', () => page.locator('[data-detail="Staff note"]').inn
 // writes than a browser allows, if every change were one. WebKit throws past its limit, Chrome drops.
 async function heldKey(name, held, expect) {
   const field = held.getByLabel('Set label');
-  const shown = held.frameLocator('iframe[data-story-frame]:not([data-loading])').getByRole('button');
+  const shown = held.frameLocator('iframe[data-story-frame]').getByRole('button');
   await held.goto(`${base}/story/example-button--primary/controls`);
   await shown.waitFor();
   await field.fill('');

@@ -12,7 +12,7 @@ import type { Link } from './link.ts';
 import { componentsOf, type Route } from './routes.ts';
 import { createServerApi } from './server-api.ts';
 import { createSignal } from './signal.ts';
-import { STORY, storyPage } from './story-page.ts';
+import { storyPageFiles } from './story-page.ts';
 
 type Options = {
   config: ResolvedConfig;
@@ -30,25 +30,6 @@ type Options = {
 };
 
 const TYPES: Record<string, string> = { '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.svg': 'image/svg+xml', '.woff2': 'font/woff2' };
-
-type Chunk = Rolldown.OutputChunk & { viteMetadata?: { importedCss: Set<string> } };
-
-/** The output of one environment's build, and the import closure of its entry chunks. */
-function outputOf(result: unknown) {
-  const { output } = [result].flat()[0] as Rolldown.RolldownOutput;
-  const chunks = new Map(output.filter((file): file is Chunk => file.type === 'chunk').map((chunk) => [chunk.fileName, chunk]));
-  const closure = (entries: Chunk[]) => {
-    const seen = new Set<Chunk>();
-    const visit = (chunk: Chunk) => {
-      if (seen.has(chunk)) return;
-      seen.add(chunk);
-      chunk.imports.forEach((file) => chunks.has(file) && visit(chunks.get(file)!));
-    };
-    entries.forEach(visit);
-    return [...seen];
-  };
-  return { chunks: [...chunks.values()], closure };
-}
 
 const redirectPage = (url: string) =>
   `<!doctype html>\n<meta charset="utf-8">\n<title>Storybook</title>\n<link rel="canonical" href="${url}">\n<meta http-equiv="refresh" content="0;url=${url}">\n<script>location.replace(${JSON.stringify(url)} + location.search)</script>\n`;
@@ -72,8 +53,8 @@ export async function buildStorybook(builder: ViteBuilder, { config, link, route
   const assets = (routeIds: string[]) => manager.assets(componentsOf(routes, routeIds));
 
   // 2. The story pages: the user's code, built by the user's own plugins. One entry per story file.
-  const preview = outputOf(await time('bundle story pages', () => builder.build(builder.environments[previewName])));
-  const storyChunk = new Map(preview.chunks.filter((chunk) => chunk.facadeModuleId?.startsWith(`\0${STORY}`)).map((chunk) => [chunk.facadeModuleId!.slice(STORY.length + 1), chunk]));
+  const bundled = [await time('bundle story pages', () => builder.build(builder.environments[previewName]))].flat()[0] as Rolldown.RolldownOutput;
+  const chunks = bundled.output.filter((file) => file.type === 'chunk');
 
   // 3. Every loader runs now, and its answer becomes a file.
   const written = { pages: 0, storyPages: 0, storiesRun: 0, redirects: 0, dataFiles: 0, pageBytes: 0 };
@@ -126,14 +107,7 @@ export async function buildStorybook(builder: ViteBuilder, { config, link, route
   await time('story pages', async () => {
     for (const story of entries.values()) {
       if (story.type !== 'story') continue;
-      const chunk = storyChunk.get(story.importPath);
-      if (!chunk) throw new Error(`No chunk was built for ${story.importPath}.`);
-      const files = preview.closure([chunk]);
-      const head = [
-        ...files.flatMap((file) => [...(file.viteMetadata?.importedCss ?? [])]).map((css) => `<link rel="stylesheet" href="${config.base}${css}">`),
-        ...files.filter((file) => file !== chunk).map((file) => `<link rel="modulepreload" href="${config.base}${file.fileName}">`),
-      ];
-      await write(`preview/${story.id}/index.html`, (await storyPage(api, story.id, () => `${config.base}${chunk.fileName}`, head.join('\n')))!);
+      for (const [file, content] of Object.entries(storyPageFiles(story, { root: config.root, base: config.base, chunks }))) await write(file, content);
       written.storyPages++;
     }
   });

@@ -1,7 +1,8 @@
 // The rows of the Controls table: what the component's props (React component meta), the story's
 // argTypes and its args say together. It is a function of data to data, so it runs wherever those
 // three are known, and whatever shows the rows (a panel, a docs page) gets the same ones.
-import { isOpaque, type Condition, type Opaque, type Prop } from 'sb/manager';
+import type { Prepared } from 'sb/contracts';
+import { decodeValue, isOpaque, type Condition, type Opaque, type Prop } from 'sb/manager';
 
 const CONTROLS = ['boolean', 'text', 'number', 'range', 'color', 'date', 'object', 'file', 'radio', 'inline-radio', 'check', 'inline-check', 'select', 'multi-select'] as const;
 /** The control a value gets when the story declares none, by its kind (`string`) or, for a class, its type (`Date`). */
@@ -139,4 +140,14 @@ export function toRows(props: Prop[], story: Own): Row[] {
     (row) => row.category,
     (category) => grouped(category, (row) => row.subcategory),
   );
+}
+
+/**
+ * The rows and the story's own args, from the component's props and what a run of the story
+ * reported. Until a story has run, there is what the component's types say and nothing of its own.
+ */
+export function controlsOf(props: Prop[], prepared?: Pick<Prepared, 'args' | 'argTypes' | 'parameters'>) {
+  const { args = {}, argTypes = {}, parameters = {} } = prepared ?? {};
+  const own = decodeValue({ args, argTypes, parameters }) as Own;
+  return { rows: toRows(props, own), args: ownArgs(own) };
 }

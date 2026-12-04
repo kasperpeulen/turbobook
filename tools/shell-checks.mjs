@@ -55,7 +55,7 @@ for (const [name, remembered, expected] of [
 
   const page = await open({ remembered });
   await page.goto(story);
-  await page.frameLocator('iframe[data-story-frame]:not([data-loading])').getByRole('button').first().waitFor();
+  await page.frameLocator('iframe[data-story-frame]').getByRole('button').first().waitFor();
   await page.waitForTimeout(300);
   expect(`${name}, after it`, await boxes(page), expected);
   expect(`${name}, layout shifts`, await page.evaluate(() => window.__shifts), []);

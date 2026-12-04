@@ -8,7 +8,7 @@ const base = process.argv[2];
 const isStatic = process.argv.includes('--static');
 const browser = await chromium.launch({ channel: 'chrome' });
 const out = {};
-const frame = (page) => page.frameLocator('iframe[data-story-frame]:not([data-loading])');
+const frame = (page) => page.frameLocator('iframe[data-story-frame]');
 
 {
   const page = await (await browser.newContext({ viewport: { width: 1440, height: 900 } })).newPage();

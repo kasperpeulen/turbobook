@@ -173,10 +173,6 @@
   .sb-canvas iframe {
     @apply block h-full w-full border-0;
   }
-  /* The next story loads behind the one on screen and takes its place once it has painted. */
-  .sb-canvas iframe[data-loading] {
-    @apply invisible absolute inset-0;
-  }
   .sb-canvas[data-zoom='50'] iframe { zoom: 0.5; }
   .sb-canvas[data-zoom='75'] iframe { zoom: 0.75; }
   .sb-canvas[data-zoom='125'] iframe { zoom: 1.25; }

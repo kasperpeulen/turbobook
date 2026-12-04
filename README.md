@@ -48,7 +48,7 @@ Things that will bite you otherwise:
 | `packages/sb/src/manager/components/sidebar/` | The sidebar's parts: the tree, the search, the tag filter, the settings menu. `shared/tree.ts` holds what the server and the browser both do with the rows. |
 | `packages/sb/src/manager/shortcuts.ts` | The keyboard shortcuts: one table, one key listener. A component supplies what its shortcuts do. |
 | `packages/sb/src/manager/layout.ts` | The layout a browser remembers. See "The shell" below. |
-| `packages/sb/src/preview/` | The story page: CSF4 for React (`definePreview`, `preview.meta`, `meta.story`), `fn()`, and the page script. |
+| `packages/sb/src/preview/` | The story page: its script and what it says to its host, CSF4 and its lifecycle, how React shows a story, `fn()`. See [The story page](#the-story-page). |
 | `packages/addon-controls`, `addon-actions`, `addon-docs` | Addons. Each is an `addon.ts` that declares routes, a server loader and a component. They import `react` and `sb/manager` and are linked with the core. |
 | `outside-addon/` | An addon that is not a workspace package: no `package.json`, no dependencies, no build, its own CSS file. It proves the addon contract. |
 | `packages/component-meta/` | The seam around Storybook's own React component meta extractor. |
@@ -78,7 +78,7 @@ Sidebar, toolbar, canvas and addon panel. The sidebar and the panel can be dragg
 ```sh
 pnpm typecheck
 pnpm test                                            # the contracts, revisions, the report store, the change signal, argTypes, the rules of the sidebar tree: no browser needed
-pnpm check                                           # against the dev server: the three ways state changes, the state checks, the sidebar checks, the shell checks, the addon from outside
+pnpm check                                           # against the dev server: the three ways state changes, the state checks, the sidebar checks, the shell checks, the addon from outside, the story page
 node tools/reports-check.mjs http://localhost:6700/__storybook   # values in the first HTML, a save reaches exactly its stories, a dropped connection
 node tools/e2e.mjs http://localhost:6701 --static    # the same without a server
 node tools/state-checks.mjs http://localhost:6701 --static
@@ -89,6 +89,7 @@ node tools/sidebar-checks.mjs http://localhost:6700/__storybook   # the first pa
 node tools/sidebar-checks.mjs http://localhost:6701 --browser webkit   # the same in another engine (also `firefox`)
 node tools/controls-check.mjs http://localhost:6701   # every control of the Controls panel, used against the story it changes
 node tools/session-check.mjs http://localhost:6701 --static   # args per story, globals, and both URLs against the contract's URL functions
+node tools/story-page.mjs http://localhost:6700/__storybook   # the story page and its protocol: alone, in the manager, hot updates (--static for the build, --browser webkit, --no-navigation, --only alone,manager,hot)
 ```
 
 `pnpm test` is Node's own runner over `packages/**/*.test.ts`. Node strips the types and knows no JSX, so it can test what has no `.tsx` in its imports (`src/shared`, most of `plugin`): a test that imports a `.tsx` module fails, and a `*.test.tsx` is not found at all. Tests of components need a runner that is not here yet.
@@ -121,6 +122,50 @@ The sidebar checks work out what the tree should show from the story index, so a
 - **A story frame reads `usePageState(storyId)`**: the globals and that story's args. Its URL is the contract's `storyPageUrl`, and the story page reads it back with `parseStoryPageUrl`. A decorator, `render` and `play` get `globals` in their context; a row or an arg with `if: { global }` follows them.
 
 For an addon: `useArgs(storyId)` is `[args, setArgs(patch), resetArgs(names?)]`, `useGlobal(key)` is `[value, setGlobal]`, `useSession()` is all of it. Nothing sets a global yet: that comes with the toolbar's tools. The session is gone when the page is loaded again, except for what the URL holds.
+
+## The story page
+
+A story is a page: `<base>/preview/<story id>/?args=…&globals=…`. Its URL is its whole input, and section 3 of the contracts is its protocol. What is where:
+
+| File | What |
+| -- | -- |
+| `packages/sb/src/preview/page.ts` | The page's script: reads the URL, takes the navigations its host marks, runs a story from its first report to its last. |
+| `src/preview/channel.ts` | Everything the page says, as one `postMessage` to its host: reports, proposals, keys. |
+| `src/preview/api.ts` | What story code imports as `sb/preview`: `updateArgs`, `updateGlobals`, `showStory`, and `channel` for an addon's preview half. |
+| `src/preview/csf.ts`, `react.tsx` | What a CSF4 story is made of (its preview, its meta, itself) and its lifecycle; how React shows one. `csf.test.ts` holds the rules. |
+| `src/preview/fail.js` | The page's first script, inline: it reports what fails before the page's own script runs. |
+| `src/shared/navigate.ts` | The way down, for any host: `showPage(window, url)` and `rerunPage(window, url)`. |
+| `plugin/story-page.ts` | Serves the page and, next to it, `entry.js`, whose default export is the story. In dev that is a module of the user's Vite; a static build writes both as files. |
+| `src/manager/components/story-frame.tsx` | The one frame, for the canvas and for docs. |
+| `src/manager/reports.ts` | What the story pages of this tab reported: `useReport(def, storyId)` for a fact, `useStream(def, storyId)` for a log. |
+
+**A frame is not tied to a story.** It is created with its first URL and lives on. Another story, other args and other globals are all a navigation of the page inside it, which that page takes without loading again. When it cannot, the browser loads a fresh page, and that works too: the page is broken or still loading, it is on another origin, the browser has no Navigation API, the story has `parameters.isolate`, or the story before it has not stopped 100 ms after it was told to (a play function in a long wait). The canvas is one such frame. On a docs page the frames are a pool by their keys: the nth frame of one page is the nth of the next.
+
+**While the next story is on its way, the one before it stays on the page**, so the canvas is never empty. It takes no input in that time (`inert`), and what it still asks for or throws is not taken for the next story's.
+
+**One run of a story** reports `core/render` `loading`, then `core/prepared` (the story's real args, argTypes, parameters, tags and globals) and `core/project` (what only the preview file knows), then `rendered` and `core/height`, then `played`. Every run that does not fail ends with `played`, with or without a play function, so a host waits for one phase. A failure is `failed` with `status: 'error'` and the error, which the page also shows. Other args or globals for the same story are shown again and are not a run: the component keeps its state and play does not run again. That also holds after a play function failed, since the story is still there. A run that left nothing on the page (it did not load, or it threw while rendering, also later) runs again with its next state.
+
+**What a story can ask.** `updateArgs({ name })` and `updateGlobals({ theme })` change the session, and `showStory(id)` goes to another story with an entry in the history. The page shows what it asked for at once and the host's navigation follows: an input that shows an arg would otherwise lose keys while the answer is on its way. Args cross whole, as the contracts say, built from the state the page has. That state can be one gap behind the session, so a proposal sent within 66 ms of a change to another arg in the manager undoes that change (`tools/story-proposals.mjs` shows it). Without a host (the page opened alone) the page navigates itself, and Back returns to the story before a link.
+
+**A story file that is deleted** is not taken away from a page that has it loaded: Vite would have the page import the file again, which can only fail, so the plugin stops that update. The index and the sidebar follow as for any change.
+
+**The lifecycle is Storybook's own**, from `composeStory` and `prepareStory`:
+
+| Taken | Left out |
+| -- | -- |
+| Args replace each other from preview to meta to story; parameters and argTypes merge all the way down | `mount` taken from the play context to render later (Storybook reads the play function's source for it) |
+| Tags, with `!tag` to take one away; the last word counts | `afterEach` (experimental there) |
+| Globals: the project's `initialGlobals`, then the page's, then the story's own on top | A decorator that calls `Story({ args })` with other args |
+| `argTypes.mapping` (of a list, every item) and `if`, applied in the story page | Story hooks outside React (`useArgs`, `useEffect` of the preview API): `updateArgs` is a plain function |
+| Loaders: level after level, the loaders of one level together, into `loaded` | `story.test()`, `preview.type()`, `runStep` as an annotation |
+| `beforeEach`: in order, and what each returns runs, last first, before the next story starts | `argsEnhancers`, `argTypesEnhancers` (the server merges argTypes with component meta) |
+| Decorators: the story's own closest to the component | |
+| `play` with `canvas` (Testing Library, bound to the story), `userEvent`, `step`, and an `abortSignal` | |
+| A story that changes ends the run before it: `userEvent` and `step` throw from then on | |
+
+**In dev** `entry.js` accepts its own hot updates. An edit to the story's file or to the preview file runs the story again in place. An edit to a component under it is Fast Refresh: shown again, not a run. An edit to the file of a story that is not on screen is there when that story is shown. A file that does not load fails the run with Vite's reason, and runs again once it is fixed.
+
+`host/src/stories/Greeting.stories.tsx` has one story for each of these. `tools/story-page.mjs` checks them: the page alone (as the server's collector and a test runner meet it), in the manager, and hot updates.
 
 ## Compare it with the real Storybook
 
@@ -182,7 +227,7 @@ The server reads the list of stories from their source text: ids, titles, names,
 - **A report** is a fact a run of a story states: `core/prepared` (its args, argTypes and parameters as its code composed them), `core/height`, `core/render` (how the run ended), `core/project` (what the preview file declares). The shapes are in the contracts.
 - **The collector** (`plugin/collector.ts`) runs each story once, in the Chrome that is installed, as a page of its own, and hears what the page posts. The dev server starts it after it is up. The static build uses the same one over the files it just wrote. Without Chrome, both go on without reports: pages are then served without a story's values, its height and the toolbar menus.
 - **Only runs the server started write these.** A tab's own reports stay in the tab.
-- **A report is valid for one revision** (`plugin/revisions.ts`). The revision of a story is a hash over everything its page loads, read from Vite's module graph without running any of it. Every module counts by what Vite compiled it to, which is the code a browser is served at that moment; nothing below a stylesheet is looked at. A report of another revision is never served. A read that needs one asks the collector, waits at most 400 ms, and answers without it after that.
+- **A report is valid for one revision** (`plugin/revisions.ts`). The revision of a story is a hash over everything its story file loads, read from Vite's module graph without running any of it. Every module counts by what Vite compiled it to, which is the code a browser is served at that moment; nothing below a stylesheet is looked at. A report of another revision is never served. A read that needs one asks the collector, waits at most 400 ms, and answers without it after that.
 - **The reports are kept** in `node_modules/.cache/storybook/reports.json`. After a restart the server computes the revisions again, and every report that still matches is used as it is.
 - **The change signal** (`plugin/signal.ts`, server-sent events on `/_events`) tells an open manager what changed: `{ epoch, key, version }`. The keys are `index`, `project`, `statuses`, `story:<id>`, `component:<file>` and `link`. Every answer of a loader says which server made it and which keys it was computed from (the `x-sb-live` header, and `window.__sb.live` in a page), and the manager asks again only for answers a signal overtook. A connection that dropped gets what it missed when it connects again.
 
@@ -200,7 +245,7 @@ What the server answers with, and what each answer depends on (in `plugin/server
 
 What is not there yet:
 
-- The story page still speaks the old messages to the manager and the new reports to the collector. The story page piece (SB-2646) replaces it. Until the manager keeps a tab's own reports, a machine without Chrome shows Controls without values.
+- Without Chrome the first HTML has none of what a story reports. The tab fills in what its own story page says: the Controls and Actions panels get their values a moment after the story has run, and a docs frame that is out of sight gets its height.
 - Nothing shows the toolbar menus or the statuses yet. The menus are in the story route's data as `tools`.
 - All stories of one file share a revision, so an edit to one of them runs its siblings again.
 - A stylesheet that changes for every story (one new Tailwind class in a shared sheet) changes every story's revision.
@@ -216,8 +261,12 @@ node tools/docs-measure.mjs http://localhost:6701    # a docs page with 24 story
 node tools/link-time.mjs                             # how long the manager takes to link
 node tools/save-to-seen.mjs http://localhost:6700/__storybook   # from saving an addon file to seeing it
 node tools/generate.mjs 2000 && (cd generated/large && npx vite build --mode storybook)
+node tools/story-switch.mjs http://localhost:6700/__storybook    # a story switch, click to rendered: in place, or --no-navigation for a fresh page each time; --docs for a docs page
+node tools/heavy-preview.mjs 1000 && (cd generated/heavy && npx vite --port 6712 --strictPort)   # a host with 1,000 modules behind its preview file, to measure against
+node tools/story-proposals.mjs http://localhost:6700/__storybook   # a story that changes its own args: typing in a controlled input, a proposal against a newer value, a drag (--video <dir> records it)
+node tools/navigation-budget.mjs http://localhost:6700/__storybook --browser webkit   # do a page and its frames share one budget of navigations?
 node tools/serve.mjs generated/large/storybook-static 6701 & node tools/sidebar-scale.mjs http://localhost:6701   # the sidebar with 2,000 stories
 node tools/generate.mjs 2000 && node tools/collector-measure.mjs generated/large 6790   # what the background browser costs: start, per story, memory, a save
 ```
 
-Results of the runs in the report are in `tools/results/`.
+Results of the runs in the report are in `tools/results/`; those of the story page in `tools/results/story-page/`.

@@ -1,108 +1,294 @@
-// The script of a story page. It names nothing but the story: args and globals come from the
-// page's own URL, and everything else comes from the story object.
-//
-// It speaks twice for now. The messages of `emit` are what the manager's frame listens to today.
-// The reports (`report`) are the contracts' (sections 3 and 4): the server's collector hears those,
-// and the manager will once the story page is rebuilt on them (SB-2646), which replaces this file.
-import { encodeValue, parseStoryPageUrl, reports, type Json, type Prepared, type ProjectFacts, type RenderFact, type Run } from '../shared/contracts.ts';
-import { emit, report } from './channel.ts';
-import type { Story } from './react.tsx';
+// The script of a story page. The page's URL is its whole input: the story, its args and its
+// globals. The page reads it when it loads, and takes every later URL its host navigates it to
+// without loading again. Everything it has to say goes up through `channel.ts`.
+import { encodeValue, parseStoryPageUrl, reports, storyEntryUrl, storyPageUrl, type ErrorInfo, type PageState, type Prepared, type ProjectFacts, type StoryId } from '../shared/contracts.ts';
+import { isPageState } from '../shared/navigate.ts';
+import { answered, base, encodeEach, onProposal, report, sendKey, setState, startRun, storyShown } from './channel.ts';
+import type { PlayContext, Story, StoryContext } from './csf.ts';
 
-/** What this page's URL says: `<base>/preview/<story id>/?args=…&globals=…`. */
-const read = () => parseStoryPageUrl(location.pathname.slice(0, location.pathname.lastIndexOf('/preview/')), location.href)!;
-const encodeRecord = (value: unknown) => encodeValue(value ?? {}) as Record<string, Json>;
+/** `<story page>/entry.js`: the story, the title and name the index gives it, and in a static build its stylesheets. */
+type Entry = { default: Story; title: string; name: string; css?: string[] };
 
-export function show(stories: Record<string, unknown>) {
-  const exportName = document.documentElement.dataset.story!;
-  const story = stories[exportName] as Story | undefined;
-  const root = document.getElementById('storybook-root')!;
-  // Not `crypto.randomUUID`: a story page is also opened over plain http, where that does not exist.
-  const doc = Math.random().toString(36).slice(2);
-  /** Which run a report belongs to, with the URL the page has when it is sent. */
-  const run = (): Run => ({ doc, run: 1, storyId: read().storyId, url: location.pathname + location.search });
-  // A run that failed stays failed, whatever it reports after.
-  let failed = false;
-  const render = (fact: RenderFact) => {
-    if (failed) return;
-    failed = fact.phase === 'failed';
-    report(run(), reports.render, fact as Json);
-  };
-  const onError = (error: Error) => {
-    emit({ type: 'error', message: String(error.stack ?? error) });
-    render({ phase: 'failed', status: 'error', error: { message: String(error.message ?? error), stack: error.stack } });
-  };
+type Run = {
+  state: PageState;
+  abort: AbortController;
+  story?: Story;
+  context?: StoryContext;
+  /** The story is on the page, and no error is where it would be. */
+  mounted: boolean;
+  failed: boolean;
+  /** The run has had its last step: it was played, or it failed. */
+  done: boolean;
+  /** Resolves when the run does nothing any more, whichever way it ended. */
+  ended: Promise<void>;
+};
 
-  render({ phase: 'loading' });
-  if (!story?.mount) {
-    root.textContent = `No story "${exportName}" in this file.`;
-    return onError(new Error(root.textContent));
+/** How long a run that was told to stop may take, before the next one gets a fresh document instead. */
+const STOP_MS = 100;
+
+const root = document.getElementById('storybook-root')!;
+const errorElement = document.getElementById('storybook-error')!;
+let current: Run | undefined;
+/** The run whose story is on the page. While the next one loads, that is the one before it. */
+let shown: Run | undefined;
+/** The page has asked the browser for a fresh document. Until that arrives, a navigation is the browser's too. */
+let leaving = false;
+/** What the `beforeEach` hooks of the last story left to undo. */
+const cleanups: (() => unknown)[] = [];
+/** Entries a hot update brought. The browser itself keeps answering with the first version of a URL. */
+const updated = new Map<StoryId, Entry>();
+const broken = new Set<StoryId>();
+let layout = '';
+let reportedProject = '';
+/** The last error Vite's dev server sent, in this run. It says why a module did not load; the browser does not. */
+let compileError: ErrorInfo | undefined;
+
+async function load(storyId: StoryId): Promise<Entry> {
+  const url = storyEntryUrl(storyPageUrl(base, { storyId, args: {}, globals: {} }));
+  try {
+    // The browser remembers a module that failed. Another query makes it ask again.
+    const entry = updated.get(storyId) ?? (await import(/* @vite-ignore */ broken.has(storyId) ? `${url}?t=${Date.now()}` : url));
+    broken.delete(storyId);
+    return entry;
+  } catch (error) {
+    broken.add(storyId);
+    // Vite's own message arrives over its socket, next to the failed request.
+    if (import.meta.hot) await new Promise((resolve) => setTimeout(resolve, 50));
+    throw compileError ?? error;
+  }
+}
+
+/** A static build has a story's stylesheets as files. A fresh page links them; a story that arrives in place brings the list. */
+const styles = (hrefs: string[] = []) =>
+  Promise.all(
+    hrefs
+      .filter((href) => ![...document.querySelectorAll('link[rel="stylesheet"]')].some((link) => link.getAttribute('href') === href))
+      .map((href) => new Promise((resolve) => document.head.append(Object.assign(document.createElement('link'), { rel: 'stylesheet', href, onload: resolve, onerror: resolve })))),
+  );
+
+const prepare = (story: Story, name: string): Prepared => ({
+  name: story.input.name ?? name,
+  args: encodeEach(story.composed.args),
+  argTypes: encodeEach(Object.fromEntries(Object.entries(story.composed.argTypes).map(([key, { mapping: _, ...declared }]) => [key, declared]))) as Prepared['argTypes'],
+  parameters: encodeEach(story.composed.parameters),
+  tags: story.composed.tags,
+  globals: encodeEach(story.composed.globals),
+  hasPlay: Boolean(story.play),
+});
+
+function fresh() {
+  leaving = true;
+  location.reload();
+}
+
+/** The first failure of a run is its end. `cover` puts the error where the story would be. */
+function fail(run: Run, reason: unknown, cover: boolean) {
+  if (run !== current || run.failed) return;
+  run.failed = run.done = true;
+  const error: ErrorInfo = reason instanceof Error ? { message: reason.message, stack: reason.stack } : typeof reason === 'object' && reason && 'message' in reason ? (reason as ErrorInfo) : { message: String(reason) };
+  report(reports.render, { phase: 'failed', status: 'error', error });
+  if (!cover) return;
+  run.mounted = false;
+  errorElement.textContent = error.stack?.includes(error.message) ? error.stack : [error.message, error.stack].filter(Boolean).join('\n');
+  errorElement.hidden = false;
+  root.hidden = true;
+}
+
+/** How tall the story is. A frame cannot size itself to its content, so the page says it. */
+let measured: { run?: Run; height?: number; width?: number } = {};
+function measure() {
+  // Nothing to say before this run's story is there.
+  if (!current?.mounted) return;
+  const content = root.getBoundingClientRect().height;
+  const style = getComputedStyle(document.body);
+  const height = Math.ceil(content + parseFloat(style.paddingTop) + parseFloat(style.paddingBottom));
+  const width = document.documentElement.clientWidth;
+  if (measured.run === current && measured.height === height && measured.width === width) return;
+  measured = { run: current, height, width };
+  report(reports.height, { height, width });
+}
+new ResizeObserver(measure).observe(root);
+
+function show(run: Run) {
+  const { story, context } = run;
+  if (!story || !context) return;
+  const next = `sb-${story.composed.parameters.layout ?? 'padded'}`;
+  if (next !== layout) {
+    if (layout) document.body.classList.remove(layout);
+    document.body.classList.add((layout = next));
+  }
+  if (!run.failed) {
+    errorElement.hidden = true;
+    root.hidden = false;
+  }
+  root.inert = false;
+  shown = run;
+  story.render(root, context, (error) => fail(run, error, true));
+}
+
+/** One run of a story, from its first report to its last. See the order in `contracts.ts`. */
+async function execute(run: Run, previous: Run | undefined) {
+  const { signal } = run.abort;
+  const started = performance.now();
+  const ms = () => Math.round(performance.now() - started);
+  report(reports.render, { phase: 'loading' });
+
+  // A run that is told to stop while its story is still on its way has nothing to stop or undo: it ends there.
+  const loading = load(run.state.storyId);
+  loading.catch(() => {});
+  const entry = await Promise.race([loading, new Promise<never>((_, reject) => signal.addEventListener('abort', () => reject(signal.reason), { once: true }))]);
+  const story = (run.story = entry.default);
+  // A story that shares its document with nothing gets a fresh one, unless this one still is.
+  if (story.composed.parameters.isolate && previous) return fresh();
+
+  document.title = `${entry.title} / ${story.input.name ?? entry.name}`;
+  report(reports.prepared, prepare(story, entry.name));
+  const facts = encodeValue(story.project) as ProjectFacts;
+  if (reportedProject !== JSON.stringify(facts)) {
+    reportedProject = JSON.stringify(facts);
+    report(reports.project, facts);
   }
 
-  const { composed, project } = story;
-  report(run(), reports.prepared, {
-    name: story.input.name ?? exportName,
-    args: encodeRecord(composed.args),
-    argTypes: encodeRecord(composed.argTypes) as Prepared['argTypes'],
-    parameters: encodeRecord(composed.parameters),
-    tags: composed.tags,
-    globals: {},
-    hasPlay: composed.hasPlay,
-  } satisfies Prepared);
-  report(run(), reports.project, {
-    globalTypes: encodeRecord(project.globalTypes) as ProjectFacts['globalTypes'],
-    initialGlobals: encodeRecord(project.initialGlobals),
-    parameters: encodeRecord(project.parameters),
-  } satisfies ProjectFacts);
+  // The story before this one has to be over: its play function stopped, its hooks undone. One that
+  // does not stop in time cannot be made to, so this story gets a document that never held it.
+  if (previous && !(await Promise.race([previous.ended.then(() => true), new Promise<false>((resolve) => setTimeout(resolve, STOP_MS, false))]))) return fresh();
+  if (signal.aborted) return;
+  for (const cleanup of cleanups.splice(0).reverse()) await cleanup();
 
-  document.body.classList.add(`sb-${composed.parameters.layout ?? 'padded'}`);
-  const mounted = story.mount(root, read(), onError);
+  const globals = story.globals(run.state.globals);
+  const context: StoryContext = (run.context = {
+    storyId: run.state.storyId,
+    args: story.args(run.state.args, globals),
+    globals,
+    argTypes: story.composed.argTypes,
+    parameters: story.composed.parameters,
+    tags: story.composed.tags,
+    loaded: {},
+    canvasElement: root,
+    abortSignal: signal,
+  });
+  const styled = styles(entry.css);
+  await story.load(context);
+  await story.beforeEach(context, cleanups);
+  await styled;
+  if (signal.aborted) return;
 
-  // A frame cannot size itself to its content. The page says how tall the story is: once now that
-  // it is mounted, so the height is known before the story counts as rendered, and after every change.
-  let reported = 0;
-  const measure = () => {
-    // Nothing to report while the story is not there.
-    const content = root.getBoundingClientRect().height;
-    if (content === 0) return;
-    const style = getComputedStyle(document.body);
-    const height = Math.ceil(content + parseFloat(style.paddingTop) + parseFloat(style.paddingBottom));
-    if (height === reported) return;
-    reported = height;
-    emit({ type: 'height', height });
-    report(run(), reports.height, { height, width: window.innerWidth });
-  };
+  // The story before this one stayed on the page until now. React swaps the two in one commit.
+  show(run);
+  if (run.failed) return;
+  run.mounted = true;
+  storyShown();
+  report(reports.render, { phase: 'rendered', ms: ms() });
   measure();
-  new ResizeObserver(measure).observe(root);
 
-  // New args and globals arrive as the page's next URL. The page moves to it without loading again.
-  window.addEventListener('message', (event) => {
-    if (event.origin !== location.origin || event.data?.sb !== 1 || event.data.type !== 'url') return;
-    history.replaceState(null, '', event.data.url);
-    mounted.update(read());
-  });
-
-  // A key the story did not use goes to the manager, so its shortcuts work while focus is in the story.
-  window.addEventListener('keydown', (event) => {
-    const { target } = event;
-    if (event.defaultPrevented || (target instanceof HTMLElement && (target.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName)))) return;
-    const { key, code, altKey, ctrlKey, metaKey, shiftKey } = event;
-    emit({ type: 'key', key, code, altKey, ctrlKey, metaKey, shiftKey });
-  });
-
-  // Painted: one frame after the render was committed.
-  requestAnimationFrame(() =>
-    setTimeout(async () => {
-      emit({ type: 'rendered', ms: Math.round(performance.now()) });
-      render({ phase: 'rendered', ms: Math.round(performance.now()) });
-      try {
-        const input = read();
-        await story.play({ args: story.args(input), globals: input.globals, parameters: composed.parameters, canvasElement: root });
-        // What play did to the height is said before the run is said to be over.
-        measure();
-        render({ phase: 'played', ms: Math.round(performance.now()) });
-      } catch (error) {
-        onError(error as Error);
-      }
-    }, 0),
-  );
+  if (story.play) {
+    const { playTools } = await import('./play.ts');
+    if (signal.aborted) return;
+    const playContext: PlayContext = Object.assign(context, playTools(root, signal), {
+      step: async (_label: string, body: (context: PlayContext) => unknown) => {
+        signal.throwIfAborted();
+        await body(playContext);
+      },
+    });
+    await story.play(playContext);
+    if (signal.aborted) return;
+  }
+  // Every run that did not fail ends here, with or without a play function: a host waits for one phase.
+  // What play did to the height is said before the run is said to be over.
+  measure();
+  run.done = true;
+  report(reports.render, { phase: 'played', ms: ms() });
 }
+
+function start(state: PageState) {
+  const previous = current;
+  previous?.abort.abort();
+  compileError = undefined;
+  // The story that is leaving stays on the page until the next one is ready, and takes no more input.
+  if (shown) root.inert = true;
+  const run: Run = (current = { state, abort: new AbortController(), mounted: false, failed: false, done: false, ended: Promise.resolve() });
+  startRun(state);
+  run.ended = execute(run, previous).catch((error) => {
+    // What a run throws after it was told to stop is the stopping. A story that is on the page stays: its play function failed, not the story.
+    if (!run.abort.signal.aborted) fail(run, error, !run.mounted);
+  });
+}
+
+/** The same story with other args or globals: it is shown again, and nothing else of the run happens again. */
+function update(state: PageState) {
+  const run = current!;
+  run.state = state;
+  setState(state);
+  // A run that is still loading starts with these.
+  if (!run.story || !run.context) return;
+  run.context.globals = run.story.globals(state.globals);
+  run.context.args = run.story.args(state.args, run.context.globals);
+  if (run.mounted) show(run);
+}
+
+onProposal(update);
+
+// The way down. The host navigates the page, and marks the navigation as its own (`navigate.ts`).
+// Not intercepted, a navigation is the browser's: a fresh document.
+window.navigation?.addEventListener('navigate', (event) => {
+  // A page without a host made its own history with `showStory`: Back and Forward there are its own too.
+  const own = isPageState(event.info) || (event.navigationType === 'traverse' && window.parent === window);
+  if (!current || leaving || !event.canIntercept || !own) return;
+  const next = parseStoryPageUrl(base, event.destination.url);
+  if (!next) return;
+  const reload = event.navigationType === 'reload';
+  const sameStory = next.storyId === current.state.storyId;
+  // A run that left nothing on the page has nothing to show again: it gets another try with its next state.
+  const again = reload || (current.failed && !current.mounted);
+  if (current.story?.composed.parameters.isolate && (!sameStory || again)) return;
+  // Without these two, one change of an arg scrolls the story to the top and takes the focus out of its input.
+  event.intercept({
+    focusReset: 'manual',
+    scroll: 'manual',
+    async handler() {
+      if (reload) start(current!.state);
+      else if (!sameStory || again) start(next);
+      else if (answered(storyPageUrl(base, next)) && storyPageUrl(base, next) !== storyPageUrl(base, current!.state)) update(next);
+    },
+  });
+});
+
+// A key the story did not use goes to the host, so its shortcuts work while the focus is in the story.
+window.addEventListener('keydown', (event) => {
+  // The element the key was pressed in, also inside a shadow root.
+  const target = event.composedPath()[0];
+  if (event.defaultPrevented || (target instanceof HTMLElement && (target.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName)))) return;
+  sendKey(event);
+});
+
+// From here on a failure is this script's to report (before it, `fail.js` did). What nobody caught
+// while a run was under way is that run's failure. After it, it is the console's. And while the
+// story before is still on the page it may be that story's: the run that is loading is not blamed.
+function uncaught(reason: unknown) {
+  if (!current || current.done || (shown && shown !== current) || (reason as { name?: string } | null)?.name === 'AbortError') return;
+  fail(current, reason, !current.mounted);
+}
+if (window.__sbPage) window.__sbPage.started = true;
+window.addEventListener('error', (event) => uncaught(event.error ?? event.message));
+window.addEventListener('unhandledrejection', (event) => uncaught(event.reason));
+
+/**
+ * Dev only: an entry module calls this when a hot update has replaced it, because the story's file
+ * or the preview file changed. The story on the page runs again in place. Another story's entry is
+ * kept for when it is shown.
+ */
+export function hot(storyId: StoryId, entry: Entry) {
+  updated.set(storyId, entry);
+  if (current?.state.storyId === storyId) start(current.state);
+}
+if (import.meta.hot) {
+  import.meta.hot.on('vite:error', ({ err }) => {
+    compileError = { message: [err.message, err.id && `in ${err.id}`, err.frame].filter(Boolean).join('\n\n'), stack: err.stack };
+  });
+  // What failed may be fixed by what was just applied: a file that did not compile, a component that threw.
+  import.meta.hot.on('vite:afterUpdate', () => current?.failed && start(current.state));
+  import.meta.hot.on('vite:beforeFullReload', () => void (leaving = true));
+}
+
+const first = parseStoryPageUrl(base, location.href);
+if (first) start(first);

@@ -1,69 +1,41 @@
 import { BottomBarIcon, CloseIcon, SidebarAltIcon } from '@storybook/icons';
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { NavLink, Outlet, useLoaderData, useLocation } from 'react-router';
 
-import { storyPageUrl } from '../../shared/contracts.ts';
-import type { ClientLoaderArgs } from '../client.tsx';
+import { reports, storyPageUrl } from '../../shared/contracts.ts';
 import { Resizer } from '../components/resizer.tsx';
 import { StoryFrame } from '../components/story-frame.tsx';
 import { Tool } from '../components/tool.tsx';
 import { CanvasToolbar, useCanvasSettings } from '../components/toolbar.tsx';
 import { useManager } from '../context.tsx';
 import { closeDrawer, movePanel, toggle } from '../layout.ts';
-import { previewState, type FrameState } from '../preview-store.ts';
+import { useReport } from '../reports.ts';
 import { usePageState } from '../session.ts';
 import type { StoryData } from './story.loader.ts';
 
-/** Adds what the story page has reported so far. It runs again after every message from that page. */
-export async function clientLoader({ params, serverLoader }: ClientLoaderArgs) {
-  return { ...(await serverLoader<StoryData>()), preview: previewState(params.storyId!) };
-}
-
-type Shown = { key: string; storyId: string; title: string };
-
-/**
- * The canvas. A story is its own page, and a new page starts blank. So the next story loads in a
- * second frame behind the first, and the two change places once the new one has painted.
- */
-function Canvas({ next }: { next: Shown }) {
-  const [shown, setShown] = useState(next);
-  const loading = shown.key !== next.key;
-  useEffect(() => {
-    if (!loading) return;
-    // A story that never reports is shown anyway, with whatever it has.
-    const timeout = setTimeout(() => setShown(next), 3000);
-    return () => clearTimeout(timeout);
-  }, [next.key, loading]);
-  return (
-    <>
-      {/* While another story loads, the one on screen stays as it was. */}
-      <StoryFrame key={shown.key} storyId={shown.storyId} title={shown.title} />
-      {loading && <StoryFrame key={next.key} storyId={next.storyId} title={next.title} onReady={() => setShown(next)} loading />}
-    </>
-  );
-}
-
 export default function StoryRoute() {
-  const { story, preview } = useLoaderData<StoryData & { preview?: FrameState }>();
+  const { story } = useLoaderData<StoryData>();
   const { panels, basename } = useManager();
   const { search } = useLocation();
   const state = usePageState(story.id);
   const { bg, grid, viewport, zoom } = useCanvasSettings();
-  const [mounts, setMounts] = useState(0);
+  const [reruns, setReruns] = useState(0);
+  const render = useReport(reports.render, story.id);
 
   // Shown only when something went wrong: a toolbar that changes after every load would be a flicker of its own.
-  const status = preview?.error && (
-    <span className="text-destructive px-2 text-[12px] font-bold" data-testid="story-status" title={preview.error}>
-      Story failed to render
+  const status = render?.phase === 'failed' && (
+    <span className="text-destructive px-2 text-[12px] font-bold" data-testid="story-status" title={render.error?.message}>
+      Story failed
     </span>
   );
 
   return (
     <div className="sb-story">
       <title>{`${story.title.split('/').at(-1)} - ${story.name} ⋅ Storybook`}</title>
-      <CanvasToolbar storyHref={storyPageUrl(basename, state)} onRemount={() => setMounts((count) => count + 1)} status={status} />
+      <CanvasToolbar storyHref={storyPageUrl(basename, state)} onRemount={() => setReruns((count) => count + 1)} status={status} />
       <div className="sb-canvas" data-bg={bg} data-grid={grid || undefined} data-zoom={zoom === 100 ? undefined : zoom} data-vp={viewport} data-testid="canvas">
-        <Canvas next={{ key: `${story.id}:${mounts}`, storyId: story.id, title: `${story.title} / ${story.name}` }} />
+        {/* One frame for every story: the next story is a navigation of the page inside it. */}
+        <StoryFrame storyId={story.id} title={`${story.title} / ${story.name}`} reruns={reruns} />
       </div>
       {panels.length > 0 && (
         <section className="sb-panel" aria-label="Addons" data-testid="panel">
