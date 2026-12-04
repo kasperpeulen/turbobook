@@ -29,7 +29,7 @@ export type Page = {
    */
   live: false | { epoch: string; at: number };
   /**
-   * The URL the server rendered, from the base on: its path and its query. A file of a static
+   * The URL the server rendered, its path (with the base) and its query. A file of a static
    * build answers more than that one: every query of its path, and `404.html` every address that
    * has no file of its own.
    */

@@ -244,7 +244,11 @@ await expect('and so does the toolbar', () => tool('Theme').innerText(), 'Dark')
 
 // ───────────── Every later page ─────────────
 
-await page.locator(`[data-testid=sidebar] a[href*="/story/example-button--primary"]`).click();
+await page
+  .locator(
+    '[data-testid=sidebar] :is(a[href$="/story/example-button--primary"], a[href*="/story/example-button--primary?"])',
+  )
+  .click();
 await page.waitForURL(/example-button--primary/);
 await expect('another story gets the global', shown, { ...plain, theme: 'dark' });
 await page.locator('[data-testid=sidebar] a[href*="/docs/example-button--docs"]').click();

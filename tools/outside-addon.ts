@@ -28,8 +28,9 @@ const styles = (page: Page) =>
     };
   });
 
-// 1. JavaScript disabled: the server rendered the panel, and the one stylesheet holds its styles.
-// A file server cannot read `?panel=`: a static page opens this panel once it has come to life.
+// 1. The first paint: the server rendered the panel, and the one stylesheet holds its styles. Read
+// with JavaScript disabled, except on a static build: a file server cannot read `?panel=`, so a
+// static page opens this panel when it has come to life, and its styles are read then.
 for (const [name, width] of [
   ['wide', 1440],
   ['narrow', 700],

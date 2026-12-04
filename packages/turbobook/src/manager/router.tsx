@@ -53,6 +53,22 @@ export type LoaderArgs = {
  */
 export type Routes = Linked & { components: DocsComponents };
 
+/**
+ * Which panel a story's page has open: what its query says, `?panel=<name>`. The first panel when
+ * it says none, or names one there is not; and the first one is never written, so a story's path
+ * alone is a URL of its page. The story route has this, and so does a story's test of the manager.
+ */
+export const panelSearch = (panels: { name: string }[]) => {
+  const first = panels[0]?.name;
+  return {
+    validateSearch: ({ panel }: Search): PanelSearch => ({
+      panel: panels.find(({ name }) => name === panel)?.name ?? first,
+    }),
+    search: { middlewares: [stripSearchParams<PanelSearch>({ panel: first })] },
+  };
+};
+type PanelSearch = { panel?: string };
+
 /** The manager path of a page. Which panel is open is not part of it: that is the story page's query. */
 export const pathTo = ([id, , type]: Row) => `/${type === 'd' ? 'docs' : 'story'}/${id}`;
 
@@ -86,9 +102,9 @@ export function createAppRouter({ components, ...linked }: Routes, page: Page) {
 
   /**
    * Every page, under the root: it has no path of its own. The router hydrates what is under the
-   * root after the shell, at a lower priority, so the first effect that runs once a page has come
-   * to life is this one's (`arrived`). A browser that moves the page to another URL before then
-   * hydrates that page for the other URL, and React keeps the attributes the HTML had.
+   * root after the shell, at a lower priority, and this route's effect runs when that part has
+   * come to life (`arrived`). A browser that moves the page to another URL before then hydrates
+   * that part for the other URL, and React keeps the attributes the HTML had.
    */
   const arrival = Promise.withResolvers<void>();
   const pageRoute = createRoute({
@@ -110,17 +126,10 @@ export function createAppRouter({ components, ...linked }: Routes, page: Page) {
       throw redirect({ to: pathTo(first), search: true });
     },
   });
-  // Of the query, a story's page reads which panel is open: `?panel=<name>`. From here on that is
-  // always a panel there is: the first one when the URL names none, or names one this manager does
-  // not have. And the first one is never written, so a story's path alone is a URL of its page.
-  const first = panels[0]?.name;
   const storyRoute = createRoute({
     getParentRoute: () => pageRoute,
     path: 'story/$storyId',
-    validateSearch: ({ panel }: Search): { panel?: string } => ({
-      panel: panels.find(({ name }) => name === panel)?.name ?? first,
-    }),
-    search: { middlewares: [stripSearchParams({ panel: first })] },
+    ...panelSearch(panels),
     loader: async (args) => void (await story.loader(args)),
     component: story.default,
   });
@@ -166,6 +175,9 @@ export function createAppRouter({ components, ...linked }: Routes, page: Page) {
     // Every route has both, so a problem takes the place of the part that has it.
     defaultErrorComponent: Failed,
     defaultNotFoundComponent: Missing,
+    // An address no route has is the root's to show, in the shell: as a static build's `404.html`
+    // shows it. Not a route that matches the start of it (`/story/<id>/controls`, an old address).
+    notFoundMode: 'root',
   });
   // The answers of a page render travel inside the page, and the browser's cache starts with them.
   setupRouterSsrQueryIntegration({ router, queryClient });
@@ -174,7 +186,9 @@ export function createAppRouter({ components, ...linked }: Routes, page: Page) {
    * is one. An address no route has shows its problem in the shell, which comes to life first.
    */
   const arrived = () =>
-    router.state.matches.some((match) => match.routeId === pageRoute.id)
+    router.state.matches.some(
+      (match) => match.routeId === pageRoute.id && match.status === 'success',
+    )
       ? arrival.promise
       : Promise.resolve();
   return { router, queryClient, arrived };

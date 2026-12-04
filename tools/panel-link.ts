@@ -1,14 +1,13 @@
 // A link to a story with a panel open that is not the first one: when is the first paint, when is
-// that panel on screen, and when is the story painted? A dev server renders the panel the URL
-// names. A static page has the first panel, and opens the one in its query when it has come to life.
+// that panel shown, and when is the story painted? A dev server renders the panel the URL names.
+// A static page has the first panel, and opens the one in its query when it has come to life.
 // Usage: node tools/panel-link.ts <url> <test id of the panel> [--runs 9] [--cpu 4]
 //   e.g. node tools/panel-link.ts 'http://localhost:6701/story/example-button--primary?panel=actions' actions
 // Prints JSON: medians in milliseconds from the start of the navigation, with a cold cache per run.
 import { chromium } from 'playwright-core';
 
-/** What this script keeps in every window: when the panel was first on screen, and when the story was painted. */
-declare const window: Window &
-  typeof globalThis & { __at: { panel?: number; inFirstHtml?: boolean; story?: number } };
+/** What this script keeps in every window: when the panel was in the page, and when the story was painted. */
+declare const window: Window & typeof globalThis & { __at: { panel?: number; story?: number } };
 
 const args = process.argv.slice(2);
 const [url, panel] = args;
@@ -20,25 +19,24 @@ const option = (name: string, fallback: number) =>
   args.includes(`--${name}`) ? Number(args[args.indexOf(`--${name}`) + 1]) : fallback;
 const runs = option('runs', 9);
 const cpu = option('cpu', 1);
-const median = (values: (number | undefined)[]) =>
-  values.filter((value) => value !== undefined).toSorted((a, b) => a - b)[
-    Math.floor(values.length / 2)
-  ];
+/** The middle one of the values a run had. `undefined` when no run had one. */
+const median = (values: (number | undefined)[]) => {
+  const had = values.filter((value) => value !== undefined).toSorted((a, b) => a - b);
+  return had[Math.floor(had.length / 2)];
+};
+
+// What the server sends for this URL, before any script runs.
+const panelInFirstHtml = (await (await fetch(url)).text()).includes(`data-testid="${panel}"`);
 
 const browser = await chromium.launch({ channel: 'chrome' });
-const results: {
-  firstPaint?: number;
-  panel?: number;
-  panelInFirstHtml?: boolean;
-  story?: number;
-}[] = [];
+const results: { firstPaint?: number; panel?: number; story?: number }[] = [];
 for (let run = 0; run < runs; run++) {
   // A new context has an empty cache.
   const context = await browser.newContext({ viewport: { width: 1440, height: 900 } });
   await context.addInitScript((testId) => {
     const at = (window.__at = {} as typeof window.__at);
     const now = () => performance.timeOrigin + performance.now();
-    /** Notes when `found()` first holds, one frame later: when it is painted. */
+    /** Notes when `found()` first holds, a frame later. */
     const watch = (found: () => unknown, note: () => void) => {
       const look = () => Boolean(found()) && (requestAnimationFrame(() => setTimeout(note)), true);
       const attach = () => {
@@ -50,23 +48,16 @@ for (let run = 0; run < runs; run++) {
       // A frame's window is the one of its empty first document, reused.
       window.addEventListener('DOMContentLoaded', attach, { capture: true, once: true });
     };
-    if (window === window.top) {
+    if (window === window.top)
       watch(
         () => document.querySelector(`[data-testid="${testId}"]`),
         () => (at.panel ??= now()),
       );
-      // Was it there when the document had been parsed, before any module ran?
-      window.addEventListener(
-        'DOMContentLoaded',
-        () => (at.inFirstHtml = document.querySelector(`[data-testid="${testId}"]`) !== null),
-        { once: true },
-      );
-    } else {
+    else
       watch(
         () => document.querySelector('#turbobook-root')?.childElementCount,
         () => (at.story ??= now()),
       );
-    }
   }, panel);
   const page = await context.newPage();
   if (cpu > 1)
@@ -89,10 +80,12 @@ for (let run = 0; run < runs; run++) {
   const story = await page.frames()[1]?.evaluate(() => window.__at?.story);
   const since = (time: number | undefined) =>
     time === undefined ? undefined : Math.round(time - top.origin);
+  const firstPaint = top.firstPaint === undefined ? undefined : Math.round(top.firstPaint);
+  // A panel in the first HTML is there before anything is painted: it is shown with the first paint.
+  const inPage = since(top.panel);
   results.push({
-    firstPaint: top.firstPaint === undefined ? undefined : Math.round(top.firstPaint),
-    panel: since(top.panel),
-    panelInFirstHtml: top.inFirstHtml,
+    firstPaint,
+    panel: inPage === undefined ? undefined : Math.max(inPage, firstPaint ?? 0),
     story: since(story),
   });
   await context.close();
@@ -105,12 +98,12 @@ console.log(
     panel,
     cpu,
     runs,
-    panelInFirstHtml: results.every((result) => result.panelInFirstHtml),
+    panelInFirstHtml,
     medianMs: {
       firstPaint: median(results.map((result) => result.firstPaint)),
-      panelOnScreen: median(results.map((result) => result.panel)),
+      panelShown: median(results.map((result) => result.panel)),
       storyPainted: median(results.map((result) => result.story)),
     },
-    panelOnScreenAll: results.map((result) => result.panel),
+    panelShownAll: results.map((result) => result.panel),
   }),
 );

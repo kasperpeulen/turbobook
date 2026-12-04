@@ -433,107 +433,128 @@
   "a link to a panel that is not the first (Actions)": {
    "static-before": {
     "firstPaint": [
+     40,
      44,
-     44,
-     40
+     44
     ],
-    "panelOnScreen": [
-     27,
-     30,
-     24
+    "panelShown": [
+     40,
+     44,
+     44
     ],
     "storyPainted": [
-     96,
-     97,
-     92
-    ]
+     95,
+     93,
+     88
+    ],
+    "panelInFirstHtml": true
    },
    "static-after": {
     "firstPaint": [
      40,
-     44,
+     36,
      40
     ],
-    "panelOnScreen": [
-     95,
-     104,
-     92
+    "panelShown": [
+     87,
+     85,
+     90
     ],
     "storyPainted": [
-     103,
-     97,
-     105
-    ]
+     100,
+     99,
+     100
+    ],
+    "panelInFirstHtml": false
    },
    "cpu4-before": {
+    "firstPaint": [
+     108,
+     96,
+     108
+    ],
+    "panelShown": [
+     108,
+     96,
+     108
+    ],
+    "storyPainted": [
+     362,
+     365,
+     368
+    ],
+    "panelInFirstHtml": true
+   },
+   "cpu4-after": {
     "firstPaint": [
      112,
      108,
      108
     ],
-    "panelOnScreen": [
-     102,
-     103,
-     101
+    "panelShown": [
+     443,
+     418,
+     409
     ],
     "storyPainted": [
-     406,
-     408,
-     406
-    ]
-   },
-   "cpu4-after": {
-    "firstPaint": [
-     136,
-     120,
-     112
+     443,
+     413,
+     409
     ],
-    "panelOnScreen": [
-     494,
-     455,
-     431
-    ],
-    "storyPainted": [
-     481,
-     455,
-     425
-    ]
+    "panelInFirstHtml": false
    },
    "dev-before": {
     "firstPaint": [
      44,
-     48,
-     44
+     44,
+     40
     ],
-    "panelOnScreen": [
-     31,
-     32,
-     26
+    "panelShown": [
+     44,
+     44,
+     40
     ],
     "storyPainted": [
-     120,
-     122,
-     115
-    ]
+     121,
+     114,
+     114
+    ],
+    "panelInFirstHtml": true
    },
    "dev-after": {
     "firstPaint": [
      48,
-     60,
-     44
+     48,
+     48
     ],
-    "panelOnScreen": [
-     31,
-     39,
-     29
+    "panelShown": [
+     48,
+     48,
+     48
     ],
     "storyPainted": [
-     126,
-     128,
-     118
-    ]
+     127,
+     130,
+     115
+    ],
+    "panelInFirstHtml": true
    }
   },
-  "note": "The link times are after the move to the query waits for the page to come to life (a second run of three rounds, the same day)."
+  "note": "The link times were measured last, after the move to the query waits for the page to come to life; panelShown is when the panel was in the page, and never before the first paint."
+ },
+ "host68": {
+  "what": "host/ as it was at 0670066: 68 stories, 5 docs pages, 4 panels. The README compares its size with Storybook 11.1 over the same story files.",
+  "before": {
+   "files": 815,
+   "bytes": "20.4 MB",
+   "measuredBy": "the review of the design on SB-2634, at 6b5c727"
+  },
+  "after": {
+   "files": 544,
+   "bytes": 9223242,
+   "gzipBytes": 2206054,
+   "onDisk": 10866688,
+   "measuredBy": "tools/build-size.ts, the first version of this change on 0670066 (branch sb-2679-reference, not pushed)"
+  }
  }
 }

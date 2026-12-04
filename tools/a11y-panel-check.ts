@@ -483,6 +483,7 @@ const of = (result: A11yResult, list: A11yList) =>
     counts: await counts(),
     rules: await rules(),
     note: await page.getByTestId('a11y-of-this-page').count(),
+    open: await openTab(),
   };
   await page.unroute(scripts);
   blocked = false;
@@ -498,14 +499,16 @@ const of = (result: A11yResult, list: A11yList) =>
         ],
         rules: [],
         note: 0,
+        open: ['Accessibility'],
       },
     );
-  // A file server cannot read a query: a static build paints the story as it is written first, as for the sidebar's filter.
+  // A file server cannot read a query: a static build paints its first panel first, and the
+  // story as it is written, as for the sidebar's filter.
   else
     await expect(
       'a static build paints its first panel first: a file server cannot read a query',
-      () => [first.rules, first.note],
-      [[], 0],
+      () => first.open,
+      ['Controls'],
     );
   await page.goto(other, { waitUntil: 'load' });
   await page.waitForFunction(

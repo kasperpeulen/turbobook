@@ -40,7 +40,9 @@ export function start(routes: Routes) {
       void arrived().then(() => {
         // For the checks in `tools/`: the page has come to life.
         window.__turbobookHydrated = true;
-        if (location.pathname + location.search + location.hash !== actual)
+        // Unless someone went elsewhere first: the shell comes to life before the page does.
+        const rendered = location.pathname + location.search === url;
+        if (rendered && location.pathname + location.search + location.hash !== actual)
           void router.navigate({ href: actual, replace: true });
       });
       if (!live) return;

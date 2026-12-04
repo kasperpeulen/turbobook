@@ -34,13 +34,8 @@ const meta = preview.meta({
   decorators: [(Story) => <main className="turbobook-main h-[420px]">{Story()}</main>],
 });
 
-/**
- * The canvas with the story's frame, and under it the tabs of the addon panels. A tab is a link, so
- * the panel that is open is in the URL's query. (The manager's router leaves the first panel out of
- * a URL; this story's router is not that one, so its URL says it.)
- */
+/** The canvas with the story's frame, and under it the tabs of the addon panels. A tab is a link, so the panel that is open is in the URL's query. */
 export const Default = meta.story({
-  parameters: page({ url: `${url}?panel=controls` }),
   play: async ({ canvas, userEvent, expect, waitFor, loaded }) => {
     // On a narrow screen the panel is a drawer, which the shell's bar opens: here it is closed.
     if (!isWide()) return expect(canvas.queryByRole('link', { name: 'Controls' })).toBeNull();

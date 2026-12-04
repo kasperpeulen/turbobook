@@ -26,6 +26,7 @@ import type { Context, DocsComponents, Panel } from '../src/manager/context.tsx'
 import { WIDE } from '../src/manager/layout.ts';
 import { answerWith } from '../src/manager/read.ts';
 import { listen, record } from '../src/manager/reports.ts';
+import { panelSearch } from '../src/manager/router.tsx';
 import type { Found, ProjectTools, ReportDef, TestRun } from '../src/shared/contracts.ts';
 
 export type Manager = {
@@ -144,6 +145,8 @@ export async function loader({ parameters }: StoryContext): Promise<{ manager: L
     const route = createRoute({
       getParentRoute: () => root,
       path: at,
+      // A story's page has the manager's rule for which panel is open, so its tabs say what they say there.
+      ...(at === 'story/$storyId' && panelSearch(panels)),
       component: Slot,
       loader: async (args) => void (await loader?.(args)),
     });

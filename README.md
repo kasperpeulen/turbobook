@@ -47,7 +47,7 @@ Both columns show **the same story files** (68 small example stories and 5 docs 
 | Static site, these 68 stories        | 7.8 MB, 120 files | 9.2 MB, 544 files ²  |
 | Static site, 2,000 generated stories | not measured      | 321 MB, 16,830 files |
 
-² With one page per story, the open panel in the URL's query: the same 68 stories at `0670066`. With a page per story and panel, as at `6b5c727`, it was 20.4 MB in 815 files. At 2,000 stories it was 1.22 GB in 26,829 files on `56818a7`.
+² With one page per story, the open panel in the URL's query: the same 68 stories at `0670066`, measured with the first version of that change. With a page per story and panel, at `6b5c727`, it was 20.4 MB in 815 files. At 2,000 stories it was 1.22 GB in 26,829 files on `56818a7` (`tools/results/static-build-size.json`).
 
 A switch is equal because both switch inside a frame that is already there. 32 ms is two screen frames, and this measurement cannot see a smaller difference. The size of a static site is the largest known cost of this design: see [what a static build costs](#10-a-static-build-is-the-server-frozen-as-files).
 
@@ -501,7 +501,7 @@ assets/…
 **It costs. This is the largest known cost of the whole design.**
 
 - **Every story and every docs page is a complete page.** At 2,000 generated stories a page is 133 KB, 16 KB gzip, and the site is 321 MB in 16,830 files, built in 23 s. Half of a page is the sidebar: its rows, and the same rows once more as the data the page comes to life with. Until the open panel moved from the path to the query, every story was a page per panel: with five panels that was 1.22 GB in 26,829 files, built in 71 s (`tools/results/static-build-size.json`).
-- **A static site applies its query when the page comes to life**, because a file server cannot read one. A link to a panel that is not the first one shows the first one until then: the panel is on screen after 95 ms instead of 27 ms, and the story is painted 7 ms later (103 ms instead of 96 ms; 49 ms later on a CPU 4 times slower), because the panel is drawn while the story's page runs. A dev server renders the panel the URL names. A link without a query, the usual one, is as fast as before.
+- **A static site applies its query when the page comes to life**, because a file server cannot read one. A link to a panel that is not the first one shows the first one until then: the panel is shown after 87 ms instead of with the first paint at 44 ms, and the story is painted 7 ms later (100 ms instead of 93 ms; 48 ms later on a CPU 4 times slower), because the panel is drawn while the story's page runs. A dev server renders the panel the URL names. A link without a query, the usual one, is as fast as before.
 - The build runs every story once. At the commit that was measured that was 4.2 s of a build of 5.7 s, in the server's own Chrome. Through Vitest, which took its place, a build of 248 stories runs them in 7.0 s of 11.7 s, where the server's Chrome took 10.1 s of 16.9 s on the same machine and day (`tools/results/vitest-build.json`). Without Vitest or a browser the build fails and says why, unless the project sets `run: false`: then it is built without what stories report.
 
 An address that is not there keeps the shell: the build writes `404.html`, the manager with "There is no such page", which a static host serves for any address it has no file for.
