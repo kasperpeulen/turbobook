@@ -1,20 +1,14 @@
-// The sidebar tree as a flat list in reading order. Shared by the server (which renders the open
-// part of it) and the browser (which opens and closes the rest).
+// The sidebar tree as a flat list in reading order. The server and the browser render the open
+// part of it by the same rules.
 
 /** `r`oot section, `g`roup, `c`omponent, `d`ocs page, `s`tory. */
 export type RowType = 'r' | 'g' | 'c' | 'd' | 's';
 /**
- * [id, name, type, depth, tags]. Kept this short on purpose: every page carries the rows that are
- * open on it. Only a page has tags, and only the ones the tag filter offers. (`null`: what JSON
- * has for a place in a list that holds nothing.)
+ * [id, name, type, depth, tags]. Kept this short on purpose: the list has every row there is.
+ * Only a page has tags, and only the ones the tag filter offers. (`null`: what JSON has for a
+ * place in a list that holds nothing.)
  */
 export type Row = [id: string, name: string, type: RowType, depth: number, tags?: string[] | null];
-
-export type Sidebar = {
-  rows: Row[];
-  /** True when `rows` holds only what the current page shows: filtered and opened by the server. The full list follows. */
-  partial: boolean;
-};
 
 export const isLeaf = (row: Row) => row[2] === 'd' || row[2] === 's';
 
@@ -29,6 +23,13 @@ export function ancestors(rows: Row[], id: string | undefined): string[] {
   const path: string[] = [];
   for (let i = parentOf(rows, rows.findIndex((row) => row[0] === id)); i >= 0; i = parentOf(rows, i)) path.push(rows[i][0]);
   return path;
+}
+
+/** The names on the way to `id`, from the top, and its own. Nothing for a page that is not in the list. */
+export function trail(rows: Row[], id: string | undefined): string[] {
+  const names: string[] = [];
+  for (let i = rows.findIndex((row) => row[0] === id); i >= 0; i = parentOf(rows, i)) names.unshift(rows[i][1]);
+  return names;
 }
 
 /** The rows on screen: every row whose branches above it are all open. */

@@ -2,7 +2,7 @@ import { memo, useCallback, useMemo, useState } from 'react';
 import { useLocation, useNavigate } from '@tanstack/react-router';
 
 import type { Statuses } from '../../shared/contracts.ts';
-import { ALL, filterByTags, isOpenIn, leadingTo, neighbour, readTags, visibleRows, type Row, type Sidebar as SidebarData } from '../../shared/tree.ts';
+import { ALL, filterByTags, isOpenIn, leadingTo, neighbour, readTags, visibleRows, type Row } from '../../shared/tree.ts';
 import { pathTo } from '../router.tsx';
 import { useLinkSearch, type Search as Query } from '../session.ts';
 import { useShortcuts } from '../shortcuts.ts';
@@ -12,24 +12,28 @@ import { SettingsMenu } from './sidebar/settings-menu.tsx';
 import { TagFilter } from './sidebar/tag-filter.tsx';
 import { Tree } from './sidebar/tree.tsx';
 
-type Props = { data: SidebarData; statuses: Statuses; current?: string; panel?: string };
+type Props = {
+  /** Every row there is. */
+  rows: Row[];
+  statuses: Statuses;
+  current?: string;
+  panel?: string;
+};
 
 /** Where a row leads, as a link takes it. */
 export type To = { to: string; search: Query };
 
 /**
- * The search field, the tag filter, the tree and the settings menu. The server renders the rows
- * that are open for the current page; the full list arrives next to the scripts and replaces them
- * without a visible change.
+ * The search field, the tag filter, the tree and the settings menu. Of every row there is, the
+ * tree shows what the tag filter leaves, and of that what is open.
  */
-export const Sidebar = memo(function Sidebar({ data, statuses, current, panel }: Props) {
+export const Sidebar = memo(function Sidebar({ rows: all, statuses, current, panel }: Props) {
   const pathname = useLocation({ select: (location) => location.pathname });
   const href = useLocation({ select: (location) => location.href });
   const cameFrom = useLocation({ select: (location) => location.state.from });
   const navigate = useNavigate();
   const tags = useLocation({ select: (location) => readTags(location.search).join(',') });
-  // What the server sent for a page is filtered already. The full list is filtered here.
-  const rows = useMemo(() => (data.partial ? data.rows : filterByTags(data.rows, tags.split(',').filter(Boolean))), [data, tags]);
+  const rows = useMemo(() => filterByTags(all, tags.split(',').filter(Boolean)), [all, tags]);
 
   // What is open is derived from the page, by the same rule as on the server, so the two agree
   // without storing it: the branches that lead to the page. On top of that, what was opened or
@@ -70,7 +74,7 @@ export const Sidebar = memo(function Sidebar({ data, statuses, current, panel }:
       <Brand>
         <SettingsMenu settings={settings} from={from} />
       </Brand>
-      <Search rows={rows} current={current} link={link} tools={<TagFilter rows={data.rows} />}>
+      <Search rows={rows} current={current} link={link} tools={<TagFilter rows={all} />}>
         <Tree rows={visible} statuses={statuses} current={current} isOpen={isOpenIn(open)} onToggle={toggle} link={link} />
       </Search>
     </nav>

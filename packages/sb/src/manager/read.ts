@@ -76,3 +76,9 @@ export const sidebarRows = read(core.sidebar);
 export const statuses = read(core.statuses);
 export const declared = read(core.declared);
 export const story = (storyId: string) => read(core.story[':storyId'], { param: { storyId } });
+
+/**
+ * The answers of the root route: what every page shows around its own part. A static build has
+ * each of them once, as the file at its address, and not once more inside every page (`router.tsx`).
+ */
+export const shell = [core.sidebar, core.statuses, core.declared].map((endpoint) => read(endpoint));

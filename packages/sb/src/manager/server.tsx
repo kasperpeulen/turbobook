@@ -9,7 +9,7 @@ import { defaultExtensionMap, toSSG } from 'hono/ssg';
 import { core, type Env } from '../server/api.ts';
 import type { ServerApi } from '../shared/server-api.ts';
 import type { Assets, Page } from './context.tsx';
-import { answerWith } from './read.ts';
+import { answerWith, shell } from './read.ts';
 import { createAppRouter, type Routes } from './router.tsx';
 
 /** What is linked, from the user's machine: the routes and the endpoints of the addons, and where the manager is served. */
@@ -56,12 +56,18 @@ export const serve =
     // A page render asks the same API, in this process: no request, and the same answers.
     answerWith((path, init) => api.request(path, init));
 
+    /** A static build's answers do not change while it is made. The ones every page shares are asked for once, by its first page. */
+    const kept = new Map<readonly string[], unknown>();
+
     /** The complete document for a URL: every loader has run and the whole route tree is rendered. */
     async function document(request: Request) {
       const { pathname, search } = new URL(request.url);
       const page: Page = { basename, live: host.live && { epoch: host.live.epoch, at: host.live.at() }, search, assets: await host.assets() };
-      const handler = createRequestHandler({ request, createRouter: () => createAppRouter({ pages, panels }, page).router });
+      const { router, queryClient } = createAppRouter({ pages, panels }, page);
+      for (const [key, answer] of kept) queryClient.setQueryData(key, answer);
+      const handler = createRequestHandler({ request, createRouter: () => router });
       return handler(async ({ router, responseHeaders }) => {
+        if (!host.live) for (const { queryKey } of shell) kept.set(queryKey, queryClient.getQueryData(queryKey));
         // A static build chose this URL itself: a route with nothing to show stops it, with the reason.
         const failed = !host.live && router.state.matches.find((match) => match.status === 'error' || match.status === 'notFound');
         if (failed) throw new Error(`${pathname} could not be rendered.`, { cause: failed.error });

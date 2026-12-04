@@ -106,9 +106,10 @@ export function Search({ rows, current, link, tools, children }: Props) {
     if (current) addRecent(current);
   }, [current]);
 
-  const items = useMemo(() => toItems(rows), [rows]);
   const searching = query.trim() !== '';
-  // The index is built when the first letter is typed, not on every page load.
+  // What can be found is listed when the field is used, and the index is built when the first
+  // letter is typed: neither on every page load, nor for every page a server renders.
+  const items = useMemo(() => (searching || focused ? toItems(rows) : []), [rows, searching, focused]);
   const fuse = useMemo(
     () =>
       searching &&

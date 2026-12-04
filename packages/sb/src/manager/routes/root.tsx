@@ -1,9 +1,9 @@
 import { BottomBarToggleIcon, MenuIcon } from '@storybook/icons';
-import { useQuery, useSuspenseQuery } from '@tanstack/react-query';
-import { Outlet, rootRouteId, Scripts, useLoaderData, useLocation, useMatch } from '@tanstack/react-router';
+import { useSuspenseQuery } from '@tanstack/react-query';
+import { Outlet, Scripts, useLocation } from '@tanstack/react-router';
 import { useEffect, type ReactNode } from 'react';
 
-import { ancestors, filterByTags, isOpenIn, leadingTo, readTags, visibleRows, type Sidebar as SidebarData } from '../../shared/tree.ts';
+import { trail } from '../../shared/tree.ts';
 import { Resizer } from '../components/resizer.tsx';
 import { Sidebar } from '../components/sidebar.tsx';
 import { PLACED } from '../components/sidebar/tree.tsx';
@@ -11,31 +11,15 @@ import { Toolbar } from '../components/toolbar.tsx';
 import { TooltipProvider } from '../components/ui/tooltip.tsx';
 import { useManager, usePage } from '../context.tsx';
 import { closeDrawer, movePanel, openDrawer, RESTORE, toggle, toggleFullScreen } from '../layout.ts';
-import { api, ask, declared, sidebarRows, statuses } from '../read.ts';
+import { declared, pathOf, shell, sidebarRows, statuses } from '../read.ts';
 import { useParams, type LoaderArgs } from '../router.tsx';
 import { onKeyDown, useShortcuts } from '../shortcuts.ts';
 
 /**
  * What every page shows: the sidebar, with the status of every story that has one, and the
- * toolbar, which is declared in Node.
- *
- * The sidebar's rows are the one answer a page does not carry whole. A page from the server has
- * the rows it shows: what its tag filter leaves, and of that what is open. So a page does not grow
- * with the number of stories. The browser asks for every row, once: the page tells it to before
- * its scripts run, and the list replaces what the page came with without a visible change.
+ * toolbar, which is declared in Node. These answers are the same on every page (`shell`).
  */
-export async function loader({ context: { queryClient }, location }: LoaderArgs): Promise<SidebarData> {
-  const rest = Promise.all([queryClient.fetchQuery(statuses), queryClient.fetchQuery(declared)]);
-  if (!import.meta.env.SSR) {
-    const [rows] = await Promise.all([queryClient.fetchQuery(sidebarRows), rest]);
-    return { rows, partial: false };
-  }
-  // Asked without the cache: what is in the cache is in the page.
-  const [rows] = await Promise.all([ask(api().sidebar), rest]);
-  const filtered = filterByTags(rows, readTags(location.search));
-  // A page is named by the second part of its path: `/story/<id>/…`, `/docs/<id>`.
-  return { rows: visibleRows(filtered, isOpenIn(leadingTo(filtered, location.pathname.split('/')[2]))), partial: true };
-}
+export const loader = ({ context: { queryClient } }: LoaderArgs) => Promise.all(shell.map((answer) => queryClient.fetchQuery(answer)));
 
 const FAVICON = `data:image/svg+xml,${encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><rect width="24" height="24" rx="5" fill="#FF4785"/><path fill="#fff" d="M13.6 9.6c0 .4 2.6.2 3-.1 0-2.6-1.4-4-4-4s-4.1 1.400-4.100 3.500c0 3.700 5 3.700 5 5.700 0 .6-.3.9-.9.9-.8 0-1.100-.4-1.100-1.800 0-.3-3-.4-3.100 0-.2 3.300 1.800 4.300 4.200 4.300 2.300 0 4.100-1.200 4.100-3.400 0-3.900-5-3.800-5-5.800 0-.8.600-.9.900-.9.400 0 1 .1 1 1.500z"/></svg>')}`;
 /** A story page in a frame can report before this page's own script runs. Nothing it says is lost (`reports.ts`). */
@@ -49,8 +33,6 @@ const inline = (code: string) => ({ dangerouslySetInnerHTML: { __html: code } })
 export function Document({ children }: { children: ReactNode }) {
   const page = usePage();
   const { entry, modules, styles, fonts } = page.assets;
-  // Nothing, when the root had nothing to show.
-  const partial = useMatch({ from: rootRouteId, select: (match): boolean => match.loaderData?.partial === true });
   return (
     // The layout a browser remembers is put on this element before React is there, and React leaves it alone.
     <html lang="en" suppressHydrationWarning>
@@ -73,11 +55,11 @@ export function Document({ children }: { children: ReactNode }) {
         {fonts.map((href) => (
           <link key={href} rel="preload" as="font" type="font/woff2" crossOrigin="" href={href} />
         ))}
-        {/* Every row of the sidebar is not in this page. It is fetched next to the scripts, not after them. */}
-        {partial && <link rel="preload" as="fetch" crossOrigin="" href={`${page.basename}/api/sidebar.json`} />}
         {modules.map((href) => (
           <link key={href} rel="modulepreload" href={href} />
         ))}
+        {/* A page of a static build does not carry the answers every page shares. They are fetched next to the scripts, not after them. */}
+        {!page.live && shell.map((answer) => <link key={pathOf(answer.queryKey)} rel="preload" as="fetch" crossOrigin="" href={`${page.basename}/api/${pathOf(answer.queryKey)}.json`} />)}
       </head>
       <body>
         {children}
@@ -97,10 +79,7 @@ export function Document({ children }: { children: ReactNode }) {
  * is the same.
  */
 export default function Root() {
-  const rendered: SidebarData = useLoaderData({ from: rootRouteId });
-  // Every row, once it is there. It is also what hears that the list changed.
-  const { data: all } = useQuery(sidebarRows);
-  const data = all ? { rows: all, partial: false } : rendered;
+  const { data: rows } = useSuspenseQuery(sidebarRows);
   const { panels } = useManager();
   const params = useParams();
   const status = useSuspenseQuery(statuses).data;
@@ -109,8 +88,6 @@ export default function Root() {
   // Links to a story keep the panel that is open.
   const panel = panels.find((candidate) => candidate.path === pathname.split('/')[3]) ?? panels[0];
   const current: string | undefined = params.storyId ?? params.docsId;
-  const names = new Map(data.rows.map((row) => [row[0], row[1]]));
-  const trail = current && names.has(current) ? [...ancestors(data.rows, current).reverse(), current].map((id) => names.get(id)) : [];
 
   useShortcuts({ fullScreen: toggleFullScreen, toggleNav: () => toggle('nav'), togglePanel: () => toggle('panel'), panelPosition: movePanel, toolbar: () => toggle('toolbar') });
   useEffect(() => {
@@ -129,7 +106,7 @@ export default function Root() {
     <TooltipProvider delay={400}>
       <div className="sb-shell">
         <div className="sb-nav">
-          <Sidebar data={data} statuses={status} current={current} panel={panel?.path} />
+          <Sidebar rows={rows} statuses={status} current={current} panel={panel?.path} />
           <Resizer size="--nav-width" edge="right" min={240} label="Resize the sidebar" />
         </div>
         <main className="sb-main">
@@ -141,7 +118,7 @@ export default function Root() {
         <div className="sb-bar">
           <button type="button" className="flex h-full min-w-0 items-center gap-2.5 px-2.5" onClick={() => openDrawer('nav')} aria-label="Open navigation menu">
             <MenuIcon />
-            <span className="truncate">{trail.join('/')}</span>
+            <span className="truncate">{trail(rows, current).join('/')}</span>
           </button>
           {/* The stylesheet shows this one on a page that has a panel. */}
           <button type="button" className="sb-bar-panel h-full items-center px-2.5" onClick={() => openDrawer('panel')} aria-label="Open addon panel">

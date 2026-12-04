@@ -1,15 +1,15 @@
 // The manager's routes, on TanStack Router as a library. The server and the browser make the same
 // router from the same route table, so a loader is ordinary code that runs on both sides: it asks
 // the API for what its page shows, and TanStack Query keeps the answers.
-import { QueryClient } from '@tanstack/react-query';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { createRootRouteWithContext, createRoute, createRouter, notFound, redirect, useParams as useRouteParams, type AnyRoute, type ParsedLocation } from '@tanstack/react-router';
-import { setupRouterSsrQueryIntegration } from '@tanstack/react-router-ssr-query';
 import type { ReactNode } from 'react';
 
+import type { Json } from '../shared/contracts.ts';
 import { isLeaf, type Row } from '../shared/tree.ts';
 import { Failed, Missing } from './components/error-page.tsx';
 import type { Context, Page, Panel } from './context.tsx';
-import { sidebarRows } from './read.ts';
+import { pathOf, shell, sidebarRows } from './read.ts';
 import * as root from './routes/root.tsx';
 import * as story from './routes/story.tsx';
 
@@ -54,8 +54,8 @@ export function createAppRouter({ pages, panels }: Routes, page: Page) {
   // The document is the root's shell, and not its component: when the root itself has nothing to
   // show (the first list of stories could not be read), its problem is still a page that has its
   // stylesheet and its script, and that hears when the problem is gone.
-  const rootRoute = createRootRouteWithContext<Context>()({ loader: root.loader, component: root.default, shellComponent: root.Document });
-  // What a loader of a page or a panel returns is not kept: its answers are in the cache, and one copy of them is in the page.
+  const rootRoute = createRootRouteWithContext<Context>()({ loader: async (args) => void (await root.loader(args)), component: root.default, shellComponent: root.Document });
+  // What a loader returns is not kept: its answers are in the cache, and one copy of them is in the page.
   const route = (parent: AnyRoute) => ({ path, module }: Routes['pages'][number]) =>
     createRoute({ getParentRoute: () => parent, path, loader: async (args) => void (await module.loader?.(args)), component: module.default });
 
@@ -80,6 +80,7 @@ export function createAppRouter({ pages, panels }: Routes, page: Page) {
   });
 
   const routeTree = rootRoute.addChildren([home, storyRoute.addChildren([...(panels.length > 0 ? [firstPanel] : []), ...panels.map(route(storyRoute))]), ...pages.map(route(rootRoute))]);
+  const shared = new Set(shell.map((answer) => pathOf(answer.queryKey)));
   const router = createRouter({
     routeTree,
     basepath: page.basename,
@@ -91,8 +92,27 @@ export function createAppRouter({ pages, panels }: Routes, page: Page) {
     // Every route has both, so a problem takes the place of the part that has it.
     defaultErrorComponent: Failed,
     defaultNotFoundComponent: Missing,
+    // The answers a page was rendered from travel inside it, by their addresses, and the browser's
+    // cache starts with them. A static build leaves out the ones every page shares: they are the
+    // same bytes on every page, and each is a file of the build already. A dev server's page has
+    // them too: there an answer can change between the page and a request for it, and a page that
+    // comes to life from other answers than it was made from keeps what the server drew.
+    dehydrate: () => {
+      const answers: Record<string, Json> = {};
+      for (const { queryKey, state } of queryClient.getQueryCache().getAll()) {
+        const path = pathOf(queryKey);
+        // Every answer is JSON: it came out of a response.
+        if (state.status === 'success' && (page.live || !shared.has(path))) answers[path] = state.data as Json;
+      }
+      return { answers };
+    },
+    // A page comes to life once every answer it was made from is there. The shared ones of a
+    // static build were asked for in its head (`routes/root.tsx`), next to its scripts.
+    hydrate: async ({ answers }) => {
+      for (const [path, answer] of Object.entries(answers)) queryClient.setQueryData(path.split('/'), answer);
+      await Promise.all(shell.map((answer) => queryClient.prefetchQuery(answer)));
+    },
+    Wrap: ({ children }) => <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>,
   });
-  // The answers of a page render travel inside the page, and the browser's cache starts with them.
-  setupRouterSsrQueryIntegration({ router, queryClient });
   return { router, queryClient };
 }
