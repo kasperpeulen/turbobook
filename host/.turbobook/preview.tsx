@@ -1,13 +1,15 @@
-import a11y from 'turbobook-addon-a11y/preview';
-import outline from 'turbobook-addon-outline/preview';
+import a11y from '@turbobook/addon-a11y/preview';
+import outline from '@turbobook/addon-outline/preview';
 import { definePreview } from '@turbobook/react';
+
+import file from '../../outside-addon/src/preview.ts';
 
 import '../src/theme.css';
 
 // The real Storybook that `pnpm compare` builds has its own copy of this file, real/.storybook/preview.tsx: keep the two in step.
 export default definePreview({
-  // The story page's halves of the addons that have one. Their other halves are listed in vite.config.ts.
-  addons: [outline, a11y],
+  // The preview entries of the addons, each as its function gives it. The addons themselves are listed in vite.config.ts.
+  addons: [outline(), a11y(), file()],
   parameters: {
     layout: 'padded',
   },
@@ -22,20 +24,27 @@ export default definePreview({
     return forget;
   },
   decorators: [
-    // The theme menu is declared in vite.config.ts, where the server reads it. This is its other half: the story reads the global.
+    // The story reads the global of the theme menu, which is declared below.
     (Story, { globals }) => (
       <div className={`theme theme-${globals.theme}`}>
         <Story />
       </div>
     ),
   ],
-  // The same menu as a preview file declares it. The toolbar does not read this: the server learns it
-  // only from a story's run (`context.project()`). It is here for the checks of that second source,
-  // which the contracts carry until it is decided where a menu is declared.
+  // The project's own tools, as CSF has them. The server reads these two from this file's text,
+  // without running it, so the toolbar has the menu in its first HTML: they are written as literals.
   globalTypes: {
     theme: {
       description: 'The theme of the components',
-      toolbar: { title: 'Theme', icon: 'paintbrush', items: [{ value: 'light', title: 'Light' }, { value: 'dark', title: 'Dark' }], dynamicTitle: true },
+      toolbar: {
+        title: 'Theme',
+        icon: 'paintbrush',
+        items: [
+          { value: 'light', title: 'Light', icon: 'sun' },
+          { value: 'dark', title: 'Dark', icon: 'moon' },
+        ],
+        dynamicTitle: true,
+      },
     },
   },
   initialGlobals: { theme: 'light' },

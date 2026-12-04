@@ -42,7 +42,7 @@ export type PreviewInput = Level & {
    * file's own: its decorators go around the project's, its hooks before them (and, after a story,
    * after them), and what this file says goes over what it says.
    */
-  addons?: Level[];
+  addons?: readonly Level[];
 };
 export type Story = BaseStory & {
   input: Level & { name?: string };

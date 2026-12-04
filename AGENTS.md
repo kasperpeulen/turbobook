@@ -26,6 +26,7 @@ His taste: simple systems, software that feels obvious, YAGNI.
 
 ## Rules of the repository, set on 4 December 2026
 
+* **Everything is declared with real imports, the way CSF4 does.** "CSF4 is de enige manier". A project lists an addon as an imported call, `turbobook({ addons: [a11y()] })` and `definePreview({ addons: [a11y()] })`, as Vite and Vitest take plugins. No string names a package, a file or an export where an import can stand, so the type checker, go-to-definition and a rename work, and a wrong name fails where it is written. Where no import can stand (a module of another runtime, which Node must not load) it is `new URL('./file.tsx', import.meta.url)`, checked when the server starts.
 * **TypeScript only. No JavaScript files**, also not for scripts, tools, configs or checks. "And please don't use JS / My god / IN which age do you leave / I ask for the ideal architectur / Node can run TS files for a long time". `pnpm typecheck` fails on a JavaScript file, tracked or new (`tools/no-javascript.ts`). What a build writes is in `.gitignore` and does not count.
 * **Node 26.** It is declared in one place, `devEngines.runtime` in the root `package.json`. `pnpm install` downloads that Node into `node_modules` and pins its exact version in the lockfile, so no version manager is needed: the Node of your shell only has to run pnpm. Everything started through pnpm runs on Node 26: `pnpm dev`, `pnpm test`, and `pnpm node tools/<script>` for a tool by hand. A bare `node` is the Node of your shell, so do not start a tool that way.
 * **The name is Turbobook**, everywhere, also inside the code, and never shorter: no `sb`, no `tb`. "Storybook" means the real Storybook, the product this is compared against.
@@ -38,7 +39,7 @@ His taste: simple systems, software that feels obvious, YAGNI.
 | -- | -- |
 | The core package | `turbobook`, in `packages/turbobook`. It is imported as `turbobook/vite`, `turbobook/manager`, `turbobook/server`, `turbobook/preview`, `turbobook/test`, `turbobook/contracts` and `turbobook/blocks` (the blocks of a docs page). It holds no renderer |
 | A renderer package | `@turbobook/<name>`, in `packages/<name>`: `@turbobook/react` in `packages/react`. A project's preview file imports `definePreview` from it; Node loads its `@turbobook/<name>/node` |
-| An addon package | `turbobook-addon-<name>`, in `packages/addon-<name>` |
+| An addon package | `@turbobook/addon-<name>`, in `packages/addon-<name>`. Its default export is a function, `a11y()`; its other entries are `<package>/preview` and `<package>/manager` |
 | The plugin, in a project's `vite.config.ts` | `turbobook()` from `turbobook/vite`, with `TurbobookOptions` |
 | A project's own folder | `.turbobook/`, with `preview.tsx` and `manager.tsx` |
 | Where the dev server serves it | `/__turbobook/` |

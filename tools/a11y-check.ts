@@ -95,7 +95,8 @@ const run = async (storyId: string, query?: Record<string, unknown>) => {
   await page.waitForTimeout(150);
   const messages = await page.evaluate(() => window.__heard);
   // The height is said whenever it changes, and steps and calls as they happen: the order of the rest is what is looked at.
-  const said = messages.filter((message) => message.type === 'report' && !['core/height', 'core/steps', 'actions/calls'].includes(message.kind!)).map((message) => (message.kind === 'core/render' ? message.value?.phase : message.kind));
+  // Of the reports of other addons, none: what they say, and when, is theirs.
+  const said = messages.filter((message) => message.type === 'report' && !['core/height', 'core/steps', 'actions/calls'].includes(message.kind!) && /^(core|a11y)\//.test(message.kind!)).map((message) => (message.kind === 'core/render' ? message.value?.phase : message.kind));
   return { messages, said, a11y: valuesOf(messages, a11yResult), render: valuesOf(messages, reports.render).at(-1)!, axeAsked: requests.some((url) => AXE.test(url)) };
 };
 const ids = (rules: A11yRule[]) => rules.map((rule) => rule.id);
@@ -105,7 +106,7 @@ const CONTRAST = { list: 'violations', rule: 'color-contrast' };
 let ran = await run('fixture-notice--default');
 let [result] = ran.a11y;
 out.passes = { said: ran.said, status: result?.status, count: result?.count, violations: ids(result?.violations ?? []), incomplete: ids(result?.incomplete ?? []), passes: ids(result?.passes ?? []), rule: result?.passes.find((rule) => rule.id === 'button-name') };
-check('passes: one result, between rendered and played', ran.a11y.length === 1 && ran.said.join() === 'loading,core/prepared,core/project,rendered,a11y/result,played', ran.said);
+check('passes: one result, between rendered and played', ran.a11y.length === 1 && ran.said.join() === 'loading,core/prepared,rendered,a11y/result,played', ran.said);
 check('passes: success, with no rule failed and the rules that passed', result?.status === 'success' && result.count === 0 && result.violations.length === 0 && result.passes.length > 5, out.passes);
 check(
   'passes: a rule says what it asks, where it is explained, and on which elements',
@@ -130,7 +131,7 @@ check('first paint: it is there before the check starts', out.timing.firstPaint 
 ran = await run('fixture-notice--hard-to-read');
 [result] = ran.a11y;
 out.finding = { said: ran.said, status: result?.status, count: result?.count, violation: result?.violations[0] };
-check('finding: the check comes after the test', out.finding.said.join() === 'loading,core/prepared,core/project,rendered,core/test,a11y/result,played', out.finding.said);
+check('finding: the check comes after the test', out.finding.said.join() === 'loading,core/prepared,rendered,core/test,a11y/result,played', out.finding.said);
 check(
   'finding: a warning, with the rule, the element and what is wrong with it',
   result?.status === 'warning' && result.count === 1 && result.violations.length === 1 && out.finding.violation.id === 'color-contrast' && out.finding.violation.impact === 'serious' && out.finding.violation.total === 1 && out.finding.violation.nodes.length === 1 && out.finding.violation.nodes[0].target.join() === 'p' && out.finding.violation.nodes[0].html.startsWith('<p style=') && /insufficient color contrast/.test(out.finding.violation.nodes[0].summary),
@@ -175,7 +176,7 @@ if (!(await page.evaluate(() => window.__noNavigation))) {
 // 6. A test that failed leaves a story to check; a story that never came up does not.
 ran = await run('fixture-subscribe--fails-an-assertion');
 out.afterFailedTest = { said: ran.said, status: ran.a11y[0]?.status, during: ran.render.during };
-check('after a test that failed the story is checked all the same', out.afterFailedTest.said.join() === 'loading,core/prepared,core/project,rendered,core/test,a11y/result,failed' && out.afterFailedTest.during === 'play', out.afterFailedTest);
+check('after a test that failed the story is checked all the same', out.afterFailedTest.said.join() === 'loading,core/prepared,rendered,core/test,a11y/result,failed' && out.afterFailedTest.during === 'play', out.afterFailedTest);
 ran = await run('fixture-greeting--throws');
 check('a story that threw while rendering is not checked', ran.a11y.length === 0 && ran.render.phase === 'failed', ran.said);
 
@@ -245,9 +246,9 @@ const off = await collector.run('fixture-notice--not-checked');
 await collector.close();
 // The collector is Chrome. A tab of another engine finds the same rules, and writes an element a little differently.
 const comparable = (found: A11yResult | undefined) => JSON.stringify(browserName === 'chrome' ? found : found && (['violations', 'incomplete', 'passes'] as const).map((list) => ids(found[list])));
-out.collector = collected === null ? 'no Chrome on this machine' : { kinds: collected.map((fact) => fact.kind).sort(), sameAsTheTab: comparable(kept) === comparable(hardToRead), bytes: JSON.stringify(kept ?? null).length, notChecked: off!.map((fact) => fact.kind).sort() };
+out.collector = collected === null ? 'no Chrome on this machine' : { kinds: collected.map((fact) => fact.kind).filter((kind) => /^(core|a11y)\//.test(kind)).sort(), sameAsTheTab: comparable(kept) === comparable(hardToRead), bytes: JSON.stringify(kept ?? null).length, notChecked: off!.map((fact) => fact.kind).filter((kind) => /^(core|a11y)\//.test(kind)).sort() };
 if (collected !== null) {
-  check('collector: the same result as in a tab, kept as a fact next to the summary of the test', out.collector.sameAsTheTab && out.collector.kinds.join() === 'a11y/result,core/height,core/prepared,core/project,core/render,core/test', out.collector);
+  check('collector: the same result as in a tab, kept as a fact next to the summary of the test', out.collector.sameAsTheTab && out.collector.kinds.join() === 'a11y/result,core/height,core/prepared,core/render,core/test', out.collector);
   check('collector: a story that is not checked has no result there either', !out.collector.notChecked.includes(a11yResult.kind) && out.collector.notChecked.includes(reports.test.kind), out.collector.notChecked);
 }
 

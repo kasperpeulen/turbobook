@@ -1,6 +1,6 @@
 import preview from '../../../.turbobook/preview.tsx';
 
-import { DECLARED, PANELS, ROWS, STATUSES, story } from '../../../.turbobook/fixtures.ts';
+import { PANELS, PROJECT_TOOLS, ROWS, STATUSES, story, TOOLS } from '../../../.turbobook/fixtures.ts';
 import { inManager, isWide, NOT_IN_FRAMES } from '../../../.turbobook/in-manager.tsx';
 import Root from './root.tsx';
 import StoryRoute from './story.tsx';
@@ -20,7 +20,8 @@ const meta = preview.meta({
       url: `/story/${SHOWN}/controls`,
       page: StoryRoute,
       panels: PANELS,
-      answers: { sidebar: ROWS, statuses: STATUSES, declared: DECLARED, [`story/${SHOWN}`]: story(SHOWN), [`story/${NEXT}`]: story(NEXT, { name: 'Secondary' }) },
+      tools: TOOLS,
+      answers: { sidebar: ROWS, statuses: STATUSES, tools: PROJECT_TOOLS, [`story/${SHOWN}`]: story(SHOWN), [`story/${NEXT}`]: story(NEXT, { name: 'Secondary' }) },
     }),
   },
 });

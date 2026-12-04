@@ -15,7 +15,6 @@ import { createServerApi } from './server-api.ts';
 import { createSignal } from './signal.ts';
 
 /** What Node declares: here one tool of an addon. */
-const declared = async () => ({ tools: [{ global: 'outline', title: 'Outline' }], initialGlobals: {} });
 
 function start() {
   const root = mkdtempSync(path.join(tmpdir(), 'turbobook-server-api-'));
@@ -29,7 +28,6 @@ function start() {
   const ran: string[] = [];
   const facts = (id: string): Fact[] => [
     { kind: 'core/prepared', scope: 'story', value: { name: id, args: { label: now.label }, argTypes: {}, parameters: {}, tags: [], globals: {}, hasPlay: false } },
-    { kind: 'core/project', scope: 'project', value: { globalTypes: { theme: { toolbar: { title: 'Theme' } } }, initialGlobals: {}, parameters: {} } },
     { kind: 'core/render', scope: 'story', value: now.fails.includes(id) ? { phase: 'failed', status: 'error', error: { message: 'It broke.' } } : { phase: 'played' } },
     ...now.extra(id),
   ];
@@ -38,7 +36,7 @@ function start() {
   const bumped: string[] = [];
   const bump = signal.bump;
   signal.bump = (key) => (bumped.push(key), bump(key));
-  const state = createServerApi({ root, base: '/turbobook', stories: ['src/**/*.stories.tsx'], declared, resolve: async () => undefined, rev: async () => now.rev, signal, collector, live: true });
+  const state = createServerApi({ root, base: '/turbobook', stories: ['src/**/*.stories.tsx'], previewFile: path.join(root, '.turbobook/preview.tsx'), resolve: async () => undefined, rev: async () => now.rev, signal, collector, live: true });
   const label = async (id: string) => ((await state.api.story(id))?.prepared?.args as Record<string, Json> | undefined)?.label;
   return { root, state: { ...state, collector }, now, ran, bumped, label, signal };
 }
@@ -57,11 +55,15 @@ function named(signal: ReturnType<typeof createSignal>, key: ChangeKey) {
   return (JSON.parse(/data: (.*)/.exec(sent)![1]) as ChangeSignal).paths;
 }
 
-test('what is declared in Node is served without a run, and without a key to ask again for', async () => {
-  const { state, ran, signal, bumped } = start();
-  assert.deepEqual((await state.answering('declared').declared()).tools, [{ global: 'outline', title: 'Outline' }]);
+test('the project’s tools are read from its preview file, without a run, and asked for again when that file changes', async () => {
+  const { root, state, ran, signal, bumped } = start();
+  mkdirSync(path.join(root, '.turbobook'));
+  writeFileSync(path.join(root, '.turbobook/preview.tsx'), `export default definePreview({ globalTypes: { theme: { toolbar: { title: 'Theme', items: ['light', 'dark'] } } }, initialGlobals: { theme: 'light' } });\n`);
+  const { tools, initialGlobals } = await state.answering('tools').tools();
+  assert.deepEqual([tools, initialGlobals], [[{ name: 'theme', reader: 'story', title: 'Theme', items: [{ value: 'light', title: 'light' }, { value: 'dark', title: 'dark' }] }], { theme: 'light' }]);
   assert.deepEqual([ran, bumped], [[], []]);
-  for (const key of ['index', 'project', 'statuses'] as const) assert.deepEqual(named(signal, key), []);
+  assert.deepEqual(named(signal, 'project'), ['tools']);
+  for (const key of ['index', 'statuses'] as const) assert.deepEqual(named(signal, key), []);
 });
 
 test('a story is served with what its run reported, and the run happens once', async () => {
@@ -86,17 +88,11 @@ test('a report of another revision is not served: the story runs again', async (
 
 test('without a browser a story is served without what it would report', async () => {
   const { root } = start();
-  const bare = createServerApi({ root, base: '', stories: ['src/**/*.stories.tsx'], declared, resolve: async () => undefined, rev: async () => 'first', signal: createSignal(), live: true });
+  const bare = createServerApi({ root, base: '', stories: ['src/**/*.stories.tsx'], previewFile: path.join(root, '.turbobook/preview.tsx'), resolve: async () => undefined, rev: async () => 'first', signal: createSignal(), live: true });
   const story = (await bare.api.story('thing--one'))!;
   assert.equal(story.prepared, undefined);
   assert.deepEqual(story.reports, {});
-  assert.deepEqual((await bare.api.project()).tools, []);
-});
-
-test('the toolbar of the preview file comes with any story that ran', async () => {
-  const { state, ran } = start();
-  assert.deepEqual((await state.api.project()).tools, [{ title: 'Theme', global: 'theme' }]);
-  assert.deepEqual(ran, ['thing--one']);
+  assert.deepEqual(await bare.api.tools(), { tools: [], initialGlobals: {}, problems: [] });
 });
 
 test('nothing runs until someone asks, and a run someone asked for runs every story again, whatever is kept', async () => {
@@ -174,7 +170,7 @@ test('the status of a fact that changes is told, also when the worst status of i
 
 test('without a browser a run says why it ran nothing', async () => {
   const { root } = start();
-  const bare = createServerApi({ root, base: '', stories: ['src/**/*.stories.tsx'], declared, resolve: async () => undefined, rev: async () => 'first', signal: createSignal(), live: true });
+  const bare = createServerApi({ root, base: '', stories: ['src/**/*.stories.tsx'], previewFile: path.join(root, '.turbobook/preview.tsx'), resolve: async () => undefined, rev: async () => 'first', signal: createSignal(), live: true });
   await runAll(bare);
   const run = await bare.api.tests();
   assert.deepEqual([run.total, run.done, run.running, run.error], [0, 0, false, 'There is no browser to run the stories in.']);
@@ -200,7 +196,7 @@ test('every key that something changed behind is bumped, and no other', async ()
   await runAll(state);
   const others = () => bumped.filter((key) => key !== 'tests').sort();
   // The statuses that changed in one round are one change.
-  assert.deepEqual(others(), ['project', 'statuses', 'story:thing--one', 'story:thing--two']);
+  assert.deepEqual(others(), ['statuses', 'story:thing--one', 'story:thing--two']);
 
   // A file only story Two loads changed.
   bumped.length = 0;

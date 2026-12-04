@@ -7,11 +7,12 @@ import path from 'node:path';
 import { createIdResolver, type ResolvedConfig, type Rolldown, type ViteBuilder } from 'vite';
 
 import type { Host, Server } from '../src/manager/server.tsx';
+import { createApp } from '../src/server/app.ts';
 import { isInline, reports, storyPageUrl, type FactFields, type RenderFact, type ServerReport, type Status } from '../src/shared/contracts.ts';
 import { createCollector } from './collector.ts';
 import type { Link } from './link.ts';
-import type { Declared } from './declared.ts';
-import type { Addons } from './routes.ts';
+import type { Addons } from './addons.ts';
+import { loadApis } from './apis.ts';
 import type { ProjectRenderer } from './renderer.ts';
 import { createServerApi } from './server-api.ts';
 import { createSignal } from './signal.ts';
@@ -19,10 +20,12 @@ import { storyPageFiles } from './story-page.ts';
 
 type Options = {
   config: ResolvedConfig;
-  /** Links the manager into a folder. Its server gets the build's data from `turbobook`. */
-  link: (outDir: string, turbobook: Host['turbobook']) => Promise<Link<Server>>;
-  addons: () => Promise<Addons>;
-  declared: () => Promise<Declared>;
+  /** Links the manager into a folder. Its server asks the build's API through `request`. */
+  link: (outDir: string, request: Host['request']) => Promise<Link<Server>>;
+  addons: Addons;
+  /** The project's preview file, where its own tools are declared. */
+  previewFile?: string;
+  /** The project's renderer, which reads a component's props. */
   renderer: () => Promise<ProjectRenderer | undefined>;
   stories: string[];
   /** The path the build will be served from, without a trailing slash. */
@@ -56,10 +59,9 @@ const TYPES: Record<string, string> = { '.html': 'text/html', '.js': 'text/javas
 const redirectPage = (url: string) =>
   `<!doctype html>\n<meta charset="utf-8">\n<title>Turbobook</title>\n<link rel="canonical" href="${url}">\n<meta http-equiv="refresh" content="0;url=${url}">\n<script>location.replace(${JSON.stringify(url)} + location.search)</script>\n`;
 
-export async function buildTurbobook(builder: ViteBuilder, { config, link, addons, declared, renderer, stories, basename, outDir, preview: previewName, collector, strict }: Options) {
+export async function buildTurbobook(builder: ViteBuilder, { config, link, addons, previewFile, renderer, stories, basename, outDir, preview: previewName, collector, strict }: Options) {
   const started = performance.now();
   const out = path.resolve(config.root, outDir);
-  const { pages, panels } = await addons();
   const timings: Record<string, number> = {};
   const time = async <T>(name: string, work: () => Promise<T>) => {
     const from = performance.now();
@@ -97,8 +99,9 @@ export async function buildTurbobook(builder: ViteBuilder, { config, link, addon
     root: config.root,
     base: basename,
     stories,
-    declared,
+    previewFile,
     renderer,
+    onProblems: (problems) => problems.forEach(({ file, line, message }) => config.logger.warn(`Turbobook: ${file}:${line}: ${message}, so the toolbar leaves it out. The server reads the toolbar from the preview file without running it: what is there is a literal.`)),
     resolve: (source, importer) => resolve(builder.environments[previewName], source, importer),
     // Every report of a build is collected from that build, so there is one revision.
     rev: async () => 'build',
@@ -111,8 +114,11 @@ export async function buildTurbobook(builder: ViteBuilder, { config, link, addon
   // server in production, so the server it links answers everything now (steps 4 and 5).
   /** The addresses the API was asked for. After the answers are written, those are what the pages ask while they are rendered. */
   const asked = new Set<string>();
-  const manager = await time('link manager', () => link(out, (address) => (asked.add(address), api)));
+  // The API runs in this process: the core's endpoints, and those the addons name, loaded as the modules they are.
+  const app = createApp(await time('load endpoints', () => loadApis(addons.apis, config.root)), (address) => (asked.add(address), api));
+  const manager = await time('link manager', () => link(out, app.request));
   const server = await manager.server();
+  const { pages, panels } = server.routes;
 
   // 2. The story pages: the user's code, built by the user's own plugins. One entry per story file.
   const bundled = [await time('bundle story pages', () => builder.build(builder.environments[previewName]))].flat()[0] as Rolldown.RolldownOutput;
@@ -157,17 +163,17 @@ export async function buildTurbobook(builder: ViteBuilder, { config, link, addon
 
   // 4. Every answer of the API is a file at its own address: what the browser fetches when it
   // navigates, and what a command line or an agent reads.
-  const frozen = await time('answers', () => server.freeze(out));
+  const frozen = await time('answers', () => app.freeze(out));
   written.answers = frozen.length;
   // From here on, what is asked is asked by a page.
   asked.clear();
 
   // 5. The page of every URL there is: the pages of the index, and the pages that have no parameter (the settings pages).
-  const pathnames = ['/', ...pages.filter((page) => !page.path.includes('$')).map((page) => `/${page.path}`)];
+  const pathnames = ['/', ...pages.map((page) => `/${page}`)];
   for (const page of entries.values()) {
     if (page.type === 'docs') pathnames.push(`/docs/${page.id}`);
     // An inline story of a docs page has a story page and no page in the manager.
-    else if (!isInline(page)) pathnames.push(`/story/${page.id}`, ...panels.map((panel) => `/story/${page.id}/${panel.path}`));
+    else if (!isInline(page)) pathnames.push(`/story/${page.id}`, ...panels.map((panel) => `/story/${page.id}/${panel}`));
   }
   await time('render', async () => {
     for (const pathname of pathnames) {

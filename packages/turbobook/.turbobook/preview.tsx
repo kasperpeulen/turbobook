@@ -54,8 +54,8 @@ async function settled() {
 }
 
 export default definePreview({
-  // The story page's halves of the addons that have one. Their other halves are listed in vite.config.ts.
-  addons: [outline, a11y],
+  // The preview entries of the addons, for the stories made with this file: the manager's own parts.
+  addons: [outline(), a11y()],
   parameters: { layout: 'padded' },
   // Every story runs in a manager of its own (in-manager.tsx): its router, its answers, its reports.
   loaders: [manager.loader],

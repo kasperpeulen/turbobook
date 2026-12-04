@@ -1,7 +1,12 @@
 import tailwindcss from '@tailwindcss/vite';
 import react from '@vitejs/plugin-react';
+import a11y from '@turbobook/addon-a11y';
+import outline from '@turbobook/addon-outline';
 import { turbobook } from 'turbobook/vite';
 import { defineConfig } from 'vite';
+
+// Not a package: a folder outside the workspace, with no dependencies and no build.
+import file from '../outside-addon/addon.ts';
 
 export default defineConfig({
   // A story of a package is shown with this project's React, whichever React that package would find by itself.
@@ -14,23 +19,9 @@ export default defineConfig({
       // The one Turbobook of this repository. The order here is the order of the sidebar: the
       // shadcn/ui components, the manager's own parts and its panels, then the app's examples and fixtures.
       stories: ['../packages/turbobook/src/manager/components/ui/*.stories.tsx', '../packages/*/src/**/*.stories.tsx', 'src/**/*.stories.tsx', 'src/**/*.mdx'],
+      // Each addon is an imported function, and each is listed once more in .turbobook/preview.tsx.
       // Controls, Actions, Interactions and Docs are core: nothing is listed for them.
-      // The last one is not a package: it is a folder outside the workspace, with no dependencies and no build.
-      addons: ['turbobook-addon-outline', 'turbobook-addon-a11y', '../outside-addon/addon.ts'],
-      // A menu in the toolbar. It sets the global `theme`, which a decorator in a preview file reads.
-      tools: [
-        {
-          global: 'theme',
-          title: 'Theme',
-          icon: 'paintbrush',
-          dynamicTitle: true,
-          items: [
-            { value: 'light', title: 'Light', icon: 'sun' },
-            { value: 'dark', title: 'Dark', icon: 'moon' },
-          ],
-        },
-      ],
-      initialGlobals: { theme: 'light' },
+      addons: [outline(), a11y(), file()],
       // The build is what checks the stories: one that does not pass its run fails it. The ones that fail on purpose are tagged `!test`.
       strict: true,
     }),

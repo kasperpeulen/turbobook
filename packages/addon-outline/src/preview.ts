@@ -1,16 +1,16 @@
-import type { PreviewAddon, StoryContext } from 'turbobook/preview';
+import { channel, definePreviewAddon } from 'turbobook/preview';
 
 import './outline.css';
 
-/**
- * It reads the global the tool sets and marks the page; the stylesheet draws the lines.
- * The story is called, not rendered as an element, so this file needs no renderer: the addon works
- * with React and Vue alike, and with whichever version of them the project has.
- */
-const withOutline = <TElement>(Story: () => TElement, { globals }: StoryContext): TElement => {
-  document.documentElement.toggleAttribute('data-turbobook-outline', Boolean(globals.outline));
-  return Story();
-};
+/** Marks the page when the global `outline` is on; the stylesheet draws the lines. */
+const mark = (on: unknown) => document.documentElement.toggleAttribute('data-turbobook-outline', Boolean(on));
 
-/** The story page's half of the addon: the project's preview file lists it in its `addons`. */
-export default { decorators: [withOutline] } satisfies PreviewAddon;
+// The global changes while a story is shown, without a new run: the page's state says so.
+channel.onState(({ globals }) => mark(globals.outline));
+
+/**
+ * The preview entry: a preview file lists it, `addons: [outline()]`. It renders nothing, so it needs
+ * no renderer: a hook marks the page as a story starts, with the globals the story has, and the
+ * channel when they change.
+ */
+export default () => definePreviewAddon({ beforeEach: ({ globals }) => void mark(globals.outline) });

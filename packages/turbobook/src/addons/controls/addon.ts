@@ -1,7 +1,6 @@
-import type { Addon } from 'turbobook/contracts';
+import type { Addon } from 'turbobook/vite';
 
-/** The Controls panel: one endpoint on the server, and a panel under the story that reads it. */
-export default {
-  server: './api.ts',
-  panels: [{ path: 'controls', title: 'Controls', route: './panel.tsx' }],
-} satisfies Addon;
+/** The Controls panel: an endpoint in Node, which reads the component's props from its types, and a panel under the story that reads it. */
+export default function controls(): Addon {
+  return { name: 'controls', manager: new URL('./manager.tsx', import.meta.url), api: new URL('./api.ts', import.meta.url) };
+}
