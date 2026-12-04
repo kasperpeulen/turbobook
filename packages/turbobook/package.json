@@ -12,6 +12,7 @@
     "./preview": "./src/preview/api.ts",
     "./manager": "./src/manager/api.ts",
     "./server": "./src/server/api.ts",
+    "./blocks": "./src/addons/docs/blocks.ts",
     "./package.json": "./package.json"
   },
   "dependencies": {

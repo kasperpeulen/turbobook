@@ -1,6 +1,6 @@
-import { SHOWN } from '../../turbobook/.turbobook/fixtures.ts';
-import { inManager, NOT_IN_FRAMES } from '../../turbobook/.turbobook/in-manager.tsx';
-import preview from '../../turbobook/.turbobook/preview.tsx';
+import { SHOWN } from '../../../.turbobook/fixtures.ts';
+import { inManager, NOT_IN_FRAMES } from '../../../.turbobook/in-manager.tsx';
+import preview from '../../../.turbobook/preview.tsx';
 import type { ArticlePart } from './api.ts';
 import DocsPage from './docs.tsx';
 

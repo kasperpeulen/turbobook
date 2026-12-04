@@ -46,7 +46,7 @@ Things that will bite you otherwise:
 | `packages/turbobook/src/manager/shortcuts.ts` | The keyboard shortcuts: one table, one key listener. A component supplies what its shortcuts do. |
 | `packages/turbobook/src/manager/layout.ts` | The layout a browser remembers. See [The shell](reference.md#the-shell). |
 | `packages/turbobook/src/preview/` | The story page: its script and what it says to its host, CSF4 and its lifecycle, how React shows a story, and what a play function tests with. See [The story page](reference.md#the-story-page) and [A play function is a test](reference.md#a-play-function-is-a-test). |
-| `packages/addon-controls`, `addon-actions`, `addon-interactions`, `addon-docs` | Addons. Each is an `addon.ts` (a manifest, read in Node), a server file with its endpoints where it has any, and one file per panel or page with its loader and its component. They import `react`, `turbobook/manager` and `turbobook/server`, and are linked with the core. The docs addon also has the blocks of a docs page: see [Docs pages](reference.md#docs-pages). |
+| `packages/turbobook/src/addons/` | What is core: Controls, Actions, Interactions and Docs. The rule: delete a feature's folder, and if what is left (the contracts, the play context, the index) still names it, it is core. They are always there, and a project lists nothing for them (`BUILT_IN` in `plugin/routes.ts`). Each is still made as an addon is: an `addon.ts` (a manifest, read in Node), a server file with its endpoints where it has any, and one file per panel or page with its loader and its component. They import `react`, `turbobook/manager` and `turbobook/server` by name, as an addon in a package of its own does. Docs also has the blocks of a docs page: see [Docs pages](reference.md#docs-pages). |
 | `packages/addon-outline` | An addon that is a tool: one declaration for the toolbar, and a decorator for the story page. |
 | `packages/addon-a11y` | Accessibility: the story page's half checks every story with axe once it has run, and reports what it found. See [An addon on the story page](reference.md#an-addon-on-the-story-page) and [Accessibility](reference.md#accessibility). Its panel lists what was found and highlights it in the story: [The Accessibility panel](reference.md#the-accessibility-panel). |
 | `outside-addon/` | An addon that is not a workspace package: no `package.json`, no dependencies, no build, its own CSS file. It proves the addon contract. |
@@ -67,9 +67,9 @@ stories: ['../packages/turbobook/src/manager/components/ui/*.stories.tsx', '../p
 
 | Section | What | Where the stories are |
 | -- | -- | -- |
-| Shadcn | The shadcn/ui components the manager has, every variant and state, each with a docs page | `packages/turbobook/src/manager/components/ui/*.stories.tsx` |
-| Pages | A docs page | `packages/addon-docs/src/docs.stories.tsx` |
-| Panels | Controls (every control type, the table, the wired panel), Actions, Interactions (the panel, and a call as it is written) | `packages/addon-*/src/*.stories.tsx` |
+| Shadcn | The 12 shadcn/ui components the manager has, every variant and state, each with a docs page | `packages/turbobook/src/manager/components/ui/*.stories.tsx` |
+| Pages | A docs page | `packages/turbobook/src/addons/docs/docs.stories.tsx` |
+| Panels | Controls (every control type, the table, the wired panel), Actions, Interactions (the panel, and a call as it is written) | `packages/turbobook/src/addons/*/*.stories.tsx` |
 | Shell | The whole shell, the brand, a tool, the toolbar, the resizer, the story frame, a story's page, the settings pages (About, Keyboard shortcuts), the error page | `packages/turbobook/src/manager/components/*.stories.tsx`, `src/manager/routes/*.stories.tsx` |
 | Sidebar | The whole sidebar, the tree, the search, the tag filter, the settings menu | `packages/turbobook/src/manager/components/sidebar*` |
 | Example, Fixture, Introduction | The app's own: Storybook's example components, and the stories the checks in `tools/` run against | `host/src/stories` |
@@ -118,11 +118,11 @@ pnpm node tools/stories-report.ts http://localhost:6700/__turbobook             
 pnpm node tools/story-run.ts http://localhost:6700/__turbobook shadcn-button--default      # one story page alone: its steps, its failure, its violations
 ```
 
-The report fails on a story that did not run, and on one that failed and is not under `Fixture`: some of those are there to fail.
+The report fails on a story that did not run to its end, and on one that failed, unless it is tagged `!test`: some fixtures are there to fail.
 
 **The demo** is the static build of this project: CI deploys `main`'s to https://turbobook.vercel.app after every merge, and a pull request's to a preview. Vercel serves the files and builds nothing, because the build runs every story in a browser.
 
-Not there: a story of the document the root renders (a story lives inside a document), a test of a drag of the resizer (a play function's pointer is not a real one), and stories of the outside addon. The Accessibility panel gets its stories with the piece that builds it.
+Not there: a story of the document the root renders (a story lives inside a document), a test of a drag of the resizer (a play function's pointer is not a real one), and stories of the outside addon. The Accessibility panel and the menu of a story in the sidebar have no stories yet.
 
 ## Check it
 
@@ -198,7 +198,7 @@ Everything to edit is in `tools/screens.ts`:
 
 To click around in the real Storybook on these stories: `pnpm --dir real dev` (port 6741, or `REAL_PORT`).
 
-**The stories and the docs pages are shared, two things are not.** A story file imports `turbobook/test` and `.turbobook/preview`, and a docs page imports its blocks from `turbobook-addon-docs/blocks`; for the real Storybook, `real/.storybook/main.ts` points those at Storybook's own. So `host/src/stories/*.mdx` is read by both. What exists twice, and has to be kept in step by hand:
+**The stories and the docs pages are shared, two things are not.** A story file imports `turbobook/test` and `.turbobook/preview`, and a docs page imports its blocks from `turbobook/blocks`; for the real Storybook, `real/.storybook/main.ts` points those at Storybook's own. So `host/src/stories/*.mdx` is read by both. What exists twice, and has to be kept in step by hand:
 
 - the preview file: `host/.turbobook/preview.tsx` and `real/.storybook/preview.tsx`, which also lists the addons and declares the theme menu (the prototype declares that in `host/vite.config.ts`). The real one also puts `expect` in the context of a play function, where the prototype has it;
 - the story globs and the addons: `host/vite.config.ts` and `real/.storybook/main.ts`. Both have an accessibility addon, and a story's `parameters.a11y` means the same to both;

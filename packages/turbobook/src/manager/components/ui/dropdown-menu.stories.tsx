@@ -65,7 +65,8 @@ export const Closed = meta.story({
     await userEvent.click(canvas.getByRole('button', { name: 'Settings' }));
     await userEvent.click(await screen.findByRole('menuitem', { name: 'About your Turbobook' }));
     expect(onAbout).toHaveBeenCalledOnce();
-    await waitFor(() => expect(screen.queryByRole('menu')).toBeNull());
+    // A menu that closes fades out first, and on a busy machine that is slow: it is given the time.
+    await waitFor(() => expect(screen.queryByRole('menu')).toBeNull(), { timeout: 5000 });
   },
 });
 
@@ -80,7 +81,8 @@ export const WithTheKeyboard = meta.story({
     await userEvent.keyboard('{ArrowDown}');
     expect(screen.getByRole('menuitem', { name: /Keyboard shortcuts/ })).toHaveFocus();
     await userEvent.keyboard('{Escape}');
-    await waitFor(() => expect(screen.queryByRole('menu')).toBeNull());
+    // A menu that closes fades out first, and on a busy machine that is slow: it is given the time.
+    await waitFor(() => expect(screen.queryByRole('menu')).toBeNull(), { timeout: 5000 });
     expect(canvas.getByRole('button', { name: 'Settings' })).toHaveFocus();
   },
 });

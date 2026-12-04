@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { fn } from 'turbobook/test';
 
-import preview from '../../turbobook/.turbobook/preview.tsx';
+import preview from '../../../.turbobook/preview.tsx';
 import { ControlFor, type ControlProps } from './controls.tsx';
 
 /** A control takes a value and reports the next one. This holds the value, as the session does in the panel. */

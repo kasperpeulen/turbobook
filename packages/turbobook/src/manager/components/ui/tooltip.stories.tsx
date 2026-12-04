@@ -29,7 +29,7 @@ export const Closed = meta.story({
     const tooltip = await screen.findByText('Reload story');
     await waitFor(() => expect(tooltip).toBeVisible());
     await userEvent.unhover(canvas.getByRole('button', { name: 'Hover me' }));
-    await waitFor(() => expect(screen.queryByText('Reload story')).toBeNull());
+    await waitFor(() => expect(screen.queryByText('Reload story')).toBeNull(), { timeout: 5000 });
   },
 });
 

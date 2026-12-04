@@ -1,14 +1,15 @@
 // Every story of the project, as its server last ran it: which failed and why, and what the
 // accessibility check found. It asks the API, so it works against a dev server and a static build.
-// A story under `Fixture` may fail: some of them are there to. Any other story fails this check
-// when it failed, or when its run did not get to its end.
+// A story tagged `!test` may fail: it says it is not a test (Storybook's tag, which the strict
+// build reads too). Any other story fails this check when it failed, or when its run did not get
+// to its end.
 // Usage: node tools/stories-report.ts <base>     e.g. http://localhost:6700/__turbobook
-import { a11yResult } from '../packages/addon-a11y/src/report.ts';
+import { a11yResult, type A11yParameters } from '../packages/addon-a11y/src/report.ts';
 import type { ErrorInfo, FactFields, Story, TestFact } from '../packages/turbobook/src/shared/contracts.ts';
 import type { Row } from '../packages/turbobook/src/shared/tree.ts';
 
 /** The answer at `story/<id>`: what a tab shows of each fact, not the facts themselves. */
-type Answer = Pick<Story, 'prepared' | 'status'> & { facts: Record<string, FactFields> };
+type Answer = Pick<Story, 'prepared' | 'status' | 'tags'> & { facts: Record<string, FactFields> };
 /** The answer of the Interactions addon's endpoint. */
 type Interactions = { test: TestFact | null; error: Pick<ErrorInfo, 'message'> | null };
 
@@ -18,9 +19,10 @@ const get = async <Body>(address: string): Promise<Body> => (await fetch(`${base
 /**
  * The accessibility check is the last thing a run does, in both preview files of this project. So
  * a story that has its result got to the end of its run, and one whose test never ended has none:
- * the server keeps what such a story said until it gave up on it.
+ * the server keeps what such a story said until it gave up on it. A story that switches the check
+ * off has ended once it was prepared.
  */
-const ended = (story: Answer) => Boolean(story.prepared && story.facts[a11yResult.kind]);
+const ended = ({ prepared, facts }: Answer) => Boolean(prepared && (facts[a11yResult.kind] || (prepared.parameters.a11y as A11yParameters | undefined)?.test === 'off'));
 
 const stories = (await get<Row[]>('sidebar')).filter((row) => row[2] === 's').map((row) => row[0]);
 const answers = new Map<string, Answer>();
@@ -40,8 +42,8 @@ for (const [id, story] of answers) {
   const step = test?.steps.find((step) => step.status === 'failed');
   failed.push({ id, error: ((step?.status === 'failed' ? step.error : undefined) ?? error)?.message.split('\n').slice(0, 6).join('\n') ?? (found?.status === 'error' ? 'accessibility' : 'unknown') });
 }
-const isFixture = (id: string) => id.startsWith('fixture-');
-const unexpected = failed.filter(({ id }) => !isFixture(id));
-const notEnded = stories.filter((id) => !isFixture(id) && !ended(answers.get(id)!));
-console.log(JSON.stringify({ stories: stories.length, notEnded, failed: unexpected, failedFixtures: failed.length - unexpected.length, a11y }, null, 2));
+const mayFail = (id: string) => answers.get(id)!.tags.includes('!test');
+const unexpected = failed.filter(({ id }) => !mayFail(id));
+const notEnded = stories.filter((id) => !mayFail(id) && !ended(answers.get(id)!));
+console.log(JSON.stringify({ stories: stories.length, notEnded, failed: unexpected, failedOnPurpose: failed.length - unexpected.length, a11y }, null, 2));
 process.exitCode = unexpected.length > 0 || notEnded.length > 0 ? 1 : 0;

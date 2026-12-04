@@ -1,8 +1,8 @@
 import { reports, type Step } from 'turbobook/contracts';
 
-import { story } from '../../turbobook/.turbobook/fixtures.ts';
-import { inManager, type Manager } from '../../turbobook/.turbobook/in-manager.tsx';
-import preview from '../../turbobook/.turbobook/preview.tsx';
+import { story } from '../../../.turbobook/fixtures.ts';
+import { inManager, type Manager } from '../../../.turbobook/in-manager.tsx';
+import preview from '../../../.turbobook/preview.tsx';
 import InteractionsPanel from './panel.tsx';
 
 const ID = 'example-forms-subscribe--subscribes';

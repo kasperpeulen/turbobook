@@ -49,7 +49,8 @@ export async function link<Exported, Server>({ pkgDir, workDir, outDir, client, 
   const styles = path.join(pkgDir, 'src/manager/styles.css');
   await mkdir(workDir, { recursive: true });
   // A story file stands next to the component it shows, and what it is styled with is not the product's.
-  const stories = [path.dirname(styles), ...sources].map((dir) => `@source not ${JSON.stringify(path.join(dir, '**/*.stories.*'))};`);
+  // The core's own folder holds the manager and the built-in addons.
+  const stories = [path.join(pkgDir, 'src'), ...sources].map((dir) => `@source not ${JSON.stringify(path.join(dir, '**/*.stories.*'))};`);
   await writeIfChanged(path.join(workDir, 'client.css'), [`@import ${JSON.stringify(styles)};`, ...sources.map((dir) => `@source ${JSON.stringify(dir)};`), ...stories].join('\n'));
   await writeIfChanged(path.join(workDir, 'client.js'), `import './client.css';\n${client}`);
   await writeIfChanged(path.join(workDir, 'server.js'), server);

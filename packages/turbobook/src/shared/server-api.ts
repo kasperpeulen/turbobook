@@ -8,7 +8,7 @@ export type { BlockProp, DocsPart, ImportRef, Prop } from './contracts.ts';
 
 /**
  * The contracts' `Turbobook`, as far as it is built. The index is still a map with the sidebar's rows next
- * to it. A story comes without merged argTypes: the Controls addon makes its rows from the story's
+ * to it. A story comes without merged argTypes: the Controls panel makes its rows from the story's
  * prepared report and the component's meta. `report` and `collect` are not there: nothing calls
  * them yet.
  */

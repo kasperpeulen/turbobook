@@ -3,7 +3,7 @@
 // each a story page in a frame, and the rest is the manager's own components. Nothing of the
 // author's file runs here.
 import { useState } from 'react';
-import { StoryControls } from 'turbobook-addon-controls/story';
+import { StoryControls } from '../controls/story.tsx';
 import { api, cn, CopyIcon, MarkupIcon, read, ShareAltIcon, StoryFrame, storyPageUrl, useManager, usePageState, useParams, useSuspenseQuery, type LoaderArgs, type Prop } from 'turbobook/manager';
 
 import type server from './api.ts';

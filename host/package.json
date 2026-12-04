@@ -19,10 +19,6 @@
     "@vitejs/plugin-react": "^6.3.1",
     "turbobook": "workspace:*",
     "turbobook-addon-a11y": "workspace:*",
-    "turbobook-addon-actions": "workspace:*",
-    "turbobook-addon-controls": "workspace:*",
-    "turbobook-addon-docs": "workspace:*",
-    "turbobook-addon-interactions": "workspace:*",
     "turbobook-addon-outline": "workspace:*",
     "typescript": "^6.0.3",
     "vite": "8.4.1"

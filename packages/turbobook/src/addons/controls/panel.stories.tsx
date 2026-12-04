@@ -1,5 +1,5 @@
-import preview from '../../turbobook/.turbobook/preview.tsx';
-import { at, inManager } from '../../turbobook/.turbobook/in-manager.tsx';
+import preview from '../../../.turbobook/preview.tsx';
+import { at, inManager } from '../../../.turbobook/in-manager.tsx';
 import ControlsPanel, { loader } from './panel.tsx';
 import { ROWS } from './table.stories.tsx';
 

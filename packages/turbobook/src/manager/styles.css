@@ -8,6 +8,8 @@
 @import '../shared/prose.css' layer(components);
 
 @source './';
+/* The built-in features: their panels and pages are written with the same classes. */
+@source '../addons';
 
 /* The dark theme: the system's, unless an element says which one it is (see the palette below). */
 @custom-variant dark {
