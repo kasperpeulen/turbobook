@@ -44,12 +44,28 @@ export function toggleFullScreen() {
   set('panel', value);
 }
 
+/** From this width up the sidebar and the panel are part of the page: the stylesheet's `wide` breakpoint. */
+export const WIDE = '(width >= 600px)';
+
+/** The parts of the shell that are behind each drawer while it is open. */
+const BEHIND = {
+  nav: '.turbobook-main, .turbobook-bar',
+  panel: '.turbobook-toolbar, .turbobook-canvas, .turbobook-bar',
+};
+
 /**
  * On a narrow screen the sidebar and the panel are drawers, one open at a time. Which one is on the
- * root element like the rest, and is not remembered.
+ * root element like the rest, and is not remembered. What is behind an open drawer is `inert`: out
+ * of reach of the pointer, of the keyboard and of a screen reader. That is an attribute and not a
+ * rule of the stylesheet (`interactivity`), because every browser knows the attribute.
  */
-export const openDrawer = (drawer: 'nav' | 'panel') => apply('drawer', drawer);
-export const closeDrawer = () => apply('drawer', undefined);
+function showDrawer(drawer?: keyof typeof BEHIND) {
+  apply('drawer', drawer);
+  for (const part of document.querySelectorAll<HTMLElement>(Object.values(BEHIND).join()))
+    part.inert = drawer !== undefined && part.matches(BEHIND[drawer]);
+}
+export const openDrawer = (drawer: keyof typeof BEHIND) => showDrawer(drawer);
+export const closeDrawer = () => showDrawer();
 
 /** The panel sits under the canvas, or to the right of it. */
 export const movePanel = () =>
