@@ -13,7 +13,7 @@ import {
 import { rerunPage, showPage } from '../../shared/navigate.ts';
 import { useManager } from '../context.tsx';
 import { listen, record, useReport } from '../reports.ts';
-import { useArgs, useLinkSearch, usePageState, useSetGlobals } from '../session.ts';
+import { useLinkSearch, usePageState, useSetGlobals } from '../session.ts';
 
 type Props = {
   storyId: string;
@@ -237,7 +237,6 @@ function useProposals(storyId: string) {
   const navigate = useNavigate();
   const pathname = useLocation({ select: (location) => location.pathname });
   const linkSearch = useLinkSearch();
-  const [args, setArgs, resetArgs] = useArgs(storyId);
   const setGlobals = useSetGlobals();
   return ({ state, history }: Extract<Up, { type: 'propose' }>) => {
     if (state.storyId && state.storyId !== storyId) {
@@ -252,12 +251,5 @@ function useProposals(storyId: string) {
       });
     }
     if (state.globals) setGlobals(decodeValue(state.globals) as Args);
-    if (state.args) {
-      // A story's args come whole: what is not among them is dropped.
-      const asked = decodeValue(state.args) as Args;
-      const dropped = Object.keys(args).filter((name) => !(name in asked));
-      if (dropped.length > 0) resetArgs(dropped);
-      setArgs(asked);
-    }
   };
 }

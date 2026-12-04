@@ -1,4 +1,4 @@
-import { showStory, updateArgs } from 'turbobook/preview';
+import { showStory } from 'turbobook/preview';
 import { fn } from 'turbobook/test';
 
 import preview from '../../.turbobook/preview';
@@ -50,28 +50,6 @@ export const Played = meta.story({
 
 /** Sets a global for itself. It wins over what the toolbar says. */
 export const Dark = meta.story({ globals: { theme: 'dark' } });
-
-/** Typing changes the story's own args: the story asks its host, and the host navigates it. */
-export const UpdatesItsArgs = meta.story({
-  render: (args) => <Greeting {...args} onRename={(name) => updateArgs({ name })} />,
-});
-
-/**
- * The same, with an input that holds no value of its own: what it shows is the arg, so every key
- * goes to the host and comes back before it is seen.
- */
-export const ControlledByItsArgs = meta.story({
-  render: (args) => (
-    <label style={{ font: '14px system-ui' }}>
-      {args.greeting ?? 'Hi'},{' '}
-      <input
-        aria-label="Name"
-        value={args.name}
-        onChange={(event) => updateArgs({ name: event.target.value })}
-      />
-    </label>
-  ),
-});
 
 /** A number that a range control changes many times a second, to see how a drag looks. */
 export const Sized = meta.story({

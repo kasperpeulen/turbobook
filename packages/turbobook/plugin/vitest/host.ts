@@ -51,7 +51,7 @@ function document_() {
     Object.assign(document.createElement('pre'), { id: 'turbobook-error', hidden: true }),
   );
   hearAs((message) => listening?.(message));
-  // A story that changes its own args is shown with them, as its host would answer it.
+  // A story that changes the globals is shown with them, as its host would answer it.
   onProposal((state) => running?.update(state));
   return root;
 }

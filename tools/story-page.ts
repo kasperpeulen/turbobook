@@ -462,23 +462,22 @@ if (only.includes('alone')) {
     );
     alone.stopsLate = { freshDocument: true, shows: await greeting() };
 
-    // 13. Without a host, a story that asks for another state navigates itself.
-    await show(pageUrl('fixture-greeting--updates-its-args'));
+    // 13. Without a host, a story that asks for another state navigates itself. A story never asks
+    // for its own args: typing in its input is the component's own state, and the URL stays.
+    await show(pageUrl('fixture-greeting--default'));
     await page.getByLabel('Name').waitFor();
     await mark();
     await page.getByLabel('Name').fill('Linus');
-    await page.waitForFunction(() => location.search.includes('Linus'));
-    alone.propose = {
+    await page.getByText('Hi, Linus!').waitFor();
+    alone.ownState = {
       url: decodeURIComponent(await page.evaluate(() => location.search)),
-      proposals: (await heard())
-        .filter((message) => message.type === 'propose')
-        .map((message) => message.state),
+      proposals: (await heard()).filter((message) => message.type === 'propose').length,
       sameDocument: await sameDocument(),
     };
     check(
-      'propose: own args, in place',
-      alone.propose.sameDocument && alone.propose.proposals.at(-1)?.args.name === 'Linus',
-      alone.propose,
+      'own state: typing asks nothing of the host',
+      alone.ownState.sameDocument && alone.ownState.proposals === 0 && alone.ownState.url === '',
+      alone.ownState,
     );
     await show(pageUrl('fixture-greeting--links-to-another'));
     await page.getByRole('button', { name: 'Show the played story' }).click();
@@ -1597,19 +1596,18 @@ if (only.includes('manager')) {
   manager.rerun = { storyPageKept: await inFrame(() => window.__mark === 'same story page') };
   if (hasNavigation) check('manager rerun: in place', manager.rerun.storyPageKept);
 
-  // 3. A story changes its own args: they end up in the manager's URL, and come back to the story.
-  await page.goto(`${base}/story/fixture-greeting--updates-its-args/controls`);
+  // 3. A story keeps what it changes itself: the manager's URL and Controls stay as they were.
+  await page.goto(`${base}/story/fixture-greeting--default/controls`);
   await frame().getByLabel('Name').fill('Linus');
-  await page.waitForFunction(() => location.search.includes('Linus'));
   await frame().getByText('Hi, Linus!').waitFor();
-  manager.updateArgs = {
+  manager.ownState = {
     url: decodeURIComponent(page.url().split('?')[1] ?? ''),
     control: await page.getByLabel('Set name').inputValue(),
   };
   check(
-    'manager updateArgs: URL and control follow',
-    manager.updateArgs.control === 'Linus',
-    manager.updateArgs,
+    'manager own state: URL and control stay',
+    manager.ownState.url === '' && manager.ownState.control === 'world',
+    manager.ownState,
   );
 
   // 4. A link to another story is a navigation of the manager, with a history entry.

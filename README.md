@@ -125,7 +125,7 @@ A static build is the server frozen as files. It is not a fourth runtime.
     &globals={"theme":"dark"}
 ```
 
-**Wire 3. Story page → its host: messages.** With `postMessage`, in one shape. A message is a **report** (what this run found), a **proposal** (the story asks for other args, other globals or another story, as with `updateArgs`) or a **key press** (for the manager's shortcuts).
+**Wire 3. Story page → its host: messages.** With `postMessage`, in one shape. A message is a **report** (what this run found), a **proposal** (the story asks for other globals or another story, as with `showStory`; never for args, which the manager owns) or a **key press** (for the manager's shortcuts).
 
 ```json
 {
@@ -508,6 +508,7 @@ It is [decided](#where-it-stands), and not built, that the open panel moves from
 - **Vite only.**
 - **React only**, so far. The renderer is a package of its own (`@turbobook/react`) that the preview file imports `definePreview` from, and a second one (Vue) is being built.
 - **No compatibility** with Storybook's URLs (`?path=`), its `index.json`, its `iframe.html` or its addon API.
+- **No `updateArgs`.** A story's args are what goes into it, and the manager owns them (the URL, Controls); a story page does not write them. A story of a controlled component keeps its own state, as a user of the component would: `useState` seeded from the arg. What is lost is that Controls follows what a click inside the story changed.
 
 ## Where it stands
 

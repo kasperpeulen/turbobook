@@ -231,7 +231,7 @@ pnpm node tools/generate.ts 2000 && (cd generated/large && npx vite build --mode
 pnpm node tools/switch-compare.ts http://localhost:6701                # a story switch, click to painted, the same way on Turbobook and on the real Storybook
 pnpm node tools/story-switch.ts http://localhost:6700/__turbobook    # a story switch, click to rendered: in place, or --no-navigation for a fresh page each time; --docs for a docs page
 pnpm node tools/heavy-preview.ts 1000 && (cd generated/heavy && npx vite --port 6712 --strictPort)   # a host with 1,000 modules behind its preview file, to measure against
-pnpm node tools/story-proposals.ts http://localhost:6700/__turbobook   # a story that changes its own args: typing in a controlled input, a proposal against a newer value, a drag (--video <dir> records it)
+pnpm node tools/controls-drag.ts http://localhost:6700/__turbobook      # a range control of Controls dragged: how many states the story shows (--video <dir> records it)
 pnpm node tools/navigation-budget.ts http://localhost:6700/__turbobook --browser webkit   # do a page and its frames share one budget of navigations?
 pnpm node tools/serve.ts generated/large/turbobook-static 6701 & pnpm node tools/sidebar-scale.ts http://localhost:6701   # the sidebar with 2,000 stories
 pnpm node tools/run-cost.ts host/turbobook-static       # what a run of a story costs on a build: JavaScript per story page, first paint, when the run is over

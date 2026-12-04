@@ -73,12 +73,13 @@ export const encodeEach = (values: Record<string, unknown>) =>
   Object.fromEntries(Object.entries(values).map(([key, value]) => [key, encodeValue(value)]));
 
 /**
- * Asks for another page state. `args` are all the overrides of the story, whole: leaving one out
- * removes it. `globals` are a change by key, and `undefined` takes a key out. A host answers by
- * navigating the page. A page without a host navigates itself.
+ * Asks for another page state: another story, or other globals. `globals` are a change by key, and
+ * `undefined` takes a key out. A host answers by navigating the page. A page without a host
+ * navigates itself. A story's args are not the page's to ask for: they are what goes into the
+ * story, and the manager owns them (its URL, Controls).
  */
 export function propose(
-  change: Partial<PageState>,
+  change: Partial<Pick<PageState, 'storyId' | 'globals'>>,
   { history = 'replace' }: { history?: 'replace' | 'push' } = {},
 ) {
   // Only the story that is on the page speaks. One that is leaving, or still on its way, does not.
@@ -93,7 +94,6 @@ export function propose(
     type: 'propose',
     state: {
       ...(change.storyId && { storyId: change.storyId }),
-      ...(change.args && { args: encodeEach(change.args) }),
       ...(change.globals && { globals: encodeEach(change.globals) }),
     },
     history,
@@ -101,18 +101,13 @@ export function propose(
   // Another story starts with its own args. Until the host goes there, the page's state is what it was.
   if (change.storyId && change.storyId !== from.storyId) {
     if (window.parent === window)
-      showPage(
-        window,
-        storyPageUrl(base, { storyId: change.storyId, args: change.args ?? {}, globals }),
-        history,
-      );
+      showPage(window, storyPageUrl(base, { storyId: change.storyId, args: {}, globals }), history);
     return;
   }
-  proposed = { storyId: from.storyId, args: change.args ?? from.args, globals };
+  proposed = { storyId: from.storyId, args: from.args, globals };
   if (window.parent === window) return showPage(window, storyPageUrl(base, proposed), history);
-  // With a host the answer takes a moment, and an input that shows an arg cannot wait for it: the
-  // next key would be typed into the old value. So the page shows what it asked for at once, and
-  // knows the host's answer for what it is when it comes.
+  // With a host the answer takes a moment. The page shows what it asked for at once, and knows the
+  // host's answer for what it is when it comes.
   ahead.push(storyPageUrl(base, proposed));
   showProposal?.(proposed);
 }
@@ -154,9 +149,6 @@ export const channel: PreviewChannel = {
   },
 };
 
-/** For a story that changes its own args: `onChange={(checked) => updateArgs({ checked })}`. */
-export const updateArgs = (patch: PageState['args']) =>
-  propose({ args: { ...(proposed ?? state).args, ...patch } });
 /** A change by key. `undefined` takes a global out. */
 export const updateGlobals = (patch: PageState['globals']) => propose({ globals: patch });
 /** A link to another story. The host adds an entry to its history, so Back returns here. */

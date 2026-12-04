@@ -160,7 +160,7 @@ export const isOpaque = (json: unknown): json is Opaque =>
  * Arg overrides: only what differs from the story's own args. Decoded values. `undefined` is a
  * value like any other, so the overrides of a story are always given whole, on every crossing:
  * leaving a key out is the only way to drop it, and `{}` is "reset". A helper inside one runtime
- * may take a patch (`updateArgs`, `useArgs`): it merges with the overrides at hand and gives the whole.
+ * may take a patch (`useArgs`): it merges with the overrides at hand and gives the whole.
  */
 export type Args = Record<string, unknown>;
 /** Decoded values. A global is changed by key, and `undefined` takes the key out. */
@@ -416,11 +416,9 @@ export type Up = { turbobook: 2 } & Run &
   (
     | { type: 'report'; kind: string; scope: ReportScope; mode: ReportMode; value: Json }
     /**
-     * The page asks its host for another page state: `updateArgs`, `updateGlobals`, a link to a story.
+     * The page asks its host for another page state: `updateGlobals`, a link to a story. Never for
+     * args: they go into the story, and the manager owns them.
      *   storyId   show that story. Its args are what the session has for it.
-     *   args      all the overrides of the story that is then shown, whole (see `Args`). The page
-     *             builds them from its own state, which can be one gap behind the session's: a
-     *             proposal sent in that gap wins over a newer value of another arg.
      *   globals   a change by key to the session-wide globals (see `Globals`), always. What the
      *             session keeps for one story is not touched, and stays on top for that story.
      * A host answers by navigating the page. Values are encoded, as in a URL.
@@ -429,7 +427,6 @@ export type Up = { turbobook: 2 } & Run &
         type: 'propose';
         state: {
           storyId?: StoryId;
-          args?: Record<string, Encoded>;
           globals?: Record<string, Encoded>;
         };
         history: 'replace' | 'push';
