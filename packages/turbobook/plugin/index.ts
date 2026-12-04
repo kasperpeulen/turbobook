@@ -11,7 +11,7 @@ import { createCollector } from './collector.ts';
 import { declare, GLOBALS, globalsModule, type Declared } from './declared.ts';
 import { createDevMiddleware } from './dev.ts';
 import { link, type Link } from './link.ts';
-import { mdxStories } from './mdx.ts';
+import { docsModules, managerFileOf, mdxStories } from './mdx.ts';
 import { missingHalves } from './preview-halves.ts';
 import { findRenderer, type ProjectRenderer } from './renderer.ts';
 import type { Host, Server } from '../src/manager/server.tsx';
@@ -87,14 +87,16 @@ export function turbobook({ stories = ['src/**/*.stories.{ts,tsx,js,jsx}', 'src/
    */
   const linkManager = async ({ turbobook, live, ...options }: Pick<Host, 'turbobook' | 'live'> & { outDir: string; onRelink?: () => void }) => {
     const found = await getAddons();
-    const managerFile = ['ts', 'tsx', 'js', 'jsx'].map((extension) => path.join(config.root, `.turbobook/manager.${extension}`)).find(existsSync);
+    const managerFile = managerFileOf(config.root);
+    const manager = managerFile ? { file: managerFile, name: Object.values(docsModules(config.root).components)[0] } : undefined;
     const linked: Link<Server> = await link({
       pkgDir,
       // Dev and the static build each have their own, so one can run while the other does.
       workDir: path.join(config.root, 'node_modules/.cache/turbobook', building ? 'build' : 'dev'),
-      client: clientEntryModule(found, managerFile),
-      server: serverEntryModule(found, basename()),
-      sources: addons.map((addon) => path.dirname(addonFile(config.root, addon))),
+      client: clientEntryModule(found, manager),
+      server: serverEntryModule(found, basename(), manager),
+      // The project's own folder too: its docs components use the manager's Tailwind classes.
+      sources: [...addons.map((addon) => path.dirname(addonFile(config.root, addon))), ...(managerFile ? [path.dirname(managerFile)] : [])],
       base: basename(),
       start: (serve: (host: Host) => Server) => serve({ turbobook, live, assets: () => linked.assets() }),
       ...options,
@@ -222,7 +224,6 @@ export function turbobook({ stories = ['src/**/*.stories.{ts,tsx,js,jsx}', 'src/
         root: config.root,
         base: basename(),
         stories,
-        blocks: async () => (await getAddons()).blocks,
         declared: getDeclared,
         renderer: getRenderer,
         resolve: async (source, importer) => (await client.pluginContainer.resolveId(source, importer))?.id,
@@ -295,5 +296,5 @@ export function turbobook({ stories = ['src/**/*.stories.{ts,tsx,js,jsx}', 'src/
   };
   // A docs page is a story file too: what it holds of the author's own JSX is stories.
   const isDocsPage = (file: string) => stories.some((pattern) => path.matchesGlob(path.relative(config.root, file), pattern));
-  return [core, mdxStories(async () => ({ blocks: (await getAddons()).blocks, preview: previewFile(config.root), jsxImportSource: (await getRenderer())?.name, isDocsPage }))];
+  return [core, mdxStories(async () => ({ modules: docsModules(config.root), preview: previewFile(config.root), jsxImportSource: (await getRenderer())?.name, isDocsPage }))];
 }

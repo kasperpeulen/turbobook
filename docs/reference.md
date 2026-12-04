@@ -133,7 +133,7 @@ export default function ControlsPanel() {
 - **The parameters of a path are text**: `params.storyId` in a loader, `useParams().storyId` in a component. The router learns an addon's routes when it runs, so it cannot check their names.
 - An addon needs none of this: `packages/addon-outline` is a tool in its manifest and a decorator for the story page.
 - **Code for the story page** is `preview: './src/preview.ts'` in the manifest: see [An addon on the story page](#an-addon-on-the-story-page).
-- **Blocks for a docs page** are `blocks: './src/blocks.ts'` in the manifest: the module an MDX file imports them from. See [Docs pages](#docs-pages).
+- **A docs component** is not in the manifest: the project's manager file exports it. See [Docs pages](#docs-pages).
 
 ### What is still ours
 
@@ -714,17 +714,19 @@ The bar at the top of a page.
 | In the file | Where it is shown |
 | -- | -- |
 | Markdown, and HTML that is written out (`<br />`, `<kbd>`, `<details>`) | The manager, as the HTML it stands for |
-| An element imported from a blocks module | The manager, as its name and its props, which are data |
-| Any other JSX or expression | A story page, in a frame: it is the author's own code |
-| `import` and `export` lines | Module code, for the author's JSX. The import of the blocks is taken out. |
+| An element imported from `turbobook/blocks` | The manager, as its name and its props, which are data |
+| An element imported from the project's manager file (`.turbobook/manager.tsx`) | The manager: a docs component of its own graph, drawn with its props (data) and what it holds (parts again) |
+| Any other JSX or expression | A story page, in a frame: it is the author's app code |
+| `import` and `export` lines | Module code, for the author's JSX. The imports of the blocks and of the manager file are taken out. |
 
-So the manager is sent data and never runs the author's code, and the author's JSX runs where a story runs: with the app's React (18 here, next to the manager's 19), the app's styles and the preview file's decorators.
+So where an element is drawn is read off its import, in the MDX file itself. Nothing of the MDX file runs in the manager: what runs there is what the manager links, the core and the docs components the project's manager file exports. The author's JSX runs where a story runs: with the app's React, the app's styles and the preview file's decorators. Both halves assume React: the MDX compiler writes the author's pieces for React's JSX runtime, and a docs component is a React component, because the manager is React.
 
 - **Both halves come from one run of MDX's own compiler** (`@mdx-js/mdx`), with one plugin in it. The plugin reads the parts for the manager off the compiler's tree (`DocsPart` in the contracts) and leaves the module code and one component per piece of JSX, which the compiler then writes as a module. 12 ms for a page. A file is compiled twice, by two readers that each keep one half: the index keeps the parts, Vite's transform the module.
 - **A piece of the author's JSX is a story**, an inline story: `<docs id>-inline-<n>`, with the tag `inline`, which keeps it out of the sidebar. The MDX file is its story file: the plugin adds the project's preview file and `export const Inline<n> = meta.story({ render })` to what the compiler wrote. So it has a story page, an entry module and a height like any story, the server's browser runs it, and a static build bundles it, all without a line that knows about docs.
 - **Neighbouring pieces are one story**, so one frame: three components and a `<style>` under each other share a document.
 - **HTML that is written out is prose.** MDX has no HTML, only JSX, so `<br />`, `<kbd>` or a `<details>` with Markdown in it are written as JSX and are no code of the author's. An element with a lowercase name and attributes that are written out is prose when Markdown could have said it: when the sanitiser, which all prose goes through, leaves it as it is. A `style`, a class, a `<script>`, a prop that is an expression or a component inside make it the author's own, for a frame.
 - **A block's props are data.** A literal is itself. Something the file imports is a reference: `of={HeaderStories.LoggedOut}` is that story, `of={HeaderStories}` those stories' component, `of={Header}` the file and the export. Nothing is run to find out.
+- **A part can hold parts.** A docs component holds what is written inside it, made by the same rule: Markdown, blocks, other docs components, and the app's JSX as a frame of its own. Neighbouring pieces of app JSX are one frame within one list, never across a component.
 - **A page says what it is with `<Meta>`.** `<Meta of={HeaderStories} />`: the docs page of that component, under it in the sidebar, where the page that the tag `autodocs` generates would be. `<Meta title="Guides/Start" />`: a page of its own. Neither: a page named after its file.
 
 **The blocks** are Docs' own (`packages/turbobook/src/addons/docs`). `blocks.ts` lists them with their props, for the author's editor; that module is never run. A block has two halves: `api.ts` makes of its name and props what it shows, on the server, inside the one answer of the page (`docs/<docs id>.json`), and `docs.tsx` draws that.
@@ -732,26 +734,58 @@ So the manager is sent data and never runs the author's code, and the author's J
 | Block | Shows |
 | -- | -- |
 | `Meta` | Nothing: it says what the page is |
-| `Title`, `Description` | The page's name, and the component's doc comment (or a story's, or another component's, with `of`), read as Markdown |
-| `Primary`, `Canvas`, `Story` | A story in a frame: the first of the component, one that `of` names with its code under it, or one with nothing around it |
-| `Source` | A story as it is written, or any code |
+| `Title`, `Subtitle`, `Description` | The page's name (or the text it holds); the text a `Subtitle` holds, or the meta's `parameters.docs.subtitle`; the component's doc comment (or a story's, or another component's, with `of`), read as Markdown |
+| `Markdown` | Markdown it holds as a string, or a file the page imports as text (`import readme from './README.md?raw'`, then `<Markdown>{readme}</Markdown>`) |
+| `Primary`, `Canvas`, `Story` | A story in a frame: the first of the component with its toolbar, one that `of` names with its code (and its toolbar with `withToolbar`), or one with nothing around it |
+| `Source` | A story's code, or any code (`language`, `tsx` when it says none) |
 | `Controls` | The controls of a story, which change that story wherever the page shows it. They are the Controls panel's own (`addons/controls/story.tsx`). |
 | `ArgTypes` | A component's props, as a table |
 | `Stories` | Every story of the component, each under its name and its doc comment |
 
-**The page a component gets without anyone writing one** (`autodocs`) is the same list of parts, written down once in `api.ts`: `Title`, `Description`, `Primary`, `Controls`, `Stories`. There is one way a docs page is made.
+All twelve of Storybook's core blocks are there. Not there: `Unstyled`, `useOf` and the blocks for design tokens (`ColorPalette`, `IconGallery`, `Typeset`), which wrap the author's own components; those are what a docs component of the project's own is for.
+
+**The page a component gets without anyone writing one** (`autodocs`) is the same list of parts, written down once in `api.ts`: `Title`, `Subtitle`, `Description`, `Primary`, `Controls`, `Stories`. There is one way a docs page is made.
+
+**Docs components of the project's own.** An author writes a React component for the manager (its React, its Tailwind classes, or a stylesheet it imports), exports it from the project's manager file, and imports it in MDX from there:
+
+```tsx
+// .turbobook/manager.tsx
+export { Callout } from './Callout.tsx';
+```
+
+```mdx
+import { Canvas } from 'turbobook/blocks';
+import { Callout } from '../../.turbobook/manager';
+import * as ButtonStories from './Button.stories';
+
+<Callout tone="tip" title="Where it runs">
+  Markdown in it, **as anywhere**.
+
+  <Canvas of={ButtonStories.Secondary} />
+</Callout>
+```
+
+- **It is the React Server Components model without the directive.** A component crosses as which module and which export (`.turbobook/manager.tsx`, `Callout`, or a path into it: `Tabs.Tab`), its props as JSON, and what it holds as parts. The link imports the manager file in both its entries, the browser's and the server render's, and the page draws `modules[module][name]`, so a docs component is in the first HTML. Markdoc's renderable tree is the same shape; here the binding is by import instead of by tag name, so the editor checks the props and go-to-definition works.
+- **Its props are literals.** A function, a story or a spread cannot cross and is said on the page; a story goes inside it, as a `<Canvas>`. It stands on a line of its own or inside another docs component, not in a sentence.
+- **Each is drawn inside an error boundary**: one that throws says so where it stands, and the rest of the page is drawn. A static build stops on it, as on any page the server could not render whole.
+- **Importing it from its own file is a mistake that is said**: `import { Callout } from '../../.turbobook/Callout'` would make it the app's code in a frame, and the page says to import it from the manager file.
+- **The manager file runs on the server too**, in the render of every page of the manager, not only in the browser. So it touches no `window` or `document` when it is imported: a component may, when it is drawn in the browser.
+- An MDX edit is still data and relinks nothing. A change to a docs component relinks the manager, as any change to its source does.
+- An addon's docs component comes with the addon contract of SB-2682: its manager entry is then one more module the manager draws from, imported in MDX directly or re-exported by the project's manager file.
+
+**Headings, contents and code.** Every heading of Markdown gets an id from its text (`rehype-slug`) and an anchor, Storybook's link icon beside it (`rehype-autolink-headings`). A story's heading under `Stories` has Storybook's id, `anchor--<story id>`. The server makes every id unique across the whole page, the Markdown of blocks and the headings they make included: a later one gets `-1`, as within a file. The page's headings of the second and third level are its table of contents, those inside a docs component too; the server lists them in the page's answer, and the one in view is marked as the reader scrolls. The contents stand beside the article only where the article has its full width next to them (from 1192 px): the frames are as tall as they were measured at that width (`REPORT_WIDTH`), and the contents never take width from them. Code is coloured on the server by Shiki, GitHub's light and dark themes, so the manager runs no highlighter: fenced code, `Source` and a story's code. The code under a story that is its component and its args (no `render`) is written by the page from the args as they are now, `<Button label="Go" primary />`, coloured token by token with Shiki's colours, so it follows the controls; any other story shows its code as it stands in its file. A canvas with a toolbar reloads its story and zooms it as Storybook's does; a zoomed frame keeps its height, so nothing under it moves.
 
 **The server's HTML is the whole page.** Prose, every block with what it shows, and every frame at the height its story has: the first screen below is the page before any script ran. What comes after is the stories in their frames. Nothing on the page moves when they arrive (`tools/shift.ts --docs /docs/example-header--docs`: no layout shift).
 
-**A story on a docs page is shown, and not played.** Its frame is the story's page with one more word in its URL, the global `shownOnly` (`SHOWN_ONLY` in the contracts): no play function, no `afterEach`, so no check of an addon either, and none of what those need is loaded. As in Storybook, and for what was measured here: a play function that focuses an element scrolled the whole page to its frame (a page of ten frames, six of them stories that play, was 3,000 px down after load), and every frame ran the accessibility check for a result that no docs page shows. The link above a story opens its own page, where it runs as always.
+**A story on a docs page is shown, and not played.** Its frame is the story's page with one more word in its URL, the global `shownOnly` (`SHOWN_ONLY` in the contracts): no play function, no `afterEach`, so no check of an addon either, and none of what those need is loaded. As in Storybook, and for what was measured here: a play function that focuses an element scrolled the whole page to its frame (a page of ten frames, six of them stories that play, was 3,000 px down after load), and every frame ran the accessibility check for a result that no docs page shows. The link in a canvas's toolbar opens the story's own page, where it runs as always.
 
 **In dev a save shows without a reload.** The prose and the blocks: the page's answer is asked again, by the change key `docs:<id>`, and only that answer. The author's JSX: its frame takes Vite's hot update, as for any story file. A new piece of JSX is a new frame. `tools/docs-check.ts` saves all three and looks that neither the manager nor the frame was loaded again.
 
 **What is wrong is said on the page**, where the piece stands, with the line, and the rest of the page is shown:
 
 ```
-<Story> on line 30 is inside something else. A block is drawn by the manager, so it stands on its own in the file:
-not inside your own JSX, which runs on a story page, and not inside a sentence, a list or a quote.
+<Story> on line 30 is inside something else. It is drawn by the manager, so it stands on its own in the file, or inside a
+docs component of the manager: not inside your own JSX, which runs on a story page, and not inside a sentence, a list or a quote.
 
 <Canvas> on line 12: its prop `of` is `pick()`, which is neither a literal nor something this file imports.
 A block is drawn by the manager, from data, and none of this file runs there.
@@ -782,7 +816,7 @@ A block is drawn by the manager, from data, and none of this file runs there.
 
 **Where it breaks with Storybook's MDX**, on purpose:
 
-- A block cannot be inside the author's JSX, nor the author's JSX inside a block. So no `<Canvas>` in a grid of your own, and none of the blocks that wrap your components (`IconGallery`, `ColorPalette`, `Unstyled`).
+- A block cannot be inside the author's app JSX, nor that JSX inside a block. A `<Canvas>` in a grid is a docs component of the project's own with the canvas inside it.
 - A block's props are literals and imports. No `of={stories[0]}`, no function, no `parameters.docs` that is code.
 - The blocks are imported from `turbobook/blocks`. `real/.storybook/main.ts` points that at Storybook's own, so both read `host/src/stories/*.mdx`.
 - A component has one written page: a file with `<Meta of>` and the tag `autodocs` in the story file is an error in Storybook, and here the written page is taken.
@@ -795,11 +829,12 @@ A block is drawn by the manager, from data, and none of this file runs there.
 - **The transform takes every MDX file under the `stories` globs**, in the app's own Vite pipeline, and the default globs now have `src/**/*.mdx`. An app that renders MDX files of its own names other globs for its docs pages: such a file would reach the app as the module of a story page, which draws nothing.
 - An inline story is a story to the server too: its browser runs it, with the accessibility check, and its status is kept. Nothing shows that status.
 - The module code of an MDX file is JavaScript, not TypeScript, as in MDX itself.
-- Another addon can name a blocks module in its manifest, and the split then sends its elements to the manager. Only Docs' own are drawn there.
+- A `<Markdown>` that imports a file reads it when the page is asked for: in dev a save of that file shows when the page is asked again, not by itself.
+- A zoomed frame shows what fits in its height: zoomed in, the bottom of the story is cut, as in Storybook.
 
-Not there: `Subtitle`, `Markdown`, `Unstyled` and the blocks for design tokens (`ColorPalette`, `IconGallery`, `Typeset`), a table of contents, anchors on headings, GitHub's Markdown (tables, task lists), coloured code, a second written page per component (`<Meta name>`), and the zoom and reload buttons of a canvas.
+Not there: `Unstyled`, `useOf` and the blocks for design tokens, GitHub's Markdown (tables, task lists), a second written page per component (`<Meta name>`), and a story's code written from its args when it has a `render` of its own (Storybook fills a template of it).
 
-`host/src/stories/Introduction.mdx` is a page of its own, `Header.mdx` a component's page with every block and JSX in a sentence, `Notice.mdx` a page of stories that play. `tools/docs-check.ts` checks them, in dev and with `--static`, and `packages/turbobook/plugin/mdx.test.ts` holds the rules of the split.
+`host/src/stories/Introduction.mdx` is a page of its own with the host's docs component `Callout` (`host/.turbobook/`), `Header.mdx` a component's page with every block and JSX in a sentence, `Notice.mdx` a page of stories that play. The stories `Pages/Docs` draw the page itself: its toolbar, zoom, a docs component and one that throws. `tools/docs-check.ts` checks them, in dev and with `--static`, and `packages/turbobook/plugin/mdx.test.ts` holds the rules of the split.
 
 ## Reports: what a story says once it has run
 

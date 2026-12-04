@@ -97,7 +97,6 @@ export async function buildTurbobook(builder: ViteBuilder, { config, link, addon
     root: config.root,
     base: basename,
     stories,
-    blocks: async () => (await addons()).blocks,
     declared,
     renderer,
     resolve: (source, importer) => resolve(builder.environments[previewName], source, importer),

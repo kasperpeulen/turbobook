@@ -636,16 +636,24 @@ export const isInline = (entry: { tags: string[] }): boolean => entry.tags.inclu
 export const isTest = (entry: { tags: string[] }): boolean => !isInline(entry) && !entry.tags.includes('!test');
 
 /**
- * What the split makes of an MDX file for the manager: its parts from top to bottom, as data.
- * Nothing of the file runs to make them, and none of it runs in the manager.
- *   prose    Markdown, as the HTML it stands for
- *   block    an element the file imports from a blocks module (`Addon.blocks`), with its props
- *   inline   the author's own JSX: inline story `n` of the page (`inlineStoryId`)
- *   problem  a piece that fits none of these, said where it stands
+ * What the split makes of an MDX file for the manager: its parts from top to bottom, as a tree of
+ * data. Where an element is drawn is read off its import, in the MDX file itself:
+ *   prose      Markdown, as the HTML it stands for
+ *   block      an element imported from `turbobook/blocks`, with its props. The server makes of it
+ *              what it shows; the blocks module itself is never run.
+ *   component  an element imported from a module the manager links (`DocsComponents`): a React
+ *              component of the manager's own graph, drawn there with its props and its children.
+ *              `module` is that module, by its path from the project's root; `name` the export, or
+ *              a path into it (`Tabs.Tab`).
+ *   inline     any other JSX, the author's app code: inline story `n` of the page (`inlineStoryId`)
+ *   problem    a piece that fits none of these, said where it stands
+ * Nothing of the MDX file runs to make them. A component runs in the manager, which is the point of
+ * it: what the author's own docs components draw is part of the manager's page, first HTML included.
  */
 export type DocsPart =
   | { type: 'prose'; html: string }
   | { type: 'block'; name: string; props: Record<string, BlockProp>; line: number }
+  | { type: 'component'; module: string; name: string; props: Record<string, Json>; children: DocsPart[]; line: number }
   | { type: 'inline'; n: number }
   | { type: 'problem'; message: string };
 /** A block's props are data: what the file writes as a literal, and a reference to something it imports. */
@@ -898,13 +906,6 @@ export type Addon = {
    * when the preview file does not import it.
    */
   preview?: ModulePath;
-  /**
-   * Its docs blocks: the module an MDX file imports them from. An element that comes from it is not
-   * the author's own code: the split hands it to the manager as data (`DocsPart`), and takes the
-   * import out of what a story page loads. So the module is for the author's editor: it says which
-   * blocks there are and what props each takes, and it is never run.
-   */
-  blocks?: ModulePath;
 };
 
 /** A menu entry or a shortcut. The label is data, so a menu renders before any addon code loads. */
