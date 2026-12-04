@@ -2,7 +2,7 @@
 // split made them from an MDX file, and a generated page is the list below. Here every block
 // becomes what it shows. Nothing the author wrote is executed for it, and no story runs: a story's
 // height is what the server's browser measured, when it has.
-import { controlsOf } from 'turbobook-addon-controls/rows';
+import { controlsOf } from '../controls/rows.ts';
 import { inlineStoryId, isInline } from 'turbobook/contracts';
 import { createApi, everyDocsPage, missing, type BlockProp, type DocsEntry, type DocsPart, type ImportRef, type Prop, type ServerApi, type StoryEntry } from 'turbobook/server';
 

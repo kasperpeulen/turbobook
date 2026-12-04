@@ -7,8 +7,9 @@ export default defineConfig({
     react(),
     turbobook({
       stories: ['src/**/*.stories.tsx', 'src/**/*.mdx'],
+      // Controls, Actions, Interactions and Docs are core: nothing is listed for them.
       // The last one is not a package: it is a folder outside the workspace, with no dependencies and no build.
-      addons: ['turbobook-addon-controls', 'turbobook-addon-actions', 'turbobook-addon-interactions', 'turbobook-addon-docs', 'turbobook-addon-outline', 'turbobook-addon-a11y', '../outside-addon/addon.ts'],
+      addons: ['turbobook-addon-outline', 'turbobook-addon-a11y', '../outside-addon/addon.ts'],
       // A menu in the toolbar. It sets the global `theme`, which a decorator in .turbobook/preview.tsx reads.
       tools: [
         {
