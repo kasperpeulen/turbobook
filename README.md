@@ -15,7 +15,7 @@ Import the contracts as `sb/contracts`, in the plugin, the manager, the story pa
 
 ## Run it
 
-Node 24 and pnpm. System Chrome is used by the checks, and by the static build to measure story heights.
+Node 24 and pnpm. System Chrome is used by the checks, and by the dev server and the static build to run every story once (see [Reports](#reports-what-a-story-says-once-it-has-run)).
 
 ```sh
 pnpm install
@@ -43,7 +43,7 @@ Things that will bite you otherwise:
 | Path | What |
 | -- | -- |
 | `host/` | The user's app: Vite 8, React 18.3.1, `@vitejs/plugin-react`. `storybook()` is one line in its `vite.config.ts`. Stories are CSF4. |
-| `packages/sb/plugin/` | The Vite plugin: the link of the manager (`link.ts`), dev middleware, story index, static build. Runs on the user's machine. |
+| `packages/sb/plugin/` | The Vite plugin: the link of the manager (`link.ts`), dev middleware, story index, static build, and the reports (`collector.ts`, `revisions.ts`, `reports.ts`, `signal.ts`). Runs on the user's machine. |
 | `packages/sb/src/manager/` | The manager core: React 19, React Router 8.5 as a library, shadcn/ui on Base UI. Plain source with normal dependencies; linked by `plugin/link.ts`. |
 | `packages/sb/src/manager/components/sidebar/` | The sidebar's parts: the tree, the search, the tag filter, the settings menu. `shared/tree.ts` holds what the server and the browser both do with the rows. |
 | `packages/sb/src/manager/shortcuts.ts` | The keyboard shortcuts: one table, one key listener. A component supplies what its shortcuts do. |
@@ -69,8 +69,9 @@ Sidebar, toolbar, canvas and addon panel. The sidebar and the panel can be dragg
 
 ```sh
 pnpm typecheck
-pnpm test                                            # the contracts: URL formats and the encoding, no server needed
+pnpm test                                            # the contracts, revisions, the report store, the change signal, argTypes: no browser needed
 pnpm check                                           # against the dev server: the three ways state changes, the state checks, the sidebar checks, the shell checks, the addon from outside
+node tools/reports-check.mjs http://localhost:6700/__storybook   # values in the first HTML, a save reaches exactly its stories, a dropped connection
 node tools/e2e.mjs http://localhost:6701 --static    # the same without a server
 node tools/state-checks.mjs http://localhost:6701 --static
 node tools/shell-checks.mjs http://localhost:6700/__storybook     # the shell: remembered layout before the JavaScript, shortcuts, drags, drawers (add --static for the build)
@@ -163,6 +164,37 @@ The run starts by saying whether the prototype has a page for every story and do
 The stories under `Fixture/` are there for this comparison. `EveryControl.stories.tsx` has an arg for every type of control; the panel shows four rows at a time, so the `controls-every-type-…` screens scroll through them. `Counter.stories.tsx` sits deep in the tree, has tags, a play function that passes, one that fails, and a story that throws. Its play functions use plain DOM and `throw`, which both Storybooks have, and click through the context's `userEvent` where there is one, so that the real Interactions panel has a step to show.
 
 Known limits: date and file inputs show in the language of your Chrome, on both sides alike. The docs landmarks are a first pairing: the real Storybook draws a docs page in a frame, the prototype draws it itself.
+## Reports: what a story says once it has run
+
+The server reads the list of stories from their source text: ids, titles, names, tags. It cannot read a story's values that way. Args that are spread, imported or computed, the layout a story composes, the toolbar menus of the preview file and a story's height exist once the story has run in a browser. So the server has a browser of its own.
+
+- **A report** is a fact a run of a story states: `core/prepared` (its args, argTypes and parameters as its code composed them), `core/height`, `core/render` (how the run ended), `core/project` (what the preview file declares). The shapes are in the contracts.
+- **The collector** (`plugin/collector.ts`) runs each story once, in the Chrome that is installed, as a page of its own, and hears what the page posts. The dev server starts it after it is up. The static build uses the same one over the files it just wrote. Without Chrome, both go on without reports: pages are then served without a story's values, its height and the toolbar menus.
+- **Only runs the server started write these.** A tab's own reports stay in the tab.
+- **A report is valid for one revision** (`plugin/revisions.ts`). The revision of a story is a hash over everything its page loads, read from Vite's module graph without running any of it. Every module counts by what Vite compiled it to, which is the code a browser is served at that moment; nothing below a stylesheet is looked at. A report of another revision is never served. A read that needs one asks the collector, waits at most 400 ms, and answers without it after that.
+- **The reports are kept** in `node_modules/.cache/storybook/reports.json`. After a restart the server computes the revisions again, and every report that still matches is used as it is.
+- **The change signal** (`plugin/signal.ts`, server-sent events on `/_events`) tells an open manager what changed: `{ epoch, key, version }`. The keys are `index`, `project`, `statuses`, `story:<id>`, `component:<file>` and `link`. Every answer of a loader says which server made it and which keys it was computed from (the `x-sb-live` header, and `window.__sb.live` in a page), and the manager asks again only for answers a signal overtook. A connection that dropped gets what it missed when it connects again.
+
+What the server answers with, and what each answer depends on (in `plugin/server-api.ts`, apart from how it is served):
+
+| Answer | Depends on |
+|---|---|
+| `index()`: the list of stories and docs pages | `index` |
+| `story(id)`: the entry, its revision and the valid reports of its last run | `story:<id>`, `index` |
+| `statuses()`: the status of every story that has one | `statuses`, `index` |
+| `project()`: what the preview file declares, and the toolbar made of it | `project`, `index` |
+| `component(ref)`: a component's props and description | `component:<file>` |
+
+`storybook({ collector: false })` turns the background browser off; `collector: { concurrency: 2 }` runs fewer stories at a time (4 by default, 8 in a build).
+
+What is not there yet:
+
+- The story page still speaks the old messages to the manager and the new reports to the collector. The story page piece (SB-2646) replaces it. Until the manager keeps a tab's own reports, a machine without Chrome shows Controls without values.
+- Nothing shows the toolbar menus or the statuses yet. The menus are in the story route's data as `tools`.
+- All stories of one file share a revision, so an edit to one of them runs its siblings again.
+- A stylesheet that changes for every story (one new Tailwind class in a shared sheet) changes every story's revision.
+- A file a story reads without importing it (a `fetch('/data.json')`, an asset named in CSS) is not part of its revision.
+- Component meta comes from TypeScript's types, which follow imports Vite's graph does not have. So a save of any script file asks again for the meta that was handed out.
 
 ## Measure it
 
@@ -174,6 +206,7 @@ node tools/link-time.mjs                             # how long the manager take
 node tools/save-to-seen.mjs http://localhost:6700/__storybook   # from saving an addon file to seeing it
 node tools/generate.mjs 2000 && (cd generated/large && npx vite build --mode storybook)
 node tools/serve.mjs generated/large/storybook-static 6701 & node tools/sidebar-scale.mjs http://localhost:6701   # the sidebar with 2,000 stories
+node tools/generate.mjs 2000 && node tools/collector-measure.mjs generated/large 6790   # what the background browser costs: start, per story, memory, a save
 ```
 
 Results of the runs in the report are in `tools/results/`.

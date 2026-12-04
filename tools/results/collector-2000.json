@@ -1,0 +1,79 @@
+{
+  "project": "large",
+  "browserStartMs": {
+    "median": 265,
+    "samples": [
+      266,
+      256,
+      263,
+      265,
+      282
+    ]
+  },
+  "coldStart": {
+    "viteReadyMs": 302,
+    "firstPageMs": 689,
+    "firstPageHasValues": false,
+    "stories": 2000,
+    "failed": 0,
+    "allStoriesRunAfterStartMs": 25793,
+    "msPerStoryWallClock": 12.8,
+    "peakWhileRunning": {
+      "serverMb": 980,
+      "browserMb": 1497,
+      "browserProcesses": 11
+    },
+    "serverCpuSeconds": 18.6
+  },
+  "browserWithNothingToRun": {
+    "serverMb": 1060,
+    "browserMb": 516,
+    "browserProcesses": 5
+  },
+  "oneStoryMs": {
+    "median": 33.3,
+    "p95": 39.9,
+    "samples": 59
+  },
+  "save_oneComponent": {
+    "file": "src/Actions/Widget001.tsx",
+    "storiesReached": 10,
+    "signalAfterMs": 245,
+    "allReportsNewAfterMs": 5491,
+    "serverCpuSeconds": 0.2
+  },
+  "save_previewFile": {
+    "file": ".storybook/preview.ts",
+    "storiesReached": 2000,
+    "signalAfterMs": 55,
+    "allReportsNewAfterMs": 28275,
+    "serverCpuSeconds": 13.1
+  },
+  "browserAfterAMinute": {
+    "serverMb": 1074,
+    "browserMb": 0,
+    "browserProcesses": 0
+  },
+  "warmStart": {
+    "viteReadyMs": 177,
+    "firstPageMs": 479,
+    "storiesRun": 0,
+    "allStoriesCheckedAfterStartMs": 931,
+    "serverCpuSeconds": 2.4,
+    "memory": {
+      "serverMb": 678,
+      "browserMb": 0,
+      "browserProcesses": 0
+    }
+  },
+  "withoutCollector": {
+    "viteReadyMs": 162,
+    "firstPageMs": 479,
+    "serverCpuSeconds": 1.9,
+    "memory": {
+      "serverMb": 673,
+      "browserMb": 0,
+      "browserProcesses": 0
+    }
+  }
+}

@@ -22,6 +22,7 @@
     "cn": "^0.5.2",
     "component-meta": "workspace:*",
     "fuse.js": "^7.5.0",
+    "playwright-core": "^1.65.2",
     "react": "19.3.1",
     "react-dom": "19.3.1",
     "react-router": "8.5.3",
@@ -34,7 +35,6 @@
   "devDependencies": {
     "@types/react": "^19.3.3",
     "@types/react-dom": "^19.3.0",
-    "playwright-core": "^1.65.2",
     "vite": "8.4.1"
   },
   "peerDependencies": {

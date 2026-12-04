@@ -1,7 +1,7 @@
 // The rows of the Controls table: what the component's props (React component meta), the story's
 // argTypes and its args say together. It is a function of data to data, so it runs wherever those
 // three are known, and whatever shows the rows (a panel, a docs page) gets the same ones.
-import type { Condition, Opaque, Prop, StoryEntry } from 'sb/manager';
+import { isOpaque, type Condition, type Opaque, type Prop } from 'sb/manager';
 
 const CONTROLS = ['boolean', 'text', 'number', 'range', 'color', 'date', 'object', 'file', 'radio', 'inline-radio', 'check', 'inline-check', 'select', 'multi-select'] as const;
 /** The control a value gets when the story declares none, by its kind (`string`) or, for a class, its type (`Date`). */
@@ -60,8 +60,10 @@ type ArgType = {
 type ControlsParameters = { sort?: 'alpha' | 'requiredFirst' | 'none'; include?: Filter; exclude?: Filter; presetColors?: string[] };
 type Filter = string | string[] | RegExp;
 
-const isOpaque = (value: unknown): value is Opaque => typeof value === 'object' && value !== null && ('$action' in value || '$code' in value);
-/** A value of the story file that could not be read as data is as good as not written. */
+/** What a story's run reported of the story itself, as values again. */
+export type Own = { args: Record<string, unknown>; argTypes: Record<string, unknown>; parameters: Record<string, unknown> };
+
+/** A value that never left the story page (a function, an element) is as good as not written. */
 const known = <T>(value: T | Opaque | undefined): T | undefined => (isOpaque(value) ? undefined : value);
 const matches = (filter: Filter, name: string) => (filter instanceof RegExp ? filter.test(name) : [filter].flat().includes(name));
 
@@ -92,9 +94,9 @@ function grouped<T>(items: T[], key: (item: T) => string | undefined, within: (g
 }
 
 /** The story's own args, as far as the server could read them as data. */
-export const ownArgs = (story: Pick<StoryEntry, 'args'>): Record<string, unknown> => Object.fromEntries(Object.entries(story.args).filter(([, value]) => !isOpaque(value)));
+export const ownArgs = (story: Pick<Own, 'args'>): Record<string, unknown> => Object.fromEntries(Object.entries(story.args).filter(([, value]) => !isOpaque(value)));
 
-export function toRows(props: Prop[], story: Pick<StoryEntry, 'args' | 'argTypes' | 'parameters'>): Row[] {
+export function toRows(props: Prop[], story: Own): Row[] {
   const { sort, include, exclude, presetColors } = (known(story.parameters.controls) ?? {}) as ControlsParameters;
   const byName = new Map(props.map((prop) => [prop.name, prop]));
   // A prop, an argType and an arg each make a row, as in Storybook.
@@ -107,7 +109,7 @@ export function toRows(props: Prop[], story: Pick<StoryEntry, 'args' | 'argTypes
     if (table.disable || (include && !matches(include, name)) || (exclude && matches(exclude, name))) return [];
 
     const arg = story.args[name];
-    const isAction = isOpaque(arg) && '$action' in arg;
+    const isAction = isOpaque(arg) && '$fn' in arg;
     const declaredType = known(argType.type);
     const typeName = typeof declaredType === 'object' ? declaredType.name : declaredType;
     const kind = isAction ? 'function' : (typeName ?? prop?.kind ?? (known(arg) === undefined ? 'other' : typeof arg));

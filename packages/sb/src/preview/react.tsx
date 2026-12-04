@@ -1,6 +1,7 @@
 // CSF4 for React: `definePreview`, `preview.meta`, `meta.story`. A story object carries everything
 // it needs to render itself, through the imports of its own file. Nothing is injected.
 import { Component, type ComponentProps, type ComponentType, type ReactNode } from 'react';
+import { flushSync } from 'react-dom';
 import { createRoot } from 'react-dom/client';
 
 import { meets } from '../shared/conditions.ts';
@@ -20,6 +21,9 @@ export type Annotations<TArgs = Args> = {
   parameters?: Parameters;
   decorators?: Decorator<TArgs>[];
   tags?: string[];
+  /** Preview file only: the toolbar menus, and what they start at. */
+  globalTypes?: Record<string, Record<string, unknown>>;
+  initialGlobals?: Record<string, unknown>;
   render?: (args: TArgs, context: Omit<StoryContext<TArgs>, 'canvasElement'>) => ReactNode;
   play?: (context: StoryContext<TArgs>) => void | Promise<void>;
 };
@@ -35,7 +39,9 @@ export type Mounted = { update(input: Input): void; unmount(): void };
 export type Story<TArgs = Args> = {
   input: StoryInput<TArgs>;
   /** The story's own annotations merged with those of its meta and its preview. */
-  composed: { args: Args; argTypes: Record<string, Record<string, unknown>>; parameters: Parameters; tags: string[] };
+  composed: { args: Args; argTypes: Record<string, Record<string, unknown>>; parameters: Parameters; tags: string[]; hasPlay: boolean };
+  /** The preview file's own annotations: the outermost level. */
+  project: Annotations;
   extend(input: StoryInput<TArgs>): Story<TArgs>;
   /** The args the story renders with: its own, then those of `input`, without those whose `if` does not hold. */
   args(input?: Input): Args;
@@ -80,6 +86,7 @@ function defineStory(levels: Annotations<any>[], component: ComponentType<any>):
     argTypes: merge('argTypes') as Story['composed']['argTypes'],
     parameters: merge('parameters') as Parameters,
     tags: levels.flatMap((level) => level.tags ?? []),
+    hasPlay: levels.some((level) => level.play),
   };
   // An action is named after the arg it is passed as.
   for (const [name, value] of Object.entries(composed.args)) {
@@ -104,6 +111,7 @@ function defineStory(levels: Annotations<any>[], component: ComponentType<any>):
   return {
     input: levels.at(-1)!,
     composed,
+    project: levels[0],
     extend: (input) => defineStory([...levels, input], component),
     args: resolve,
     mount(target, input, onError) {
@@ -116,7 +124,8 @@ function defineStory(levels: Annotations<any>[], component: ComponentType<any>):
           </ErrorBoundary>,
         );
       };
-      update(input);
+      // The first render is there when this returns, so the page can measure it at once.
+      flushSync(() => update(input));
       return { update, unmount: () => root.unmount() };
     },
     play: async (context) => {
