@@ -6,6 +6,6 @@ import type { Addon } from 'turbobook/contracts';
  * arrives with the list. Its tab shows how that run went (`core/test`).
  */
 export default {
-  server: './src/api.ts',
-  panels: [{ path: 'interactions', title: 'Interactions', route: './src/panel.tsx', fact: 'core/test' }],
+  server: './api.ts',
+  panels: [{ path: 'interactions', title: 'Interactions', route: './panel.tsx', fact: 'core/test' }],
 } satisfies Addon;

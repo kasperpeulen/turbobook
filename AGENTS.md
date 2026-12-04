@@ -36,7 +36,7 @@ His taste: simple systems, software that feels obvious, YAGNI.
 
 | What | Name |
 | -- | -- |
-| The core package | `turbobook`, in `packages/turbobook`. It is imported as `turbobook/vite`, `turbobook/manager`, `turbobook/server`, `turbobook/preview`, `turbobook/react`, `turbobook/test` and `turbobook/contracts` |
+| The core package | `turbobook`, in `packages/turbobook`. It is imported as `turbobook/vite`, `turbobook/manager`, `turbobook/server`, `turbobook/preview`, `turbobook/react`, `turbobook/test`, `turbobook/contracts` and `turbobook/blocks` (the blocks of a docs page) |
 | An addon package | `turbobook-addon-<name>`, in `packages/addon-<name>` |
 | The plugin, in a project's `vite.config.ts` | `turbobook()` from `turbobook/vite`, with `TurbobookOptions` |
 | A project's own folder | `.turbobook/`, with `preview.tsx` and `manager.tsx` |

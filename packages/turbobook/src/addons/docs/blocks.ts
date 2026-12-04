@@ -1,4 +1,4 @@
-// The blocks of a docs page: what an MDX file imports from `turbobook-addon-docs/blocks`.
+// The blocks of a docs page: what an MDX file imports from `turbobook/blocks`.
 //
 // This module is never run. A block is not the author's code: the split hands it to the manager as
 // its name and its props (`DocsPart`), the endpoint makes of that what the block shows (`api.ts`),
