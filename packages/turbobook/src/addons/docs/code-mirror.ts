@@ -84,8 +84,12 @@ export function mount(
   });
 }
 
-/** Puts `doc` in the editor, in place of what is there. */
+/** Puts `doc` in the editor, in place of what is there, and shows it from its start: a long line that was typed may have scrolled it away. */
 export function replace(view: EditorView, doc: string) {
   if (view.state.doc.toString() !== doc)
-    view.dispatch({ changes: { from: 0, to: view.state.doc.length, insert: doc } });
+    view.dispatch({
+      changes: { from: 0, to: view.state.doc.length, insert: doc },
+      selection: { anchor: 0 },
+      scrollIntoView: true,
+    });
 }
