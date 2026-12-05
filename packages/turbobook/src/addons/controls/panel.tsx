@@ -20,8 +20,8 @@ export const loader = ({ params, context }: LoaderArgs) =>
 /**
  * The Controls panel, of the story that is open: what its file says of it, how it is drawn, which
  * is an editor the story follows, and its controls. In that order: reading comes before changing,
- * and the code says what the controls change. What is done to the story as a whole is in the
- * table's corner: copy its code, and put the story back as its file has it, code and args.
+ * and the code says what the controls change. The Reset in the table's corner puts the story
+ * back as its file has it, code and args.
  */
 export default function ControlsPanel() {
   const { storyId } = useParams();

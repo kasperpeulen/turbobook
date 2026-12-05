@@ -176,7 +176,7 @@ function Canvas({
             storyId={story.id}
             name={story.name}
             code={code}
-            tools
+            reset
             className="border-border border-t"
           />
         )}

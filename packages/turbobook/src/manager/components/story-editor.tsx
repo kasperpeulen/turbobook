@@ -82,8 +82,8 @@ const compiler = () => import('./compile.ts');
 /** How long the code has to be still before the story runs it: half-typed code is an error most of the time. */
 const TYPING_MS = 200;
 
-/** Copies text, and says for a moment that it did. For who shows a story's code, and for what stands next to it. */
-export function useCopy(text: string) {
+/** Copies text, and says for a moment that it did. */
+function useCopy(text: string) {
   const [copied, setCopied] = useState(false);
   return {
     copied,
@@ -108,9 +108,9 @@ const tool =
  * follows once the keys are still and the code compiles. Code that does not is said under it, and
  * the story stays as it was. Code that is not how the story is drawn (`code.edit`) is only shown.
  *
- * `tools`: over the code, in its corner, stand a button that copies it and, once it was edited,
- * one that puts it back as the story's file has it. Leave them out where something next to the
- * code does both (the Controls panel).
+ * Over the code, in its corner, stands a button that copies it. `reset`: and, once the code was
+ * edited, one that puts it back as the story's file has it. Leave that out where something next
+ * to the code puts it back (the Controls panel, whose Reset is the story's).
  *
  * Give it the story's id as its key where one place shows one story after another.
  */
@@ -118,14 +118,14 @@ export function StoryEditor({
   storyId,
   name,
   code,
-  tools,
+  reset,
   className,
 }: {
   storyId: string;
   /** What the editor is called: the story's name. */
   name: string;
   code: StoryCode;
-  tools?: boolean;
+  reset?: boolean;
   className?: string;
 }) {
   const [edit, setEdit] = useEdit(storyId);
@@ -227,39 +227,37 @@ export function StoryEditor({
 
   return (
     <div ref={place} className={cn('relative', className)} data-testid="story-code">
-      <div className="turbobook-editor" data-tools={tools || undefined}>
+      <div className="turbobook-editor" data-reset={reset || undefined}>
         {!editor && <Source code={code} />}
         <div ref={host} data-testid={editor ? 'source' : undefined} />
       </div>
-      {tools && (
-        <div
-          className="absolute top-3 right-3 flex gap-0.5 rounded-md"
-          style={{ background: lightDark(CODE_BACKGROUND) }}
-          role="group"
-          aria-label="Code tools"
-        >
-          {edit && (
-            <button
-              type="button"
-              className={tool}
-              aria-label="Reset code"
-              title="Reset code"
-              onClick={() => setEdit(undefined)}
-            >
-              <UndoIcon />
-            </button>
-          )}
+      <div
+        className="absolute top-3 right-3 flex gap-0.5 rounded-md"
+        style={{ background: lightDark(CODE_BACKGROUND) }}
+        role="group"
+        aria-label="Code tools"
+      >
+        {reset && edit && (
           <button
             type="button"
             className={tool}
-            aria-label={copied ? 'Copied' : 'Copy code'}
-            title="Copy code"
-            onClick={copy}
+            aria-label="Reset code"
+            title="Reset code"
+            onClick={() => setEdit(undefined)}
           >
-            {copied ? <CheckIcon /> : <CopyIcon />}
+            <UndoIcon />
           </button>
-        </div>
-      )}
+        )}
+        <button
+          type="button"
+          className={tool}
+          aria-label={copied ? 'Copied' : 'Copy code'}
+          title="Copy code"
+          onClick={copy}
+        >
+          {copied ? <CheckIcon /> : <CopyIcon />}
+        </button>
+      </div>
       {mistake && (
         <p
           role="alert"

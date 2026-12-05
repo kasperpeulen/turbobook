@@ -3,11 +3,9 @@
 import { memo, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import {
   Button,
-  CheckIcon,
   ChevronSmallDownIcon,
   ChevronSmallRightIcon,
   cn,
-  CopyIcon,
   DocumentIcon,
   meets,
   sameArg,
@@ -15,7 +13,6 @@ import {
   TooltipContent,
   TooltipTrigger,
   UndoIcon,
-  useCopy,
   type Args,
   type Globals,
 } from 'turbobook/manager';
@@ -33,11 +30,7 @@ type Props = {
   globals: Globals;
   onChange: (name: string, value: unknown) => void;
   onReset: () => void;
-  /**
-   * The story's code as it is now, where the table stands under it (the Controls panel): the table
-   * has a button that copies it, and `edited` says Reset has code to put back too.
-   */
-  code?: string;
+  /** Where the table stands under the story's code (the Controls panel): whether that was edited, which Reset then puts back too. */
   edited?: boolean;
 };
 
@@ -193,71 +186,50 @@ function Section({
 }
 
 /**
- * What is done to the story as a whole, in the table's corner: copy its code, where the table has
- * it, and put the story back as its file has it.
+ * In the table's corner: put the story back as its file has it. `edited` is there when the story's
+ * code stands above the table (the Controls panel), and Reset then puts that back too.
  */
-function Tools({
-  code,
+function Reset({
+  edited,
   changed,
   onReset,
-  className,
 }: {
-  code?: string;
+  edited?: boolean;
   changed: boolean;
   onReset: () => void;
-  className?: string;
 }) {
-  const { copied, copy } = useCopy(code ?? '');
   return (
-    <div className={cn('absolute top-1.5 right-2.5 flex gap-0.5', className)}>
-      {code !== undefined && (
-        <Tooltip>
-          <TooltipTrigger
-            render={
-              <Button
-                variant="ghost"
-                size="icon-sm"
-                aria-label={copied ? 'Copied' : 'Copy code'}
-                onClick={copy}
-              />
-            }
-          >
-            {copied ? <CheckIcon /> : <CopyIcon />}
-          </TooltipTrigger>
-          <TooltipContent side="left">Copy code</TooltipContent>
-        </Tooltip>
-      )}
-      <Tooltip>
-        {/* Still focusable when there is nothing to reset: the button that was just pressed keeps the focus. */}
-        <TooltipTrigger
-          render={
-            <Button
-              variant="ghost"
-              size="icon-sm"
-              aria-label="Reset controls"
-              disabled={!changed}
-              focusableWhenDisabled
-              onClick={onReset}
-            />
-          }
-        >
-          <UndoIcon />
-        </TooltipTrigger>
-        <TooltipContent side="left">
-          {code === undefined ? 'Reset controls' : 'Reset code and controls'}
-        </TooltipContent>
-      </Tooltip>
-    </div>
+    <Tooltip>
+      {/* Still focusable when there is nothing to reset: the button that was just pressed keeps the focus. */}
+      <TooltipTrigger
+        render={
+          <Button
+            variant="ghost"
+            size="icon-sm"
+            className="absolute top-1.5 right-2.5"
+            aria-label="Reset controls"
+            disabled={!changed}
+            focusableWhenDisabled
+            onClick={onReset}
+          />
+        }
+      >
+        <UndoIcon />
+      </TooltipTrigger>
+      <TooltipContent side="left">
+        {edited === undefined ? 'Reset controls' : 'Reset code and controls'}
+      </TooltipContent>
+    </Tooltip>
   );
 }
 
-function Empty({ tools }: { tools?: ReactNode }) {
+function Empty({ reset }: { reset?: ReactNode }) {
   return (
     <div
       className="bg-background relative flex h-full min-h-40 flex-col items-center justify-center gap-1 p-5 text-center text-[13px]"
       data-testid="controls"
     >
-      {tools}
+      {reset}
       <strong className="text-[14px]">This story has no controls</strong>
       <p className="text-muted-foreground m-0 max-w-[380px]">
         The component has no props to control and the story defines no <code>args</code> or{' '}
@@ -275,16 +247,7 @@ function Empty({ tools }: { tools?: ReactNode }) {
   );
 }
 
-export function ControlsTable({
-  rows,
-  own,
-  args,
-  globals,
-  onChange,
-  onReset,
-  code,
-  edited = false,
-}: Props) {
+export function ControlsTable({ rows, own, args, globals, onChange, onReset, edited }: Props) {
   // The rows keep one `change` for as long as the table lives; it calls the `onChange` of the latest render.
   const latest = useRef(onChange);
   useLayoutEffect(() => void (latest.current = onChange));
@@ -292,11 +255,15 @@ export function ControlsTable({
 
   // What the story renders with, as far as it is known here.
   const shown = rows.filter((row) => meets(row.if, { ...own, ...args }, globals));
-  const tools = (
-    <Tools code={code} changed={edited || Object.keys(args).length > 0} onReset={onReset} />
+  const reset = (
+    <Reset
+      edited={edited}
+      changed={(edited ?? false) || Object.keys(args).length > 0}
+      onReset={onReset}
+    />
   );
-  // A story without controls still has its code, where the table has it.
-  if (shown.length === 0) return <Empty tools={code !== undefined && tools} />;
+  // A story without controls still has code to put back, where the table stands under it.
+  if (shown.length === 0) return <Empty reset={edited !== undefined && reset} />;
 
   const heading = 'bg-muted px-[15px] py-2.5 font-bold first:pl-5 last:pr-5';
   return (
@@ -312,7 +279,7 @@ export function ControlsTable({
             <th className={cn(heading, detail, 'w-[15%]')}>Default</th>
             <th className={cn(heading, stacked, 'relative @3xl:w-1/4')}>
               <span className="@max-md:invisible">Control</span>
-              {tools}
+              {reset}
             </th>
           </tr>
         </thead>

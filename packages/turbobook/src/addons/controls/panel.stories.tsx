@@ -51,7 +51,7 @@ export const Default = meta.story({
 /**
  * Above the controls stands what the story's file says of it, and then how it is drawn. That is an
  * editor: what is typed there is the tab's, and every frame of the story in the tab draws it. The
- * table's corner copies the code, and its Reset puts the code back with the args.
+ * Reset in the table's corner puts the code back with the args.
  */
 export const TheCodeIsEdited = meta.story({
   play: async ({ canvas, userEvent, expect, waitFor }) => {

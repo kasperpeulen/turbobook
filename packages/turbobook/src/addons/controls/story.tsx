@@ -19,9 +19,8 @@ import { ControlsTable } from './table.tsx';
 export type StoryControlsData = ReturnType<typeof controlsOf> & { props: Prop[] };
 
 /**
- * `code`: the story's code stands above these controls (the Controls panel). The table then has a
- * button that copies it as it is now, and its Reset puts the code back too: the story as its file
- * has it.
+ * `code`: the story's code stands above these controls (the Controls panel). Reset then puts the
+ * code back too: the story as its file has it.
  */
 export function StoryControls({
   storyId,
@@ -51,7 +50,6 @@ export function StoryControls({
       globals={globals}
       onChange={change}
       onReset={() => (resetArgs(), code && setEdit(undefined))}
-      code={code && (edit?.text ?? code.text)}
       edited={code && edit !== undefined}
     />
   );

@@ -258,10 +258,13 @@
     @apply rounded-none border-0 p-4;
   }
   /* Where the code's tools stand over its corner, the first line ends before them: its end, and the caret there, can always be read. The editor's first line reads the same room (`code-mirror.ts`). */
-  .turbobook-editor[data-tools] {
+  .turbobook-editor {
+    --turbobook-code-end: 52px;
+  }
+  .turbobook-editor[data-reset] {
     --turbobook-code-end: 84px;
   }
-  .turbobook-editor[data-tools] .turbobook-source .line:first-child {
+  .turbobook-editor .turbobook-source .line:first-child {
     padding-right: calc(var(--turbobook-code-end) - 1rem);
   }
 

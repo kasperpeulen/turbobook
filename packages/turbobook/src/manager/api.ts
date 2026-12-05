@@ -42,7 +42,7 @@ export type {
 export { useDocsComponents, useManager } from './context.tsx';
 export { useOpenInEditor } from './editor.ts';
 export { rerun } from './rerun.ts';
-export { Source, StoryEditor, useCopy } from './components/story-editor.tsx';
+export { Source, StoryEditor } from './components/story-editor.tsx';
 export { StoryFrame } from './components/story-frame.tsx';
 export { Tool } from './components/tool.tsx';
 export { clearStream, useReport, useStream } from './reports.ts';
