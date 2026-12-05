@@ -181,7 +181,7 @@ export type PageState = {
   /**
    * The story's code as someone edited it next to it, in place of what its file says. The frame it
    * was edited next to has it, and no other page of the story: it is the state of that one place.
-   * A story page runs it only for a host of its own origin (`preview/page.ts`).
+   * A story page runs it only when its host says the same on its frame (`taken` in `preview/page.ts`).
    */
   code?: string;
 };

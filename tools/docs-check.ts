@@ -10,14 +10,14 @@
 import { readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 
-import { chromium } from 'playwright-core';
+import { chromium, type Locator } from 'playwright-core';
 
 import type { Row } from '../packages/turbobook/src/shared/tree.ts';
 import { askRun } from './ask-run.ts';
 import { project, projectFile } from './project.ts';
 
 /** What this script keeps on a page: a mark that a reload would lose. The manager's own router is declared where it is set (`manager/client.tsx`). */
-declare const window: Window & typeof globalThis & { __kept?: true };
+declare const window: Window & typeof globalThis & { __kept?: true; __forged?: true };
 
 const args = process.argv.slice(2);
 const base = (
@@ -284,6 +284,36 @@ await primary
     () => {},
     () => check('Reset shows the story as its file has it, with the args of the session', false),
   );
+// Code runs for the manager's own frame and for nothing else. A link someone made up runs nothing:
+// opened in a tab of its own, or put into the manager's frame from outside it, as a page that
+// frames the manager can do.
+// The frame's own address with code added, so the frame keeps what the checks below look at.
+const forged = await primaryCanvas.locator('iframe').evaluate((frame) => {
+  const url = new URL((frame as HTMLIFrameElement).contentWindow!.location.href);
+  url.searchParams.set(
+    'code',
+    'export const Primary = (globalThis.__forged = true, meta.story({}));',
+  );
+  return url.href;
+});
+const ran = (body: Locator) => body.evaluate(() => window.__forged ?? false);
+const tab = await browser.newPage();
+await tab.goto(forged, { waitUntil: 'load' });
+await tab.locator('#turbobook-root button').waitFor();
+check('code in a link runs nothing in a tab of its own', !(await ran(tab.locator('body'))));
+await tab.close();
+await primaryCanvas
+  .locator('iframe')
+  .evaluate(
+    (frame, url) => (frame as HTMLIFrameElement).contentWindow!.location.replace(url),
+    forged,
+  );
+await page.waitForTimeout(1000);
+await primary.locator('button').first().waitFor();
+check(
+  'and nothing when it is put into the frame of the manager',
+  !(await ran(primary.locator('body'))),
+);
 // Zoom and reload, and the frame stays as tall: nothing under it moves.
 const tall = () => primaryCanvas.evaluate((element) => element.getBoundingClientRect().height);
 const drawnAt = () =>

@@ -225,6 +225,8 @@ export function StoryFrame({
       className={className}
       style={zoomed}
       data-story-frame={storyId}
+      // The page runs the code of its URL only when its host says the same here (`taken` in `preview/page.ts`).
+      data-code={code}
       {...(height !== undefined && { loading: 'lazy' as const, height: inner })}
     />
   );

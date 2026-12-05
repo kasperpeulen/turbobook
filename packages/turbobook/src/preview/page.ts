@@ -31,7 +31,7 @@ type Entry = {
   name: string;
   css?: string[];
   exportName: string;
-  scope?: () => Scope;
+  scope?: () => Promise<Scope>;
   edit?: () => Promise<Editable>;
 };
 
@@ -103,17 +103,23 @@ async function load(storyId: StoryId): Promise<Entry> {
 }
 
 /**
- * Code in a URL is run for a host of this page's own origin, and for nobody else: a link someone
- * made up is opened in a tab of its own, or framed by another site, and there it is the story as
- * its file has it. So a link can run nothing here that its maker could not already run.
+ * A state as this page takes it. Code in a URL is run only when the page's host says the same: the
+ * manager writes the code it sends on the frame it sends it to (`data-code`), where only a page of
+ * this origin can write. A link someone made up has no such host: opened in a tab of its own,
+ * framed by another site, or put into the manager's frame from outside, it is the story as its
+ * file has it. So a link can run nothing here that its maker could not already run.
  */
-const hosted = (() => {
+function taken(state: PageState | null): PageState | null {
+  if (state?.code === undefined) return state;
+  let vouched: string | undefined;
   try {
-    return window.parent !== window && Boolean(window.parent.location.href);
+    vouched = window.frameElement?.getAttribute('data-code') ?? undefined;
   } catch {
-    return false;
+    // A host of another origin.
   }
-})();
+  const { code, ...rest } = state;
+  return vouched === code ? state : rest;
+}
 
 /**
  * The story a state asks for: the one of its file, or, with `code`, that file compiled here with
@@ -121,12 +127,12 @@ const hosted = (() => {
  */
 async function loadStory({ storyId, code }: PageState): Promise<Entry> {
   const entry = await load(storyId);
-  if (code === undefined || !hosted) return entry;
+  if (code === undefined) return entry;
   const { scope, edit } = entry;
   if (!scope || !edit)
     throw new Error(`${entry.title} / ${entry.name} has no code that can be edited.`);
   const [{ editedStory }, editable] = await Promise.all([import('./edit.ts'), edit()]);
-  return { ...entry, default: await editedStory(editable, scope(), entry.exportName, code) };
+  return { ...entry, default: await editedStory(editable, await scope(), entry.exportName, code) };
 }
 
 /** A static build has a story's stylesheets as files. A fresh page links them; a story that arrives in place brings the list. */
@@ -272,7 +278,7 @@ window.navigation?.addEventListener('navigate', (event) => {
   const own =
     isPageState(event.info) || (event.navigationType === 'traverse' && window.parent === window);
   if (!current || leaving || !event.canIntercept || !own) return;
-  const next = parseStoryPageUrl(base, event.destination.url);
+  const next = taken(parseStoryPageUrl(base, event.destination.url));
   if (!next) return;
   const reload = event.navigationType === 'reload';
   const sameStory = next.storyId === current.state.storyId;
@@ -348,5 +354,5 @@ if (import.meta.hot) {
   import.meta.hot.on('vite:beforeFullReload', () => void (leaving = true));
 }
 
-const first = parseStoryPageUrl(base, location.href);
+const first = taken(parseStoryPageUrl(base, location.href));
 if (first) start(first);
