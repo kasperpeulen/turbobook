@@ -136,7 +136,10 @@ export const Generated = meta.story({
     expect(canvas.getByTestId('docs-source')).toHaveTextContent('export const Variants');
     expect(canvas.getByText('button.stories.tsx')).toBeVisible();
     // It is an editor, and the story follows what is typed there: here the story is given one button.
-    await userEvent.click(await canvas.findByRole('textbox', { name: 'Code of Variants' }));
+    // The editor is loaded when code is first shown, which on a machine that is busy takes a while.
+    await userEvent.click(
+      await canvas.findByRole('textbox', { name: 'Code of Variants' }, { timeout: 5000 }),
+    );
     await userEvent.keyboard('{Control>}a{/Control}');
     await userEvent.paste(
       'export const Variants = meta.story({ render: () => <Button>Typed here</Button> });',
