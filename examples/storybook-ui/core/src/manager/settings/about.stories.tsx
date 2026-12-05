@@ -1,0 +1,40 @@
+import preview from '../../../../.turbobook/preview.tsx';
+import React from 'react';
+
+import type { StoryObj } from '@storybook/react-vite';
+
+import { fn } from 'storybook/test';
+
+import * as UpgradeBlockStories from '../components/upgrade/UpgradeBlock.stories.tsx';
+import { AboutScreen } from './About.tsx';
+
+const meta = preview.meta({
+  component: AboutScreen,
+  title: 'Settings/AboutScreen',
+  decorators: [
+    UpgradeBlockStories.Default.meta.input.decorators[0],
+    (Story) => (
+      <div
+        style={{
+          position: 'relative',
+          height: '100vh',
+          width: '100vw',
+        }}
+      >
+        <Story />
+      </div>
+    ),
+  ],
+  args: { onNavigateToWhatsNew: fn() },
+});
+
+type Story = StoryObj<typeof meta>;
+
+export const Default = meta.story({
+  parameters: {
+    design: {
+      type: 'figma',
+      url: 'https://www.figma.com/file/ur4kydUbRqdDyfoZWzdiIw/Storybook-app?type=design&node-id=9564-120444&mode=design&t=0TPINZFpwgFQFQeX-4',
+    },
+  },
+});

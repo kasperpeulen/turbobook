@@ -61,11 +61,14 @@ export type PreviewInput = Level & {
 };
 export type Story = BaseStory & {
   input: Level & { name?: string };
+  /** The meta the story was made with, as in Storybook's CSF4: `Story.meta.input.decorators`. */
+  meta: Meta;
   extend(input: Level & { name?: string }): Story;
 };
 export type Meta = {
   input: Level & { title?: string; component?: unknown };
-  story(input?: Level & { name?: string }): Story;
+  /** A function is the story's `render`, as in Storybook's CSF4: `meta.story(() => <Button />)`. */
+  story(input?: (Level & { name?: string }) | Level['render']): Story;
 };
 export type Preview = {
   input: PreviewInput;
@@ -76,11 +79,19 @@ export function definePreview(renderer: PreviewRenderer<any>, input: PreviewInpu
   const project: Level[] = [...(input.addons ?? []), input];
   return {
     input,
-    meta: (metaInput) => ({
-      input: metaInput,
-      story: (storyInput = {}) =>
-        defineStory(renderer, project, [metaInput, storyInput], metaInput.component),
-    }),
+    meta: (metaInput) => {
+      const meta: Meta = {
+        input: metaInput,
+        story: (storyInput = {}) =>
+          defineStory(
+            renderer,
+            project,
+            [metaInput, typeof storyInput === 'function' ? { render: storyInput } : storyInput],
+            meta,
+          ),
+      };
+      return meta;
+    },
   };
 }
 
@@ -89,7 +100,7 @@ function defineStory(
   renderer: PreviewRenderer<any>,
   project: Level[],
   own: Level[],
-  component: unknown,
+  meta: Meta,
 ): Story {
   const levels = [...project, ...own];
   const render = levels.findLast((level) => level.render)?.render ?? renderer.render;
@@ -103,9 +114,10 @@ function defineStory(
 
   const story: Story = {
     ...compose(levels, project.length),
-    component,
+    component: meta.input.component,
     input: own.at(-1)!,
-    extend: (input) => defineStory(renderer, project, [...own, input], component),
+    meta,
+    extend: (input) => defineStory(renderer, project, [...own, input], meta),
     // The run is the same for every renderer (`run.ts`): what a renderer adds is how the story is shown.
     run: (options) => runStory(story, options),
     render: (canvas, context, onError) =>

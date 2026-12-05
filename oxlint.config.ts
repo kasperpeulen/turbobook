@@ -1,6 +1,8 @@
 import { defineConfig } from 'oxlint';
 
 export default defineConfig({
+  // Storybook's own sources, copied as they are (examples/storybook-ui/README.md): the monorepo lints them.
+  ignorePatterns: ['examples/storybook-ui/core', 'examples/storybook-ui/addons'],
   plugins: ['typescript', 'unicorn', 'oxc', 'react'],
   options: { typeAware: true, denyWarnings: true },
   rules: {

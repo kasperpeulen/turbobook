@@ -29,7 +29,12 @@
     }
   },
   // A dot folder is left out of `**/*`: the two that hold code are named.
-  "include": ["**/*", "**/.turbobook/**/*", "real/.storybook/**/*"],
+  "include": [
+    "**/*",
+    "**/.turbobook/**/*",
+    "real/.storybook/**/*",
+    "examples/storybook-ui/.storybook/**/*"
+  ],
   "exclude": [
     "**/node_modules",
     "**/dist",
@@ -38,6 +43,9 @@
     "**/compare-out",
     "**/turbobook-static",
     "**/storybook-static",
-    "**/__screenshots__"
+    "**/__screenshots__",
+    // Storybook's own sources, copied as they are: a program of their own (examples/storybook-ui/tsconfig.json).
+    "examples/storybook-ui/core",
+    "examples/storybook-ui/addons"
   ]
 }

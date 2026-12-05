@@ -1,0 +1,9 @@
+import { type CSSObject, styled } from 'storybook/theming/emotion';
+
+import { headerCommon, withReset } from '../lib/common.tsx';
+
+export const H4 = styled.h4(({ theme }) => ({
+  ...(withReset({ theme }) as CSSObject),
+  ...(headerCommon({ theme }) as CSSObject),
+  fontSize: `${theme.typography.size.s3}px`,
+}));
