@@ -5,19 +5,20 @@
 import { transform } from 'sucrase';
 
 /**
- * `code` as a module whose default export is a render function, or nothing when it does not
- * compile. `jsx`: the code is one piece of JSX, and the function is the one that returns it.
- * Otherwise the code is the function. What the JSX is compiled to is asked for by a name the story
- * page answers whatever it is (`preview/edit.ts`): the manager does not know the project's
- * renderer. Where a mistake is, Sucrase does not say usefully: the editor's own parser does
- * (`mistakeLine` of `code-mirror.ts`).
+ * `code` as one expression whose value is a render function, or nothing when it does not compile.
+ * `jsx`: the code is one piece of JSX, and the function is the one that returns it. Otherwise the
+ * code is the function. Its JSX is a call of a name the story page gives (`__turbobook.jsx`, with
+ * a tag's children after its props; `preview/edit.ts`), as every other name of the code is one the
+ * page gives: the manager does not know the project's renderer. Where a mistake is, Sucrase does
+ * not say usefully: the editor's own parser does (`mistakeLine` of `code-mirror.ts`).
  */
 export function compile(code: string, jsx: boolean): string | undefined {
   try {
-    return transform(`export default ${jsx ? '() => ' : ''}${code}\n;`, {
-      transforms: ['typescript', 'jsx', 'imports'],
-      jsxRuntime: 'automatic',
-      jsxImportSource: 'turbobook',
+    // The closing parenthesis on a line of its own: the code may end in a comment.
+    return transform(`(${jsx ? '() => ' : ''}${code}\n)`, {
+      transforms: ['typescript', 'jsx'],
+      jsxPragma: '__turbobook.jsx',
+      jsxFragmentPragma: '__turbobook.Fragment',
       production: true,
     }).code;
   } catch {

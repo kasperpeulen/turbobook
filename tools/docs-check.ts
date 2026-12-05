@@ -273,7 +273,7 @@ await primary
 // The frame's own address with code added, so the frame keeps what the checks below look at.
 const forged = await primaryCanvas.locator('iframe').evaluate((frame) => {
   const url = new URL((frame as HTMLIFrameElement).contentWindow!.location.href);
-  url.searchParams.set('code', 'globalThis.__forged = true; exports.default = () => null;');
+  url.searchParams.set('code', '(globalThis.__forged = true, () => null)');
   return url.href;
 });
 const ran = (body: Locator) => body.evaluate(() => window.__forged ?? false);
