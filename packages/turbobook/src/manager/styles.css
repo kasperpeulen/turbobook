@@ -253,11 +253,7 @@
   .turbobook-editor {
     @apply font-mono text-[13px] leading-[22px];
   }
-  /* Longer code scrolls inside its own box, either way, so the bar to scroll it sideways is always in reach. */
-  .turbobook-editor .turbobook-source pre,
-  .turbobook-editor .cm-editor {
-    max-height: 406px;
-  }
+  /* Code is as tall as it is: all of it is read without scrolling it, in the page or the panel that holds it. */
   .turbobook-editor .turbobook-source pre {
     @apply rounded-none border-0 p-4;
   }
