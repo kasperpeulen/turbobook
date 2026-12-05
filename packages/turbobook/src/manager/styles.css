@@ -240,21 +240,9 @@
  * heading, the subtitle and the table of contents.
  */
 @layer components {
-  /* Code stands in a box of the docs text's own colours, whichever theme coloured it. */
-  .turbobook-prose pre.shiki {
-    background-color: var(--turbobook-prose-muted) !important;
-  }
+  /* Code stands on the background its theme gives it, light or dark as the `color-scheme` where it stands. */
   .turbobook-source pre {
-    @apply border-border m-0 overflow-auto rounded-md border p-4 font-mono text-[13px] leading-5;
-  }
-  /* Under a story, inside its box, the code is dark in both schemes, as Storybook has it: Shiki's colours are `light-dark()`, so they follow. */
-  .turbobook-source-dark {
-    color-scheme: dark;
-  }
-  .turbobook-source-dark pre,
-  .turbobook-prose .turbobook-source-dark pre.shiki {
-    @apply rounded-none border-0 px-6 py-5;
-    background-color: #242424 !important;
+    @apply border-border m-0 overflow-auto rounded-md border p-4 font-mono text-[13px] leading-[22px];
   }
 
   /* The anchor of a heading: Storybook's link icon in the margin before it, when the heading is pointed at. */

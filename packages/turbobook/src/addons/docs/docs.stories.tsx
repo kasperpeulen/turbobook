@@ -40,7 +40,7 @@ const page = (
 /** Code as the server colours it: Shiki's HTML. Here one colour, which is enough for a story of the page. */
 const code = (text: string): StoryCode => ({
   text,
-  html: `<pre class="shiki" style="color:light-dark(#24292e, #e1e4e8)"><code>${text.replace(/&/g, '&amp;').replace(/</g, '&lt;')}</code></pre>`,
+  html: `<pre class="shiki" style="color:light-dark(#24292e, #ffffff);background-color:light-dark(#ffffff, #16181d)"><code>${text.replace(/&/g, '&amp;').replace(/</g, '&lt;')}</code></pre>`,
 });
 
 const PROPS = [

@@ -52,13 +52,13 @@ test('text children stand between the tags', () => {
   assert.equal(textOf(printJsx('Badge', { children: 'New' })), '<Badge>New</Badge>');
 });
 
-test('every token has a kind that Shiki colours the same way', () => {
+test('every token has the kind the server gives it', () => {
   assert.deepEqual(printJsx('Button', { size: 'small' }), [
     ['plain', '<'],
-    ['tag', 'Button'],
+    ['definition', 'Button'],
     ['plain', ' '],
-    ['attr', 'size'],
-    ['operator', '='],
+    ['property', 'size'],
+    ['plain', '='],
     ['string', '"small"'],
     ['plain', ' />'],
   ]);

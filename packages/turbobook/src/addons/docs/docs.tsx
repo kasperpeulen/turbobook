@@ -35,10 +35,11 @@ import {
   type Prop,
 } from 'turbobook/manager';
 
+import { CODE_BACKGROUND, CODE_COLOURS, lightDark } from '../../shared/code-colours.ts';
 import { StoryControls } from '../controls/story.tsx';
 import type server from './api.ts';
 import type { ArticlePart, DocsStory, StoryCode, TocEntry } from './api.ts';
-import { COLOURS, printJsx, textOf } from './snippet.ts';
+import { printJsx, textOf } from './snippet.ts';
 
 /** A docs page, as data. */
 const article = (docsId: string) =>
@@ -93,9 +94,6 @@ function OpenAlone({ story }: { story: DocsStory }) {
   );
 }
 
-/** A colour of Shiki's, light and dark, as Shiki writes it on a token: the `color-scheme` where it stands picks one. */
-const colour = ([light, dark]: [string, string]) => ({ color: `light-dark(${light}, ${dark})` });
-
 /**
  * A story's code. Written from its args as they are now when it is its component and its args
  * (`<Button primary />`), so it follows the controls; as it stands in its file otherwise.
@@ -115,32 +113,33 @@ function Source({
   code,
   storyId,
   className,
-  dark,
 }: {
   code: StoryCode;
   storyId?: string;
   className?: string;
-  dark?: boolean;
 }) {
   const { html, tokens } = useStoryCode(code, storyId);
   // Shiki's own HTML: a `pre` with a `code` in it, coloured, which the server made of the author's code.
   if (!tokens)
     return (
       <div
-        className={cn('turbobook-source', dark && 'turbobook-source-dark', className)}
+        className={cn('turbobook-source', className)}
         data-testid="docs-source"
         dangerouslySetInnerHTML={{ __html: html! }}
       />
     );
   return (
-    <div
-      className={cn('turbobook-source', dark && 'turbobook-source-dark', className)}
-      data-testid="docs-source"
-    >
-      <pre className="shiki" style={colour(COLOURS.plain)}>
+    <div className={cn('turbobook-source', className)} data-testid="docs-source">
+      <pre
+        className="shiki"
+        style={{
+          color: lightDark(CODE_COLOURS.plain),
+          backgroundColor: lightDark(CODE_BACKGROUND),
+        }}
+      >
         <code>
           {tokens.map(([kind, text], i) => (
-            <span key={i} style={colour(COLOURS[kind])}>
+            <span key={i} style={{ color: lightDark(CODE_COLOURS[kind]) }}>
               {text}
             </span>
           ))}
@@ -273,7 +272,11 @@ function Canvas({
         )}
         <Frame story={story} scale={current.scale} reruns={current.reruns} />
         {code && current.open && (
-          <Source code={code} storyId={story.id} dark className="border-border border-t" />
+          <Source
+            code={code}
+            storyId={story.id}
+            className="border-border border-t [&_pre]:rounded-none [&_pre]:border-0 [&_pre]:px-6 [&_pre]:py-5"
+          />
         )}
       </div>
       {code && (

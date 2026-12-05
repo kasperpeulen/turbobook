@@ -97,7 +97,7 @@
   font-family:
     ui-monospace, Menlo, Monaco, 'Lucida Console', 'Liberation Mono', 'Courier New', monospace;
   font-size: 13px;
-  line-height: 20px;
+  line-height: 22px;
 }
 :is(.turbobook-prose hr, hr.turbobook-md) {
   margin: 32px 0;
