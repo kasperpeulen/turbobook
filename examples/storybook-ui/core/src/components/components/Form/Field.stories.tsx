@@ -1,0 +1,48 @@
+import preview from '../../../../../.turbobook/preview.tsx';
+import React from 'react';
+
+import { fn } from 'storybook/test';
+import { styled } from 'storybook/theming/emotion';
+
+import { Field as FieldComponent } from './Field.tsx';
+import { Input as InputComponent } from './Input.tsx';
+import { Select as SelectComponent } from './Select.tsx';
+import { Textarea as TextareaComponent } from './Textarea.tsx';
+
+const Flexed = styled(FieldComponent)({ display: 'flex' });
+
+const meta = preview.meta({
+  title: 'Form/Field',
+  component: FieldComponent,
+  args: {
+    label: 'Label',
+  },
+});
+
+export const Input = meta.story({
+  render: (args: any) => (
+    <Flexed {...args}>
+      <InputComponent value="Text" onChange={fn().mockName('onChange')} />
+    </Flexed>
+  ),
+});
+
+export const Select = meta.story({
+  render: (args: any) => (
+    <Flexed {...args}>
+      <SelectComponent value="val2" onChange={fn().mockName('onChange')}>
+        <option value="val1">Value 1</option>
+        <option value="val2">Value 2</option>
+        <option value="val3">Value 3</option>
+      </SelectComponent>
+    </Flexed>
+  ),
+});
+
+export const Textarea = meta.story({
+  render: (args: any) => (
+    <Flexed {...args}>
+      <TextareaComponent value="Content" onChange={fn().mockName('onChange')} />
+    </Flexed>
+  ),
+});

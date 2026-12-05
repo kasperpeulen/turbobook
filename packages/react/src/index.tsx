@@ -45,19 +45,25 @@ export type StoryInput<TArgs = Args, TTypes extends AddonTypes = {}> = Annotatio
   TTypes
 > & { name?: string };
 
-export type Story<TArgs = Args, TTypes extends AddonTypes = {}> = Omit<
-  BaseStory,
-  'input' | 'extend'
-> & {
+export type Story<
+  TArgs = Args,
+  TTypes extends AddonTypes = {},
+  TMeta = Meta<ComponentType<any>, TTypes>,
+> = Omit<BaseStory, 'input' | 'extend' | 'meta'> & {
   input: StoryInput<TArgs, TTypes>;
-  extend(input: StoryInput<TArgs, TTypes>): Story<TArgs, TTypes>;
+  /** The meta the story was made with, as in Storybook's CSF4: `Story.meta.input.decorators`. */
+  meta: TMeta;
+  extend(input: StoryInput<TArgs, TTypes>): Story<TArgs, TTypes, TMeta>;
 };
 
 export type Meta<TComponent extends ComponentType<any>, TTypes extends AddonTypes = {}> = {
   input: MetaInput<TComponent, TTypes>;
+  /** A function is the story's `render`, as in Storybook's CSF4: `meta.story(() => <Button />)`. */
   story(
-    input?: StoryInput<ComponentProps<TComponent>, TTypes>,
-  ): Story<ComponentProps<TComponent>, TTypes>;
+    input?:
+      | StoryInput<ComponentProps<TComponent>, TTypes>
+      | StoryInput<ComponentProps<TComponent>, TTypes>['render'],
+  ): Story<ComponentProps<TComponent>, TTypes, Meta<TComponent, TTypes>>;
 };
 
 /** An addon's preview entry, for React: it may have decorators. One without needs no renderer, and is made with `definePreviewAddon` of `turbobook/preview`. */
