@@ -36,32 +36,18 @@ export function jsxOf(runtime?: Runtime) {
 
 /**
  * `story`, drawn by the render that `compiled` is: one expression, whose names are the story
- * file's own and `__turbobook` for its JSX. The story is extended with it, as a story file itself
- * would write it (`Primary.extend({ render })`), so nothing else of the story is another: its
- * args, its decorators, its play function.
+ * file's own and `__turbobook` for its JSX. It is made a function of those names, and called with
+ * what they are. The story is extended with the render, as a story file itself would write it
+ * (`Primary.extend({ render })`), so nothing else of the story is another: its args, its
+ * decorators, its play function.
  */
-export async function editedStory(
-  story: Story,
-  { names, jsx }: Names,
-  compiled: string,
-): Promise<Story> {
+export function editedStory(story: Story, { names, jsx }: Names, compiled: string): Story {
   const known = Object.keys(names);
-  // The browser loads it as a module of its own, from memory: a function of the names, that gives the expression.
-  const url = URL.createObjectURL(
-    new Blob(
-      [`export default function (__turbobook, ${known.join(', ')}) {\nreturn ${compiled}\n}`],
-      { type: 'text/javascript' },
-    ),
-  );
-  let render: unknown;
-  try {
-    const module = (await import(/* @vite-ignore */ url)) as {
-      default: (jsx: object, ...values: unknown[]) => unknown;
-    };
-    render = module.default(jsxOf(jsx), ...known.map((name) => names[name]));
-  } finally {
-    URL.revokeObjectURL(url);
-  }
+  const render: unknown = new Function(
+    '__turbobook',
+    ...known,
+    `'use strict';\nreturn ${compiled}`,
+  )(jsxOf(jsx), ...known.map((name) => names[name]));
   if (typeof render !== 'function') throw new Error('What was typed is not a render function.');
   // Every story is made by `define.ts`, which gives it `extend`.
   return (story as Story & { extend(input: { render: unknown }): Story }).extend({ render });

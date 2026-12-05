@@ -129,7 +129,7 @@ async function loadStory({ storyId, code }: PageState): Promise<Entry> {
   if (!entry.names) throw new Error(`${entry.title} / ${entry.name} cannot be drawn another way.`);
   return {
     ...entry,
-    default: await editedStory(entry.default, await entry.names(), code),
+    default: editedStory(entry.default, await entry.names(), code),
   };
 }
 
