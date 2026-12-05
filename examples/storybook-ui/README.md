@@ -34,7 +34,7 @@ imported, not run.
 pnpm --dir examples/storybook-ui build -o /tmp/storybook-ui-static
 pnpm node tools/extract-storybook.ts /tmp/storybook-ui-static
 
-# Turbobook: one module that imports every story file, served by Vite and imported by a browser
+# Turbobook: one module that imports every story file, bundled by Rolldown and run by a browser
 CONDITIONS=storybook pnpm node tools/extract.ts examples/storybook-ui 'core/src/**/*.stories.tsx'
 ```
 
