@@ -30,8 +30,10 @@ type Props = {
   globals: Globals;
   onChange: (name: string, value: unknown) => void;
   onReset: () => void;
-  /** Where the table stands under the story's code (the Controls panel): whether that was edited, which Reset then puts back too. */
+  /** The story's code was edited, which Reset puts back too. */
   edited?: boolean;
+  /** The story is drawn by code that takes no args: the controls change nothing, and say so, until Reset. */
+  off?: boolean;
 };
 
 /**
@@ -83,6 +85,7 @@ type ArgRowProps = {
   value: unknown;
   onChange: (name: string, value: unknown) => void;
   indent: boolean;
+  disabled: boolean;
 };
 
 /**
@@ -91,7 +94,7 @@ type ArgRowProps = {
  * reference, and a value read back from the URL is a new object that says the same. So this `memo` stays.
  */
 const ArgRow = memo(
-  function ArgRow({ row, value, onChange, indent }: ArgRowProps) {
+  function ArgRow({ row, value, onChange, indent, disabled }: ArgRowProps) {
     return (
       <tr data-arg={row.name} className="@max-md:block">
         <td
@@ -124,7 +127,7 @@ const ArgRow = memo(
               control={row.control}
               value={value}
               onChange={(next) => onChange(row.name, next)}
-              disabled={row.readonly}
+              disabled={row.readonly || disabled}
             />
           ) : (
             '-'
@@ -137,6 +140,7 @@ const ArgRow = memo(
     before.row === after.row &&
     before.onChange === after.onChange &&
     before.indent === after.indent &&
+    before.disabled === after.disabled &&
     sameArg(before.value, after.value),
 );
 
@@ -185,16 +189,13 @@ function Section({
   );
 }
 
-/**
- * In the table's corner: put the story back as its file has it. `edited` is there when the story's
- * code stands above the table (the Controls panel), and Reset then puts that back too.
- */
+/** In the table's corner: put the story back as its file has it, its args and, when that was edited, its code. */
 function Reset({
   edited,
   changed,
   onReset,
 }: {
-  edited?: boolean;
+  edited: boolean;
   changed: boolean;
   onReset: () => void;
 }) {
@@ -217,7 +218,7 @@ function Reset({
         <UndoIcon />
       </TooltipTrigger>
       <TooltipContent side="left">
-        {edited === undefined ? 'Reset controls' : 'Reset code and controls'}
+        {edited ? 'Reset code and controls' : 'Reset controls'}
       </TooltipContent>
     </Tooltip>
   );
@@ -247,7 +248,16 @@ function Empty({ reset }: { reset?: ReactNode }) {
   );
 }
 
-export function ControlsTable({ rows, own, args, globals, onChange, onReset, edited }: Props) {
+export function ControlsTable({
+  rows,
+  own,
+  args,
+  globals,
+  onChange,
+  onReset,
+  edited = false,
+  off = false,
+}: Props) {
   // The rows keep one `change` for as long as the table lives; it calls the `onChange` of the latest render.
   const latest = useRef(onChange);
   useLayoutEffect(() => void (latest.current = onChange));
@@ -256,14 +266,10 @@ export function ControlsTable({ rows, own, args, globals, onChange, onReset, edi
   // What the story renders with, as far as it is known here.
   const shown = rows.filter((row) => meets(row.if, { ...own, ...args }, globals));
   const reset = (
-    <Reset
-      edited={edited}
-      changed={(edited ?? false) || Object.keys(args).length > 0}
-      onReset={onReset}
-    />
+    <Reset edited={edited} changed={edited || Object.keys(args).length > 0} onReset={onReset} />
   );
-  // A story without controls still has code to put back, where the table stands under it.
-  if (shown.length === 0) return <Empty reset={edited !== undefined && reset} />;
+  // A story without controls can still have code to put back.
+  if (shown.length === 0) return <Empty reset={reset} />;
 
   const heading = 'bg-muted px-[15px] py-2.5 font-bold first:pl-5 last:pr-5';
   return (
@@ -284,6 +290,17 @@ export function ControlsTable({ rows, own, args, globals, onChange, onReset, edi
           </tr>
         </thead>
         <tbody className="@max-md:block">
+          {off && (
+            <tr className="@max-md:block">
+              <td
+                colSpan={4}
+                className="border-border bg-muted/40 text-muted-foreground border-b px-5 py-2 @max-md:block"
+                data-testid="controls-off"
+              >
+                The edited code sets the props now. Reset to use the controls again.
+              </td>
+            </tr>
+          )}
           {/* The rows arrive with each section's rows together, so grouping them keeps their order. */}
           {[...Map.groupBy(shown, (row) => row.category ?? '')].map(([category, inCategory]) => (
             <Section key={category} title={category} level="category" count={inCategory.length}>
@@ -302,6 +319,7 @@ export function ControlsTable({ rows, own, args, globals, onChange, onReset, edi
                         value={row.name in args ? args[row.name] : row.value}
                         onChange={change}
                         indent={subcategory !== ''}
+                        disabled={off}
                       />
                     ))}
                   </Section>

@@ -81,6 +81,10 @@ export const TheCodeIsEdited = meta.story({
       timeout: 5000,
     });
     expect(canvas.queryByRole('alert')).toBeNull();
+    // The JSX that was typed has its props written in it, so the controls are off until Reset.
+    const label = canvas.getByRole('textbox', { name: 'Set label' });
+    expect(label).toBeDisabled();
+    expect(canvas.getByTestId('controls-off')).toBeVisible();
     // What does not compile is said under the code, and is put back like anything else.
     await type('<Button label="Typed');
     expect(await canvas.findByRole('alert')).toHaveTextContent('This does not compile');
@@ -88,6 +92,7 @@ export const TheCodeIsEdited = meta.story({
     await waitFor(() => expect(editor).toHaveTextContent('<Button primary label="Button" />'));
     expect(canvas.queryByRole('alert')).toBeNull();
     expect(reset).toHaveAttribute('aria-disabled', 'true');
+    expect(label).toBeEnabled();
   },
 });
 

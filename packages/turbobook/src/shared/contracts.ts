@@ -192,9 +192,11 @@ export type PageState = {
  * How a story is drawn, as someone edited it in this tab. `text` is what was typed, which every
  * place that shows the story's code says. `compiled` is what of it last compiled, as a render a
  * story page can run (`PageState.code`), which every frame of the story in the tab has: while the
- * text does not compile, the story stays as it last did.
+ * text does not compile, the story stays as it last did. `args`: the render takes the story's args,
+ * as a function that was typed does. A piece of JSX has its props written in it, so the story's
+ * args change nothing of it, and the controls say so (`addons/controls/story.tsx`).
  */
-export type Edit = { text: string; compiled?: string };
+export type Edit = { text: string; compiled?: string; args: boolean };
 
 /**
  * What the top-level page owns. A global is session-wide. Addon state that belongs to one story and

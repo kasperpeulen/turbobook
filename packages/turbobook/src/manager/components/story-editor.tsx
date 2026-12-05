@@ -156,11 +156,12 @@ export function StoryEditor({
     const { compile } = await compiler();
     // Newer keys have come meanwhile: theirs is the word.
     if (!view.current || view.current.state.doc.toString() !== typedText) return;
-    const compiled = compile(typedText, code.edit === 'jsx');
+    const args = code.edit === 'function';
+    const compiled = compile(typedText, !args);
     if (compiled !== undefined)
-      return (setMistake(undefined), setEdit({ text: typedText, compiled }));
+      return (setMistake(undefined), setEdit({ text: typedText, compiled, args }));
     // The tab knows what was typed, and the story stays as the code last compiled.
-    setEdit({ text: typedText, compiled: edit?.compiled });
+    setEdit({ text: typedText, compiled: edit?.compiled, args });
     // Which line, when there is more than one.
     const line = typedText.includes('\n') && editor!.mistakeLine(view.current);
     setMistake(`This does not compile${line ? `: see line ${line}` : ''}.`);

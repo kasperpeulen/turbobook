@@ -130,6 +130,21 @@ export const Narrow = meta.story({
   decorators: [(Story) => <div className="border-border w-[360px] border-r">{Story()}</div>],
 });
 
+/**
+ * The story is drawn by JSX someone typed, which has its props written in it: the controls would
+ * change nothing, so they are off and say why. Reset puts back the code, and the controls with it.
+ */
+export const WithTheCodeEdited = meta.story({
+  decorators: [(Story) => <div className="w-[1000px]">{Story()}</div>],
+  args: { edited: true, off: true },
+  play: async ({ args, canvas, userEvent, expect }) => {
+    expect(canvas.getByTestId('controls-off')).toBeVisible();
+    expect(canvas.getByRole('textbox', { name: 'Set label' })).toBeDisabled();
+    await userEvent.click(canvas.getByRole('button', { name: 'Reset controls' }));
+    expect(args.onReset).toHaveBeenCalledOnce();
+  },
+});
+
 export const NoControls = meta.story({
   args: { rows: [], own: {} },
   decorators: [(Story) => <div className="h-64">{Story()}</div>],

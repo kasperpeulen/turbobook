@@ -46,7 +46,7 @@ export default function ControlsPanel() {
         />
       )}
       {/* Another story starts with every section open again. */}
-      <StoryControls key={storyId} storyId={storyId} data={data} code={data.code} />
+      <StoryControls key={storyId} storyId={storyId} data={data} />
     </>
   );
 }

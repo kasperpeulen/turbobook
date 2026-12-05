@@ -2,15 +2,7 @@
 // session. The Controls panel shows them for the story that is open, and a docs page for the story
 // its block names.
 import { reports } from 'turbobook/contracts';
-import {
-  sameArg,
-  useArgs,
-  useEdit,
-  useGlobals,
-  useReport,
-  type Prop,
-  type StoryCode,
-} from 'turbobook/manager';
+import { sameArg, useArgs, useEdit, useGlobals, useReport, type Prop } from 'turbobook/manager';
 
 import { controlsOf } from './rows.ts';
 import { ControlsTable } from './table.tsx';
@@ -18,19 +10,8 @@ import { ControlsTable } from './table.tsx';
 /** What the server says of a story's controls. The props go along: the story page of the tab reports the story too, and what it says is newer. */
 export type StoryControlsData = ReturnType<typeof controlsOf> & { props: Prop[] };
 
-/**
- * `code`: the story's code stands above these controls (the Controls panel). Reset then puts the
- * code back too: the story as its file has it.
- */
-export function StoryControls({
-  storyId,
-  data,
-  code,
-}: {
-  storyId: string;
-  data: StoryControlsData;
-  code?: StoryCode;
-}) {
+/** Reset puts the story back as its file has it: its args, and its code where someone edited that. */
+export function StoryControls({ storyId, data }: { storyId: string; data: StoryControlsData }) {
   // The story page of this tab has run the story too, and what it reports is the newest: an edit
   // that nobody asked a run of yet, or everything, before any run.
   const reported = useReport(reports.prepared, storyId);
@@ -49,8 +30,10 @@ export function StoryControls({
       args={args}
       globals={globals}
       onChange={change}
-      onReset={() => (resetArgs(), code && setEdit(undefined))}
-      edited={code && edit !== undefined}
+      onReset={() => (resetArgs(), setEdit(undefined))}
+      edited={edit !== undefined}
+      // The story is drawn by JSX that was typed, which has its props written in it: its args change nothing.
+      off={edit?.compiled !== undefined && !edit.args}
     />
   );
 }
