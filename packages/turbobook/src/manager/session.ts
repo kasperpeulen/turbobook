@@ -1,4 +1,5 @@
-// The session: what this tab holds. The globals, and for every story the args that replace its own.
+// The session: what this tab holds. The globals, and for every story the args that replace its own
+// and its code when someone edited it.
 //
 // It lives in the tab's memory, so a control and the story follow a change at once. The URL of the
 // page that is open says the same (`?args=…&globals=…`) a moment later, because a browser lets a
@@ -67,14 +68,15 @@ const storyOf = ({ pathname }: Url): StoryId | undefined => /^\/story\/([^/]+)/.
 function withStory(
   session: SessionState,
   storyId: StoryId,
-  part: { args?: Args; globals?: Globals },
+  part: { args?: Args; globals?: Globals; code?: string },
 ): SessionState {
   const { [storyId]: before = { args: {}, globals: {} }, ...stories } = session.stories;
   const story = { ...before, ...part };
   return {
     ...session,
     stories:
-      Object.keys(story.args).length + Object.keys(story.globals).length > 0
+      Object.keys(story.args).length + Object.keys(story.globals).length > 0 ||
+      story.code !== undefined
         ? { ...stories, [storyId]: story }
         : stories,
   };
@@ -219,6 +221,19 @@ export function usePageState(storyId: StoryId, { own = false } = {}): PageState 
   const { mine } = useTools();
   const state = pageStateFor(session, storyId);
   return { ...state, globals: withoutKeys(own ? state.globals : session.globals, mine) };
+}
+
+/**
+ * A story's code as someone edited it in this tab, and a way to say what it is now. `undefined` is
+ * the story as its file has it. It is in no URL of the manager, as a story's own globals are not:
+ * every page of the story in this tab gets it, a frame on a docs page and the canvas alike.
+ */
+export function useCode(
+  storyId: StoryId,
+): [code: string | undefined, setCode: (code: string | undefined) => void] {
+  const code = useSession().stories[storyId]?.code;
+  const router = useRouter();
+  return [code, (next) => update((session) => withStory(session, storyId, { code: next }), router)];
 }
 
 /** The args that replace a story's own, a way to set some, and a way to take some of them, or all, out again. */

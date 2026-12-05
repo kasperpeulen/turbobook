@@ -3,10 +3,12 @@
 // each a story page in a frame, a docs component is drawn from the module of the manager that
 // exports it, and the rest is the manager's own components. Nothing of the author's MDX file runs
 // here; what runs is what the manager links.
+import type { EditorView } from '@codemirror/view';
 import {
   Component,
   Suspense,
   useEffect,
+  useEffectEvent,
   useRef,
   useState,
   type ComponentType,
@@ -22,7 +24,9 @@ import {
   StoryFrame,
   storyPageUrl,
   SyncIcon,
+  UndoIcon,
   useArgs,
+  useCode,
   useDocsComponents,
   useManager,
   usePageState,
@@ -63,7 +67,17 @@ const tool =
  * run through Vitest measured, when it has, and the frame's own default until the story says it. And
  * that the story is shown and not played: this is a page to read.
  */
-function Frame({ story, scale, reruns }: { story: DocsStory; scale?: number; reruns?: number }) {
+function Frame({
+  story,
+  scale,
+  reruns,
+  className,
+}: {
+  story: DocsStory;
+  scale?: number;
+  reruns?: number;
+  className?: string;
+}) {
   return (
     <StoryFrame
       storyId={story.id}
@@ -72,7 +86,7 @@ function Frame({ story, scale, reruns }: { story: DocsStory; scale?: number; rer
       scale={scale}
       reruns={reruns}
       shownOnly
-      className="block w-full border-0"
+      className={cn('block w-full border-0', className)}
     />
   );
 }
@@ -165,7 +179,8 @@ function CodeButtons({
   setOpen: (open: boolean) => void;
 }) {
   const [copied, setCopied] = useState(false);
-  const { text } = useStoryCode(code, storyId);
+  const [edited] = useCode(storyId);
+  const text = edited ?? code.text;
   return (
     <div className="mt-1.5 flex gap-1">
       <button
@@ -193,14 +208,76 @@ function CodeButtons({
   );
 }
 
+/** The editor, asked for when a story's code is first shown: a page that shows none does not load it. */
+const codeMirror = () => import('./code-mirror.ts');
+
+/** How long the code has to be still before the story runs it: half-typed code is an error most of the time. */
+const TYPING_MS = 200;
+
+/**
+ * A story's code, to edit: the story follows what is typed. First it is the code as the server
+ * coloured it, so it is there with the page; the editor takes its place once it has loaded, with
+ * the same text, colours and line numbers. What is typed goes to the session (`useCode`), and from
+ * there to every page of the story in this tab.
+ */
+function CodeEditor({ code, storyId, name }: { code: StoryCode; storyId: string; name: string }) {
+  const [edited, setCode] = useCode(storyId);
+  const host = useRef<HTMLDivElement>(null);
+  const view = useRef<EditorView>(undefined);
+  const [ready, setReady] = useState(false);
+  const typed = useRef<ReturnType<typeof setTimeout>>(undefined);
+  const change = useEffectEvent((text: string) => {
+    clearTimeout(typed.current);
+    typed.current = setTimeout(() => setCode(text === code.text ? undefined : text), TYPING_MS);
+  });
+  const first = useEffectEvent(() => edited ?? code.text);
+
+  useEffect(() => {
+    let gone = false;
+    void codeMirror().then(({ mount }) => {
+      if (gone) return;
+      view.current = mount(host.current!, {
+        doc: first(),
+        label: `Code of ${name}`,
+        onChange: change,
+      });
+      setReady(true);
+    });
+    return () => {
+      gone = true;
+      clearTimeout(typed.current);
+      view.current?.destroy();
+      view.current = undefined;
+    };
+  }, [name]);
+
+  // The code was put back as its file has it (Reset), or the file itself changed: the editor follows.
+  useEffect(() => {
+    if (edited !== undefined || !view.current) return;
+    clearTimeout(typed.current);
+    void codeMirror().then(({ replace }) => view.current && replace(view.current, code.text));
+  }, [edited, code.text]);
+
+  return (
+    <div className="turbobook-editor" data-testid="docs-source">
+      {!ready && code.html && (
+        <div className="turbobook-source" dangerouslySetInnerHTML={{ __html: code.html }} />
+      )}
+      <div ref={host} />
+    </div>
+  );
+}
+
 /** Storybook's steps: zooming in shows the story at 1.25 times, out at 0.8. */
 const ZOOM_STEP = 0.8;
 
 /**
- * A story as Storybook shows it on a docs page: its frame, its code inside the same box when it is
- * asked for, and, for the primary story or when the page asks, a toolbar above it that reloads the
- * story, zooms it, and opens it alone. `at` is where on which page this canvas is. Its frame is one
- * of a pool and goes on to the next page; its zoom and whether its code is open do not.
+ * A story as Storybook shows it on a docs page: its frame, and, for the primary story or when the
+ * page asks, a toolbar above it that reloads the story, zooms it, and opens it alone. With its code
+ * shown it is laid out as an example of react.dev is: a tab with the name of the story's file, the
+ * code to the left, to edit, and the story to the right, following it; one above the other where
+ * there is no room. `at` is where on which page this canvas is. Its frame is one of a pool and goes
+ * on to the next page; its zoom and whether its code is open do not.
  */
 function Canvas({
   story,
@@ -220,6 +297,8 @@ function Canvas({
   const current = state.at === at ? state : { at, open: opened, scale: 1, reruns: state.reruns };
   if (current !== state) setState(current);
   const set = (patch: Partial<typeof state>) => setState({ ...current, ...patch });
+  const [edited, setCode] = useCode(story.id);
+  const editing = Boolean(code && current.open);
   return (
     <section className="my-6" data-testid="docs-story" data-story={story.id}>
       <div className="border-border bg-canvas overflow-hidden rounded-md border shadow-sm">
@@ -270,14 +349,39 @@ function Canvas({
             <OpenAlone story={story} />
           </div>
         )}
-        <Frame story={story} scale={current.scale} reruns={current.reruns} />
-        {code && current.open && (
-          <Source
-            code={code}
-            storyId={story.id}
-            className="border-border border-t [&_pre]:rounded-none [&_pre]:border-0 [&_pre]:px-6 [&_pre]:py-5"
-          />
+        {editing && (
+          <div className="border-border bg-background flex h-10 items-center justify-between border-b pr-1.5 pl-4">
+            <span className="border-primary text-primary flex h-full items-center border-b-2 text-[13px] font-bold">
+              {code?.file ?? 'Code'}
+            </span>
+            <button
+              type="button"
+              className={quiet}
+              disabled={edited === undefined}
+              onClick={() => setCode(undefined)}
+            >
+              <UndoIcon />
+              Reset
+            </button>
+          </div>
         )}
+        {/* The frame keeps its place in this list whether the code is shown or not: it is the same frame. */}
+        <div className={cn(editing && 'grid md:grid-cols-2')}>
+          <div className={cn(editing && 'border-border max-md:border-t md:border-l')}>
+            {/* Next to its code the story has the height of the code, when that is taller. */}
+            <Frame
+              story={story}
+              scale={current.scale}
+              reruns={current.reruns}
+              className={cn(editing && 'md:min-h-full')}
+            />
+          </div>
+          {code && current.open && (
+            <div className="order-first max-h-[406px] min-w-0 overflow-auto">
+              <CodeEditor code={code} storyId={story.id} name={story.name} />
+            </div>
+          )}
+        </div>
       </div>
       {code && (
         <CodeButtons

@@ -42,7 +42,7 @@ const inline = story('Inline1', {
 const block = (name: string, props: Record<string, unknown> = {}, line = 1) =>
   ({ type: 'block', name, props, line }) as DocsPart;
 /** A story's code, as the stand-in below colours it. */
-const code = (text: string) => ({ text, html: `<pre>${text}</pre>` });
+const code = (text: string) => ({ text, html: `<pre>${text}</pre>`, file: 'Button.stories.tsx' });
 const FILES: Record<string, string> = { '/project/src/README.md': '# Read me' };
 
 /** The parts the endpoint answers with, for a page with these parts of its own (none: a generated page). */
@@ -113,7 +113,7 @@ test('a generated page is the same blocks: title, subtitle, description, the fir
     type: 'canvas',
     story: { id: 'example-button--primary', name: '', height: 68 },
     code: {
-      text: 'export const Primary = meta.story();',
+      ...code('export const Primary = meta.story();'),
       jsx: { component: 'Button', args: { label: 'Button' } },
     },
     toolbar: true,
@@ -289,7 +289,7 @@ test('a story that `of` names: in a canvas with its code open or left out, with 
         code: code('export const Large = meta.story();'),
         storyId: 'example-button--large',
       },
-      { type: 'source', code: code('npm install') },
+      { type: 'source', code: { text: 'npm install', html: '<pre>npm install</pre>' } },
     ],
   );
 });

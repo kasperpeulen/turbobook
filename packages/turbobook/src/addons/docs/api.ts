@@ -24,15 +24,18 @@ import { controlsOf } from '../controls/rows.ts';
 /** A story in a frame. `height` is how tall it is, if a run through Vitest has run it. */
 export type DocsStory = { id: string; name: string; height?: number };
 /**
- * How a story is written, to show under it. `text` is its code as it stands in its file, and `html`
- * that coloured. `jsx` is there instead of `html` when the story is its component and its args and
- * nothing else: the page then writes `<Button primary label="Go" />` itself, from the args as they
- * are now, so the code follows the controls. `args` are the story's own, as its run reported them.
+ * How a story is written. `text` is its code as it stands in its file, and `html` that coloured:
+ * what stands next to a story on a docs page, where it can be edited. `jsx` is there too when the
+ * story is its component and its args and nothing else: a `Source` block then writes
+ * `<Button primary label="Go" />` itself, from the args as they are now, so that code follows the
+ * controls. `args` are the story's own, as its run reported them.
  */
 export type StoryCode = {
   text: string;
   html?: string;
   jsx?: { component: string; args: Record<string, Encoded> };
+  /** The name of the file the story is written in: what the tab above its editor says. */
+  file?: string;
 };
 /** What the page draws. A block is one of these, or several: every story of `<Stories>` is a heading and a canvas. */
 export type ArticlePart =
@@ -95,13 +98,19 @@ const frame = async ({ turbobook }: Context, entry: StoryEntry, { withCode = tru
   const height = story?.reports['core/height']?.value as { height: number } | undefined;
   const text = (story ?? entry).code;
   const args = story?.prepared?.args;
-  // A story that is its component and its args: its code is written from the args, by the page. Any other is coloured here.
+  // A story that is its component and its args: a `Source` block writes its code from the args, on the page.
+  // Under a story the code is the story as it is written, coloured here, and can be edited there.
   const code: StoryCode | undefined =
     !withCode || text === undefined
       ? undefined
-      : entry.argsOnly && entry.component && args
-        ? { text, jsx: { component: entry.component.name, args } }
-        : { text, html: await turbobook.highlight(text) };
+      : {
+          text,
+          html: await turbobook.highlight(text),
+          file: entry.importPath.split('/').at(-1),
+          ...(entry.argsOnly &&
+            entry.component &&
+            args && { jsx: { component: entry.component.name, args } }),
+        };
   return {
     story: { id: entry.id, name: entry.name, height: height?.height } satisfies DocsStory,
     code,

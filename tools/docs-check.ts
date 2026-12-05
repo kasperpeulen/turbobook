@@ -242,17 +242,48 @@ await primary
     () => {},
     () => check('the controls of a docs page change its story', false),
   );
-// And the code under the story follows them: it is written from the args as they are now.
+// The code next to a story is the story as it is written, and it can be edited: the story follows.
 const primaryCanvas = docs
   .locator('[data-testid=docs-story][data-story="example-button--primary"]')
   .first();
 await primaryCanvas.getByRole('button', { name: 'Show code' }).click();
-const shown = (await primaryCanvas.getByTestId('docs-source').textContent()) ?? '';
+const editor = primaryCanvas.getByRole('textbox', { name: /^Code of/ });
+await editor.waitFor({ timeout: 10000 });
 check(
-  'the code a story block shows follows the args as they are edited',
-  shown.includes('label="Changed here"') && shown.startsWith('<Button'),
-  shown,
+  'the code next to a story is the story as it is written',
+  ((await editor.textContent()) ?? '').includes('export const Primary = meta.story('),
+  await editor.textContent(),
 );
+await editor.click();
+await page.keyboard.press('ControlOrMeta+a');
+// A render of its own: the args the controls just set do not reach it.
+await page.keyboard.insertText(
+  'export const Primary = meta.story({ render: () => <Button label="Typed here" /> });',
+);
+await primary
+  .getByRole('button', { name: 'Typed here' })
+  .waitFor({ timeout: 5000 })
+  .then(
+    () => {},
+    () => check('a story follows its code as it is edited on a docs page', false),
+  );
+// Code that does not compile is said where the story is, and the code as its file has it is one press away.
+await page.keyboard.insertText(' (');
+await primary
+  .locator('#turbobook-error')
+  .waitFor({ timeout: 5000 })
+  .then(
+    () => {},
+    () => check('code that does not compile is an error on the story page', false),
+  );
+await primaryCanvas.getByRole('button', { name: 'Reset', exact: true }).click();
+await primary
+  .getByRole('button', { name: 'Changed here' })
+  .waitFor({ timeout: 5000 })
+  .then(
+    () => {},
+    () => check('Reset shows the story as its file has it, with the args of the session', false),
+  );
 // Zoom and reload, and the frame stays as tall: nothing under it moves.
 const tall = () => primaryCanvas.evaluate((element) => element.getBoundingClientRect().height);
 const drawnAt = () =>

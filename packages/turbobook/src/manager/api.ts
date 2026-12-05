@@ -20,6 +20,7 @@ export type {
 
 export {
   useArgs,
+  useCode,
   useGlobal,
   useGlobals,
   useLinkSearch,

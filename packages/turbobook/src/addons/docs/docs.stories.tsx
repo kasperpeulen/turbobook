@@ -75,6 +75,7 @@ const PROPS = [
     kind: 'function' as const,
   },
 ];
+const VARIANTS = `export const Variants = meta.story({\n  render: (args) => VARIANTS.map((variant) => <Button key={variant} {...args} variant={variant} />),\n});`;
 const SIZES = `export const Sizes = meta.story({\n  render: (args) => SIZES.map((size) => <Button key={size} {...args} size={size} />),\n});`;
 
 const meta = preview.meta({
@@ -95,11 +96,8 @@ const meta = preview.meta({
           story: { id: SHOWN, name: 'Variants', height: 104 },
           toolbar: true,
           code: {
-            ...code('<Button />'),
-            jsx: {
-              component: 'Button',
-              args: { label: 'Button', primary: true, onClick: { $fn: 'onClick' } },
-            },
+            ...code(VARIANTS),
+            file: 'button.stories.tsx',
           },
         },
         { type: 'props', props: PROPS },
@@ -123,7 +121,7 @@ const meta = preview.meta({
 
 /** The page a component tagged `autodocs` gets: its name, its first story with its toolbar, its props, then every other story with its code under it. A story is its own page in a frame. */
 export const Generated = meta.story({
-  play: async ({ canvas, canvasElement, expect, userEvent }) => {
+  play: async ({ canvas, canvasElement, expect, userEvent, waitFor }) => {
     expect(canvas.getByRole('heading', { level: 1 })).toHaveTextContent('Button');
     expect(canvas.getAllByTestId('docs-story')).toHaveLength(2);
     expect(canvas.getByTitle('Sizes')).toHaveAttribute('height', '68');
@@ -133,11 +131,25 @@ export const Generated = meta.story({
       'href',
       expect.stringContaining(`/preview/${SHOWN}/`),
     );
-    // The code of a story that is its component and its args is written from its args.
+    // The code of a story is the story as it is written, under a tab with the name of its file.
     await userEvent.click(canvas.getAllByRole('button', { name: 'Show code' })[0]);
-    expect(canvas.getByTestId('docs-source')).toHaveTextContent(
-      '<Button label="Button" onClick={() => {}} primary />',
+    expect(canvas.getByTestId('docs-source')).toHaveTextContent('export const Variants');
+    expect(canvas.getByText('button.stories.tsx')).toBeVisible();
+    // It is an editor, and the story follows what is typed there: here the story is given one button.
+    await userEvent.click(await canvas.findByRole('textbox', { name: 'Code of Variants' }));
+    await userEvent.keyboard('{Control>}a{/Control}');
+    await userEvent.paste(
+      'export const Variants = meta.story({ render: () => <Button>Typed here</Button> });',
     );
+    const story = canvas.getByTitle<HTMLIFrameElement>('Variants');
+    await waitFor(() => expect(story.contentDocument?.body).toHaveTextContent(/^Typed here$/), {
+      timeout: 5000,
+    });
+    // Reset is the story as its file has it.
+    await userEvent.click(canvas.getByRole('button', { name: 'Reset' }));
+    await waitFor(() => expect(story.contentDocument?.body).toHaveTextContent('destructive'), {
+      timeout: 5000,
+    });
     // The table of contents links to the headings. It stands beside the page only where the page is at its full width, which a story's frame is not, so it is read off the page.
     const links = [...canvasElement.querySelectorAll('aside.turbobook-toc a')].map((link) =>
       link.getAttribute('href'),

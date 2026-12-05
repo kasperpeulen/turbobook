@@ -17,10 +17,21 @@ import {
 import { isPageState } from '../shared/navigate.ts';
 import { base, report, sendKey, setState, startRun } from './channel.ts';
 import type { Story } from './csf.ts';
+import type { Editable } from './edit.ts';
 import { describe, type Running } from './run.ts';
 
-/** `<story page>/entry.js`: the story, the title and name the index gives it, and in a static build its stylesheets. */
-type Entry = { default: Story; title: string; name: string; css?: string[] };
+/**
+ * `<story page>/entry.js`: the story, the title and name the index gives it, and in a static build
+ * its stylesheets. `edit` is what the story is run with once someone edits its code (`edit.ts`).
+ */
+type Entry = {
+  default: Story;
+  title: string;
+  name: string;
+  css?: string[];
+  exportName: string;
+  edit?: () => Promise<Editable>;
+};
 
 /** A story this page holds: from loading its entry to the end of its run. */
 type Run = {
@@ -87,6 +98,19 @@ async function load(storyId: StoryId): Promise<Entry> {
     if (updates !== before) return load(storyId);
     throw compileError ?? error;
   }
+}
+
+/**
+ * The story a state asks for: the one of its file, or, with `code`, that file compiled here with
+ * the edit in the story's place. Both are the same kind of thing to everything after this.
+ */
+async function loadStory({ storyId, code }: PageState): Promise<Entry> {
+  const entry = await load(storyId);
+  if (code === undefined) return entry;
+  if (!entry.edit)
+    throw new Error(`${entry.title} / ${entry.name} has no code that can be edited.`);
+  const [{ editedStory }, editable] = await Promise.all([import('./edit.ts'), entry.edit()]);
+  return { ...entry, default: await editedStory(editable, entry.exportName, code) };
 }
 
 /** A static build has a story's stylesheets as files. A fresh page links them; a story that arrives in place brings the list. */
@@ -158,7 +182,7 @@ async function execute(run: Run, previous: Run | undefined) {
   report(reports.render, { phase: 'loading' });
 
   // A run that is told to stop while its story is still on its way has nothing to stop or undo: it ends there.
-  const loading = load(run.state.storyId);
+  const loading = loadStory(run.state);
   loading.catch(() => {});
   const entry = await Promise.race([
     loading,
@@ -245,7 +269,8 @@ window.navigation?.addEventListener('navigate', (event) => {
     scroll: 'manual',
     async handler() {
       if (reload) start(current!.state);
-      else if (!sameStory || again) start(next);
+      // Other code is another story under the same name: it runs from its start.
+      else if (!sameStory || again || next.code !== current!.state.code) start(next);
       else if (storyPageUrl(base, next) !== storyPageUrl(base, current!.state)) update(next);
     },
   });

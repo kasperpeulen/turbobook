@@ -174,7 +174,13 @@ export type Globals = Record<string, unknown>;
  * The whole input of a story page. It is always a URL: the page reads it at load, and every later
  * change is a navigation to the next URL (section 3).
  */
-export type PageState = { storyId: StoryId; args: Args; globals: Globals };
+export type PageState = {
+  storyId: StoryId;
+  args: Args;
+  globals: Globals;
+  /** The story's code as someone edited it on its page, in place of what its file says. */
+  code?: string;
+};
 
 /**
  * What the top-level page owns. A global is session-wide. Addon state that belongs to one story and
@@ -187,13 +193,14 @@ export type SessionState = {
   /** An id for this tab, made once. Nothing reads it yet; it is the seam for shared state later. */
   tab: string;
   globals: Globals;
-  stories: Record<StoryId, { args: Args; globals: Globals }>;
+  stories: Record<StoryId, { args: Args; globals: Globals; code?: string }>;
 };
 
 export const pageStateFor = (session: SessionState, storyId: StoryId): PageState => ({
   storyId,
   args: session.stories[storyId]?.args ?? {},
   globals: { ...session.globals, ...session.stories[storyId]?.globals },
+  ...(session.stories[storyId]?.code !== undefined && { code: session.stories[storyId].code }),
 });
 
 const ORIGIN = 'http://turbobook.invalid';
@@ -226,16 +233,19 @@ const withSearch = (path: string, search: URLSearchParams) =>
   search.size > 0 ? `${path}?${search}` : path;
 
 /**
- * The story page: `<base>/preview/<storyId>/?args=<json>&globals=<json>`.
+ * The story page: `<base>/preview/<storyId>/?args=<json>&globals=<json>&code=<text>`. `code` is
+ * there only for a story someone edited on its page: the story as it is written now.
  * `base` has no trailing slash (`/__turbobook` in dev, `` or a deploy path in a static build).
  * The trailing slash is part of the format: the page's entry module is found relative to it.
- * A limit to know: args are in the URL, and a fresh page asks the server for it. Node refuses a
- * request whose headers pass 16 KB, which an object arg of about 200 small rows reaches.
+ * A limit to know: args and code are in the URL, and a fresh page asks the server for it. Node
+ * refuses a request whose headers pass 16 KB, which an object arg of about 200 small rows reaches,
+ * or an edited story of about 300 lines. A page that is navigated in place asks no server.
  */
 export function storyPageUrl(base: string, state: PageState): string {
   const search = new URLSearchParams();
   setRecord(search, 'args', state.args);
   setRecord(search, 'globals', state.globals);
+  if (state.code !== undefined) search.set('code', state.code);
   return withSearch(`${base}/preview/${encodeURIComponent(state.storyId)}/`, search);
 }
 
@@ -251,6 +261,7 @@ export function parseStoryPageUrl(base: string, href: string): PageState | null 
     storyId,
     args: record(url.searchParams.get('args')),
     globals: record(url.searchParams.get('globals')),
+    ...(url.searchParams.has('code') && { code: url.searchParams.get('code')! }),
   };
 }
 

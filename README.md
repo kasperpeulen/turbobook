@@ -202,6 +202,16 @@ This is where Turbobook is not faster: Storybook also switches inside a live fra
 
 A toolbar menu takes the same path: choosing "Dark" sets the global `theme`, and the frame is navigated to `…/?globals={"theme":"dark"}`.
 
+### You edit a story's code
+
+On a docs page a story's code stands next to it once it is shown, as an example of react.dev does, and it is an editor: the story follows what is typed. It works the same in dev and in a static build, because no server takes part.
+
+- **The code goes down as the args do.** The session holds the story's code as it was edited, and the frame is navigated to `…/?code=<the story as it is written now>`. It is in no URL of the manager.
+- **The story page compiles the story's file itself**, with the edit where the story stands: Sucrase takes the types out and turns JSX into calls and every `import` into a lookup.
+- **Nothing is bundled again.** Per story file the build writes one module more, `<story file>?turbobook-edit`: the file's own imports under the names the file gives them, and the file's text. So an edited story runs with the very modules the story already runs with: the same React, the same preview file, the same component. A story page loads that module, and the compiler, when a story is first edited.
+
+It costs: an edit can use what the story's file already imports, and nothing else. A story page that nobody edits loads what it did before (measured on this repository: the same files, 0.3 kB more). The editor is 137 kB gzip and the compiler 44 kB, each loaded when it is first needed.
+
 ### You save a file, in dev
 
 <picture><source media="(prefers-color-scheme: dark)" srcset="docs/diagrams/save-file.dark.svg"><img src="docs/diagrams/save-file.light.svg" width="400" alt="Saving a file in dev: Vite updates the story page in place, the server learns from Vite's module graph which stories load the file, and tells every open manager which answers to ask again."></picture>
@@ -476,7 +486,7 @@ The step debugger is state, not a message: a global says after which step the pl
 
 **Storybook today.** A docs page is rendered inside the preview, with the docs blocks and the MDX runtime in the preview's bundle. By default a React story on it is rendered inline, in the same document as the page.
 
-**Turbobook.** The manager renders the article, so it is in the first HTML. Every story on the page is that story's own page in a frame, loaded when it comes near the viewport. A docs page is an MDX file, as in Storybook, split by one rule: where an element is drawn is read off its import. Markdown and Storybook's blocks go to the manager as data. A docs component that the project's manager file exports is drawn by the manager, with its props as data and what it holds as more of the page. Any other JSX is the author's app code, so it runs on a story page, in a frame. No docs code runs in a story page, and nothing of the MDX file runs in the manager. Code is coloured on the server, by Shiki.
+**Turbobook.** The manager renders the article, so it is in the first HTML. Every story on the page is that story's own page in a frame, loaded when it comes near the viewport. A docs page is an MDX file, as in Storybook, split by one rule: where an element is drawn is read off its import. Markdown and Storybook's blocks go to the manager as data. A docs component that the project's manager file exports is drawn by the manager, with its props as data and what it holds as more of the page. Any other JSX is the author's app code, so it runs on a story page, in a frame. No docs code runs in a story page, and nothing of the MDX file runs in the manager. Code is coloured on the server, by Shiki, in the colours of react.dev's examples. A story's code can be edited where it stands: see [you edit a story's code](#you-edit-a-storys-code).
 
 **It costs.**
 

@@ -27,6 +27,20 @@ test('a story page URL without state is the bare path, with its trailing slash',
   assert.equal(c.storyPageUrl('', { storyId: 'a--b', args: {}, globals: {} }), '/preview/a--b/');
 });
 
+test('an edited story has its code in its page URL, as it was typed', () => {
+  const code = `export const Primary = meta.story({\n  render: () => <Button label="a & b = 100%" />,\n});`;
+  const state = { storyId: 'a--b', args: { size: 'large' }, globals: {}, code };
+  const url = c.storyPageUrl('', state);
+  assert.deepEqual(c.parseStoryPageUrl('', url), state);
+  // A story nobody edited has no such parameter, and an edit to nothing is still an edit.
+  assert.equal('code' in c.parseStoryPageUrl('', '/preview/a--b/')!, false);
+  assert.equal(c.parseStoryPageUrl('', c.storyPageUrl('', { ...state, code: '' }))?.code, '');
+  // The session gives a story its code on every page of it.
+  const session = { tab: 't', globals: {}, stories: { 'a--b': { args: {}, globals: {}, code } } };
+  assert.equal(c.pageStateFor(session, 'a--b').code, code);
+  assert.equal('code' in c.pageStateFor(session, 'other--story'), false);
+});
+
 test('a manager URL is not a story page URL', () => {
   assert.equal(c.parseStoryPageUrl('', '/story/a--b'), null);
 });

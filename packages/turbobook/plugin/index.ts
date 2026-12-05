@@ -25,6 +25,7 @@ import { loadApi, loadApis } from './apis.ts';
 import { buildTurbobook } from './build.ts';
 import { BUILT_IN } from './builtin.ts';
 import { createDevMiddleware } from './dev.ts';
+import { EDIT_QUERY, loadEdit } from './edit.ts';
 import { link, type Link } from './link.ts';
 import { docsModules, managerFileOf, mdxStories } from './mdx.ts';
 import { missingHalves } from './preview-halves.ts';
@@ -226,6 +227,8 @@ export function turbobook({
             '@vitest/spy',
             '@vitest/utils/error',
             '@jridgewell/trace-mapping',
+            // What a story page compiles an edited story with: there before the first edit, which would otherwise load the page again.
+            'sucrase',
           ].map((name) => `turbobook > ${name}`),
         },
         // The dev server watches the project's folder, and the static build is written into it. Vite
@@ -278,6 +281,9 @@ export function turbobook({
     },
 
     async load(id) {
+      // What an edited story of a file is run with.
+      if (id.endsWith(EDIT_QUERY))
+        return loadEdit(id, { root: config.root, jsx: (await getRenderer())?.node.jsx });
       // Under Vitest a story file itself is its stories' tests, and `?story` is its code (see `turbobook:vitest`).
       if (api)
         return loadEntry(api, id, (importPath) =>
