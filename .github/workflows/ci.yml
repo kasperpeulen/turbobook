@@ -47,7 +47,7 @@ jobs:
   # expired, blocks nobody. The token is only in this job, which runs none of the repository's code.
   deploy:
     needs: check
-    # A pull request gets a preview, behind the Vercel login (one from a fork has no token, and gets none).
+    # A pull request gets a preview, which anyone with its link can open (one from a fork has no token, and gets none).
     # A push to main is https://turbobook.vercel.app: main's build is the one Turbobook of everything.
     if: ${{ github.event_name == 'push' || !github.event.pull_request.head.repo.fork }}
     runs-on: ubuntu-26.04
@@ -64,6 +64,13 @@ jobs:
         with:
           name: demo
           path: demo
+      # A preview is public, as the demo is: the project asks no Vercel login of who opens one. It is
+      # said on every deploy, so it stays so whatever the project's settings are changed to by hand.
+      - run: |
+          curl --fail --silent --show-error --output /dev/null --request PATCH \
+            --header "Authorization: Bearer $VERCEL_TOKEN" --header 'Content-Type: application/json' \
+            --data '{"ssoProtection":null}' \
+            "https://api.vercel.com/v9/projects/$VERCEL_PROJECT_ID?teamId=$VERCEL_ORG_ID"
       # A folder without a package.json: Vercel builds nothing and serves the files. As one archive,
       # because it is thousands of files, many times a day.
       - id: deploy
