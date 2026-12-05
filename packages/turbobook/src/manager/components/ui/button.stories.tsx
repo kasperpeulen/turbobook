@@ -4,18 +4,20 @@ import { fn } from 'turbobook/test';
 import preview from '../../../../.turbobook/preview.tsx';
 import { Button } from './button.tsx';
 
-const VARIANTS = ['default', 'outline', 'secondary', 'ghost', 'destructive', 'link'] as const;
-const SIZES = ['xs', 'sm', 'default', 'lg'] as const;
-const ICON_SIZES = ['icon-xs', 'icon-sm', 'icon', 'icon-lg'] as const;
-
 const meta = preview.meta({
   title: 'Shadcn/Button',
   tags: ['autodocs'],
   component: Button,
   args: { children: 'Button', onClick: fn() },
   argTypes: {
-    variant: { control: 'select', options: VARIANTS },
-    size: { control: 'select', options: [...SIZES, ...ICON_SIZES] },
+    variant: {
+      control: 'select',
+      options: ['default', 'outline', 'secondary', 'ghost', 'destructive', 'link'],
+    },
+    size: {
+      control: 'select',
+      options: ['xs', 'sm', 'default', 'lg', 'icon-xs', 'icon-sm', 'icon', 'icon-lg'],
+    },
   },
 });
 
@@ -30,16 +32,42 @@ export const Default = meta.story({
 export const Variants = meta.story({
   render: (args) => (
     <div className="grid w-fit grid-cols-[repeat(6,auto)] items-center gap-3">
-      {VARIANTS.map((variant) => (
-        <Button key={variant} {...args} variant={variant}>
-          {variant}
-        </Button>
-      ))}
-      {VARIANTS.map((variant) => (
-        <Button key={variant} {...args} variant={variant} disabled>
-          {variant}
-        </Button>
-      ))}
+      <Button {...args} variant="default">
+        default
+      </Button>
+      <Button {...args} variant="outline">
+        outline
+      </Button>
+      <Button {...args} variant="secondary">
+        secondary
+      </Button>
+      <Button {...args} variant="ghost">
+        ghost
+      </Button>
+      <Button {...args} variant="destructive">
+        destructive
+      </Button>
+      <Button {...args} variant="link">
+        link
+      </Button>
+      <Button {...args} variant="default" disabled>
+        default
+      </Button>
+      <Button {...args} variant="outline" disabled>
+        outline
+      </Button>
+      <Button {...args} variant="secondary" disabled>
+        secondary
+      </Button>
+      <Button {...args} variant="ghost" disabled>
+        ghost
+      </Button>
+      <Button {...args} variant="destructive" disabled>
+        destructive
+      </Button>
+      <Button {...args} variant="link" disabled>
+        link
+      </Button>
     </div>
   ),
 });
@@ -47,16 +75,30 @@ export const Variants = meta.story({
 export const Sizes = meta.story({
   render: (args) => (
     <div className="flex items-end gap-3">
-      {SIZES.map((size) => (
-        <Button key={size} {...args} size={size}>
-          {size}
-        </Button>
-      ))}
-      {ICON_SIZES.map((size) => (
-        <Button key={size} {...args} size={size} variant="outline" aria-label={`Add (${size})`}>
-          <PlusIcon />
-        </Button>
-      ))}
+      <Button {...args} size="xs">
+        xs
+      </Button>
+      <Button {...args} size="sm">
+        sm
+      </Button>
+      <Button {...args} size="default">
+        default
+      </Button>
+      <Button {...args} size="lg">
+        lg
+      </Button>
+      <Button {...args} size="icon-xs" variant="outline" aria-label="Add (icon-xs)">
+        <PlusIcon />
+      </Button>
+      <Button {...args} size="icon-sm" variant="outline" aria-label="Add (icon-sm)">
+        <PlusIcon />
+      </Button>
+      <Button {...args} size="icon" variant="outline" aria-label="Add (icon)">
+        <PlusIcon />
+      </Button>
+      <Button {...args} size="icon-lg" variant="outline" aria-label="Add (icon-lg)">
+        <PlusIcon />
+      </Button>
     </div>
   ),
 });

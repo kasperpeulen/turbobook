@@ -29,6 +29,7 @@ import { createHighlighter, type BundledLanguage } from 'shiki';
 import type { Plugin } from 'vite';
 
 import { INLINE_TAG, type BlockProp, type DocsPart, type Json } from '../src/shared/contracts.ts';
+import { DARK, LIGHT } from './code-theme.ts';
 
 /** A node of MDX's tree: Markdown as HTML elements (hast), and MDX's own nodes among them. */
 type Node = {
@@ -79,7 +80,7 @@ const MADE = 'turbobook-md';
 const PIECE = 'turbobook-inline';
 
 /**
- * The colours of code: Shiki, with GitHub's light and dark themes, made once on the server. The
+ * The colours of code: Shiki, with the two themes of `code-theme.ts`, made once on the server. The
  * manager gets coloured HTML and runs no highlighter itself.
  */
 const LANGS = [
@@ -96,7 +97,7 @@ const LANGS = [
   'yaml',
 ] as const;
 const highlighter = createHighlighter({
-  themes: ['github-light', 'github-dark'],
+  themes: [LIGHT, DARK],
   langs: [...LANGS],
 });
 type Highlighter = Awaited<typeof highlighter>;
@@ -115,7 +116,7 @@ const hastOf = (shiki: Highlighter, code: string, lang = 'tsx'): Node => {
   // Each colour is `light-dark(light, dark)`: the `color-scheme` where the code stands picks one, as it does for the manager's own colours.
   return shiki.codeToHast(code.replace(/\n$/, ''), {
     lang: known as BundledLanguage,
-    themes: { light: 'github-light', dark: 'github-dark' },
+    themes: { light: LIGHT.name, dark: DARK.name },
     defaultColor: 'light-dark()',
   }) as Node;
 };

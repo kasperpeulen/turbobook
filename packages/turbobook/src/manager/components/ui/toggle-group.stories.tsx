@@ -3,17 +3,28 @@ import { fn } from 'turbobook/test';
 import preview from '../../../../.turbobook/preview.tsx';
 import { ToggleGroup, ToggleGroupItem } from './toggle-group.tsx';
 
-const items = ['left', 'center', 'right'].map((side) => (
-  <ToggleGroupItem key={side} value={side} className="capitalize">
-    {side}
-  </ToggleGroupItem>
-));
-
 const meta = preview.meta({
   title: 'Shadcn/Toggle Group',
   tags: ['autodocs'],
   component: ToggleGroup,
-  args: { 'aria-label': 'Align', defaultValue: ['center'], onValueChange: fn(), children: items },
+  args: {
+    'aria-label': 'Align',
+    defaultValue: ['center'],
+    onValueChange: fn(),
+    children: (
+      <>
+        <ToggleGroupItem value="left" className="capitalize">
+          left
+        </ToggleGroupItem>
+        <ToggleGroupItem value="center" className="capitalize">
+          center
+        </ToggleGroupItem>
+        <ToggleGroupItem value="right" className="capitalize">
+          right
+        </ToggleGroupItem>
+      </>
+    ),
+  },
   argTypes: {
     variant: { control: 'inline-radio', options: ['default', 'outline'] },
     size: { control: 'inline-radio', options: ['sm', 'default', 'lg'] },

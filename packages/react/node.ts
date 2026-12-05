@@ -17,12 +17,21 @@ type ArgType = {
   options?: string[];
 };
 
+/** Storybook's own, for one story file: by story id, what it could write of each story without running it. */
+type StoryDocs = {
+  extract(input: {
+    entry: object;
+  }): Promise<{ stories: Record<string, { snippet?: string }> } | undefined>;
+};
+
 let preset: Promise<{
   internal_getArgTypesData: (
     input: unknown,
     options: object,
   ) => Promise<Record<string, ArgType> | null>;
+  experimental_storyDocsProvider: (next: StoryDocs, options: object) => Promise<StoryDocs>;
 }>;
+let storyDocs: Promise<StoryDocs> | undefined;
 const presets = {
   apply: async (name: string, fallback: unknown) =>
     name === 'features' ? { docgenServer: true } : fallback,
@@ -81,7 +90,31 @@ function description(file: string, exportName: string): string {
   return description;
 }
 
+/**
+ * The code of each story of a file, written by Storybook's own story docs: the service that gives
+ * its docs pages their snippets, which reads the story file and runs nothing. Reached through the
+ * same preset as the props above, and as little public.
+ */
+async function snippets(file: string, title: string): Promise<Record<string, string>> {
+  // @ts-expect-error The preset ships no types: it is an internal entry.
+  preset ??= import('@storybook/react/preset');
+  storyDocs ??= preset.then(({ experimental_storyDocsProvider }) =>
+    experimental_storyDocsProvider({ extract: async () => undefined }, { presets }),
+  );
+  // It finds the file from the folder the process runs in.
+  const importPath = `./${path.relative(process.cwd(), file).split(path.sep).join('/')}`;
+  const found = await (
+    await storyDocs
+  ).extract({ entry: { type: 'story', id: '', name: '', title, importPath, tags: [] } });
+  return Object.fromEntries(
+    Object.entries(found?.stories ?? {}).flatMap(([id, { snippet }]) =>
+      snippet ? [[id, snippet]] : [],
+    ),
+  );
+}
+
 export default {
+  snippets,
   component: async (file, exportName, root) => ({
     description: description(file, exportName),
     props: await props(file, exportName, path.join(root, '.turbobook')),

@@ -10,14 +10,14 @@
 import { readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 
-import { chromium } from 'playwright-core';
+import { chromium, type Locator } from 'playwright-core';
 
 import type { Row } from '../packages/turbobook/src/shared/tree.ts';
 import { askRun } from './ask-run.ts';
 import { project, projectFile } from './project.ts';
 
 /** What this script keeps on a page: a mark that a reload would lose. The manager's own router is declared where it is set (`manager/client.tsx`). */
-declare const window: Window & typeof globalThis & { __kept?: true };
+declare const window: Window & typeof globalThis & { __kept?: true; __forged?: true };
 
 const args = process.argv.slice(2);
 const base = (
@@ -65,7 +65,7 @@ check(
     'The bar at the top of a page',
     'data-testid="docs-controls"',
     'onCreateAccount',
-    'export const LoggedOut = meta.story();',
+    'data-testid="source"',
     'Every story</h2>',
   ].every((text) => written.includes(text)),
   first,
@@ -193,40 +193,19 @@ check('and the server’s HTML already had it at that height', sent === pieceHei
   ...pieceHeight,
 });
 
-// A canvas shows its code.
+// Under a story stands how it is drawn, always: there is nothing to press to see it.
 const canvas = docs
   .locator('[data-testid=docs-story][data-story="example-header--logged-in"]')
   .first();
 check(
-  'a canvas starts with its code closed',
-  (await canvas.getByTestId('docs-source').count()) === 0,
+  'a canvas has its code under it, the JSX of its story',
+  ((await canvas.getByTestId('source').textContent()) ?? '').includes("name: 'Jane Doe'"),
+  await canvas.getByTestId('source').textContent(),
 );
-await canvas.getByRole('button', { name: 'Show code' }).click();
 check(
-  'and opens it',
-  ((await canvas.getByTestId('docs-source').textContent()) ?? '').includes("name: 'Jane Doe'"),
+  'and no button shows or hides it',
+  (await docs.getByRole('button', { name: /(Show|Hide) code/ }).count()) === 0,
 );
-
-// A frame goes on to the next page (the pool). Whether a canvas has its code open does not.
-const open = () => docs.getByTestId('docs-source').count();
-const go = (id: string) =>
-  page.evaluate((id) => void window.__turbobookRouter.navigate({ to: `/docs/${id}` }), id);
-await go('example-button--docs');
-await docs.getByRole('heading', { name: 'Button', level: 1 }).waitFor();
-check(
-  'a page that opens no code has none open, after a page that had',
-  (await open()) === 0,
-  await open(),
-);
-await go('example-header--docs');
-await docs.getByRole('heading', { name: 'Header', level: 1 }).waitFor();
-// The canvas that says `sourceState="shown"`, and the `<Source>` block.
-check(
-  'a canvas that starts with its code open has it open when the page is come to by a link',
-  (await open()) === 2,
-  await open(),
-);
-
 // The controls of a page change the story they are of, wherever the page shows it.
 await page.goto(`${base}/docs/example-button--docs`, { waitUntil: 'load' });
 const primary = page
@@ -242,16 +221,78 @@ await primary
     () => {},
     () => check('the controls of a docs page change its story', false),
   );
-// And the code under the story follows them: it is written from the args as they are now.
+// The code next to a story is how it is drawn, as one expression: its JSX, with its args in it.
+// The server writes it from the story's file, and no run is asked for it. It can be edited, and
+// the story follows.
 const primaryCanvas = docs
   .locator('[data-testid=docs-story][data-story="example-button--primary"]')
   .first();
-await primaryCanvas.getByRole('button', { name: 'Show code' }).click();
-const shown = (await primaryCanvas.getByTestId('docs-source').textContent()) ?? '';
+const editor = primaryCanvas.getByRole('textbox', { name: /^Code of/ });
+await editor.waitFor({ timeout: 10000 });
+const snippet = ((await editor.textContent()) ?? '').trim();
 check(
-  'the code a story block shows follows the args as they are edited',
-  shown.includes('label="Changed here"') && shown.startsWith('<Button'),
-  shown,
+  'the code under a story is its JSX, and nothing else of the story',
+  snippet.startsWith('<Button') && snippet.includes('primary') && !snippet.includes('meta.story'),
+  snippet,
+);
+await editor.click();
+await page.keyboard.press('ControlOrMeta+a');
+await page.keyboard.insertText('<Button label="Typed here" />');
+await primary
+  .getByRole('button', { name: 'Typed here' })
+  .waitFor({ timeout: 5000 })
+  .then(
+    () => {},
+    () => check('a story follows its code as it is edited on a docs page', false),
+  );
+// Code that does not compile is said next to the code, and the story stays as it was.
+await page.keyboard.insertText(' <');
+await primaryCanvas
+  .getByRole('alert')
+  .waitFor({ timeout: 5000 })
+  .then(
+    () => {},
+    () => check('code that does not compile is said next to the code', false),
+  );
+check(
+  'and the story stays as it was',
+  (await primary.getByRole('button', { name: 'Typed here' }).count()) === 1 &&
+    !(await primary.locator('#turbobook-error').isVisible()),
+);
+await primaryCanvas.getByRole('button', { name: 'Reset code' }).click();
+await primary
+  .getByRole('button', { name: 'Changed here' })
+  .waitFor({ timeout: 5000 })
+  .then(
+    () => {},
+    () => check('Reset shows the story as its file has it, with the args of the session', false),
+  );
+// Code runs for the manager's own frame and for nothing else. A link someone made up runs nothing:
+// opened in a tab of its own, or put into the manager's frame from outside it, as a page that
+// frames the manager can do.
+// The frame's own address with code added, so the frame keeps what the checks below look at.
+const forged = await primaryCanvas.locator('iframe').evaluate((frame) => {
+  const url = new URL((frame as HTMLIFrameElement).contentWindow!.location.href);
+  url.searchParams.set('code', 'globalThis.__forged = true; exports.default = () => null;');
+  return url.href;
+});
+const ran = (body: Locator) => body.evaluate(() => window.__forged ?? false);
+const tab = await browser.newPage();
+await tab.goto(forged, { waitUntil: 'load' });
+await tab.locator('#turbobook-root button').waitFor();
+check('code in a link runs nothing in a tab of its own', !(await ran(tab.locator('body'))));
+await tab.close();
+await primaryCanvas
+  .locator('iframe')
+  .evaluate(
+    (frame, url) => (frame as HTMLIFrameElement).contentWindow!.location.replace(url),
+    forged,
+  );
+await page.waitForTimeout(1000);
+await primary.locator('button').first().waitFor();
+check(
+  'and nothing when it is put into the frame of the manager',
+  !(await ran(primary.locator('body'))),
 );
 // Zoom and reload, and the frame stays as tall: nothing under it moves.
 const tall = () => primaryCanvas.evaluate((element) => element.getBoundingClientRect().height);
@@ -303,6 +344,54 @@ await primary
     () => {},
     () => check('and its story keeps the args it has', false),
   );
+
+// What was typed is the tab's, and not that one place's: the story's own page draws it too, and
+// says the same in its first panel, above the controls. Put back there, it is put back on the docs
+// page as well.
+await editor.click();
+await page.keyboard.press('ControlOrMeta+a');
+await page.keyboard.insertText('<Button label="Typed here" />');
+await primary.getByRole('button', { name: 'Typed here' }).waitFor({ timeout: 5000 });
+await page.getByTestId('sidebar').locator('a[href*="/story/example-button--primary"]').click();
+const own = page.frameLocator('[data-testid=canvas] iframe[data-story-frame]');
+await own
+  .getByRole('button', { name: 'Typed here' })
+  .waitFor({ timeout: 5000 })
+  .then(
+    () => {},
+    () => check('a story edited on a docs page is drawn that way on its own page', false),
+  );
+const panel = page.getByTestId('panel');
+const panelEditor = panel.getByRole('textbox', { name: /^Code of/ });
+await panelEditor.waitFor({ timeout: 10000 });
+check(
+  'and its first panel has the code as it was typed, above the controls',
+  ((await panelEditor.textContent()) ?? '').trim() === '<Button label="Typed here" />' &&
+    (await panel.evaluate(
+      (element) =>
+        (element
+          .querySelector('[data-testid=story-code]')!
+          .compareDocumentPosition(element.querySelector('[data-testid=controls]')!) &
+          Node.DOCUMENT_POSITION_FOLLOWING) !==
+        0,
+    )),
+  await panelEditor.textContent(),
+);
+await panel.getByRole('button', { name: 'Reset controls' }).click();
+await own
+  .getByRole('button', { name: 'Button', exact: true })
+  .waitFor({ timeout: 5000 })
+  .then(
+    () => {},
+    () => check('Reset in the panel shows the story as its file has it, code and args', false),
+  );
+await page.goBack();
+await editor.waitFor({ timeout: 10000 });
+check(
+  'and the docs page has it back too',
+  ((await editor.textContent()) ?? '').trim() === snippet,
+  await editor.textContent(),
+);
 
 // A docs page is for reading: a story on it is shown, and its test does not run.
 const asked: string[] = [];
@@ -389,7 +478,7 @@ if (!isStatic) {
     try {
       writeFileSync(storyFile, stories.replace("name: 'Jane Doe'", "name: 'Katherine Johnson'"));
       await docs
-        .getByTestId('docs-source')
+        .getByTestId('source')
         .filter({ hasText: 'Katherine Johnson' })
         .first()
         .waitFor({ timeout: 5000 });

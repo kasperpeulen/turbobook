@@ -1,9 +1,9 @@
 import type { ReactNode } from 'react';
 
-import { SHOWN } from '../../../.turbobook/fixtures.ts';
+import { code, SHOWN } from '../../../.turbobook/fixtures.ts';
 import { inManager, NOT_IN_FRAMES } from '../../../.turbobook/in-manager.tsx';
 import preview from '../../../.turbobook/preview.tsx';
-import type { ArticlePart, StoryCode, TocEntry } from './api.ts';
+import type { ArticlePart, TocEntry } from './api.ts';
 import DocsPage from './docs.tsx';
 
 const ID = 'example-button--docs';
@@ -36,11 +36,6 @@ const page = (
     answers: { [`docs/${ID}`]: { title, parts, toc } },
     components,
   }),
-});
-/** Code as the server colours it: Shiki's HTML. Here one colour, which is enough for a story of the page. */
-const code = (text: string): StoryCode => ({
-  text,
-  html: `<pre class="shiki" style="color:light-dark(#24292e, #e1e4e8)"><code>${text.replace(/&/g, '&amp;').replace(/</g, '&lt;')}</code></pre>`,
 });
 
 const PROPS = [
@@ -75,7 +70,8 @@ const PROPS = [
     kind: 'function' as const,
   },
 ];
-const SIZES = `export const Sizes = meta.story({\n  render: (args) => SIZES.map((size) => <Button key={size} {...args} size={size} />),\n});`;
+const VARIANTS = `(args) => (\n  <div className="flex gap-3">\n    {VARIANTS.map((variant) => (\n      <Button key={variant} {...args} variant={variant}>\n        {variant}\n      </Button>\n    ))}\n  </div>\n)`;
+const SIZES = `(args) => SIZES.map((size) => <Button key={size} {...args} size={size} />)`;
 
 const meta = preview.meta({
   title: 'Pages/Docs',
@@ -94,13 +90,7 @@ const meta = preview.meta({
           type: 'canvas',
           story: { id: SHOWN, name: 'Variants', height: 104 },
           toolbar: true,
-          code: {
-            ...code('<Button />'),
-            jsx: {
-              component: 'Button',
-              args: { label: 'Button', primary: true, onClick: { $fn: 'onClick' } },
-            },
-          },
+          code: code(VARIANTS, 'function'),
         },
         { type: 'props', props: PROPS },
         { type: 'heading', level: 2, text: 'Stories', id: 'stories' },
@@ -108,7 +98,7 @@ const meta = preview.meta({
         {
           type: 'canvas',
           story: { id: 'shadcn-button--sizes', name: 'Sizes', height: 68 },
-          code: code(SIZES),
+          code: code(SIZES, 'function'),
         },
       ],
       {
@@ -123,7 +113,7 @@ const meta = preview.meta({
 
 /** The page a component tagged `autodocs` gets: its name, its first story with its toolbar, its props, then every other story with its code under it. A story is its own page in a frame. */
 export const Generated = meta.story({
-  play: async ({ canvas, canvasElement, expect, userEvent }) => {
+  play: async ({ canvas, canvasElement, expect, userEvent, waitFor }) => {
     expect(canvas.getByRole('heading', { level: 1 })).toHaveTextContent('Button');
     expect(canvas.getAllByTestId('docs-story')).toHaveLength(2);
     expect(canvas.getByTitle('Sizes')).toHaveAttribute('height', '68');
@@ -133,11 +123,38 @@ export const Generated = meta.story({
       'href',
       expect.stringContaining(`/preview/${SHOWN}/`),
     );
-    // The code of a story that is its component and its args is written from its args.
-    await userEvent.click(canvas.getAllByRole('button', { name: 'Show code' })[0]);
-    expect(canvas.getByTestId('docs-source')).toHaveTextContent(
-      '<Button label="Button" onClick={() => {}} primary />',
+    // Under a story stands how it is drawn, one expression, always.
+    expect(canvas.getAllByTestId('source')[0]).toHaveTextContent('(args) => (');
+    expect(canvas.queryByRole('button', { name: /(Show|Hide) code/ })).toBeNull();
+    // It is an editor, and the story follows what is typed there: here the story is given one button.
+    // The editor is loaded when code is first shown, which on a machine that is busy takes a while.
+    const editor = await canvas.findByRole(
+      'textbox',
+      { name: 'Code of Variants' },
+      { timeout: 5000 },
     );
+    const type = async (text: string) => {
+      await userEvent.click(editor);
+      await userEvent.keyboard('{Control>}a{/Control}');
+      await userEvent.paste(text);
+    };
+    await type('() => <Button>Typed here</Button>');
+    const story = canvas.getByTitle<HTMLIFrameElement>('Variants');
+    const shows = (text: string | RegExp) =>
+      waitFor(() => expect(story.contentDocument?.body).toHaveTextContent(text), {
+        timeout: 5000,
+      });
+    await shows(/^Typed here$/);
+    // What does not compile is said next to the code, and the story stays as it was.
+    await type('() => <Button>Typed');
+    expect(await canvas.findByRole('alert')).toHaveTextContent('This does not compile');
+    await shows(/^Typed here$/);
+    // Reset, which is there once the code was edited, is the story as its file has it.
+    expect(canvas.getAllByRole('button', { name: 'Copy code' })).toHaveLength(2);
+    await userEvent.click(canvas.getByRole('button', { name: 'Reset code' }));
+    await shows('destructive');
+    expect(canvas.queryByRole('alert')).toBeNull();
+    expect(canvas.queryByRole('button', { name: 'Reset code' })).toBeNull();
     // The table of contents links to the headings. It stands beside the page only where the page is at its full width, which a story's frame is not, so it is read off the page.
     const links = [...canvasElement.querySelectorAll('aside.turbobook-toc a')].map((link) =>
       link.getAttribute('href'),
@@ -266,7 +283,7 @@ export const Written = meta.story({
   play: ({ canvas, expect }) => {
     expect(canvas.getByRole('heading', { level: 1 })).toHaveTextContent('Introduction');
     expect(canvas.getByTestId('docs-frame')).toBeVisible();
-    expect(canvas.getByTestId('docs-source')).toHaveTextContent('meta.story');
+    expect(canvas.getByTestId('source')).toHaveTextContent('meta.story');
   },
 });
 

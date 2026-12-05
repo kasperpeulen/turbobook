@@ -35,11 +35,15 @@ export const WithIcon = meta.story({
 export const Sizes = meta.story({
   render: (args) => (
     <div className="flex items-end gap-3">
-      {(['sm', 'default', 'lg'] as const).map((size) => (
-        <Toggle key={size} {...args} variant="outline" size={size}>
-          {size}
-        </Toggle>
-      ))}
+      <Toggle {...args} variant="outline" size="sm">
+        sm
+      </Toggle>
+      <Toggle {...args} variant="outline" size="default">
+        default
+      </Toggle>
+      <Toggle {...args} variant="outline" size="lg">
+        lg
+      </Toggle>
     </div>
   ),
 });

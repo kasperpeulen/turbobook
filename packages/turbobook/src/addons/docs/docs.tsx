@@ -14,15 +14,13 @@ import {
 } from 'react';
 import {
   api,
-  cn,
-  CopyIcon,
-  MarkupIcon,
   read,
   ShareAltIcon,
+  Source,
+  StoryEditor,
   StoryFrame,
   storyPageUrl,
   SyncIcon,
-  useArgs,
   useDocsComponents,
   useManager,
   usePageState,
@@ -33,12 +31,12 @@ import {
   ZoomResetIcon,
   type LoaderArgs,
   type Prop,
+  type StoryCode,
 } from 'turbobook/manager';
 
 import { StoryControls } from '../controls/story.tsx';
 import type server from './api.ts';
-import type { ArticlePart, DocsStory, StoryCode, TocEntry } from './api.ts';
-import { COLOURS, printJsx, textOf } from './snippet.ts';
+import type { ArticlePart, DocsStory, TocEntry } from './api.ts';
 
 /** A docs page, as data. */
 const article = (docsId: string) =>
@@ -93,134 +91,33 @@ function OpenAlone({ story }: { story: DocsStory }) {
   );
 }
 
-/** A colour of Shiki's, light and dark, as Shiki writes it on a token: the `color-scheme` where it stands picks one. */
-const colour = ([light, dark]: [string, string]) => ({ color: `light-dark(${light}, ${dark})` });
-
-/**
- * A story's code. Written from its args as they are now when it is its component and its args
- * (`<Button primary />`), so it follows the controls; as it stands in its file otherwise.
- */
-function useStoryCode(
-  code: StoryCode,
-  storyId?: string,
-): { text: string; html?: string; tokens?: ReturnType<typeof printJsx> } {
-  // The overrides the session holds for this story: what the controls changed.
-  const [overrides] = useArgs(storyId ?? '');
-  if (!code.jsx || !storyId) return code;
-  const tokens = printJsx(code.jsx.component, { ...code.jsx.args, ...overrides });
-  return { text: textOf(tokens), tokens };
-}
-
-function Source({
-  code,
-  storyId,
-  className,
-  dark,
-}: {
-  code: StoryCode;
-  storyId?: string;
-  className?: string;
-  dark?: boolean;
-}) {
-  const { html, tokens } = useStoryCode(code, storyId);
-  // Shiki's own HTML: a `pre` with a `code` in it, coloured, which the server made of the author's code.
-  if (!tokens)
-    return (
-      <div
-        className={cn('turbobook-source', dark && 'turbobook-source-dark', className)}
-        data-testid="docs-source"
-        dangerouslySetInnerHTML={{ __html: html! }}
-      />
-    );
-  return (
-    <div
-      className={cn('turbobook-source', dark && 'turbobook-source-dark', className)}
-      data-testid="docs-source"
-    >
-      <pre className="shiki" style={colour(COLOURS.plain)}>
-        <code>
-          {tokens.map(([kind, text], i) => (
-            <span key={i} style={colour(COLOURS[kind])}>
-              {text}
-            </span>
-          ))}
-        </code>
-      </pre>
-    </div>
-  );
-}
-
-const quiet =
-  'text-muted-foreground hover:text-foreground hover:bg-muted flex h-7 items-center gap-1.5 rounded-md px-2 text-[12px] font-bold';
-
-/** Under a canvas: show its code, which opens inside the canvas, and copy it. */
-function CodeButtons({
-  code,
-  storyId,
-  open,
-  setOpen,
-}: {
-  code: StoryCode;
-  storyId: string;
-  open: boolean;
-  setOpen: (open: boolean) => void;
-}) {
-  const [copied, setCopied] = useState(false);
-  const { text } = useStoryCode(code, storyId);
-  return (
-    <div className="mt-1.5 flex gap-1">
-      <button
-        type="button"
-        className={cn(
-          quiet,
-          open && 'bg-primary/10 text-primary hover:bg-primary/10 hover:text-primary',
-        )}
-        aria-expanded={open}
-        onClick={() => setOpen(!open)}
-      >
-        <MarkupIcon />
-        {open ? 'Hide code' : 'Show code'}
-      </button>
-      <button
-        type="button"
-        className={quiet}
-        onClick={() => void navigator.clipboard.writeText(text).then(() => setCopied(true))}
-        onBlur={() => setCopied(false)}
-      >
-        <CopyIcon />
-        {copied ? 'Copied' : 'Copy code'}
-      </button>
-    </div>
-  );
-}
-
 /** Storybook's steps: zooming in shows the story at 1.25 times, out at 0.8. */
 const ZOOM_STEP = 0.8;
 
 /**
- * A story as Storybook shows it on a docs page: its frame, its code inside the same box when it is
- * asked for, and, for the primary story or when the page asks, a toolbar above it that reloads the
- * story, zooms it, and opens it alone. `at` is where on which page this canvas is. Its frame is one
- * of a pool and goes on to the next page; its zoom and whether its code is open do not.
+ * A story as Storybook shows it on a docs page: its frame, and, for the primary story or when the
+ * page asks, a toolbar above it that reloads the story, zooms it, and opens it alone. Under the
+ * story stands how it is drawn, its JSX or its render function and nothing else of it, always, and
+ * it is an editor (`StoryEditor`). `at` is where on which page this canvas is. Its frame is one of
+ * a pool and goes on to the next page; its zoom does not.
  */
 function Canvas({
   story,
   code,
-  open: opened = false,
   toolbar,
   at,
 }: {
   story: DocsStory;
   code?: StoryCode;
-  open?: boolean;
   toolbar?: boolean;
   at: string;
 }) {
-  const [state, setState] = useState({ at, open: opened, scale: 1, reruns: 0 });
-  // Another page: this canvas starts as that page says, and its frame stays.
-  const current = state.at === at ? state : { at, open: opened, scale: 1, reruns: state.reruns };
+  type State = { at: string; scale: number; reruns: number };
+  const [state, setState] = useState<State>({ at, scale: 1, reruns: 0 });
+  // Another page: this canvas starts anew, and its frame stays.
+  const current = state.at === at ? state : { at, scale: 1, reruns: state.reruns };
   if (current !== state) setState(current);
-  const set = (patch: Partial<typeof state>) => setState({ ...current, ...patch });
+  const set = (patch: Partial<State>) => setState({ ...current, ...patch });
   return (
     <section className="my-6" data-testid="docs-story" data-story={story.id}>
       <div className="border-border bg-canvas overflow-hidden rounded-md border shadow-sm">
@@ -272,18 +169,18 @@ function Canvas({
           </div>
         )}
         <Frame story={story} scale={current.scale} reruns={current.reruns} />
-        {code && current.open && (
-          <Source code={code} storyId={story.id} dark className="border-border border-t" />
+        {code && (
+          // By the story: a frame of the pool that goes on to another story gets that story's editor.
+          <StoryEditor
+            key={story.id}
+            storyId={story.id}
+            name={story.name}
+            code={code}
+            reset
+            className="border-border border-t"
+          />
         )}
       </div>
-      {code && (
-        <CodeButtons
-          code={code}
-          storyId={story.id}
-          open={current.open}
-          setOpen={(open) => set({ open })}
-        />
-      )}
     </section>
   );
 }
@@ -435,17 +332,9 @@ function Part({ part, at }: { part: ArticlePart; at: string }) {
         </div>
       );
     case 'canvas':
-      return (
-        <Canvas
-          story={part.story}
-          code={part.code}
-          open={part.open}
-          toolbar={part.toolbar}
-          at={at}
-        />
-      );
+      return <Canvas story={part.story} code={part.code} toolbar={part.toolbar} at={at} />;
     case 'source':
-      return <Source code={part.code} storyId={part.storyId} className="my-6" />;
+      return <Source code={part.code} className="my-6" />;
     case 'controls':
       return (
         <div

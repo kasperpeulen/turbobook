@@ -47,7 +47,7 @@ jobs:
   # expired, blocks nobody. The token is only in this job, which runs none of the repository's code.
   deploy:
     needs: check
-    # A pull request gets a preview, behind the Vercel login (one from a fork has no token, and gets none).
+    # A pull request gets a preview, which anyone with its link can open (one from a fork has no token, and gets none).
     # A push to main is https://turbobook.vercel.app: main's build is the one Turbobook of everything.
     if: ${{ github.event_name == 'push' || !github.event.pull_request.head.repo.fork }}
     runs-on: ubuntu-26.04

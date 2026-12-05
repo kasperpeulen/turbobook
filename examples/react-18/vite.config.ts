@@ -6,6 +6,7 @@ import { defineConfig } from 'vite';
 
 // Not a package: a folder outside the workspace, with no dependencies and no build.
 import file from '../../outside-addon/addon.ts';
+import format from '../../oxfmt.config.ts';
 
 // A React 18 app. Its Turbobook shows the host's example and fixture stories, which are written for
 // any React, next to one of its own: the story pages render them with this app's React 18, while
@@ -25,6 +26,7 @@ export default defineConfig({
         'src/**/*.mdx',
       ],
       addons: [outline(), a11y(), file()],
+      format,
     }),
   ],
 });

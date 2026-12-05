@@ -1,4 +1,5 @@
-// The session: what this tab holds. The globals, and for every story the args that replace its own.
+// The session: what this tab holds. The globals, and for every story the args that replace its own
+// and how it is drawn when someone edited that.
 //
 // It lives in the tab's memory, so a control and the story follow a change at once. The URL of the
 // page that is open says the same (`?args=…&globals=…`) a moment later, because a browser lets a
@@ -18,6 +19,7 @@ import {
   MANAGER_GAP_MS,
   pageStateFor,
   type Args,
+  type Edit,
   type Encoded,
   type Globals,
   type Json,
@@ -67,14 +69,14 @@ const storyOf = ({ pathname }: Url): StoryId | undefined => /^\/story\/([^/]+)/.
 function withStory(
   session: SessionState,
   storyId: StoryId,
-  part: { args?: Args; globals?: Globals },
+  part: { args?: Args; globals?: Globals; edit?: Edit },
 ): SessionState {
   const { [storyId]: before = { args: {}, globals: {} }, ...stories } = session.stories;
   const story = { ...before, ...part };
   return {
     ...session,
     stories:
-      Object.keys(story.args).length + Object.keys(story.globals).length > 0
+      Object.keys(story.args).length + Object.keys(story.globals).length > 0 || story.edit
         ? { ...stories, [storyId]: story }
         : stories,
   };
@@ -219,6 +221,19 @@ export function usePageState(storyId: StoryId, { own = false } = {}): PageState 
   const { mine } = useTools();
   const state = pageStateFor(session, storyId);
   return { ...state, globals: withoutKeys(own ? state.globals : session.globals, mine) };
+}
+
+/**
+ * How a story is drawn as someone edited it in this tab, and a way to say what it is now.
+ * `undefined` is the story as its file has it. It is in no URL of the manager, as a story's own
+ * globals are not; every frame of the story in this tab has it (`StoryFrame`).
+ */
+export function useEdit(
+  storyId: StoryId,
+): [edit: Edit | undefined, setEdit: (edit: Edit | undefined) => void] {
+  const edit = useSession().stories[storyId]?.edit;
+  const router = useRouter();
+  return [edit, (next) => update((session) => withStory(session, storyId, { edit: next }), router)];
 }
 
 /** The args that replace a story's own, a way to set some, and a way to take some of them, or all, out again. */

@@ -17,10 +17,21 @@ import {
 import { isPageState } from '../shared/navigate.ts';
 import { base, report, sendKey, setState, startRun } from './channel.ts';
 import type { Story } from './csf.ts';
+import { editedStory, type Names } from './edit.ts';
 import { describe, type Running } from './run.ts';
 
-/** `<story page>/entry.js`: the story, the title and name the index gives it, and in a static build its stylesheets. */
-type Entry = { default: Story; title: string; name: string; css?: string[] };
+/**
+ * `<story page>/entry.js`: the story, the title and name the index gives it, and in a static build
+ * its stylesheets. `names` is what the story's file has at its top, which an edited story is run
+ * with (`edit.ts`): a story of a story file has it.
+ */
+type Entry = {
+  default: Story;
+  title: string;
+  name: string;
+  css?: string[];
+  names?: () => Promise<Names>;
+};
 
 /** A story this page holds: from loading its entry to the end of its run. */
 type Run = {
@@ -87,6 +98,39 @@ async function load(storyId: StoryId): Promise<Entry> {
     if (updates !== before) return load(storyId);
     throw compileError ?? error;
   }
+}
+
+/**
+ * A state as this page takes it. Code in a URL is run only when the page's host says the same: the
+ * manager writes the code it sends on the frame it sends it to (`data-code`), where only a page of
+ * this origin can write. A link someone made up has no such host: opened in a tab of its own,
+ * framed by another site, or put into the manager's frame from outside, it is the story as its
+ * file has it. So a link can run nothing here that its maker could not already run.
+ */
+function taken(state: PageState | null): PageState | null {
+  if (state?.code === undefined) return state;
+  let vouched: string | undefined;
+  try {
+    vouched = window.frameElement?.getAttribute('data-code') ?? undefined;
+  } catch {
+    // A host of another origin.
+  }
+  const { code, ...rest } = state;
+  return vouched === code ? state : rest;
+}
+
+/**
+ * The story a state asks for: the one of its file, or, with `code`, that story drawn by the render
+ * that was typed. Both are the same kind of thing to everything after this.
+ */
+async function loadStory({ storyId, code }: PageState): Promise<Entry> {
+  const entry = await load(storyId);
+  if (code === undefined) return entry;
+  if (!entry.names) throw new Error(`${entry.title} / ${entry.name} cannot be drawn another way.`);
+  return {
+    ...entry,
+    default: await editedStory(entry.default, await entry.names(), code),
+  };
 }
 
 /** A static build has a story's stylesheets as files. A fresh page links them; a story that arrives in place brings the list. */
@@ -158,7 +202,7 @@ async function execute(run: Run, previous: Run | undefined) {
   report(reports.render, { phase: 'loading' });
 
   // A run that is told to stop while its story is still on its way has nothing to stop or undo: it ends there.
-  const loading = load(run.state.storyId);
+  const loading = loadStory(run.state);
   loading.catch(() => {});
   const entry = await Promise.race([
     loading,
@@ -232,7 +276,7 @@ window.navigation?.addEventListener('navigate', (event) => {
   const own =
     isPageState(event.info) || (event.navigationType === 'traverse' && window.parent === window);
   if (!current || leaving || !event.canIntercept || !own) return;
-  const next = parseStoryPageUrl(base, event.destination.url);
+  const next = taken(parseStoryPageUrl(base, event.destination.url));
   if (!next) return;
   const reload = event.navigationType === 'reload';
   const sameStory = next.storyId === current.state.storyId;
@@ -245,7 +289,8 @@ window.navigation?.addEventListener('navigate', (event) => {
     scroll: 'manual',
     async handler() {
       if (reload) start(current!.state);
-      else if (!sameStory || again) start(next);
+      // Other code is another story under the same name: it runs from its start.
+      else if (!sameStory || again || next.code !== current!.state.code) start(next);
       else if (storyPageUrl(base, next) !== storyPageUrl(base, current!.state)) update(next);
     },
   });
@@ -307,5 +352,5 @@ if (import.meta.hot) {
   import.meta.hot.on('vite:beforeFullReload', () => void (leaving = true));
 }
 
-const first = parseStoryPageUrl(base, location.href);
+const first = taken(parseStoryPageUrl(base, location.href));
 if (first) start(first);

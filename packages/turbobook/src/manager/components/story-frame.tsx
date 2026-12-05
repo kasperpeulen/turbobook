@@ -11,7 +11,7 @@ import {
 import { rerunPage, showPage } from '../../shared/navigate.ts';
 import { useManager } from '../context.tsx';
 import { listen, record, useReport } from '../reports.ts';
-import { useLinkSearch, usePageState } from '../session.ts';
+import { useEdit, useLinkSearch, usePageState } from '../session.ts';
 
 type Props = {
   storyId: string;
@@ -76,10 +76,13 @@ export function StoryFrame({
   const frame = useRef<HTMLIFrameElement>(null);
   // The story page's URL is its whole input: the session's globals, and the args it holds for this story.
   const state = usePageState(storyId, { own });
-  const url = storyPageUrl(
-    basename,
-    shownOnly ? { ...state, globals: { ...state.globals, [SHOWN_ONLY]: true } } : state,
-  );
+  // And how the story is drawn, when someone edited that in this tab.
+  const code = useEdit(storyId)[0]?.compiled;
+  const url = storyPageUrl(basename, {
+    ...state,
+    ...(shownOnly && { globals: { ...state.globals, [SHOWN_ONLY]: true } }),
+    ...(code !== undefined && { code }),
+  });
   const [src, setSrc] = useState(url);
   const sent = useRef({ url, reruns, storyId, at: 0 });
   const heard = useRef<ReturnType<typeof listen>>(undefined);
@@ -221,6 +224,8 @@ export function StoryFrame({
       className={className}
       style={zoomed}
       data-story-frame={storyId}
+      // The page runs the code of its URL only when its host says the same here (`taken` in `preview/page.ts`).
+      data-code={code}
       {...(height !== undefined && { loading: 'lazy' as const, height: inner })}
     />
   );
