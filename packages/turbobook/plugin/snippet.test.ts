@@ -72,6 +72,8 @@ test('code is laid out by the formatter, as wide as it is asked, and stays an ex
     await formatted('(args) => <Button {...args} />', WIDE, { printWidth: 10 }),
     '(args) => <Button {...args} />',
   );
+  // A project without semicolons: the code does not start with one.
+  assert.equal(await formatted('<Button />', WIDE, { semi: false }), '<Button />');
   // What the formatter cannot read stays as it is.
   assert.equal(await formatted('<Button', WIDE), '<Button');
 });

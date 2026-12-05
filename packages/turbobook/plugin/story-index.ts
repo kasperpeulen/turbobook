@@ -34,8 +34,6 @@ export type StoryEntry = contracts.StoryEntry & {
   code?: string;
   /** What the meta says under the page's title: `parameters.docs.subtitle`, when it is written as text. */
   subtitle?: string;
-  /** The story is its component with its args, and nothing else: no `render` of its own or of its meta. Its code can then be written from its args, as they are now. */
-  argsOnly?: boolean;
   /** The preview file the meta is made with (`preview.meta(…)`), whose `tags` every story of the file starts from. */
   preview?: string;
   /** The meta's tags as written: a generated docs page has them, as in Storybook, and not those of a story. */
@@ -259,7 +257,6 @@ export async function parseStoryFile(
       ...((value(metaInput, 'tags') as string[] | undefined) ?? []),
       ...(property(metaInput, 'play') ? ['play-fn'] : []),
     ],
-    argsOnly: component !== undefined && !property(metaInput, 'render'),
   };
   const subtitle = value(property(property(metaInput, 'parameters'), 'docs'), 'subtitle');
 
@@ -298,7 +295,6 @@ export async function parseStoryFile(
         ]),
       ],
       // An extended story renders as the one it extends, unless it says otherwise.
-      argsOnly: (base.argsOnly ?? false) && !property(story.input, 'render'),
       ...(typeof subtitle === 'string' && { subtitle }),
       ...(preview && { preview }),
       ...(parameters && { parameters }),

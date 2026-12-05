@@ -248,7 +248,7 @@
   /*
    * A story's code, to edit. First the code as the server coloured it, then CodeMirror in its place:
    * both have the same type and the same room around the text, so nothing moves when the one takes
-   * over from the other (`addons/docs/code-mirror.ts`).
+   * over from the other (`components/code-mirror.ts`).
    */
   .turbobook-editor {
     @apply font-mono text-[13px] leading-[22px];

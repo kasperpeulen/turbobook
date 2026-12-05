@@ -1,6 +1,6 @@
 // What an endpoint can ask Turbobook for: it is `c.var.turbobook` in every route of the API.
 import type { DocsEntry, Entry, StoryEntry, StoryIndex } from '../../plugin/story-index.ts';
-import type { Turbobook, Story } from './contracts.ts';
+import type { Prop, Turbobook, Story } from './contracts.ts';
 
 export type { DocsEntry, Entry, StoryEntry, StoryIndex };
 export type { BlockProp, DocsPart, ImportRef, Prop } from './contracts.ts';
@@ -36,6 +36,12 @@ export type ServerApi = Omit<Turbobook, 'index' | 'story' | 'report'> & {
   /** A text file of the project, as it is on disk now. */
   text(file: string): Promise<string>;
   story(id: string): Promise<(Omit<Story, 'argTypes'> & StoryEntry) | undefined>;
+  /**
+   * The components the code of a story can draw, each with its props: what the story's file imports
+   * from the project's own files under a name JSX reads as a component. It is what an editor of
+   * the code offers while someone types.
+   */
+  tags(story: StoryEntry): Promise<Record<string, Prop[]>>;
   /** A story's code, to show next to it: how it is drawn, or the story as it is written when the renderer writes no such code. Nothing for a story without code of its own (a story of a docs page's own JSX). */
   code(story: StoryEntry): Promise<StoryCode | undefined>;
 };

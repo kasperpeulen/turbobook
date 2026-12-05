@@ -3,7 +3,7 @@
 // property, a value. Everything else is plain.
 //
 // Whoever colours code takes its colours from here: the server (Shiki, `plugin/code-theme.ts`) and
-// the manager, for the one piece of code it writes itself (`addons/docs/snippet.ts`).
+// the manager, for the editor of a story's code (`manager/components/code-mirror.ts`).
 
 /** A colour, light and dark. */
 type Pair = readonly [light: string, dark: string];

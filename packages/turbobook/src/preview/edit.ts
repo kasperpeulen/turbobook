@@ -1,5 +1,5 @@
 // A story whose render someone edited next to it. The manager compiled what was typed
-// (`addons/docs/compile.ts`), so what arrives here is JavaScript, and this page has no compiler.
+// (`manager/components/compile.ts`), so what arrives here is JavaScript, and this page has no compiler.
 // It is run with the names the story's own file has (`plugin/edit.ts`): nothing is bundled, in dev
 // or in a static build. So an edit can use what the file has at its top, and nothing else.
 import type { Story } from './csf.ts';

@@ -1,7 +1,7 @@
 // What is typed next to a story, as JavaScript a story page can run. The manager compiles it, so a
 // story page has no compiler, and code that does not compile is never sent.
 // The compiler is Sucrase, as in react-live: it takes the types out and turns JSX into calls. It is
-// asked for with the editor, when code is first shown.
+// asked for when something is first typed.
 import { transform } from 'sucrase';
 
 /**

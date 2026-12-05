@@ -28,7 +28,7 @@ const story = (exportName: string, more: Partial<StoryEntry> = {}): StoryEntry =
   ...more,
 });
 const stories = [
-  story('Primary', { argsOnly: true, subtitle: 'Something to click' }),
+  story('Primary', { subtitle: 'Something to click' }),
   story('Large', { description: 'For a **big** moment.' }),
 ];
 const inline = story('Inline1', {

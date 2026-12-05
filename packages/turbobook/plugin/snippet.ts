@@ -53,6 +53,39 @@ export async function formatted(code: string, width: number, config?: FormatConf
   const { code: written, errors } = await format('story.tsx', `(${code});`, {
     ...config,
     printWidth: width,
+    // Without it a statement that starts with `(` or `<` is written with a semicolon before it.
+    semi: true,
   });
   return errors.length > 0 ? code : written.trimEnd().replace(/;$/, '');
+}
+
+/**
+ * What a story file imports under a name JSX reads as a component (it starts with a capital), and
+ * where from: `Button` of `import { Button } from './button.tsx'`. Not a type, which has no value,
+ * and not a namespace, which is no component.
+ */
+export function componentImports(code: string) {
+  const { program } = parseSync('story.tsx', code);
+  return program.body.flatMap((statement) =>
+    statement.type !== 'ImportDeclaration' || statement.importKind === 'type'
+      ? []
+      : statement.specifiers.flatMap((specifier) =>
+          specifier.type === 'ImportNamespaceSpecifier' ||
+          (specifier.type === 'ImportSpecifier' && specifier.importKind === 'type') ||
+          !/^[A-Z]/.test(specifier.local.name)
+            ? []
+            : [
+                {
+                  local: specifier.local.name,
+                  imported:
+                    specifier.type === 'ImportDefaultSpecifier'
+                      ? 'default'
+                      : specifier.imported.type === 'Identifier'
+                        ? specifier.imported.name
+                        : specifier.imported.value,
+                  source: statement.source.value,
+                },
+              ],
+        ),
+  );
 }

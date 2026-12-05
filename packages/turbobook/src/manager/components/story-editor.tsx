@@ -4,6 +4,7 @@
 // the story's code in this tab says the same, and every frame of the story draws it.
 import type { EditorView } from '@codemirror/view';
 import { CheckIcon, CopyIcon, UndoIcon } from '@storybook/icons';
+import { useQueryClient } from '@tanstack/react-query';
 import {
   useEffect,
   useEffectEvent,
@@ -17,6 +18,7 @@ import {
 import { CODE_BACKGROUND, lightDark } from '../../shared/code-colours.ts';
 import type { StoryCode } from '../../shared/server-api.ts';
 import { cn } from '../lib/utils.ts';
+import { api, read } from '../read.ts';
 import { useEdit } from '../session.ts';
 
 /**
@@ -85,11 +87,15 @@ export function useCopy(text: string) {
   const [copied, setCopied] = useState(false);
   return {
     copied,
+    // A page that is not served securely (a phone, by an address of the network) has no clipboard.
     copy: () =>
-      void navigator.clipboard.writeText(text).then(() => {
-        setCopied(true);
-        setTimeout(() => setCopied(false), 2000);
-      }),
+      void navigator.clipboard?.writeText(text).then(
+        () => {
+          setCopied(true);
+          setTimeout(() => setCopied(false), 2000);
+        },
+        () => {},
+      ),
   };
 }
 
@@ -171,6 +177,17 @@ export function StoryEditor({
     if (view.current) editor!.replace(view.current, next);
   };
   const start = useEffectEvent(() => text);
+  // What the code can name, for what the editor offers while typing. The server says it once per
+  // story, when it is first asked for; an editor that hears nothing offers nothing.
+  const queryClient = useQueryClient();
+  const tags = useEffectEvent(() =>
+    queryClient
+      .query({
+        ...read(api().tags[':storyId'], { param: { storyId } }),
+        staleTime: Infinity,
+      })
+      .catch(() => ({})),
+  );
 
   // The editor is asked for as a story's frame is loaded: when its code comes near, in the page or
   // in what scrolls it (a docs page, the panel).
@@ -194,6 +211,7 @@ export function StoryEditor({
       doc: start(),
       label: `Code of ${name}`,
       onChange: change,
+      tags,
     });
     return () => {
       clearTimeout(typed.current);

@@ -35,7 +35,7 @@ import { readProjectTools } from './project-tools.ts';
 import type { ProjectRenderer } from './renderer.ts';
 import { createReports } from './reports.ts';
 import type { Signal } from './signal.ts';
-import { expressionOf, formatted, NARROW, WIDE } from './snippet.ts';
+import { componentImports, expressionOf, formatted, NARROW, WIDE } from './snippet.ts';
 import { buildIndex, type StoryEntry, type StoryIndex } from './story-index.ts';
 import { createTests, type Fact, type Runner } from './tests.ts';
 
@@ -256,6 +256,21 @@ export function createServerApi({
           status: isTest(entry) ? worst(Object.values(facts)) : undefined,
           source: { file: path.join(root, entry.importPath), line: entry.line },
         };
+      },
+      async tags(story) {
+        const file = path.join(root, story.importPath);
+        const found = await Promise.all(
+          componentImports(await readFile(file, 'utf8')).map(
+            async ({ local, imported, source }) => {
+              const from = await resolve(source, file);
+              // A file of the project: the types of a package are the package's to document.
+              if (!from || from.includes('/node_modules/')) return [];
+              const meta = await api.component({ file: from, exportName: imported, name: local });
+              return meta && meta.props.length > 0 ? [[local, meta.props] as const] : [];
+            },
+          ),
+        );
+        return Object.fromEntries(found.flat());
       },
       async code(story) {
         const coloured = async (text: string) => ({ text, html: await highlight(text) });

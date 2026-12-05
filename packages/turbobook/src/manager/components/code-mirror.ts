@@ -3,8 +3,9 @@
 // are the ones the server gives code (`shared/code-colours.ts`), by the kinds CodeMirror's own
 // parser tells apart, so the code looks the same before and after the editor is there. No line
 // numbers: it is a few lines of JSX, not a file.
+import { autocompletion, completionKeymap, type CompletionContext } from '@codemirror/autocomplete';
 import { defaultKeymap, history, historyKeymap } from '@codemirror/commands';
-import { javascript } from '@codemirror/lang-javascript';
+import { javascript, tsxLanguage } from '@codemirror/lang-javascript';
 import {
   bracketMatching,
   ensureSyntaxTree,
@@ -14,10 +15,11 @@ import {
   syntaxTree,
 } from '@codemirror/language';
 import { EditorState } from '@codemirror/state';
-import { drawSelection, EditorView, keymap } from '@codemirror/view';
+import { drawSelection, EditorView, keymap, tooltips } from '@codemirror/view';
 import { tags } from '@lezer/highlight';
 
 import { CODE_BACKGROUND, CODE_COLOURS, lightDark } from '../../shared/code-colours.ts';
+import { completions, type Tags } from './complete.ts';
 
 const colour = (kind: keyof typeof CODE_COLOURS) => lightDark(CODE_COLOURS[kind]);
 
@@ -51,12 +53,52 @@ const look = EditorView.theme({
   '&.cm-focused > .cm-scroller > .cm-selectionLayer .cm-selectionBackground, .cm-selectionBackground':
     { backgroundColor: 'light-dark(#c8e1ff, #2f4f6f)' },
   '.cm-matchingBracket': { backgroundColor: 'light-dark(#e4e7eb, #343a46)', outline: 'none' },
+  // What is offered while typing, in the manager's own colours for something that floats.
+  '.cm-tooltip': {
+    backgroundColor: 'var(--popover)',
+    color: 'var(--popover-foreground)',
+    border: '1px solid var(--border)',
+    borderRadius: '6px',
+    boxShadow: '0 4px 12px rgb(0 0 0 / 0.12)',
+    overflow: 'hidden',
+  },
+  '.cm-tooltip.cm-tooltip-autocomplete > ul': {
+    fontFamily: 'var(--font-mono)',
+    fontSize: '12px',
+    maxHeight: '14em',
+  },
+  '.cm-tooltip.cm-tooltip-autocomplete > ul > li': { padding: '3px 8px', lineHeight: '20px' },
+  '.cm-tooltip-autocomplete ul li[aria-selected]': {
+    backgroundColor: 'var(--accent)',
+    color: 'var(--accent-foreground)',
+  },
+  '.cm-completionDetail': { color: 'var(--muted-foreground)', fontStyle: 'normal' },
+  '.cm-tooltip.cm-completionInfo': {
+    padding: '6px 10px',
+    maxWidth: '320px',
+    fontFamily: 'var(--font-sans)',
+    fontSize: '12px',
+  },
+  '.cm-completionIcon': { display: 'none' },
 });
 
-/** An editor in `parent`, with `doc` in it. `onChange` hears the text after every change of it. */
+/**
+ * An editor in `parent`, with `doc` in it. `onChange` hears the text after every change of it.
+ * `tags` gives what the code can name (`complete.ts`), asked for when something is first offered.
+ */
 export function mount(
   parent: HTMLElement,
-  { doc, label, onChange }: { doc: string; label: string; onChange: (text: string) => void },
+  {
+    doc,
+    label,
+    onChange,
+    tags: known,
+  }: {
+    doc: string;
+    label: string;
+    onChange: (text: string) => void;
+    tags: () => Promise<Tags>;
+  },
 ) {
   return new EditorView({
     parent,
@@ -68,7 +110,13 @@ export function mount(
         indentOnInput(),
         bracketMatching(),
         // Tab stays the browser's, so the keyboard can leave the editor.
-        keymap.of([...defaultKeymap, ...historyKeymap]),
+        keymap.of([...completionKeymap, ...defaultKeymap, ...historyKeymap]),
+        autocompletion(),
+        tsxLanguage.data.of({
+          autocomplete: async (context: CompletionContext) => completions(await known(), context),
+        }),
+        // In the page itself, and not in the editor: the editor stands in boxes that cut off what leaves them.
+        tooltips({ parent: document.body }),
         javascript({ jsx: true, typescript: true }),
         syntaxHighlighting(colours),
         look,
