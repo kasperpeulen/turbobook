@@ -178,7 +178,11 @@ export type PageState = {
   storyId: StoryId;
   args: Args;
   globals: Globals;
-  /** The story's code as someone edited it on its page, in place of what its file says. */
+  /**
+   * The story's code as someone edited it next to it, in place of what its file says. The frame it
+   * was edited next to has it, and no other page of the story: it is the state of that one place.
+   * A story page runs it only for a host of its own origin (`preview/page.ts`).
+   */
   code?: string;
 };
 
@@ -193,14 +197,13 @@ export type SessionState = {
   /** An id for this tab, made once. Nothing reads it yet; it is the seam for shared state later. */
   tab: string;
   globals: Globals;
-  stories: Record<StoryId, { args: Args; globals: Globals; code?: string }>;
+  stories: Record<StoryId, { args: Args; globals: Globals }>;
 };
 
 export const pageStateFor = (session: SessionState, storyId: StoryId): PageState => ({
   storyId,
   args: session.stories[storyId]?.args ?? {},
   globals: { ...session.globals, ...session.stories[storyId]?.globals },
-  ...(session.stories[storyId]?.code !== undefined && { code: session.stories[storyId].code }),
 });
 
 const ORIGIN = 'http://turbobook.invalid';
@@ -234,7 +237,7 @@ const withSearch = (path: string, search: URLSearchParams) =>
 
 /**
  * The story page: `<base>/preview/<storyId>/?args=<json>&globals=<json>&code=<text>`. `code` is
- * there only for a story someone edited on its page: the story as it is written now.
+ * there only in the frame a story was edited next to: the story as it is written now.
  * `base` has no trailing slash (`/__turbobook` in dev, `` or a deploy path in a static build).
  * The trailing slash is part of the format: the page's entry module is found relative to it.
  * A limit to know: args and code are in the URL, and a fresh page asks the server for it. Node

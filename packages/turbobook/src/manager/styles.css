@@ -253,6 +253,11 @@
   .turbobook-editor {
     @apply font-mono text-[13px] leading-[22px];
   }
+  /* Longer code scrolls inside its own box, either way, so the bar to scroll it sideways is always in reach. */
+  .turbobook-editor .turbobook-source pre,
+  .turbobook-editor .cm-editor {
+    max-height: 406px;
+  }
   .turbobook-editor .turbobook-source pre {
     @apply rounded-none border-0 py-4 pr-4 pl-0;
   }
@@ -263,7 +268,7 @@
     @apply inline-block w-11 pr-4 text-right;
     counter-increment: line;
     content: counter(line);
-    color: light-dark(#6a737d, #757575);
+    color: var(--turbobook-line-number);
   }
 
   /* The anchor of a heading: Storybook's link icon in the margin before it, when the heading is pointed at. */

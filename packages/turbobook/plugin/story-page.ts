@@ -45,9 +45,12 @@ ${head.join('\n')}
 </html>`;
 }
 
-/** `edit`: the address of what an edited story of this file is run with (`edit.ts`). The page asks for it when the story is first edited. */
+/**
+ * `edit`: the address of the file's text, for a story whose code can be edited (`edit.ts`). The
+ * page asks for it when the story is first edited; what the file imports comes with the file.
+ */
 const entryModule = (story: StoryEntry, file: string, edit?: string, css: string[] = []) =>
-  `export { ${story.exportName} as default } from ${JSON.stringify(file)};
+  `export { ${story.exportName} as default${edit ? ', __turbobookEdit as scope' : ''} } from ${JSON.stringify(file)};
 export const title = ${JSON.stringify(story.title)};
 export const name = ${JSON.stringify(story.name)};
 export const exportName = ${JSON.stringify(story.exportName)};

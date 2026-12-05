@@ -206,11 +206,12 @@ A toolbar menu takes the same path: choosing "Dark" sets the global `theme`, and
 
 On a docs page a story's code stands next to it once it is shown, as an example of react.dev does, and it is an editor: the story follows what is typed. It works the same in dev and in a static build, because no server takes part.
 
-- **The code goes down as the args do.** The session holds the story's code as it was edited, and the frame is navigated to `…/?code=<the story as it is written now>`. It is in no URL of the manager.
+- **The code goes down as the args do.** The canvas holds the code as it was edited, and navigates its one frame to `…/?code=<the story as it is written now>`. It is in no URL of the manager, and no other page of the story has it.
 - **The story page compiles the story's file itself**, with the edit where the story stands: Sucrase takes the types out and turns JSX into calls and every `import` into a lookup.
-- **Nothing is bundled again.** Per story file the build writes one module more, `<story file>?turbobook-edit`: the file's own imports under the names the file gives them, and the file's text. So an edited story runs with the very modules the story already runs with: the same React, the same preview file, the same component. A story page loads that module, and the compiler, when a story is first edited.
+- **Nothing is bundled again.** A story file's module says what it imports: the plugin adds `__turbobookEdit` to it, a function that gives the file's own imports by the names the file imports them from. So an edited story runs with the very bindings the story already runs with: the same React, the same preview file, the same component. The file's text is a module of its own, `<story file>?turbobook-edit`, which a story page loads, with the compiler, when a story is first edited.
+- **Code in a URL runs only for a host of the page's own origin.** A link someone made up is opened in a tab of its own, or framed by another site: there the story is the one its file has, and nothing of the link runs.
 
-It costs: an edit can use what the story's file already imports, and nothing else. A story page that nobody edits loads what it did before (measured on this repository: the same files, 0.3 kB more). The editor is 137 kB gzip and the compiler 44 kB, each loaded when it is first needed.
+It costs: an edit can use what the story's file imports and uses, and nothing else, and the project's own Vite plugins do not see the edited code. A story page that nobody edits loads the same files as before or one fewer, and 0.5 kB gzip more (measured on this repository, every story page against `main`). The editor is 137 kB gzip and the compiler 44 kB, each loaded when it is first needed.
 
 ### You save a file, in dev
 

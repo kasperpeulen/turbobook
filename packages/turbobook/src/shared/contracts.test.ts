@@ -35,10 +35,6 @@ test('an edited story has its code in its page URL, as it was typed', () => {
   // A story nobody edited has no such parameter, and an edit to nothing is still an edit.
   assert.equal('code' in c.parseStoryPageUrl('', '/preview/a--b/')!, false);
   assert.equal(c.parseStoryPageUrl('', c.storyPageUrl('', { ...state, code: '' }))?.code, '');
-  // The session gives a story its code on every page of it.
-  const session = { tab: 't', globals: {}, stories: { 'a--b': { args: {}, globals: {}, code } } };
-  assert.equal(c.pageStateFor(session, 'a--b').code, code);
-  assert.equal('code' in c.pageStateFor(session, 'other--story'), false);
 });
 
 test('a manager URL is not a story page URL', () => {

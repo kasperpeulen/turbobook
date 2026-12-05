@@ -1,6 +1,6 @@
-// A story that is its component and its args is shown as the JSX it renders: `<Button primary
-// label="Go" />`. The page writes it itself, from the args as they are now, so the code under a
-// story follows its controls. The rest of a page's code is coloured by Shiki on the server; this is
+// A `Source` block shows a story that is its component and its args as the JSX it renders:
+// `<Button primary label="Go" />`. The page writes it itself, from the args as they are now, so
+// that code follows the controls. The rest of a page's code is coloured by Shiki on the server; this is
 // the one piece of code the manager writes, so it says of each token which kind it is, and the
 // kinds have the colours the server gives them (`shared/code-colours.ts`).
 import { isOpaque } from 'turbobook/contracts';

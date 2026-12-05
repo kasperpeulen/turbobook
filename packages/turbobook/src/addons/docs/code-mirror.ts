@@ -42,7 +42,12 @@ const look = EditorView.theme({
   '.cm-scroller': { fontFamily: 'inherit', lineHeight: 'inherit' },
   '.cm-content': { padding: '16px 0', caretColor: colour('plain') },
   '.cm-line': { padding: '0 16px 0 0' },
-  '.cm-gutters': { color: colour('comment'), backgroundColor: 'transparent', border: 'none' },
+  // The numbers stay where they are while a long line is scrolled: the code goes under them.
+  '.cm-gutters': {
+    color: colour('comment'),
+    backgroundColor: lightDark(CODE_BACKGROUND),
+    border: 'none',
+  },
   '.cm-lineNumbers .cm-gutterElement': { minWidth: '44px', padding: '0 16px 0 0' },
   '.cm-cursor': { borderLeftColor: colour('plain') },
   '&.cm-focused > .cm-scroller > .cm-selectionLayer .cm-selectionBackground, .cm-selectionBackground':

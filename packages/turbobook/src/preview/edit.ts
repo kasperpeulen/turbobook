@@ -10,46 +10,53 @@ import { transform } from 'sucrase';
 
 import type { Story } from './csf.ts';
 
-/** `<story file>?turbobook-edit`: see `plugin/edit.ts`. */
+/** `<story file>?turbobook-edit`: the file's text. */
 export type Editable = {
   file: string;
   source: string;
   /** Where each story of the file stands in `source`, by the name it is exported under. */
   ranges: Record<string, [start: number, end: number]>;
-  /** The package JSX is compiled against, when the file has JSX and its renderer says one. */
-  jsx?: string;
-  /** What the file imports, by the name it imports it from. */
-  imports: Record<string, object>;
 };
+/** What a story file says of itself (`__turbobookEdit`): what it imports, by the name it imports it from, and the package its JSX is compiled against. */
+export type Scope = { jsx?: string; imports: Record<string, object> };
 
 /** The story `exportName` of a file, with `code` where the story stands in it. */
 export async function editedStory(
-  editable: Editable,
+  { file, source, ranges }: Editable,
+  { jsx, imports }: Scope,
   exportName: string,
   code: string,
 ): Promise<Story> {
-  const range = editable.ranges[exportName];
-  if (!range) throw new Error(`${editable.file} has no story "${exportName}" that can be edited.`);
-  const hasJsx = /\.[jt]sx$/.test(editable.file);
-  if (hasJsx && !editable.jsx)
-    throw new Error(`${editable.file} has JSX, and this project's renderer compiles none here.`);
-  const { code: compiled } = transform(
-    editable.source.slice(0, range[0]) + code + editable.source.slice(range[1]),
-    {
-      transforms: ['typescript', ...(hasJsx ? (['jsx'] as const) : []), 'imports'],
+  const range = ranges[exportName];
+  if (!range) throw new Error(`${file} has no story "${exportName}" that can be edited.`);
+  const hasJsx = /\.[jt]sx$/.test(file);
+  /** The lines of the file above the story: the editor counts its lines from the story's first. */
+  const above = source.slice(0, range[0]).split('\n').length - 1;
+  let compiled: string;
+  try {
+    compiled = transform(source.slice(0, range[0]) + code + source.slice(range[1]), {
+      transforms: ['typescript', ...(hasJsx && jsx ? (['jsx'] as const) : []), 'imports'],
       jsxRuntime: 'automatic',
-      jsxImportSource: editable.jsx,
+      jsxImportSource: jsx,
       production: true,
-      filePath: editable.file,
-    },
-  );
+    }).code;
+  } catch (error) {
+    // Sucrase says where in the file, at the end of its message: `(42:14)`.
+    const said = /^(?:Error transforming [^:]*: )?(.*) \((\d+):(\d+)\)$/s.exec(
+      (error as Error).message,
+    );
+    if (!said) throw error;
+    const failure = new SyntaxError(`${said[1]} (line ${Number(said[2]) - above})`);
+    failure.stack = failure.message;
+    throw failure;
+  }
   const exports: Record<string, unknown> = {};
   const require = (from: string) => {
-    if (!Object.hasOwn(editable.imports, from))
+    if (!Object.hasOwn(imports, from))
       throw new Error(
-        `"${from}" is not imported by ${editable.file} as it was built, so this page cannot load it. An edit can use what the file already imports.`,
+        `"${from}" is not imported by ${file}, so this page cannot load it. An edit can use what the file imports: ${Object.keys(imports).join(', ')}.`,
       );
-    return editable.imports[from];
+    return imports[from];
   };
   // The compiled file is a CommonJS module: a function of `require` and `exports`. The browser
   // loads it as a module of its own, from memory.

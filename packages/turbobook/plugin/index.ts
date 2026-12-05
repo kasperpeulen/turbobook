@@ -25,7 +25,7 @@ import { loadApi, loadApis } from './apis.ts';
 import { buildTurbobook } from './build.ts';
 import { BUILT_IN } from './builtin.ts';
 import { createDevMiddleware } from './dev.ts';
-import { EDIT_QUERY, loadEdit } from './edit.ts';
+import { editPlugin } from './edit.ts';
 import { link, type Link } from './link.ts';
 import { docsModules, managerFileOf, mdxStories } from './mdx.ts';
 import { missingHalves } from './preview-halves.ts';
@@ -281,9 +281,6 @@ export function turbobook({
     },
 
     async load(id) {
-      // What an edited story of a file is run with.
-      if (id.endsWith(EDIT_QUERY))
-        return loadEdit(id, { root: config.root, jsx: (await getRenderer())?.node.jsx });
       // Under Vitest a story file itself is its stories' tests, and `?story` is its code (see `turbobook:vitest`).
       if (api)
         return loadEntry(api, id, (importPath) =>
@@ -699,6 +696,12 @@ export function turbobook({
     stories.some((pattern) => path.matchesGlob(path.relative(config.root, file), pattern));
   return [
     core,
+    editPlugin({
+      root: () => config.root,
+      isStoryFile: (file) => !file.endsWith('.mdx') && isDocsPage(file),
+      // As a docs page's JSX is: against the renderer's own package.
+      jsx: async () => (await getRenderer())?.name,
+    }),
     mdxStories(async () => ({
       modules: docsModules(config.root),
       preview: previewFile(config.root),

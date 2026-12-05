@@ -19,8 +19,6 @@ export type Renderer = {
     exportName: string,
     root: string,
   ): Promise<{ description: string; props: Prop[] }>;
-  /** The package a story's JSX is compiled against when its code is edited on its page: `react`, for `react/jsx-runtime`. */
-  jsx?: string;
 };
 
 /** The project's renderer: its package (the author's JSX in a docs page is compiled against it) and its half for Node. */

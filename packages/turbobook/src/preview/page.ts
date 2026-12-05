@@ -17,12 +17,13 @@ import {
 import { isPageState } from '../shared/navigate.ts';
 import { base, report, sendKey, setState, startRun } from './channel.ts';
 import type { Story } from './csf.ts';
-import type { Editable } from './edit.ts';
+import type { Editable, Scope } from './edit.ts';
 import { describe, type Running } from './run.ts';
 
 /**
  * `<story page>/entry.js`: the story, the title and name the index gives it, and in a static build
- * its stylesheets. `edit` is what the story is run with once someone edits its code (`edit.ts`).
+ * its stylesheets. A story whose code can be edited has two things more (`edit.ts`): `scope`, what
+ * its file imports, and `edit`, the file's text.
  */
 type Entry = {
   default: Story;
@@ -30,6 +31,7 @@ type Entry = {
   name: string;
   css?: string[];
   exportName: string;
+  scope?: () => Scope;
   edit?: () => Promise<Editable>;
 };
 
@@ -101,16 +103,30 @@ async function load(storyId: StoryId): Promise<Entry> {
 }
 
 /**
+ * Code in a URL is run for a host of this page's own origin, and for nobody else: a link someone
+ * made up is opened in a tab of its own, or framed by another site, and there it is the story as
+ * its file has it. So a link can run nothing here that its maker could not already run.
+ */
+const hosted = (() => {
+  try {
+    return window.parent !== window && Boolean(window.parent.location.href);
+  } catch {
+    return false;
+  }
+})();
+
+/**
  * The story a state asks for: the one of its file, or, with `code`, that file compiled here with
  * the edit in the story's place. Both are the same kind of thing to everything after this.
  */
 async function loadStory({ storyId, code }: PageState): Promise<Entry> {
   const entry = await load(storyId);
-  if (code === undefined) return entry;
-  if (!entry.edit)
+  if (code === undefined || !hosted) return entry;
+  const { scope, edit } = entry;
+  if (!scope || !edit)
     throw new Error(`${entry.title} / ${entry.name} has no code that can be edited.`);
-  const [{ editedStory }, editable] = await Promise.all([import('./edit.ts'), entry.edit()]);
-  return { ...entry, default: await editedStory(editable, entry.exportName, code) };
+  const [{ editedStory }, editable] = await Promise.all([import('./edit.ts'), edit()]);
+  return { ...entry, default: await editedStory(editable, scope(), entry.exportName, code) };
 }
 
 /** A static build has a story's stylesheets as files. A fresh page links them; a story that arrives in place brings the list. */

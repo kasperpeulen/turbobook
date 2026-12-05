@@ -22,6 +22,8 @@ type Props = {
   own?: boolean;
   /** The story is there to be read: it is shown, and its test does not run (a docs page). */
   shownOnly?: boolean;
+  /** The story's code as it was edited next to this frame, in place of what its file says. */
+  code?: string;
   /**
    * The frame is as tall as its story (docs). The value is the height the server knows, if any.
    * Without this prop the frame fills its container (canvas).
@@ -68,6 +70,7 @@ export function StoryFrame({
   reruns = 0,
   own,
   shownOnly,
+  code,
   height: known,
   scale = 1,
   className,
@@ -76,10 +79,11 @@ export function StoryFrame({
   const frame = useRef<HTMLIFrameElement>(null);
   // The story page's URL is its whole input: the session's globals, and the args it holds for this story.
   const state = usePageState(storyId, { own });
-  const url = storyPageUrl(
-    basename,
-    shownOnly ? { ...state, globals: { ...state.globals, [SHOWN_ONLY]: true } } : state,
-  );
+  const url = storyPageUrl(basename, {
+    ...state,
+    ...(shownOnly && { globals: { ...state.globals, [SHOWN_ONLY]: true } }),
+    ...(code !== undefined && { code }),
+  });
   const [src, setSrc] = useState(url);
   const sent = useRef({ url, reruns, storyId, at: 0 });
   const heard = useRef<ReturnType<typeof listen>>(undefined);

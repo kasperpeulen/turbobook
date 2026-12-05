@@ -86,5 +86,4 @@ export default {
     description: description(file, exportName),
     props: await props(file, exportName, path.join(root, '.turbobook')),
   }),
-  jsx: 'react',
 } satisfies Renderer;

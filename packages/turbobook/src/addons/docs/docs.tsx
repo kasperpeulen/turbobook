@@ -12,6 +12,7 @@ import {
   useRef,
   useState,
   type ComponentType,
+  type CSSProperties,
   type ReactNode,
 } from 'react';
 import {
@@ -26,7 +27,6 @@ import {
   SyncIcon,
   UndoIcon,
   useArgs,
-  useCode,
   useDocsComponents,
   useManager,
   usePageState,
@@ -72,11 +72,14 @@ function Frame({
   scale,
   reruns,
   className,
+  code,
 }: {
   story: DocsStory;
   scale?: number;
   reruns?: number;
   className?: string;
+  /** The story's code as it was edited next to this frame. */
+  code?: string;
 }) {
   return (
     <StoryFrame
@@ -86,6 +89,7 @@ function Frame({
       scale={scale}
       reruns={reruns}
       shownOnly
+      code={code}
       className={cn('block w-full border-0', className)}
     />
   );
@@ -168,19 +172,15 @@ const quiet =
 
 /** Under a canvas: show its code, which opens inside the canvas, and copy it. */
 function CodeButtons({
-  code,
-  storyId,
+  text,
   open,
   setOpen,
 }: {
-  code: StoryCode;
-  storyId: string;
+  text: string;
   open: boolean;
   setOpen: (open: boolean) => void;
 }) {
   const [copied, setCopied] = useState(false);
-  const [edited] = useCode(storyId);
-  const text = edited ?? code.text;
   return (
     <div className="mt-1.5 flex gap-1">
       <button
@@ -217,39 +217,47 @@ const TYPING_MS = 200;
 /**
  * A story's code, to edit: the story follows what is typed. First it is the code as the server
  * coloured it, so it is there with the page; the editor takes its place once it has loaded, with
- * the same text, colours and line numbers. What is typed goes to the session (`useCode`), and from
- * there to every page of the story in this tab.
+ * the same text, colours and line numbers. `edited` is the code as it was typed, and `undefined`
+ * the story as its file has it; `onEdit` hears the next one once the keys are still.
  */
-function CodeEditor({ code, storyId, name }: { code: StoryCode; storyId: string; name: string }) {
-  const [edited, setCode] = useCode(storyId);
+function CodeEditor({
+  code,
+  name,
+  edited,
+  onEdit,
+}: {
+  code: StoryCode;
+  name: string;
+  edited: string | undefined;
+  onEdit: (code: string | undefined) => void;
+}) {
   const host = useRef<HTMLDivElement>(null);
   const view = useRef<EditorView>(undefined);
   const [ready, setReady] = useState(false);
   const typed = useRef<ReturnType<typeof setTimeout>>(undefined);
   const change = useEffectEvent((text: string) => {
     clearTimeout(typed.current);
-    typed.current = setTimeout(() => setCode(text === code.text ? undefined : text), TYPING_MS);
+    typed.current = setTimeout(() => onEdit(text === code.text ? undefined : text), TYPING_MS);
   });
-  const first = useEffectEvent(() => edited ?? code.text);
+  const mounted = useEffectEvent((mount: Awaited<ReturnType<typeof codeMirror>>['mount']) => {
+    view.current = mount(host.current!, {
+      doc: edited ?? code.text,
+      label: `Code of ${name}`,
+      onChange: change,
+    });
+    setReady(true);
+  });
 
   useEffect(() => {
     let gone = false;
-    void codeMirror().then(({ mount }) => {
-      if (gone) return;
-      view.current = mount(host.current!, {
-        doc: first(),
-        label: `Code of ${name}`,
-        onChange: change,
-      });
-      setReady(true);
-    });
+    void codeMirror().then(({ mount }) => !gone && mounted(mount));
     return () => {
       gone = true;
       clearTimeout(typed.current);
       view.current?.destroy();
       view.current = undefined;
     };
-  }, [name]);
+  }, []);
 
   // The code was put back as its file has it (Reset), or the file itself changed: the editor follows.
   useEffect(() => {
@@ -259,7 +267,12 @@ function CodeEditor({ code, storyId, name }: { code: StoryCode; storyId: string;
   }, [edited, code.text]);
 
   return (
-    <div className="turbobook-editor" data-testid="docs-source">
+    <div
+      className="turbobook-editor"
+      data-testid="docs-source"
+      // The colour of a line number, for the code the server coloured: the editor's own are the same.
+      style={{ '--turbobook-line-number': lightDark(CODE_COLOURS.comment) } as CSSProperties}
+    >
       {!ready && code.html && (
         <div className="turbobook-source" dangerouslySetInnerHTML={{ __html: code.html }} />
       )}
@@ -276,8 +289,10 @@ const ZOOM_STEP = 0.8;
  * page asks, a toolbar above it that reloads the story, zooms it, and opens it alone. With its code
  * shown it is laid out as an example of react.dev is: a tab with the name of the story's file, the
  * code to the left, to edit, and the story to the right, following it; one above the other where
- * there is no room. `at` is where on which page this canvas is. Its frame is one of a pool and goes
- * on to the next page; its zoom and whether its code is open do not.
+ * the canvas has no room. The code as it was edited is this canvas's own, and its one frame's: no
+ * other page of the story has it. `at` is where on which page this canvas is. Its frame is one of
+ * a pool and goes on to the next page; its zoom, whether its code is open and what was typed there
+ * do not.
  */
 function Canvas({
   story,
@@ -292,16 +307,16 @@ function Canvas({
   toolbar?: boolean;
   at: string;
 }) {
-  const [state, setState] = useState({ at, open: opened, scale: 1, reruns: 0 });
+  type State = { at: string; open: boolean; scale: number; reruns: number; code?: string };
+  const [state, setState] = useState<State>({ at, open: opened, scale: 1, reruns: 0 });
   // Another page: this canvas starts as that page says, and its frame stays.
   const current = state.at === at ? state : { at, open: opened, scale: 1, reruns: state.reruns };
   if (current !== state) setState(current);
-  const set = (patch: Partial<typeof state>) => setState({ ...current, ...patch });
-  const [edited, setCode] = useCode(story.id);
+  const set = (patch: Partial<State>) => setState({ ...current, ...patch });
   const editing = Boolean(code && current.open);
   return (
     <section className="my-6" data-testid="docs-story" data-story={story.id}>
-      <div className="border-border bg-canvas overflow-hidden rounded-md border shadow-sm">
+      <div className="border-border bg-canvas @container overflow-hidden rounded-md border shadow-sm">
         {toolbar && (
           <div
             className="border-border flex h-10 items-center justify-between border-b px-1.5"
@@ -357,8 +372,8 @@ function Canvas({
             <button
               type="button"
               className={quiet}
-              disabled={edited === undefined}
-              onClick={() => setCode(undefined)}
+              disabled={current.code === undefined}
+              onClick={() => set({ code: undefined })}
             >
               <UndoIcon />
               Reset
@@ -366,27 +381,34 @@ function Canvas({
           </div>
         )}
         {/* The frame keeps its place in this list whether the code is shown or not: it is the same frame. */}
-        <div className={cn(editing && 'grid md:grid-cols-2')}>
-          <div className={cn(editing && 'border-border max-md:border-t md:border-l')}>
+        <div className={cn(editing && 'grid @2xl:grid-cols-2')}>
+          <div className={cn(editing && 'border-border @max-2xl:border-t @2xl:border-l')}>
             {/* Next to its code the story has the height of the code, when that is taller. */}
             <Frame
               story={story}
               scale={current.scale}
               reruns={current.reruns}
-              className={cn(editing && 'md:min-h-full')}
+              className={cn(editing && '@2xl:min-h-full')}
+              code={current.code}
             />
           </div>
           {code && current.open && (
-            <div className="order-first max-h-[406px] min-w-0 overflow-auto">
-              <CodeEditor code={code} storyId={story.id} name={story.name} />
+            <div className="order-first min-w-0">
+              {/* By the story: a frame of the pool that goes on to another story gets that story's editor. */}
+              <CodeEditor
+                key={story.id}
+                code={code}
+                name={story.name}
+                edited={current.code}
+                onEdit={(next) => set({ code: next })}
+              />
             </div>
           )}
         </div>
       </div>
       {code && (
         <CodeButtons
-          code={code}
-          storyId={story.id}
+          text={current.code ?? code.text}
           open={current.open}
           setOpen={(open) => set({ open })}
         />
