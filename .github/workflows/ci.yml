@@ -64,13 +64,6 @@ jobs:
         with:
           name: demo
           path: demo
-      # A preview is public, as the demo is: the project asks no Vercel login of who opens one. It is
-      # said on every deploy, so it stays so whatever the project's settings are changed to by hand.
-      - run: |
-          curl --fail --silent --show-error --output /dev/null --request PATCH \
-            --header "Authorization: Bearer $VERCEL_TOKEN" --header 'Content-Type: application/json' \
-            --data '{"ssoProtection":null}' \
-            "https://api.vercel.com/v9/projects/$VERCEL_PROJECT_ID?teamId=$VERCEL_ORG_ID"
       # A folder without a package.json: Vercel builds nothing and serves the files. As one archive,
       # because it is thousands of files, many times a day.
       - id: deploy

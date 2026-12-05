@@ -123,7 +123,7 @@ Nothing reaches `main` without a pull request and a green `check`. That holds fo
 
 `https://turbobook.vercel.app` is public and is the static build of the repository's one Turbobook. The second job of the workflow, `deploy`, uploads the very files `check` built to the Vercel project `turbobook`, which is not connected to Git and builds nothing itself.
 
-- **Every pull request gets a preview** of its own build, linked on the pull request as its deployment. It is public: anyone with its link can open it, without a Vercel login (the `deploy` job says so to the project on every deploy).
+- **Every pull request gets a preview** of its own build, linked on the pull request as its deployment. It is public: anyone with its link can open it, without a Vercel login (the project's Deployment Protection is off, a setting of the project on Vercel).
 - **Every push to `main` deploys** `https://turbobook.vercel.app`, the one Turbobook of the repository.
 - `deploy` is not required for a merge. When it is red (Vercel is down, the token has expired), say so to the product owner and do not wait for it.
 
