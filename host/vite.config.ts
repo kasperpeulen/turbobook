@@ -7,6 +7,7 @@ import { defineConfig } from 'vite';
 
 // Not a package: a folder outside the workspace, with no dependencies and no build.
 import file from '../outside-addon/addon.ts';
+import format from '../oxfmt.config.ts';
 
 export default defineConfig({
   // A story of a package is shown with this project's React, whichever React that package would find by itself.
@@ -30,6 +31,8 @@ export default defineConfig({
       // `vitest` compares every story with the picture of it that is kept next to its file, made on
       // CI's Linux. A story tagged `!screenshot` has none.
       screenshots: true,
+      // The code of a story is written as the repository formats its own.
+      format,
     }),
   ],
 });

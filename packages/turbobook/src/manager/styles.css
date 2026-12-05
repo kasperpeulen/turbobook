@@ -261,6 +261,13 @@
   .turbobook-editor .turbobook-source pre {
     @apply rounded-none border-0 p-4;
   }
+  /* Where the code's tools stand over its corner, the first line ends before them: its end, and the caret there, can always be read. The editor's first line reads the same room (`code-mirror.ts`). */
+  .turbobook-editor[data-tools] {
+    --turbobook-code-end: 84px;
+  }
+  .turbobook-editor[data-tools] .turbobook-source .line:first-child {
+    padding-right: calc(var(--turbobook-code-end) - 1rem);
+  }
 
   /* The anchor of a heading: Storybook's link icon in the margin before it, when the heading is pointed at. */
   .turbobook-prose :is(h1, h2, h3, h4, h5, h6):has(> .turbobook-anchor) {

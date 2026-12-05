@@ -11,7 +11,7 @@ import {
 import { rerunPage, showPage } from '../../shared/navigate.ts';
 import { useManager } from '../context.tsx';
 import { listen, record, useReport } from '../reports.ts';
-import { useLinkSearch, usePageState } from '../session.ts';
+import { useEdit, useLinkSearch, usePageState } from '../session.ts';
 
 type Props = {
   storyId: string;
@@ -22,8 +22,6 @@ type Props = {
   own?: boolean;
   /** The story is there to be read: it is shown, and its test does not run (a docs page). */
   shownOnly?: boolean;
-  /** The story's render as it was edited next to this frame, compiled: in place of the story's own. */
-  code?: string;
   /**
    * The frame is as tall as its story (docs). The value is the height the server knows, if any.
    * Without this prop the frame fills its container (canvas).
@@ -70,7 +68,6 @@ export function StoryFrame({
   reruns = 0,
   own,
   shownOnly,
-  code,
   height: known,
   scale = 1,
   className,
@@ -79,6 +76,8 @@ export function StoryFrame({
   const frame = useRef<HTMLIFrameElement>(null);
   // The story page's URL is its whole input: the session's globals, and the args it holds for this story.
   const state = usePageState(storyId, { own });
+  // And how the story is drawn, when someone edited that in this tab.
+  const code = useEdit(storyId)[0]?.compiled;
   const url = storyPageUrl(basename, {
     ...state,
     ...(shownOnly && { globals: { ...state.globals, [SHOWN_ONLY]: true } }),

@@ -1,10 +1,26 @@
 // What an endpoint can ask Turbobook for: it is `c.var.turbobook` in every route of the API.
-import type { Snippet } from '../../plugin/snippet.ts';
 import type { DocsEntry, Entry, StoryEntry, StoryIndex } from '../../plugin/story-index.ts';
 import type { Turbobook, Story } from './contracts.ts';
 
-export type { DocsEntry, Entry, Snippet, StoryEntry, StoryIndex };
+export type { DocsEntry, Entry, StoryEntry, StoryIndex };
 export type { BlockProp, DocsPart, ImportRef, Prop } from './contracts.ts';
+
+/**
+ * How a story is written, to show next to it. `text` is the code and `html` that coloured.
+ * `edit` says the code is how the story is drawn, as one expression, and can be edited: a piece of
+ * JSX, or a function that draws the story. The renderer writes it from the story's file, with the
+ * story's args in it, the project's formatter lays it out, and nothing runs for it. Nothing else of a story is shown or edited there:
+ * its args have their controls, and its play function is its test.
+ * Without `edit` the code is the story as it stands in its file, for a renderer that writes no
+ * code of a story, and is only shown.
+ */
+export type StoryCode = {
+  text: string;
+  html: string;
+  edit?: 'jsx' | 'function';
+  /** The same code written narrower, when that reads differently: for where the code as it is has no room (a phone, a panel at the side). */
+  narrow?: { text: string; html: string };
+};
 
 /**
  * The contracts' `Turbobook`, as far as it is built. The index is still a map with the sidebar's rows next
@@ -20,10 +36,6 @@ export type ServerApi = Omit<Turbobook, 'index' | 'story' | 'report'> & {
   /** A text file of the project, as it is on disk now. */
   text(file: string): Promise<string>;
   story(id: string): Promise<(Omit<Story, 'argTypes'> & StoryEntry) | undefined>;
-  /**
-   * How a story is drawn, as one expression to show next to it and to edit: its JSX, or the
-   * function when it takes its args. The renderer writes it from the story's file, with the story's
-   * args in it, and nothing runs for it. Nothing when the renderer writes none.
-   */
-  snippet(story: StoryEntry): Promise<Snippet | undefined>;
+  /** A story's code, to show next to it: how it is drawn, or the story as it is written when the renderer writes no such code. Nothing for a story without code of its own (a story of a docs page's own JSX). */
+  code(story: StoryEntry): Promise<StoryCode | undefined>;
 };

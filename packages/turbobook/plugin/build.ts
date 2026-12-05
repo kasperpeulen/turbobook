@@ -1,10 +1,11 @@
+import { mkdir, writeFile } from 'node:fs/promises';
+import path from 'node:path';
+
 // The static build: `vite build --mode turbobook`. It links the manager as dev does, bundles the
 // story pages with the user's Vite, and then asks the manager's server, the same one as in dev, for
 // every answer of its API and for the page of every URL, and writes them as files. A plain file
 // server is all it needs afterwards.
-import { mkdir, writeFile } from 'node:fs/promises';
-import path from 'node:path';
-
+import type { FormatConfig } from 'oxfmt';
 import { createIdResolver, type ResolvedConfig, type Rolldown, type ViteBuilder } from 'vite';
 
 import type { Host, Server } from '../src/manager/server.tsx';
@@ -46,6 +47,8 @@ type Options = {
   run: false | { concurrency?: number };
   /** Tags every story starts with, after Storybook's own (`createServerApi`). */
   tags: string[];
+  /** How the project formats its code (`TurbobookOptions.format`). */
+  format?: FormatConfig;
 };
 
 /**
@@ -95,6 +98,7 @@ export async function buildTurbobook(
     preview: previewName,
     run,
     tags,
+    format,
   }: Options,
 ) {
   const started = performance.now();
@@ -142,6 +146,7 @@ export async function buildTurbobook(
       ),
     resolve: (source, importer) => resolve(builder.environments[previewName], source, importer),
     tags,
+    format,
     // Every report of a build is of the run of that build, so there is one revision.
     rev: async () => 'build',
     signal: createSignal(),

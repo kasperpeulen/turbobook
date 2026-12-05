@@ -85,8 +85,12 @@ async function answer(
       props: [{ name: 'label', type: 'string', kind: ['string'], required: true }],
     }),
     // The renderer writes how the first story is drawn. Of the other it writes nothing: that one is shown as it is written.
-    snippet: async (story: StoryEntry) =>
-      story.exportName === 'Primary' ? { code: '<Button label="Button" />', jsx: true } : undefined,
+    code: async (story: StoryEntry) =>
+      story.exportName === 'Primary'
+        ? { ...code('<Button label="Button" />'), edit: 'jsx' }
+        : story.code === undefined
+          ? undefined
+          : code(story.code),
     markdown: async (text: string) => `<p>${text}</p>`,
     highlight: async (text: string) => `<pre>${text}</pre>`,
     text: async (file: string) => FILES[file] ?? Promise.reject(new Error('no such file')),

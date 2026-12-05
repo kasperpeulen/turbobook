@@ -65,7 +65,7 @@ check(
     'The bar at the top of a page',
     'data-testid="docs-controls"',
     'onCreateAccount',
-    'data-testid="docs-source"',
+    'data-testid="source"',
     'Every story</h2>',
   ].every((text) => written.includes(text)),
   first,
@@ -199,8 +199,8 @@ const canvas = docs
   .first();
 check(
   'a canvas has its code under it, the JSX of its story',
-  ((await canvas.getByTestId('docs-source').textContent()) ?? '').includes("name: 'Jane Doe'"),
-  await canvas.getByTestId('docs-source').textContent(),
+  ((await canvas.getByTestId('source').textContent()) ?? '').includes("name: 'Jane Doe'"),
+  await canvas.getByTestId('source').textContent(),
 );
 check(
   'and no button shows or hides it',
@@ -259,7 +259,7 @@ check(
   (await primary.getByRole('button', { name: 'Typed here' }).count()) === 1 &&
     !(await primary.locator('#turbobook-error').isVisible()),
 );
-await primaryCanvas.getByRole('button', { name: 'Reset', exact: true }).click();
+await primaryCanvas.getByRole('button', { name: 'Reset code' }).click();
 await primary
   .getByRole('button', { name: 'Changed here' })
   .waitFor({ timeout: 5000 })
@@ -344,6 +344,54 @@ await primary
     () => {},
     () => check('and its story keeps the args it has', false),
   );
+
+// What was typed is the tab's, and not that one place's: the story's own page draws it too, and
+// says the same in its first panel, above the controls. Put back there, it is put back on the docs
+// page as well.
+await editor.click();
+await page.keyboard.press('ControlOrMeta+a');
+await page.keyboard.insertText('<Button label="Typed here" />');
+await primary.getByRole('button', { name: 'Typed here' }).waitFor({ timeout: 5000 });
+await page.getByTestId('sidebar').locator('a[href*="/story/example-button--primary"]').click();
+const own = page.frameLocator('[data-testid=canvas] iframe[data-story-frame]');
+await own
+  .getByRole('button', { name: 'Typed here' })
+  .waitFor({ timeout: 5000 })
+  .then(
+    () => {},
+    () => check('a story edited on a docs page is drawn that way on its own page', false),
+  );
+const panel = page.getByTestId('panel');
+const panelEditor = panel.getByRole('textbox', { name: /^Code of/ });
+await panelEditor.waitFor({ timeout: 10000 });
+check(
+  'and its first panel has the code as it was typed, above the controls',
+  ((await panelEditor.textContent()) ?? '').trim() === '<Button label="Typed here" />' &&
+    (await panel.evaluate(
+      (element) =>
+        (element
+          .querySelector('[data-testid=story-code]')!
+          .compareDocumentPosition(element.querySelector('[data-testid=controls]')!) &
+          Node.DOCUMENT_POSITION_FOLLOWING) !==
+        0,
+    )),
+  await panelEditor.textContent(),
+);
+await panel.getByRole('button', { name: 'Reset controls' }).click();
+await own
+  .getByRole('button', { name: 'Button', exact: true })
+  .waitFor({ timeout: 5000 })
+  .then(
+    () => {},
+    () => check('Reset in the panel shows the story as its file has it, code and args', false),
+  );
+await page.goBack();
+await editor.waitFor({ timeout: 10000 });
+check(
+  'and the docs page has it back too',
+  ((await editor.textContent()) ?? '').trim() === snippet,
+  await editor.textContent(),
+);
 
 // A docs page is for reading: a story on it is shown, and its test does not run.
 const asked: string[] = [];
@@ -430,7 +478,7 @@ if (!isStatic) {
     try {
       writeFileSync(storyFile, stories.replace("name: 'Jane Doe'", "name: 'Katherine Johnson'"));
       await docs
-        .getByTestId('docs-source')
+        .getByTestId('source')
         .filter({ hasText: 'Katherine Johnson' })
         .first()
         .waitFor({ timeout: 5000 });

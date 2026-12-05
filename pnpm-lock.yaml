@@ -499,6 +499,9 @@ importers:
       oxc-transform-react:
         specifier: 0.156.0
         version: 0.156.0
+      oxfmt:
+        specifier: 0.81.0
+        version: 0.81.0
       react:
         specifier: 19.3.1
         version: 19.3.1

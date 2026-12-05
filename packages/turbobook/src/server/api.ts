@@ -37,6 +37,7 @@ export type {
   Entry,
   ImportRef,
   Prop,
+  StoryCode,
   StoryEntry,
 } from '../shared/server-api.ts';
 

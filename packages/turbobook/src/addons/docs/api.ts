@@ -11,6 +11,7 @@ import {
   type ImportRef,
   type Prop,
   type ServerApi,
+  type StoryCode,
   type StoryEntry,
 } from 'turbobook/server';
 
@@ -23,20 +24,6 @@ import { controlsOf } from '../controls/rows.ts';
 
 /** A story in a frame. `height` is how tall it is, if a run through Vitest has run it. */
 export type DocsStory = { id: string; name: string; height?: number };
-/**
- * How a story is written, to show next to it. `text` is the code and `html` that coloured.
- * `edit` says the code is how the story is drawn, as one expression, and can be edited: a piece of
- * JSX, or a function that draws the story. The server writes it from the story's file, with the
- * story's args in it, and nothing runs for it. Nothing else of a story is shown or edited there:
- * its args have their controls, and its play function is its test.
- * Without `edit` the code is the story as it stands in its file, for a renderer that writes no
- * code of a story, and is only shown.
- */
-export type StoryCode = {
-  text: string;
-  html: string;
-  edit?: 'jsx' | 'function';
-};
 /** What the page draws. A block is one of these, or several: every story of `<Stories>` is a heading and a canvas. */
 export type ArticlePart =
   /** What Markdown stands for, as the split made it: the one HTML the page takes as it is. */
@@ -96,16 +83,9 @@ const problem = (message: string): ArticlePart[] => [{ type: 'problem', message 
 const frame = async ({ turbobook }: Context, entry: StoryEntry, { withCode = true } = {}) => {
   const story = await turbobook.story(entry.id);
   const height = story?.reports['core/height']?.value as { height: number } | undefined;
-  const colour = async (text: string) => ({ text, html: await turbobook.highlight(text) });
-  const code = async (): Promise<StoryCode | undefined> => {
-    const snippet = await turbobook.snippet(story ?? entry);
-    if (snippet) return { ...(await colour(snippet.code)), edit: snippet.jsx ? 'jsx' : 'function' };
-    const written = (story ?? entry).code;
-    return written === undefined ? undefined : colour(written);
-  };
   return {
     story: { id: entry.id, name: entry.name, height: height?.height } satisfies DocsStory,
-    code: withCode ? await code() : undefined,
+    code: withCode ? await turbobook.code(story ?? entry) : undefined,
   };
 };
 const canvas = async (

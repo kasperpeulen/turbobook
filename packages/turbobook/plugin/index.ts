@@ -63,6 +63,7 @@ export function turbobook({
   outDir = 'turbobook-static',
   run = true,
   screenshots = false,
+  format,
 }: TurbobookOptions = {}): Plugin[] {
   let config: ResolvedConfig;
   /** `vitest` on a command line, or an editor's: this plugin is then in one of Vitest's own servers. */
@@ -261,6 +262,7 @@ export function turbobook({
                 preview: PREVIEW,
                 run: run ? { concurrency } : false,
                 tags: projectTags,
+                format,
               }),
           },
         }),
@@ -344,6 +346,7 @@ export function turbobook({
       let working: Promise<unknown> = Promise.resolve();
       const state = createServerApi({
         tags: projectTags,
+        format,
         root: config.root,
         base: basename(),
         stories,

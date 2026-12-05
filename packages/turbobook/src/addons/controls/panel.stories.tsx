@@ -1,3 +1,4 @@
+import { code } from '../../../.turbobook/fixtures.ts';
 import { at, inManager } from '../../../.turbobook/in-manager.tsx';
 import preview from '../../../.turbobook/preview.tsx';
 import ControlsPanel, { loader } from './panel.tsx';
@@ -5,9 +6,15 @@ import { ROWS } from './table.stories.tsx';
 
 const ID = 'example-button--primary';
 const url = `/story/${ID}`;
-/** The server's answer at `controls/<story id>`: the rows it worked out, and the story's own args. */
+/**
+ * The server's answer at `controls/<story id>`: what the story's file says of it, how it is drawn,
+ * the rows it worked out, and the story's own args.
+ */
 const answers = {
   [`controls/${ID}`]: {
+    name: 'Primary',
+    description: '<p>The one thing a page asks of its reader. A page has one.</p>',
+    code: code('<Button primary label="Button" />', 'jsx'),
     rows: ROWS,
     args: { label: 'Button', primary: true, size: 'medium', padding: 8, gap: 4 },
     props: [],
@@ -38,6 +45,49 @@ export const Default = meta.story({
       'aria-disabled',
       'true',
     );
+  },
+});
+
+/**
+ * Above the controls stands what the story's file says of it, and then how it is drawn. That is an
+ * editor: what is typed there is the tab's, and every frame of the story in the tab draws it. The
+ * table's corner copies the code, and its Reset puts the code back with the args.
+ */
+export const TheCodeIsEdited = meta.story({
+  play: async ({ canvas, userEvent, expect, waitFor }) => {
+    const description = canvas.getByTestId('story-description');
+    const story = canvas.getByTestId('story-code');
+    const follows = (first: Element, second: Element) =>
+      expect(first.compareDocumentPosition(second) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    follows(description, story);
+    follows(story, canvas.getByTestId('controls'));
+    expect(canvas.getByRole('button', { name: 'Copy code' })).toBeVisible();
+    // The editor is loaded when code is first shown, which on a machine that is busy takes a while.
+    const editor = await canvas.findByRole(
+      'textbox',
+      { name: 'Code of Primary' },
+      { timeout: 5000 },
+    );
+    const reset = canvas.getByRole('button', { name: 'Reset controls' });
+    expect(reset).toHaveAttribute('aria-disabled', 'true');
+    const type = async (text: string) => {
+      await userEvent.click(editor);
+      await userEvent.keyboard('{Control>}a{/Control}');
+      await userEvent.paste(text);
+    };
+    await type('<Button label="Typed here" />');
+    // The compiler is loaded at the first key.
+    await waitFor(() => expect(reset).not.toHaveAttribute('aria-disabled', 'true'), {
+      timeout: 5000,
+    });
+    expect(canvas.queryByRole('alert')).toBeNull();
+    // What does not compile is said under the code, and is put back like anything else.
+    await type('<Button label="Typed');
+    expect(await canvas.findByRole('alert')).toHaveTextContent('This does not compile');
+    await userEvent.click(reset);
+    await waitFor(() => expect(editor).toHaveTextContent('<Button primary label="Button" />'));
+    expect(canvas.queryByRole('alert')).toBeNull();
+    expect(reset).toHaveAttribute('aria-disabled', 'true');
   },
 });
 
@@ -78,6 +128,7 @@ export const ARowThatDependsOnAGlobal = meta.story({
         ],
         args: { label: 'Button', primary: true },
         props: [],
+        name: 'Primary',
       },
     },
   }),

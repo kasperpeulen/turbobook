@@ -1,9 +1,9 @@
 import type { ReactNode } from 'react';
 
-import { SHOWN } from '../../../.turbobook/fixtures.ts';
+import { code, SHOWN } from '../../../.turbobook/fixtures.ts';
 import { inManager, NOT_IN_FRAMES } from '../../../.turbobook/in-manager.tsx';
 import preview from '../../../.turbobook/preview.tsx';
-import type { ArticlePart, StoryCode, TocEntry } from './api.ts';
+import type { ArticlePart, TocEntry } from './api.ts';
 import DocsPage from './docs.tsx';
 
 const ID = 'example-button--docs';
@@ -36,12 +36,6 @@ const page = (
     answers: { [`docs/${ID}`]: { title, parts, toc } },
     components,
   }),
-});
-/** Code as the server colours it: Shiki's HTML. Here one colour, which is enough for a story of the page. `edit`: it is how a story is drawn, and can be edited. */
-const code = (text: string, edit?: StoryCode['edit']): StoryCode => ({
-  text,
-  ...(edit && { edit }),
-  html: `<pre class="shiki" style="color:light-dark(#24292e, #ffffff);background-color:light-dark(#ffffff, #16181d)"><code>${text.replace(/&/g, '&amp;').replace(/</g, '&lt;')}</code></pre>`,
 });
 
 const PROPS = [
@@ -130,7 +124,7 @@ export const Generated = meta.story({
       expect.stringContaining(`/preview/${SHOWN}/`),
     );
     // Under a story stands how it is drawn, one expression, always.
-    expect(canvas.getAllByTestId('docs-source')[0]).toHaveTextContent('(args) => (');
+    expect(canvas.getAllByTestId('source')[0]).toHaveTextContent('(args) => (');
     expect(canvas.queryByRole('button', { name: /(Show|Hide) code/ })).toBeNull();
     // It is an editor, and the story follows what is typed there: here the story is given one button.
     // The editor is loaded when code is first shown, which on a machine that is busy takes a while.
@@ -155,10 +149,12 @@ export const Generated = meta.story({
     await type('() => <Button>Typed');
     expect(await canvas.findByRole('alert')).toHaveTextContent('This does not compile');
     await shows(/^Typed here$/);
-    // Reset is the story as its file has it.
-    await userEvent.click(canvas.getAllByRole('button', { name: 'Reset' })[0]);
+    // Reset, which is there once the code was edited, is the story as its file has it.
+    expect(canvas.getAllByRole('button', { name: 'Copy code' })).toHaveLength(2);
+    await userEvent.click(canvas.getByRole('button', { name: 'Reset code' }));
     await shows('destructive');
     expect(canvas.queryByRole('alert')).toBeNull();
+    expect(canvas.queryByRole('button', { name: 'Reset code' })).toBeNull();
     // The table of contents links to the headings. It stands beside the page only where the page is at its full width, which a story's frame is not, so it is read off the page.
     const links = [...canvasElement.querySelectorAll('aside.turbobook-toc a')].map((link) =>
       link.getAttribute('href'),
@@ -287,7 +283,7 @@ export const Written = meta.story({
   play: ({ canvas, expect }) => {
     expect(canvas.getByRole('heading', { level: 1 })).toHaveTextContent('Introduction');
     expect(canvas.getByTestId('docs-frame')).toBeVisible();
-    expect(canvas.getByTestId('docs-source')).toHaveTextContent('meta.story');
+    expect(canvas.getByTestId('source')).toHaveTextContent('meta.story');
   },
 });
 

@@ -3,6 +3,7 @@
 // whole example to copy into a file. Next to the story itself its name says nothing, so here it is
 // the expression alone: the JSX when the story takes nothing and is one piece of JSX, the function
 // otherwise.
+import { format, type FormatConfig } from 'oxfmt';
 import { parseSync } from 'vite';
 
 /** `jsx`: the code is a piece of JSX. Otherwise it is a function that draws the story. */
@@ -34,4 +35,24 @@ export function expressionOf(declaration: string): Snippet | undefined {
   const jsx = body?.type === 'JSXElement' || body?.type === 'JSXFragment';
   const shown = jsx ? body : init;
   return { code: dedent(declaration.slice(shown.start, shown.end)), jsx };
+}
+
+/**
+ * How wide code is written, in columns: where there is room for it, and where there is not (a
+ * phone, a panel at the side). The manager shows the one that fits where the code stands.
+ */
+export const WIDE = 80;
+export const NARROW = 40;
+
+/**
+ * An expression as the project's formatter writes it, `width` columns wide. `config` is the
+ * project's own (`TurbobookOptions.format`). It is formatted as the statement it would be in a
+ * file, and is that without its semicolon. Code the formatter cannot read stays as it is.
+ */
+export async function formatted(code: string, width: number, config?: FormatConfig) {
+  const { code: written, errors } = await format('story.tsx', `(${code});`, {
+    ...config,
+    printWidth: width,
+  });
+  return errors.length > 0 ? code : written.trimEnd().replace(/;$/, '');
 }

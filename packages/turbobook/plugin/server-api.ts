@@ -1,9 +1,10 @@
-// What an endpoint of the API gets as `c.var.turbobook`: the list of stories, component meta, and each story with the
-// facts of its last run. It is the same in dev and in a static build; what differs is handed in:
-// how a revision is found, and what runs a story when someone asks for a run.
 import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 
+// What an endpoint of the API gets as `c.var.turbobook`: the list of stories, component meta, and each story with the
+// facts of its last run. It is the same in dev and in a static build; what differs is handed in:
+// how a revision is found, and what runs a story when someone asks for a run.
+import type { FormatConfig } from 'oxfmt';
 import { isCSSRequest } from 'vite';
 
 import {
@@ -34,7 +35,7 @@ import { readProjectTools } from './project-tools.ts';
 import type { ProjectRenderer } from './renderer.ts';
 import { createReports } from './reports.ts';
 import type { Signal } from './signal.ts';
-import { expressionOf } from './snippet.ts';
+import { expressionOf, formatted, NARROW, WIDE } from './snippet.ts';
 import { buildIndex, type StoryEntry, type StoryIndex } from './story-index.ts';
 import { createTests, type Fact, type Runner } from './tests.ts';
 
@@ -63,6 +64,8 @@ type Options = {
   live: boolean;
   /** Tags every story starts with, after Storybook's own: `screenshot` when the project compares every story with its picture. */
   tags?: string[];
+  /** How the project formats its code (`TurbobookOptions.format`). */
+  format?: FormatConfig;
 };
 
 /** Statuses that change within this time are told as one change: a round of runs can change many. */
@@ -104,6 +107,7 @@ export function createServerApi({
   reportsFile,
   live,
   tags = [],
+  format,
 }: Options) {
   /** The project's tools, kept for the text of the preview file they were read from. */
   let tools: { code: string; read: ProjectTools } | undefined;
@@ -253,7 +257,8 @@ export function createServerApi({
           source: { file: path.join(root, entry.importPath), line: entry.line },
         };
       },
-      async snippet(story) {
+      async code(story) {
+        const coloured = async (text: string) => ({ text, html: await highlight(text) });
         const file = path.join(root, story.importPath);
         const written = snippets.getOrInsertComputed(file, () =>
           renderer()
@@ -269,7 +274,17 @@ export function createServerApi({
             ),
         );
         const declaration = (await written)[story.id];
-        return declaration === undefined ? undefined : expressionOf(declaration);
+        const drawn = declaration === undefined ? undefined : expressionOf(declaration);
+        // A story as it is written, for a renderer that writes no such code, stays as its file has it.
+        if (!drawn) return story.code === undefined ? undefined : coloured(story.code);
+        const [wide, narrow] = await Promise.all(
+          [WIDE, NARROW].map((width) => formatted(drawn.code, width, format)),
+        );
+        return {
+          ...(await coloured(wide)),
+          edit: drawn.jsx ? 'jsx' : 'function',
+          ...(narrow !== wide && { narrow: await coloured(narrow) }),
+        };
       },
       async docs(id) {
         touch(`docs:${id}`);

@@ -20,6 +20,7 @@ export type {
 
 export {
   useArgs,
+  useEdit,
   useGlobal,
   useGlobals,
   useLinkSearch,
@@ -34,17 +35,19 @@ export type {
   Condition,
   Globals,
   Opaque,
+  Edit,
   PageState,
   SessionState,
 } from '../shared/contracts.ts';
 export { useDocsComponents, useManager } from './context.tsx';
 export { useOpenInEditor } from './editor.ts';
 export { rerun } from './rerun.ts';
+export { Source, StoryEditor, useCopy } from './components/story-editor.tsx';
 export { StoryFrame } from './components/story-frame.tsx';
 export { Tool } from './components/tool.tsx';
 export { clearStream, useReport, useStream } from './reports.ts';
 export { actionCalls } from '../shared/actions.ts';
-export type { Prop, StoryEntry } from '../shared/server-api.ts';
+export type { Prop, StoryCode, StoryEntry } from '../shared/server-api.ts';
 
 export { cn } from './lib/utils.ts';
 export { Button } from './components/ui/button.tsx';
@@ -60,6 +63,7 @@ export { Tooltip, TooltipContent, TooltipTrigger } from './components/ui/tooltip
 
 // Storybook's icons, for an addon that does not bring its own. Only these are in the core: the whole set is 250 KB.
 export {
+  CheckIcon,
   ChevronSmallDownIcon,
   ChevronSmallRightIcon,
   CopyIcon,

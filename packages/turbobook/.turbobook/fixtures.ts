@@ -3,6 +3,7 @@ import outline from '../../addon-outline/src/manager.tsx';
 import type { ManagerTool } from '../src/manager/addon.ts';
 import core from '../src/manager/core.tsx';
 import type { Found, ProjectTools, Statuses } from '../src/shared/contracts.ts';
+import type { StoryCode } from '../src/shared/server-api.ts';
 import type { Row } from '../src/shared/tree.ts';
 
 /** The sidebar of a project: a page of its own, a section with two components and a group, and a second section. */
@@ -96,4 +97,11 @@ export const story = (id: string, more: Record<string, unknown> = {}) => ({
   status: 'success',
   facts: {},
   ...more,
+});
+
+/** A story's code as the server sends it: the text, and that as coloured HTML. Here it has one colour. */
+export const code = (text: string, edit?: StoryCode['edit']): StoryCode => ({
+  text,
+  ...(edit && { edit }),
+  html: `<pre class="shiki" style="color:light-dark(#24292e, #ffffff);background-color:light-dark(#ffffff, #16181d)"><code>${text.replace(/&/g, '&amp;').replace(/</g, '&lt;')}</code></pre>`,
 });

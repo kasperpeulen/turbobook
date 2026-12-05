@@ -45,6 +45,8 @@ const look = EditorView.theme({
   '.cm-scroller': { fontFamily: 'inherit', lineHeight: 'inherit' },
   '.cm-content': { padding: '16px 0', caretColor: colour('plain') },
   '.cm-line': { padding: '0 16px' },
+  // The room after the first line is the stylesheet's to say (`--turbobook-code-end`): tools can stand there.
+  '.cm-line:first-child': { paddingRight: 'var(--turbobook-code-end, 16px)' },
   '.cm-cursor': { borderLeftColor: colour('plain') },
   '&.cm-focused > .cm-scroller > .cm-selectionLayer .cm-selectionBackground, .cm-selectionBackground':
     { backgroundColor: 'light-dark(#c8e1ff, #2f4f6f)' },
@@ -71,6 +73,11 @@ export function mount(
         syntaxHighlighting(colours),
         look,
         EditorView.contentAttributes.of({ 'aria-label': label }),
+        // The caret is in view when it is clear of that room too, and not under what stands there.
+        EditorView.scrollMargins.of((view) => ({
+          right:
+            parseFloat(getComputedStyle(view.dom).getPropertyValue('--turbobook-code-end')) || 0,
+        })),
         EditorView.updateListener.of(
           (update) => update.docChanged && onChange(update.state.doc.toString()),
         ),

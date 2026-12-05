@@ -3,13 +3,10 @@
 // each a story page in a frame, a docs component is drawn from the module of the manager that
 // exports it, and the rest is the manager's own components. Nothing of the author's MDX file runs
 // here; what runs is what the manager links.
-import type { EditorView } from '@codemirror/view';
 import {
   Component,
   Suspense,
   useEffect,
-  useEffectEvent,
-  useLayoutEffect,
   useRef,
   useState,
   type ComponentType,
@@ -17,14 +14,13 @@ import {
 } from 'react';
 import {
   api,
-  cn,
-  CopyIcon,
   read,
   ShareAltIcon,
+  Source,
+  StoryEditor,
   StoryFrame,
   storyPageUrl,
   SyncIcon,
-  UndoIcon,
   useDocsComponents,
   useManager,
   usePageState,
@@ -35,11 +31,12 @@ import {
   ZoomResetIcon,
   type LoaderArgs,
   type Prop,
+  type StoryCode,
 } from 'turbobook/manager';
 
 import { StoryControls } from '../controls/story.tsx';
 import type server from './api.ts';
-import type { ArticlePart, DocsStory, StoryCode, TocEntry } from './api.ts';
+import type { ArticlePart, DocsStory, TocEntry } from './api.ts';
 
 /** A docs page, as data. */
 const article = (docsId: string) =>
@@ -63,18 +60,7 @@ const tool =
  * run through Vitest measured, when it has, and the frame's own default until the story says it. And
  * that the story is shown and not played: this is a page to read.
  */
-function Frame({
-  story,
-  scale,
-  reruns,
-  code,
-}: {
-  story: DocsStory;
-  scale?: number;
-  reruns?: number;
-  /** The story's render as it was edited under this frame, compiled. */
-  code?: string;
-}) {
+function Frame({ story, scale, reruns }: { story: DocsStory; scale?: number; reruns?: number }) {
   return (
     <StoryFrame
       storyId={story.id}
@@ -83,7 +69,6 @@ function Frame({
       scale={scale}
       reruns={reruns}
       shownOnly
-      code={code}
       className="block w-full border-0"
     />
   );
@@ -106,150 +91,6 @@ function OpenAlone({ story }: { story: DocsStory }) {
   );
 }
 
-/** Code as the server coloured it: Shiki's own HTML, a `pre` with a `code` in it. */
-function Source({ code, className }: { code: StoryCode; className?: string }) {
-  return (
-    <div
-      className={cn('turbobook-source', className)}
-      data-testid="docs-source"
-      dangerouslySetInnerHTML={{ __html: code.html }}
-    />
-  );
-}
-
-const quiet =
-  'text-muted-foreground hover:text-foreground hover:bg-muted flex h-7 items-center gap-1.5 rounded-md px-2 text-[12px] font-bold';
-
-/** Under a canvas: copy its code as it is now, and, when it can be edited, put it back as the story's file has it. */
-function CodeButtons({ text, onReset }: { text: string; onReset?: (() => void) | false }) {
-  const [copied, setCopied] = useState(false);
-  return (
-    <div className="mt-1.5 flex gap-1">
-      <button
-        type="button"
-        className={quiet}
-        onClick={() => void navigator.clipboard.writeText(text).then(() => setCopied(true))}
-        onBlur={() => setCopied(false)}
-      >
-        <CopyIcon />
-        {copied ? 'Copied' : 'Copy code'}
-      </button>
-      {onReset !== undefined && (
-        <button type="button" className={quiet} disabled={!onReset} onClick={onReset || undefined}>
-          <UndoIcon />
-          Reset
-        </button>
-      )}
-    </div>
-  );
-}
-
-/** The editor and the compiler, asked for when a story's code comes near: a page that shows none loads neither, and no page waits for them. */
-const codeMirror = () => import('./code-mirror.ts');
-const compiler = () => import('./compile.ts');
-
-/** How long the code has to be still before the story runs it: half-typed code is an error most of the time. */
-const TYPING_MS = 200;
-
-/** What was typed next to a story, and the same as a story page runs it. */
-type Edit = { text: string; compiled: string };
-
-/**
- * How a story is drawn, to edit: the story follows what is typed. First it is the code as the
- * server coloured it, so it is there with the page; the editor takes its place once it has loaded,
- * with the same text and colours. `edited` is what was typed, and `undefined` the
- * story as its file has it; `onEdit` hears the next one once the keys are still and the code
- * compiles. Code that does not is said under it, and the story stays as it was.
- */
-function CodeEditor({
-  code,
-  name,
-  edited,
-  onEdit,
-}: {
-  code: StoryCode;
-  name: string;
-  edited: Edit | undefined;
-  onEdit: (edit: Edit | undefined) => void;
-}) {
-  const host = useRef<HTMLDivElement>(null);
-  const view = useRef<EditorView>(undefined);
-  const [mount, setMount] = useState<Awaited<ReturnType<typeof codeMirror>>['mount']>();
-  const [mistake, setMistake] = useState<string>();
-  const typed = useRef<ReturnType<typeof setTimeout>>(undefined);
-  const settle = useEffectEvent(async (text: string) => {
-    if (text === code.text) return (setMistake(undefined), onEdit(undefined));
-    const [{ compile }, { mistakeLine }] = await Promise.all([compiler(), codeMirror()]);
-    // Newer keys have come meanwhile: theirs is the word.
-    if (!view.current || view.current.state.doc.toString() !== text) return;
-    const compiled = compile(text, code.edit === 'jsx');
-    if (compiled !== undefined) return (setMistake(undefined), onEdit({ text, compiled }));
-    // Which line, when there is more than one.
-    const line = text.includes('\n') && mistakeLine(view.current);
-    setMistake(`This does not compile${line ? `: see line ${line}` : ''}.`);
-  });
-  const change = useEffectEvent((text: string) => {
-    clearTimeout(typed.current);
-    typed.current = setTimeout(() => void settle(text), TYPING_MS);
-  });
-  const start = useEffectEvent(() => edited?.text ?? code.text);
-
-  // The editor is asked for as a story's frame is loaded: when it comes near.
-  useEffect(() => {
-    let gone = false;
-    const near = new IntersectionObserver(
-      (entries) => {
-        if (!entries.some((entry) => entry.isIntersecting)) return;
-        near.disconnect();
-        void codeMirror().then(({ mount }) => !gone && setMount(() => mount));
-      },
-      { rootMargin: '600px' },
-    );
-    near.observe(host.current!);
-    return () => {
-      gone = true;
-      near.disconnect();
-    };
-  }, []);
-  // It takes the place of the code that stood there in one paint: nothing is seen of the two together.
-  useLayoutEffect(() => {
-    if (!mount) return;
-    view.current = mount(host.current!, {
-      doc: start(),
-      label: `Code of ${name}`,
-      onChange: change,
-    });
-    return () => {
-      clearTimeout(typed.current);
-      view.current?.destroy();
-      view.current = undefined;
-    };
-  }, [mount, name]);
-
-  // The code was put back as its file has it (Reset), or the file itself changed: the editor follows.
-  useEffect(() => {
-    if (edited !== undefined || !view.current) return;
-    clearTimeout(typed.current);
-    setMistake(undefined);
-    void codeMirror().then(({ replace }) => view.current && replace(view.current, code.text));
-  }, [edited, code.text]);
-
-  return (
-    <div className="turbobook-editor">
-      {!mount && <Source code={code} />}
-      <div ref={host} data-testid={mount ? 'docs-source' : undefined} />
-      {mistake && (
-        <p
-          role="alert"
-          className="border-border text-destructive m-0 border-t px-4 py-2 font-mono text-[12px]"
-        >
-          {mistake}
-        </p>
-      )}
-    </div>
-  );
-}
-
 /** Storybook's steps: zooming in shows the story at 1.25 times, out at 0.8. */
 const ZOOM_STEP = 0.8;
 
@@ -257,9 +98,8 @@ const ZOOM_STEP = 0.8;
  * A story as Storybook shows it on a docs page: its frame, and, for the primary story or when the
  * page asks, a toolbar above it that reloads the story, zooms it, and opens it alone. Under the
  * story stands how it is drawn, its JSX or its render function and nothing else of it, always, and
- * it is an editor: the story follows what is typed. What was typed is this canvas's own, and its
- * one frame's: no other page of the story has it. `at` is where on which page this canvas is. Its
- * frame is one of a pool and goes on to the next page; its zoom and what was typed there do not.
+ * it is an editor (`StoryEditor`). `at` is where on which page this canvas is. Its frame is one of
+ * a pool and goes on to the next page; its zoom does not.
  */
 function Canvas({
   story,
@@ -272,7 +112,7 @@ function Canvas({
   toolbar?: boolean;
   at: string;
 }) {
-  type State = { at: string; scale: number; reruns: number; edit?: Edit };
+  type State = { at: string; scale: number; reruns: number };
   const [state, setState] = useState<State>({ at, scale: 1, reruns: 0 });
   // Another page: this canvas starts anew, and its frame stays.
   const current = state.at === at ? state : { at, scale: 1, reruns: state.reruns };
@@ -328,37 +168,19 @@ function Canvas({
             <OpenAlone story={story} />
           </div>
         )}
-        <Frame
-          story={story}
-          scale={current.scale}
-          reruns={current.reruns}
-          code={current.edit?.compiled}
-        />
+        <Frame story={story} scale={current.scale} reruns={current.reruns} />
         {code && (
-          <div className="border-border border-t">
-            {/* By the story: a frame of the pool that goes on to another story gets that story's editor. */}
-            {code.edit ? (
-              <CodeEditor
-                key={story.id}
-                code={code}
-                name={story.name}
-                edited={current.edit}
-                onEdit={(edit) => set({ edit })}
-              />
-            ) : (
-              <div className="turbobook-editor">
-                <Source code={code} />
-              </div>
-            )}
-          </div>
+          // By the story: a frame of the pool that goes on to another story gets that story's editor.
+          <StoryEditor
+            key={story.id}
+            storyId={story.id}
+            name={story.name}
+            code={code}
+            tools
+            className="border-border border-t"
+          />
         )}
       </div>
-      {code && (
-        <CodeButtons
-          text={current.edit?.text ?? code.text}
-          onReset={code.edit && (current.edit ? () => set({ edit: undefined }) : false)}
-        />
-      )}
     </section>
   );
 }
