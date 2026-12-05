@@ -12,7 +12,6 @@ import type { Rolldown, ViteDevServer } from 'vite';
 import { EARLY_FAILURES } from '../src/preview/fail.ts';
 import { STYLE } from '../src/preview/style.ts';
 import type { ServerApi, StoryEntry } from '../src/shared/server-api.ts';
-import { editId } from './edit.ts';
 import { createImportClosure } from './preload.ts';
 
 const preview = path.join(import.meta.dirname, '../src/preview');
@@ -45,16 +44,12 @@ ${head.join('\n')}
 </html>`;
 }
 
-/**
- * `edit`: the address of the file's text, for a story whose code can be edited (`edit.ts`). The
- * page asks for it when the story is first edited; what the file imports comes with the file.
- */
-const entryModule = (story: StoryEntry, file: string, edit?: string, css: string[] = []) =>
-  `export { ${story.exportName} as default${edit ? ', __turbobookEdit as scope' : ''} } from ${JSON.stringify(file)};
+/** `editable`: the story's file says what its names are (`edit.ts`), which an edited story is run with. A docs page's own pieces of JSX have no such file. */
+const entryModule = (story: StoryEntry, file: string, css: string[] = []) =>
+  `export { ${story.exportName} as default${story.importPath.endsWith('.mdx') ? '' : ', __turbobookEdit as names'} } from ${JSON.stringify(file)};
 export const title = ${JSON.stringify(story.title)};
 export const name = ${JSON.stringify(story.name)};
-export const exportName = ${JSON.stringify(story.exportName)};
-${edit ? `export const edit = () => import(${JSON.stringify(edit)});\n` : ''}${css.length > 0 ? `export const css = ${JSON.stringify(css)};\n` : ''}`;
+${css.length > 0 ? `export const css = ${JSON.stringify(css)};\n` : ''}`;
 
 // ───────────────────────────── dev ─────────────────────────────
 
@@ -79,7 +74,7 @@ export async function loadEntry(
   const storyId = id.slice(ENTRY_ID.length);
   const story = (await api.index()).entries.get(storyId);
   if (story?.type !== 'story') throw new Error(`There is no story "${storyId}".`);
-  return `${entryModule(story, codeOf(story.importPath), editId(story.importPath))}import { hot } from ${JSON.stringify(PAGE_SCRIPT)};
+  return `${entryModule(story, codeOf(story.importPath))}import { hot } from ${JSON.stringify(PAGE_SCRIPT)};
 if (import.meta.hot) import.meta.hot.accept((next) => next && hot(${JSON.stringify(storyId)}, next));
 `;
 }
@@ -134,12 +129,6 @@ export const storyPageBundle = (root: string, storyFiles: string[]): Rolldown.Ro
   input: {
     'story-page': PAGE_SCRIPT,
     ...Object.fromEntries(storyFiles.map((file, i) => [`story-${i}`, path.join(root, file)])),
-    ...Object.fromEntries(
-      storyFiles.flatMap((file, i) => {
-        const edit = editId(path.join(root, file));
-        return edit ? [[`edit-${i}`, edit]] : [];
-      }),
-    ),
   },
   preserveEntrySignatures: 'exports-only',
   // A play function that fails says where in the author's file. The maps are files next to the
@@ -173,10 +162,7 @@ export function storyPageFiles(
     chunks.find((chunk) => chunk.isEntry && chunk.facadeModuleId === file);
   const page = entryOf(PAGE_SCRIPT);
   const file = entryOf(path.join(root, story.importPath));
-  const editFile = editId(path.join(root, story.importPath));
-  const edit = editFile && entryOf(editFile);
-  if (!page || !file || (editFile && !edit))
-    throw new Error(`No chunk was built for ${story.importPath}.`);
+  if (!page || !file) throw new Error(`No chunk was built for ${story.importPath}.`);
 
   const url = (fileName: string) => `${base}${fileName}`;
   const css = [...closure(file)]
@@ -192,11 +178,6 @@ export function storyPageFiles(
   ];
   return {
     [`preview/${story.id}/index.html`]: storyPage(story, url(page.fileName), head),
-    [`preview/${story.id}/entry.js`]: entryModule(
-      story,
-      url(file.fileName),
-      edit ? url(edit.fileName) : undefined,
-      css,
-    ),
+    [`preview/${story.id}/entry.js`]: entryModule(story, url(file.fileName), css),
   };
 }

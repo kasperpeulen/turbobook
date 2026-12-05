@@ -1,8 +1,9 @@
 // What an endpoint can ask Turbobook for: it is `c.var.turbobook` in every route of the API.
+import type { Snippet } from '../../plugin/snippet.ts';
 import type { DocsEntry, Entry, StoryEntry, StoryIndex } from '../../plugin/story-index.ts';
 import type { Turbobook, Story } from './contracts.ts';
 
-export type { DocsEntry, Entry, StoryEntry, StoryIndex };
+export type { DocsEntry, Entry, Snippet, StoryEntry, StoryIndex };
 export type { BlockProp, DocsPart, ImportRef, Prop } from './contracts.ts';
 
 /**
@@ -19,4 +20,10 @@ export type ServerApi = Omit<Turbobook, 'index' | 'story' | 'report'> & {
   /** A text file of the project, as it is on disk now. */
   text(file: string): Promise<string>;
   story(id: string): Promise<(Omit<Story, 'argTypes'> & StoryEntry) | undefined>;
+  /**
+   * How a story is drawn, as one expression to show next to it and to edit: its JSX, or the
+   * function when it takes its args. The renderer writes it from the story's file, with the story's
+   * args in it, and nothing runs for it. Nothing when the renderer writes none.
+   */
+  snippet(story: StoryEntry): Promise<Snippet | undefined>;
 };

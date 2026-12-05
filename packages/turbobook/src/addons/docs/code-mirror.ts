@@ -1,17 +1,20 @@
 // The editor a story's code is edited in: CodeMirror, as react.dev's examples have it. It is asked
 // for when a story's code is first shown, so a page that shows none does not load it. Its colours
 // are the ones the server gives code (`shared/code-colours.ts`), by the kinds CodeMirror's own
-// parser tells apart, so the code looks the same before and after the editor is there.
+// parser tells apart, so the code looks the same before and after the editor is there. No line
+// numbers: it is a few lines of JSX, not a file.
 import { defaultKeymap, history, historyKeymap } from '@codemirror/commands';
 import { javascript } from '@codemirror/lang-javascript';
 import {
   bracketMatching,
+  ensureSyntaxTree,
   HighlightStyle,
   indentOnInput,
   syntaxHighlighting,
+  syntaxTree,
 } from '@codemirror/language';
 import { EditorState } from '@codemirror/state';
-import { drawSelection, EditorView, keymap, lineNumbers } from '@codemirror/view';
+import { drawSelection, EditorView, keymap } from '@codemirror/view';
 import { tags } from '@lezer/highlight';
 
 import { CODE_BACKGROUND, CODE_COLOURS, lightDark } from '../../shared/code-colours.ts';
@@ -41,14 +44,7 @@ const look = EditorView.theme({
   '&.cm-focused': { outline: 'none' },
   '.cm-scroller': { fontFamily: 'inherit', lineHeight: 'inherit' },
   '.cm-content': { padding: '16px 0', caretColor: colour('plain') },
-  '.cm-line': { padding: '0 16px 0 0' },
-  // The numbers stay where they are while a long line is scrolled: the code goes under them.
-  '.cm-gutters': {
-    color: colour('comment'),
-    backgroundColor: lightDark(CODE_BACKGROUND),
-    border: 'none',
-  },
-  '.cm-lineNumbers .cm-gutterElement': { minWidth: '44px', padding: '0 16px 0 0' },
+  '.cm-line': { padding: '0 16px' },
   '.cm-cursor': { borderLeftColor: colour('plain') },
   '&.cm-focused > .cm-scroller > .cm-selectionLayer .cm-selectionBackground, .cm-selectionBackground':
     { backgroundColor: 'light-dark(#c8e1ff, #2f4f6f)' },
@@ -65,7 +61,6 @@ export function mount(
     state: EditorState.create({
       doc,
       extensions: [
-        lineNumbers(),
         history(),
         drawSelection(),
         indentOnInput(),
@@ -82,6 +77,19 @@ export function mount(
       ],
     }),
   });
+}
+
+/** The line of the first place the editor's own parser could not read, or nothing when it read all of it. */
+export function mistakeLine(view: EditorView): number | undefined {
+  const { state } = view;
+  let at: number | undefined;
+  (ensureSyntaxTree(state, state.doc.length, 100) ?? syntaxTree(state)).iterate({
+    enter: (node) => {
+      if (at === undefined && node.type.isError) at = node.from;
+      return at === undefined;
+    },
+  });
+  return at === undefined ? undefined : state.doc.lineAt(at).number;
 }
 
 /** Puts `doc` in the editor, in place of what is there, and shows it from its start: a long line that was typed may have scrolled it away. */

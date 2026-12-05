@@ -17,22 +17,20 @@ import {
 import { isPageState } from '../shared/navigate.ts';
 import { base, report, sendKey, setState, startRun } from './channel.ts';
 import type { Story } from './csf.ts';
-import type { Editable, Scope } from './edit.ts';
+import { editedStory, type Names } from './edit.ts';
 import { describe, type Running } from './run.ts';
 
 /**
  * `<story page>/entry.js`: the story, the title and name the index gives it, and in a static build
- * its stylesheets. A story whose code can be edited has two things more (`edit.ts`): `scope`, what
- * its file imports, and `edit`, the file's text.
+ * its stylesheets. `names` is what the story's file has at its top, which an edited story is run
+ * with (`edit.ts`): a story of a story file has it.
  */
 type Entry = {
   default: Story;
   title: string;
   name: string;
   css?: string[];
-  exportName: string;
-  scope?: () => Promise<Scope>;
-  edit?: () => Promise<Editable>;
+  names?: () => Promise<Names>;
 };
 
 /** A story this page holds: from loading its entry to the end of its run. */
@@ -122,17 +120,17 @@ function taken(state: PageState | null): PageState | null {
 }
 
 /**
- * The story a state asks for: the one of its file, or, with `code`, that file compiled here with
- * the edit in the story's place. Both are the same kind of thing to everything after this.
+ * The story a state asks for: the one of its file, or, with `code`, that story drawn by the render
+ * that was typed. Both are the same kind of thing to everything after this.
  */
 async function loadStory({ storyId, code }: PageState): Promise<Entry> {
   const entry = await load(storyId);
   if (code === undefined) return entry;
-  const { scope, edit } = entry;
-  if (!scope || !edit)
-    throw new Error(`${entry.title} / ${entry.name} has no code that can be edited.`);
-  const [{ editedStory }, editable] = await Promise.all([import('./edit.ts'), edit()]);
-  return { ...entry, default: await editedStory(editable, await scope(), entry.exportName, code) };
+  if (!entry.names) throw new Error(`${entry.title} / ${entry.name} cannot be drawn another way.`);
+  return {
+    ...entry,
+    default: await editedStory(entry.default, await entry.names(), code),
+  };
 }
 
 /** A static build has a story's stylesheets as files. A fresh page links them; a story that arrives in place brings the list. */

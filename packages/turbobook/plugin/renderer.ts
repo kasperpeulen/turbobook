@@ -19,6 +19,14 @@ export type Renderer = {
     exportName: string,
     root: string,
   ): Promise<{ description: string; props: Prop[] }>;
+  /**
+   * How the stories of a file are drawn, as code a reader can take over: by story id, the source of
+   * a declaration named after the story (`const Primary = () => <Button primary />;`), with the
+   * story's args written into it. Read from the file without running it. `title` is the title its
+   * stories have in the index. A renderer without it has no such code, and a story of it is shown
+   * as it is written.
+   */
+  snippets?(file: string, title: string): Promise<Record<string, string>>;
 };
 
 /** The project's renderer: its package (the author's JSX in a docs page is compiled against it) and its half for Node. */

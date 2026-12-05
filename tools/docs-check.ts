@@ -65,7 +65,7 @@ check(
     'The bar at the top of a page',
     'data-testid="docs-controls"',
     'onCreateAccount',
-    'export const LoggedOut = meta.story();',
+    'data-testid="docs-source"',
     'Every story</h2>',
   ].every((text) => written.includes(text)),
   first,
@@ -193,40 +193,19 @@ check('and the server’s HTML already had it at that height', sent === pieceHei
   ...pieceHeight,
 });
 
-// A canvas shows its code.
+// Under a story stands how it is drawn, always: there is nothing to press to see it.
 const canvas = docs
   .locator('[data-testid=docs-story][data-story="example-header--logged-in"]')
   .first();
 check(
-  'a canvas starts with its code closed',
-  (await canvas.getByTestId('docs-source').count()) === 0,
-);
-await canvas.getByRole('button', { name: 'Show code' }).click();
-check(
-  'and opens it',
+  'a canvas has its code under it, the JSX of its story',
   ((await canvas.getByTestId('docs-source').textContent()) ?? '').includes("name: 'Jane Doe'"),
+  await canvas.getByTestId('docs-source').textContent(),
 );
-
-// A frame goes on to the next page (the pool). Whether a canvas has its code open does not.
-const open = () => docs.getByTestId('docs-source').count();
-const go = (id: string) =>
-  page.evaluate((id) => void window.__turbobookRouter.navigate({ to: `/docs/${id}` }), id);
-await go('example-button--docs');
-await docs.getByRole('heading', { name: 'Button', level: 1 }).waitFor();
 check(
-  'a page that opens no code has none open, after a page that had',
-  (await open()) === 0,
-  await open(),
+  'and no button shows or hides it',
+  (await docs.getByRole('button', { name: /(Show|Hide) code/ }).count()) === 0,
 );
-await go('example-header--docs');
-await docs.getByRole('heading', { name: 'Header', level: 1 }).waitFor();
-// The canvas that says `sourceState="shown"`, and the `<Source>` block.
-check(
-  'a canvas that starts with its code open has it open when the page is come to by a link',
-  (await open()) === 2,
-  await open(),
-);
-
 // The controls of a page change the story they are of, wherever the page shows it.
 await page.goto(`${base}/docs/example-button--docs`, { waitUntil: 'load' });
 const primary = page
@@ -242,24 +221,23 @@ await primary
     () => {},
     () => check('the controls of a docs page change its story', false),
   );
-// The code next to a story is the story as it is written, and it can be edited: the story follows.
+// The code next to a story is how it is drawn, as one expression: its JSX, with its args in it.
+// The server writes it from the story's file, and no run is asked for it. It can be edited, and
+// the story follows.
 const primaryCanvas = docs
   .locator('[data-testid=docs-story][data-story="example-button--primary"]')
   .first();
-await primaryCanvas.getByRole('button', { name: 'Show code' }).click();
 const editor = primaryCanvas.getByRole('textbox', { name: /^Code of/ });
 await editor.waitFor({ timeout: 10000 });
+const snippet = ((await editor.textContent()) ?? '').trim();
 check(
-  'the code next to a story is the story as it is written',
-  ((await editor.textContent()) ?? '').includes('export const Primary = meta.story('),
-  await editor.textContent(),
+  'the code under a story is its JSX, and nothing else of the story',
+  snippet.startsWith('<Button') && snippet.includes('primary') && !snippet.includes('meta.story'),
+  snippet,
 );
 await editor.click();
 await page.keyboard.press('ControlOrMeta+a');
-// A render of its own: the args the controls just set do not reach it.
-await page.keyboard.insertText(
-  'export const Primary = meta.story({ render: () => <Button label="Typed here" /> });',
-);
+await page.keyboard.insertText('<Button label="Typed here" />');
 await primary
   .getByRole('button', { name: 'Typed here' })
   .waitFor({ timeout: 5000 })
@@ -267,15 +245,20 @@ await primary
     () => {},
     () => check('a story follows its code as it is edited on a docs page', false),
   );
-// Code that does not compile is said where the story is, and the code as its file has it is one press away.
-await page.keyboard.insertText(' (');
-await primary
-  .locator('#turbobook-error')
+// Code that does not compile is said next to the code, and the story stays as it was.
+await page.keyboard.insertText(' <');
+await primaryCanvas
+  .getByRole('alert')
   .waitFor({ timeout: 5000 })
   .then(
     () => {},
-    () => check('code that does not compile is an error on the story page', false),
+    () => check('code that does not compile is said next to the code', false),
   );
+check(
+  'and the story stays as it was',
+  (await primary.getByRole('button', { name: 'Typed here' }).count()) === 1 &&
+    !(await primary.locator('#turbobook-error').isVisible()),
+);
 await primaryCanvas.getByRole('button', { name: 'Reset', exact: true }).click();
 await primary
   .getByRole('button', { name: 'Changed here' })
@@ -290,10 +273,7 @@ await primary
 // The frame's own address with code added, so the frame keeps what the checks below look at.
 const forged = await primaryCanvas.locator('iframe').evaluate((frame) => {
   const url = new URL((frame as HTMLIFrameElement).contentWindow!.location.href);
-  url.searchParams.set(
-    'code',
-    'export const Primary = (globalThis.__forged = true, meta.story({}));',
-  );
+  url.searchParams.set('code', 'globalThis.__forged = true; exports.default = () => null;');
   return url.href;
 });
 const ran = (body: Locator) => body.evaluate(() => window.__forged ?? false);

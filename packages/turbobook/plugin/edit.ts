@@ -1,50 +1,22 @@
-// A story's code can be edited on its page, in dev and in a static build alike. The page compiles
-// the edited file itself, and there is nothing to bundle it with: what the file imports has to be
-// there already. Two things make that so, both made here:
+// How a story is drawn can be edited next to it, in dev and in a static build alike. The manager
+// compiles what was typed, and the story page runs it, with nothing to bundle it with: what the
+// render names has to be on the page already. This makes that so: a story file says what its names
+// are. `__turbobookEdit` is added to the file's module, a function that gives every name the file
+// has at its top, by that name: what it imports, and what it declares itself. They are the very
+// bindings the story runs with, so an edited story has the same React, the same preview file and
+// the same component, and a story page that nobody edits loads nothing more.
 //
-// - A story file says what it imports: `__turbobookEdit`, a function that gives the file's own
-//   imports by the names the file imports them from. It is added to the file's module, so it names
-//   the very bindings the story runs with (the same React, the same preview file, the same
-//   component), and a story page that nobody edits loads nothing more for it.
-// - `<story file>?turbobook-edit` is the file's text, and where each of its stories stands in it.
-//   A story page asks for it when the story is first edited.
-//
-// `src/preview/edit.ts` is the other half: what a story page does with the two.
-import { readFile } from 'node:fs/promises';
+// `src/preview/edit.ts` is the other half: what a story page does with it.
 import path from 'node:path';
 
 import { parseSync, type Plugin } from 'vite';
 
-const EDIT_QUERY = '?turbobook-edit';
-
-/**
- * The module that has a story file's text, as a browser imports it. A docs page has none: a piece
- * of its JSX is a story too, and has no code of its own to edit.
- */
-export const editId = (file: string) =>
-  file.endsWith('.mdx') ? undefined : `${file}${EDIT_QUERY}`;
-
 const js = (value: unknown) => JSON.stringify(value);
 
-/** The text of a story file, and where each exported name stands in it: the whole statement, as the index shows a story's code. */
-export async function loadEdit(file: string, root: string) {
-  const source = await readFile(file, 'utf8');
-  const ranges: Record<string, [start: number, end: number]> = {};
-  for (const statement of parseSync(file, source).program.body) {
-    if (statement.type !== 'ExportNamedDeclaration') continue;
-    if (statement.declaration?.type !== 'VariableDeclaration') continue;
-    for (const { id } of statement.declaration.declarations)
-      if (id.type === 'Identifier') ranges[id.name] = [statement.start, statement.end];
-  }
-  // As the project names the file, for what the page says of it.
-  return `export const file = ${js(path.relative(root, file).split(path.sep).join('/'))};
-export const source = ${js(source)};
-export const ranges = ${js(ranges)};
-`;
-}
-
-/** Any node of the tree, as the walk below reads it. */
+/** Any node of the tree, as the walks below read it. */
 type Node = { type: string; [key: string]: unknown };
+const isNode = (value: unknown): value is Node =>
+  typeof value === 'object' && value !== null && typeof (value as Node).type === 'string';
 
 /**
  * The names a module reads off a namespace it imported (`icons.Plus`), or nothing when it also
@@ -56,82 +28,80 @@ function membersOf(program: unknown, local: string): string[] | undefined {
   let whole = false;
   const visit = (value: unknown) => {
     if (Array.isArray(value)) return value.forEach(visit);
-    if (typeof value !== 'object' || value === null || typeof (value as Node).type !== 'string')
-      return;
-    const node = value as Node;
-    if (node.type === 'ImportDeclaration') return;
-    if (node.type === 'Identifier' && node.name === local) return void (whole = true);
-    const { object, property } = node as { object?: Node; property?: Node };
+    if (!isNode(value) || value.type === 'ImportDeclaration') return;
+    if (value.type === 'Identifier' && value.name === local) return void (whole = true);
+    const { object, property } = value as { object?: Node; property?: Node };
     if (
-      node.type === 'MemberExpression' &&
-      !node.computed &&
+      value.type === 'MemberExpression' &&
+      !value.computed &&
       object?.type === 'Identifier' &&
       object.name === local &&
       property?.type === 'Identifier'
     )
       return void members.add(property.name as string);
-    Object.values(node).forEach(visit);
+    Object.values(value).forEach(visit);
   };
   visit(program);
   return whole ? undefined : [...members];
 }
 
+/** The names a declaration gives: `a` of `const a = 1`, `a` and `b` of `const { a, c: [b] } = x`. */
+function declared(pattern: unknown, names: string[] = []): string[] {
+  if (!isNode(pattern)) return names;
+  if (pattern.type === 'Identifier') names.push(pattern.name as string);
+  else if (pattern.type === 'ObjectPattern')
+    for (const property of pattern.properties as Node[])
+      declared(property.type === 'RestElement' ? property.argument : property.value, names);
+  else if (pattern.type === 'ArrayPattern')
+    for (const element of pattern.elements as unknown[]) declared(element, names);
+  else if (pattern.type === 'AssignmentPattern') declared(pattern.left, names);
+  else if (pattern.type === 'RestElement') declared(pattern.argument, names);
+  return names;
+}
+
 /**
  * What is added to a story file's module, given the module as it is once it is JavaScript: its
- * types are gone by then, so every import that is left is one a browser can make. `jsx` is the
- * package JSX is compiled against, for a file that can have JSX (the file may have none yet, and
- * an edit may add some), and `runtime` where this module finds that package's JSX runtime.
+ * types are gone by then, so every name that is left is one that has a value. `jsx` is where the
+ * module finds the JSX runtime of the project's renderer: the file may have no JSX, and what is
+ * typed next to a story may have some.
  */
-export function editExport(code: string, jsx?: { name: string; runtime: string }) {
-  const { program, module } = parseSync('story.js', code, { lang: 'js' });
-  const lines: string[] = [];
-  /** By what the file calls a module: the names it takes from it, each as an expression of this module. */
-  const scope = new Map<string, string[]>();
-  const names = (from: string) => scope.getOrInsertComputed(from, () => []);
-  for (const statement of module.staticImports) {
-    const from = names(statement.moduleRequest.value);
-    for (const { importName, localName } of statement.entries) {
-      const local = localName.value;
-      if (importName.kind !== 'NamespaceObject')
-        from.push(`${js(importName.kind === 'Default' ? 'default' : importName.name)}: ${local}`);
-      else
-        from.push(
-          ...(membersOf(program, local)?.map((name) => `${js(name)}: ${local}[${js(name)}]`) ?? [
-            `...${local}`,
-          ]),
+export function editExport(code: string, jsx?: string) {
+  const { program } = parseSync('story.js', code, { lang: 'js' });
+  /** Every name at the top of the module, as an entry of an object: `"Button": Button`. */
+  const names: string[] = [];
+  for (const statement of program.body as unknown as Node[]) {
+    const declaration =
+      statement.type === 'ExportNamedDeclaration' || statement.type === 'ExportDefaultDeclaration'
+        ? (statement.declaration as Node | null)
+        : statement;
+    if (statement.type === 'ImportDeclaration')
+      for (const specifier of statement.specifiers as Node[]) {
+        const local = (specifier.local as Node).name as string;
+        const members =
+          specifier.type === 'ImportNamespaceSpecifier' ? membersOf(program, local) : undefined;
+        names.push(
+          members
+            ? `${js(local)}: { ${members.map((name) => `${js(name)}: ${local}[${js(name)}]`).join(', ')} }`
+            : `${js(local)}: ${local}`,
         );
-    }
-  }
-  // What the file hands on from another module has no name here, so it is given one.
-  let count = 0;
-  for (const { entries } of module.staticExports)
-    for (const { moduleRequest, importName } of entries) {
-      if (!moduleRequest) continue;
-      const local = `__turbobookFrom${count++}`;
-      const all = importName.kind === 'All' || importName.kind === 'AllButDefault';
-      lines.push(
-        all
-          ? `import * as ${local} from ${js(moduleRequest.value)};`
-          : `import { ${js(importName.name)} as ${local} } from ${js(moduleRequest.value)};`,
+      }
+    else if (declaration?.type === 'VariableDeclaration')
+      for (const { id } of declaration.declarations as Node[])
+        names.push(...declared(id).map((name) => `${js(name)}: ${name}`));
+    else if (
+      (declaration?.type === 'FunctionDeclaration' || declaration?.type === 'ClassDeclaration') &&
+      declaration.id
+    )
+      names.push(
+        `${js((declaration.id as Node).name)}: ${(declaration.id as Node).name as string}`,
       );
-      names(moduleRequest.value).push(all ? `...${local}` : `${js(importName.name)}: ${local}`);
-    }
-  // The JSX runtime is asked for when a story is edited, and is the module the page already has.
-  if (jsx) names(`${jsx.name}/jsx-runtime`).push(`...(await import(${js(jsx.runtime)}))`);
+  }
   // A function: nothing of it runs, and nothing is loaded for it, until a story is edited.
-  // `__esModule` is what a compiled `import x from` reads as "this has a default export of its
-  // own", and no name of the module.
   return `
-${lines.join('\n')}
-export const __turbobookEdit = async () => {
-  const __turbobookNames = (names) => Object.defineProperty(names, '__esModule', { value: true });
-  return {
-    jsx: ${js(jsx?.name) ?? 'undefined'},
-    imports: {
-${[...scope].map(([from, names]) => `      ${js(from)}: __turbobookNames({ ${names.join(', ')} }),`).join('\n')}
-    },
-  };
-};
+export const __turbobookEdit = async () => ({
+  names: { ${names.join(', ')} },
+  jsx: ${jsx ? `await import(${js(jsx)})` : 'undefined'},
+});
 `;
 }
 
@@ -150,14 +120,8 @@ export function editPlugin({
 }): Plugin {
   return {
     name: 'turbobook:edit',
-    // After the plugins that make the module JavaScript, whatever it was written in, and before
-    // Vite gives every import its address: the names are still the ones the file wrote.
+    // After the plugins that make the module JavaScript, whatever it was written in.
     enforce: 'post',
-
-    load: {
-      filter: { id: /\?turbobook-edit$/ },
-      handler: (id) => loadEdit(id.slice(0, -EDIT_QUERY.length), root()),
-    },
 
     transform: {
       // A script, by itself or, under Vitest, as its code without its tests (`?story`).
@@ -165,16 +129,13 @@ export function editPlugin({
       async handler(code, id) {
         const [file] = id.split('?');
         if (!isStoryFile(file)) return;
-        const name = /\.[jt]sx$/.test(file) ? await jsx() : undefined;
+        const name = await jsx();
         // Found from the project, which has the renderer: a story file of another package, shown
         // here, need not. A renderer without a JSX runtime: a story of it is edited without JSX.
-        const runtime =
-          name && (await this.resolve(`${name}/jsx-runtime`, path.join(root(), 'package.json')));
-        return {
-          code:
-            code + editExport(code, name && runtime ? { name, runtime: runtime.id } : undefined),
-          map: null,
-        };
+        const runtime = name
+          ? await this.resolve(`${name}/jsx-runtime`, path.join(root(), 'package.json'))
+          : null;
+        return { code: code + editExport(code, runtime?.id), map: null };
       },
     },
   };

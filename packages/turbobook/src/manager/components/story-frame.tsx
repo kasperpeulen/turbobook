@@ -22,7 +22,7 @@ type Props = {
   own?: boolean;
   /** The story is there to be read: it is shown, and its test does not run (a docs page). */
   shownOnly?: boolean;
-  /** The story's code as it was edited next to this frame, in place of what its file says. */
+  /** The story's render as it was edited next to this frame, compiled: in place of the story's own. */
   code?: string;
   /**
    * The frame is as tall as its story (docs). The value is the height the server knows, if any.

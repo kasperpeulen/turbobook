@@ -9,24 +9,22 @@ import {
   Suspense,
   useEffect,
   useEffectEvent,
+  useLayoutEffect,
   useRef,
   useState,
   type ComponentType,
-  type CSSProperties,
   type ReactNode,
 } from 'react';
 import {
   api,
   cn,
   CopyIcon,
-  MarkupIcon,
   read,
   ShareAltIcon,
   StoryFrame,
   storyPageUrl,
   SyncIcon,
   UndoIcon,
-  useArgs,
   useDocsComponents,
   useManager,
   usePageState,
@@ -39,11 +37,9 @@ import {
   type Prop,
 } from 'turbobook/manager';
 
-import { CODE_BACKGROUND, CODE_COLOURS, lightDark } from '../../shared/code-colours.ts';
 import { StoryControls } from '../controls/story.tsx';
 import type server from './api.ts';
 import type { ArticlePart, DocsStory, StoryCode, TocEntry } from './api.ts';
-import { printJsx, textOf } from './snippet.ts';
 
 /** A docs page, as data. */
 const article = (docsId: string) =>
@@ -71,14 +67,12 @@ function Frame({
   story,
   scale,
   reruns,
-  className,
   code,
 }: {
   story: DocsStory;
   scale?: number;
   reruns?: number;
-  className?: string;
-  /** The story's code as it was edited next to this frame. */
+  /** The story's render as it was edited under this frame, compiled. */
   code?: string;
 }) {
   return (
@@ -90,7 +84,7 @@ function Frame({
       reruns={reruns}
       shownOnly
       code={code}
-      className={cn('block w-full border-0', className)}
+      className="block w-full border-0"
     />
   );
 }
@@ -112,89 +106,25 @@ function OpenAlone({ story }: { story: DocsStory }) {
   );
 }
 
-/**
- * A story's code. Written from its args as they are now when it is its component and its args
- * (`<Button primary />`), so it follows the controls; as it stands in its file otherwise.
- */
-function useStoryCode(
-  code: StoryCode,
-  storyId?: string,
-): { text: string; html?: string; tokens?: ReturnType<typeof printJsx> } {
-  // The overrides the session holds for this story: what the controls changed.
-  const [overrides] = useArgs(storyId ?? '');
-  if (!code.jsx || !storyId) return code;
-  const tokens = printJsx(code.jsx.component, { ...code.jsx.args, ...overrides });
-  return { text: textOf(tokens), tokens };
-}
-
-function Source({
-  code,
-  storyId,
-  className,
-}: {
-  code: StoryCode;
-  storyId?: string;
-  className?: string;
-}) {
-  const { html, tokens } = useStoryCode(code, storyId);
-  // Shiki's own HTML: a `pre` with a `code` in it, coloured, which the server made of the author's code.
-  if (!tokens)
-    return (
-      <div
-        className={cn('turbobook-source', className)}
-        data-testid="docs-source"
-        dangerouslySetInnerHTML={{ __html: html! }}
-      />
-    );
+/** Code as the server coloured it: Shiki's own HTML, a `pre` with a `code` in it. */
+function Source({ code, className }: { code: StoryCode; className?: string }) {
   return (
-    <div className={cn('turbobook-source', className)} data-testid="docs-source">
-      <pre
-        className="shiki"
-        style={{
-          color: lightDark(CODE_COLOURS.plain),
-          backgroundColor: lightDark(CODE_BACKGROUND),
-        }}
-      >
-        <code>
-          {tokens.map(([kind, text], i) => (
-            <span key={i} style={{ color: lightDark(CODE_COLOURS[kind]) }}>
-              {text}
-            </span>
-          ))}
-        </code>
-      </pre>
-    </div>
+    <div
+      className={cn('turbobook-source', className)}
+      data-testid="docs-source"
+      dangerouslySetInnerHTML={{ __html: code.html }}
+    />
   );
 }
 
 const quiet =
   'text-muted-foreground hover:text-foreground hover:bg-muted flex h-7 items-center gap-1.5 rounded-md px-2 text-[12px] font-bold';
 
-/** Under a canvas: show its code, which opens inside the canvas, and copy it. */
-function CodeButtons({
-  text,
-  open,
-  setOpen,
-}: {
-  text: string;
-  open: boolean;
-  setOpen: (open: boolean) => void;
-}) {
+/** Under a canvas: copy its code as it is now, and, when it can be edited, put it back as the story's file has it. */
+function CodeButtons({ text, onReset }: { text: string; onReset?: (() => void) | false }) {
   const [copied, setCopied] = useState(false);
   return (
     <div className="mt-1.5 flex gap-1">
-      <button
-        type="button"
-        className={cn(
-          quiet,
-          open && 'bg-primary/10 text-primary hover:bg-primary/10 hover:text-primary',
-        )}
-        aria-expanded={open}
-        onClick={() => setOpen(!open)}
-      >
-        <MarkupIcon />
-        {open ? 'Hide code' : 'Show code'}
-      </button>
       <button
         type="button"
         className={quiet}
@@ -204,21 +134,32 @@ function CodeButtons({
         <CopyIcon />
         {copied ? 'Copied' : 'Copy code'}
       </button>
+      {onReset !== undefined && (
+        <button type="button" className={quiet} disabled={!onReset} onClick={onReset || undefined}>
+          <UndoIcon />
+          Reset
+        </button>
+      )}
     </div>
   );
 }
 
-/** The editor, asked for when a story's code is first shown: a page that shows none does not load it. */
+/** The editor and the compiler, asked for when a story's code comes near: a page that shows none loads neither, and no page waits for them. */
 const codeMirror = () => import('./code-mirror.ts');
+const compiler = () => import('./compile.ts');
 
 /** How long the code has to be still before the story runs it: half-typed code is an error most of the time. */
 const TYPING_MS = 200;
 
+/** What was typed next to a story, and the same as a story page runs it. */
+type Edit = { text: string; compiled: string };
+
 /**
- * A story's code, to edit: the story follows what is typed. First it is the code as the server
- * coloured it, so it is there with the page; the editor takes its place once it has loaded, with
- * the same text, colours and line numbers. `edited` is the code as it was typed, and `undefined`
- * the story as its file has it; `onEdit` hears the next one once the keys are still.
+ * How a story is drawn, to edit: the story follows what is typed. First it is the code as the
+ * server coloured it, so it is there with the page; the editor takes its place once it has loaded,
+ * with the same text and colours. `edited` is what was typed, and `undefined` the
+ * story as its file has it; `onEdit` hears the next one once the keys are still and the code
+ * compiles. Code that does not is said under it, and the story stays as it was.
  */
 function CodeEditor({
   code,
@@ -228,55 +169,83 @@ function CodeEditor({
 }: {
   code: StoryCode;
   name: string;
-  edited: string | undefined;
-  onEdit: (code: string | undefined) => void;
+  edited: Edit | undefined;
+  onEdit: (edit: Edit | undefined) => void;
 }) {
   const host = useRef<HTMLDivElement>(null);
   const view = useRef<EditorView>(undefined);
-  const [ready, setReady] = useState(false);
+  const [mount, setMount] = useState<Awaited<ReturnType<typeof codeMirror>>['mount']>();
+  const [mistake, setMistake] = useState<string>();
   const typed = useRef<ReturnType<typeof setTimeout>>(undefined);
+  const settle = useEffectEvent(async (text: string) => {
+    if (text === code.text) return (setMistake(undefined), onEdit(undefined));
+    const [{ compile }, { mistakeLine }] = await Promise.all([compiler(), codeMirror()]);
+    // Newer keys have come meanwhile: theirs is the word.
+    if (!view.current || view.current.state.doc.toString() !== text) return;
+    const compiled = compile(text, code.edit === 'jsx');
+    if (compiled !== undefined) return (setMistake(undefined), onEdit({ text, compiled }));
+    // Which line, when there is more than one.
+    const line = text.includes('\n') && mistakeLine(view.current);
+    setMistake(`This does not compile${line ? `: see line ${line}` : ''}.`);
+  });
   const change = useEffectEvent((text: string) => {
     clearTimeout(typed.current);
-    typed.current = setTimeout(() => onEdit(text === code.text ? undefined : text), TYPING_MS);
+    typed.current = setTimeout(() => void settle(text), TYPING_MS);
   });
-  const mounted = useEffectEvent((mount: Awaited<ReturnType<typeof codeMirror>>['mount']) => {
+  const start = useEffectEvent(() => edited?.text ?? code.text);
+
+  // The editor is asked for as a story's frame is loaded: when it comes near.
+  useEffect(() => {
+    let gone = false;
+    const near = new IntersectionObserver(
+      (entries) => {
+        if (!entries.some((entry) => entry.isIntersecting)) return;
+        near.disconnect();
+        void codeMirror().then(({ mount }) => !gone && setMount(() => mount));
+      },
+      { rootMargin: '600px' },
+    );
+    near.observe(host.current!);
+    return () => {
+      gone = true;
+      near.disconnect();
+    };
+  }, []);
+  // It takes the place of the code that stood there in one paint: nothing is seen of the two together.
+  useLayoutEffect(() => {
+    if (!mount) return;
     view.current = mount(host.current!, {
-      doc: edited ?? code.text,
+      doc: start(),
       label: `Code of ${name}`,
       onChange: change,
     });
-    setReady(true);
-  });
-
-  useEffect(() => {
-    let gone = false;
-    void codeMirror().then(({ mount }) => !gone && mounted(mount));
     return () => {
-      gone = true;
       clearTimeout(typed.current);
       view.current?.destroy();
       view.current = undefined;
     };
-  }, []);
+  }, [mount, name]);
 
   // The code was put back as its file has it (Reset), or the file itself changed: the editor follows.
   useEffect(() => {
     if (edited !== undefined || !view.current) return;
     clearTimeout(typed.current);
+    setMistake(undefined);
     void codeMirror().then(({ replace }) => view.current && replace(view.current, code.text));
   }, [edited, code.text]);
 
   return (
-    <div
-      className="turbobook-editor"
-      data-testid="docs-source"
-      // The colour of a line number, for the code the server coloured: the editor's own are the same.
-      style={{ '--turbobook-line-number': lightDark(CODE_COLOURS.comment) } as CSSProperties}
-    >
-      {!ready && code.html && (
-        <div className="turbobook-source" dangerouslySetInnerHTML={{ __html: code.html }} />
+    <div className="turbobook-editor">
+      {!mount && <Source code={code} />}
+      <div ref={host} data-testid={mount ? 'docs-source' : undefined} />
+      {mistake && (
+        <p
+          role="alert"
+          className="border-border text-destructive m-0 border-t px-4 py-2 font-mono text-[12px]"
+        >
+          {mistake}
+        </p>
       )}
-      <div ref={host} />
     </div>
   );
 }
@@ -286,37 +255,32 @@ const ZOOM_STEP = 0.8;
 
 /**
  * A story as Storybook shows it on a docs page: its frame, and, for the primary story or when the
- * page asks, a toolbar above it that reloads the story, zooms it, and opens it alone. With its code
- * shown it is laid out as an example of react.dev is: a tab with the name of the story's file, the
- * code to the left, to edit, and the story to the right, following it; one above the other where
- * the canvas has no room. The code as it was edited is this canvas's own, and its one frame's: no
- * other page of the story has it. `at` is where on which page this canvas is. Its frame is one of
- * a pool and goes on to the next page; its zoom, whether its code is open and what was typed there
- * do not.
+ * page asks, a toolbar above it that reloads the story, zooms it, and opens it alone. Under the
+ * story stands how it is drawn, its JSX or its render function and nothing else of it, always, and
+ * it is an editor: the story follows what is typed. What was typed is this canvas's own, and its
+ * one frame's: no other page of the story has it. `at` is where on which page this canvas is. Its
+ * frame is one of a pool and goes on to the next page; its zoom and what was typed there do not.
  */
 function Canvas({
   story,
   code,
-  open: opened = false,
   toolbar,
   at,
 }: {
   story: DocsStory;
   code?: StoryCode;
-  open?: boolean;
   toolbar?: boolean;
   at: string;
 }) {
-  type State = { at: string; open: boolean; scale: number; reruns: number; code?: string };
-  const [state, setState] = useState<State>({ at, open: opened, scale: 1, reruns: 0 });
-  // Another page: this canvas starts as that page says, and its frame stays.
-  const current = state.at === at ? state : { at, open: opened, scale: 1, reruns: state.reruns };
+  type State = { at: string; scale: number; reruns: number; edit?: Edit };
+  const [state, setState] = useState<State>({ at, scale: 1, reruns: 0 });
+  // Another page: this canvas starts anew, and its frame stays.
+  const current = state.at === at ? state : { at, scale: 1, reruns: state.reruns };
   if (current !== state) setState(current);
   const set = (patch: Partial<State>) => setState({ ...current, ...patch });
-  const editing = Boolean(code && current.open);
   return (
     <section className="my-6" data-testid="docs-story" data-story={story.id}>
-      <div className="border-border bg-canvas @container overflow-hidden rounded-md border shadow-sm">
+      <div className="border-border bg-canvas overflow-hidden rounded-md border shadow-sm">
         {toolbar && (
           <div
             className="border-border flex h-10 items-center justify-between border-b px-1.5"
@@ -364,53 +328,35 @@ function Canvas({
             <OpenAlone story={story} />
           </div>
         )}
-        {editing && (
-          <div className="border-border bg-background flex h-10 items-center justify-between border-b pr-1.5 pl-4">
-            <span className="border-primary text-primary flex h-full items-center border-b-2 text-[13px] font-bold">
-              {code?.file ?? 'Code'}
-            </span>
-            <button
-              type="button"
-              className={quiet}
-              disabled={current.code === undefined}
-              onClick={() => set({ code: undefined })}
-            >
-              <UndoIcon />
-              Reset
-            </button>
-          </div>
-        )}
-        {/* The frame keeps its place in this list whether the code is shown or not: it is the same frame. */}
-        <div className={cn(editing && 'grid @2xl:grid-cols-2')}>
-          <div className={cn(editing && 'border-border @max-2xl:border-t @2xl:border-l')}>
-            {/* Next to its code the story has the height of the code, when that is taller. */}
-            <Frame
-              story={story}
-              scale={current.scale}
-              reruns={current.reruns}
-              className={cn(editing && '@2xl:min-h-full')}
-              code={current.code}
-            />
-          </div>
-          {code && current.open && (
-            <div className="order-first min-w-0">
-              {/* By the story: a frame of the pool that goes on to another story gets that story's editor. */}
+        <Frame
+          story={story}
+          scale={current.scale}
+          reruns={current.reruns}
+          code={current.edit?.compiled}
+        />
+        {code && (
+          <div className="border-border border-t">
+            {/* By the story: a frame of the pool that goes on to another story gets that story's editor. */}
+            {code.edit ? (
               <CodeEditor
                 key={story.id}
                 code={code}
                 name={story.name}
-                edited={current.code}
-                onEdit={(next) => set({ code: next })}
+                edited={current.edit}
+                onEdit={(edit) => set({ edit })}
               />
-            </div>
-          )}
-        </div>
+            ) : (
+              <div className="turbobook-editor">
+                <Source code={code} />
+              </div>
+            )}
+          </div>
+        )}
       </div>
       {code && (
         <CodeButtons
-          text={current.code ?? code.text}
-          open={current.open}
-          setOpen={(open) => set({ open })}
+          text={current.edit?.text ?? code.text}
+          onReset={code.edit && (current.edit ? () => set({ edit: undefined }) : false)}
         />
       )}
     </section>
@@ -564,17 +510,9 @@ function Part({ part, at }: { part: ArticlePart; at: string }) {
         </div>
       );
     case 'canvas':
-      return (
-        <Canvas
-          story={part.story}
-          code={part.code}
-          open={part.open}
-          toolbar={part.toolbar}
-          at={at}
-        />
-      );
+      return <Canvas story={part.story} code={part.code} toolbar={part.toolbar} at={at} />;
     case 'source':
-      return <Source code={part.code} storyId={part.storyId} className="my-6" />;
+      return <Source code={part.code} className="my-6" />;
     case 'controls':
       return (
         <div

@@ -1,6 +1,6 @@
 import { slug } from 'github-slugger';
 import { inlineStoryId, isInline } from 'turbobook/contracts';
-import type { Encoded, Json } from 'turbobook/contracts';
+import type { Json } from 'turbobook/contracts';
 import {
   createApi,
   everyDocsPage,
@@ -24,18 +24,18 @@ import { controlsOf } from '../controls/rows.ts';
 /** A story in a frame. `height` is how tall it is, if a run through Vitest has run it. */
 export type DocsStory = { id: string; name: string; height?: number };
 /**
- * How a story is written. `text` is its code as it stands in its file, and `html` that coloured:
- * what stands next to a story on a docs page, where it can be edited. `jsx` is there too when the
- * story is its component and its args and nothing else: a `Source` block then writes
- * `<Button primary label="Go" />` itself, from the args as they are now, so that code follows the
- * controls. `args` are the story's own, as its run reported them.
+ * How a story is written, to show next to it. `text` is the code and `html` that coloured.
+ * `edit` says the code is how the story is drawn, as one expression, and can be edited: a piece of
+ * JSX, or a function that draws the story. The server writes it from the story's file, with the
+ * story's args in it, and nothing runs for it. Nothing else of a story is shown or edited there:
+ * its args have their controls, and its play function is its test.
+ * Without `edit` the code is the story as it stands in its file, for a renderer that writes no
+ * code of a story, and is only shown.
  */
 export type StoryCode = {
   text: string;
-  html?: string;
-  jsx?: { component: string; args: Record<string, Encoded> };
-  /** The name of the file the story is written in: what the tab above its editor says. */
-  file?: string;
+  html: string;
+  edit?: 'jsx' | 'function';
 };
 /** What the page draws. A block is one of these, or several: every story of `<Stories>` is a heading and a canvas. */
 export type ArticlePart =
@@ -46,9 +46,9 @@ export type ArticlePart =
   | { type: 'subtitle'; text: string }
   /** A story in its frame and nothing around it: `<Story>`, and a piece of the author's own JSX. */
   | { type: 'frame'; story: DocsStory }
-  /** A story in its frame, and under it the story's code, open or not. `toolbar`: reload, zoom, and a link to its own page above it. */
-  | { type: 'canvas'; story: DocsStory; code?: StoryCode; open?: boolean; toolbar?: boolean }
-  | { type: 'source'; code: StoryCode; storyId?: string }
+  /** A story in its frame, and under it its code, unless the page leaves that out. `toolbar`: reload, zoom, and a link to its own page above it. */
+  | { type: 'canvas'; story: DocsStory; code?: StoryCode; toolbar?: boolean }
+  | { type: 'source'; code: StoryCode }
   | {
       type: 'controls';
       storyId: string;
@@ -96,37 +96,28 @@ const problem = (message: string): ArticlePart[] => [{ type: 'problem', message 
 const frame = async ({ turbobook }: Context, entry: StoryEntry, { withCode = true } = {}) => {
   const story = await turbobook.story(entry.id);
   const height = story?.reports['core/height']?.value as { height: number } | undefined;
-  const text = (story ?? entry).code;
-  const args = story?.prepared?.args;
-  // A story that is its component and its args: a `Source` block writes its code from the args, on the page.
-  // Under a story the code is the story as it is written, coloured here, and can be edited there.
-  const code: StoryCode | undefined =
-    !withCode || text === undefined
-      ? undefined
-      : {
-          text,
-          html: await turbobook.highlight(text),
-          file: entry.importPath.split('/').at(-1),
-          ...(entry.argsOnly &&
-            entry.component &&
-            args && { jsx: { component: entry.component.name, args } }),
-        };
+  const colour = async (text: string) => ({ text, html: await turbobook.highlight(text) });
+  const code = async (): Promise<StoryCode | undefined> => {
+    const snippet = await turbobook.snippet(story ?? entry);
+    if (snippet) return { ...(await colour(snippet.code)), edit: snippet.jsx ? 'jsx' : 'function' };
+    const written = (story ?? entry).code;
+    return written === undefined ? undefined : colour(written);
+  };
   return {
     story: { id: entry.id, name: entry.name, height: height?.height } satisfies DocsStory,
-    code,
+    code: withCode ? await code() : undefined,
   };
 };
 const canvas = async (
   context: Context,
   entry: StoryEntry,
-  more: { name?: string; open?: boolean; code?: boolean; toolbar?: boolean } = {},
+  more: { name?: string; code?: boolean; toolbar?: boolean } = {},
 ): Promise<ArticlePart> => {
   const { story, code } = await frame(context, entry, { withCode: more.code !== false });
   return {
     type: 'canvas',
     story: { ...story, ...(more.name !== undefined && { name: more.name }) },
     ...(more.code !== false && code && { code }),
-    ...(more.open && { open: true }),
     ...(more.toolbar && { toolbar: true }),
   };
 };
@@ -244,7 +235,7 @@ const BLOCKS = {
     return story
       ? [
           await canvas(context, story, {
-            open: props.sourceState === 'shown',
+            // Storybook's `shown` and `hidden` are one here: the code is always there, unless the page says none.
             code: props.sourceState !== 'none',
             toolbar: props.withToolbar === true,
           }),
@@ -273,7 +264,7 @@ const BLOCKS = {
       ];
     const story = storyOf(context, props);
     const code = story && (await frame(context, story)).code;
-    return code ? [{ type: 'source', code, storyId: story.id }] : noStory('Source', props);
+    return code ? [{ type: 'source', code }] : noStory('Source', props);
   },
   async Controls(context, props) {
     const entry = storyOf(context, props);

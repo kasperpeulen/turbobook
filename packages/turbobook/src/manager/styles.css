@@ -247,8 +247,8 @@
 
   /*
    * A story's code, to edit. First the code as the server coloured it, then CodeMirror in its place:
-   * both have the same type, the same room around the text and the same column of line numbers, so
-   * nothing moves when the one takes over from the other (`addons/docs/code-mirror.ts`).
+   * both have the same type and the same room around the text, so nothing moves when the one takes
+   * over from the other (`addons/docs/code-mirror.ts`).
    */
   .turbobook-editor {
     @apply font-mono text-[13px] leading-[22px];
@@ -259,16 +259,7 @@
     max-height: 406px;
   }
   .turbobook-editor .turbobook-source pre {
-    @apply rounded-none border-0 py-4 pr-4 pl-0;
-  }
-  .turbobook-editor .turbobook-source code {
-    counter-reset: line;
-  }
-  .turbobook-editor .turbobook-source .line::before {
-    @apply inline-block w-11 pr-4 text-right;
-    counter-increment: line;
-    content: counter(line);
-    color: var(--turbobook-line-number);
+    @apply rounded-none border-0 p-4;
   }
 
   /* The anchor of a heading: Storybook's link icon in the margin before it, when the heading is pointed at. */

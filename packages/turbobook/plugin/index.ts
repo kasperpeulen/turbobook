@@ -227,8 +227,6 @@ export function turbobook({
             '@vitest/spy',
             '@vitest/utils/error',
             '@jridgewell/trace-mapping',
-            // What a story page compiles an edited story with: there before the first edit, which would otherwise load the page again.
-            'sucrase',
           ].map((name) => `turbobook > ${name}`),
         },
         // The dev server watches the project's folder, and the static build is written into it. Vite

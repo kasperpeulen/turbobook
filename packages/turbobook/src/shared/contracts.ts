@@ -179,9 +179,10 @@ export type PageState = {
   args: Args;
   globals: Globals;
   /**
-   * The story's code as someone edited it next to it, in place of what its file says. The frame it
-   * was edited next to has it, and no other page of the story: it is the state of that one place.
-   * A story page runs it only when its host says the same on its frame (`taken` in `preview/page.ts`).
+   * How the story is drawn, as someone edited it next to it: a render function in place of the
+   * story's own, compiled by the manager to JavaScript the page can run. The frame it was edited next to has it, and no other page of the story: it is the
+   * state of that one place. A story page runs it only when its host says the same on its frame
+   * (`taken` in `preview/page.ts`).
    */
   code?: string;
 };
@@ -237,12 +238,12 @@ const withSearch = (path: string, search: URLSearchParams) =>
 
 /**
  * The story page: `<base>/preview/<storyId>/?args=<json>&globals=<json>&code=<text>`. `code` is
- * there only in the frame a story was edited next to: the story as it is written now.
+ * there only in the frame a story was edited next to: the render that was typed there.
  * `base` has no trailing slash (`/__turbobook` in dev, `` or a deploy path in a static build).
  * The trailing slash is part of the format: the page's entry module is found relative to it.
  * A limit to know: args and code are in the URL, and a fresh page asks the server for it. Node
  * refuses a request whose headers pass 16 KB, which an object arg of about 200 small rows reaches,
- * or an edited story of about 300 lines. A page that is navigated in place asks no server.
+ * or an edited render of about 300 lines. A page that is navigated in place asks no server.
  */
 export function storyPageUrl(base: string, state: PageState): string {
   const search = new URLSearchParams();

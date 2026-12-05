@@ -34,6 +34,7 @@ import { readProjectTools } from './project-tools.ts';
 import type { ProjectRenderer } from './renderer.ts';
 import { createReports } from './reports.ts';
 import type { Signal } from './signal.ts';
+import { expressionOf } from './snippet.ts';
 import { buildIndex, type StoryEntry, type StoryIndex } from './story-index.ts';
 import { createTests, type Fact, type Runner } from './tests.ts';
 
@@ -109,6 +110,8 @@ export function createServerApi({
   const store = createReports(reportsFile);
   const parsed: Parameters<typeof buildIndex>[3] = new Map();
   const meta = new Map<string, Promise<ComponentMeta | undefined>>();
+  /** What the renderer wrote of the stories of a file, by story id. */
+  const snippets = new Map<string, Promise<Record<string, string>>>();
   /** The files an answer read as text (`text`). */
   const read = new Set<string>();
   let index: Promise<StoryIndex> | undefined;
@@ -249,6 +252,24 @@ export function createServerApi({
           status: isTest(entry) ? worst(Object.values(facts)) : undefined,
           source: { file: path.join(root, entry.importPath), line: entry.line },
         };
+      },
+      async snippet(story) {
+        const file = path.join(root, story.importPath);
+        const written = snippets.getOrInsertComputed(file, () =>
+          renderer()
+            .then(async (found) => (await found?.node.snippets?.(file, story.title)) ?? {})
+            // What the renderer cannot write is a story without such code: it is shown as it is written.
+            .catch(
+              (error) => (
+                console.warn(
+                  `Turbobook: the code of the stories of ${story.importPath} could not be written. ${error?.message ?? error}`,
+                ),
+                {}
+              ),
+            ),
+        );
+        const declaration = (await written)[story.id];
+        return declaration === undefined ? undefined : expressionOf(declaration);
       },
       async docs(id) {
         touch(`docs:${id}`);
@@ -432,6 +453,7 @@ export function createServerApi({
         ))
           signal.bump(`component:${file}`);
         meta.clear();
+        snippets.clear();
       }
 
       // A story whose revision is another one has no valid facts until it has run again, so no status either.
