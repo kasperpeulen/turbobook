@@ -11,11 +11,13 @@ const meta = preview.meta({
     'aria-label': 'Size',
     defaultValue: 'medium',
     onChange: fn(),
-    children: ['small', 'medium', 'large'].map((size) => (
-      <NativeSelectOption key={size} value={size}>
-        {size}
-      </NativeSelectOption>
-    )),
+    children: (
+      <>
+        <NativeSelectOption value="small">small</NativeSelectOption>
+        <NativeSelectOption value="medium">medium</NativeSelectOption>
+        <NativeSelectOption value="large">large</NativeSelectOption>
+      </>
+    ),
   },
 });
 

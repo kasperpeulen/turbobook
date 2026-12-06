@@ -28,7 +28,7 @@ const story = (exportName: string, more: Partial<StoryEntry> = {}): StoryEntry =
   ...more,
 });
 const stories = [
-  story('Primary', { argsOnly: true, subtitle: 'Something to click' }),
+  story('Primary', { subtitle: 'Something to click' }),
   story('Large', { description: 'For a **big** moment.' }),
 ];
 const inline = story('Inline1', {
@@ -84,6 +84,13 @@ async function answer(
       description: 'A `button`.',
       props: [{ name: 'label', type: 'string', kind: ['string'], required: true }],
     }),
+    // The renderer writes how the first story is drawn. Of the other it writes nothing: that one is shown as it is written.
+    code: async (story: StoryEntry) =>
+      story.exportName === 'Primary'
+        ? { ...code('<Button label="Button" />'), edit: 'jsx' }
+        : story.code === undefined
+          ? undefined
+          : code(story.code),
     markdown: async (text: string) => `<p>${text}</p>`,
     highlight: async (text: string) => `<pre>${text}</pre>`,
     text: async (file: string) => FILES[file] ?? Promise.reject(new Error('no such file')),
@@ -108,14 +115,11 @@ test('a generated page is the same blocks: title, subtitle, description, the fir
   assert.deepEqual(parts[1], { type: 'subtitle', text: 'Something to click' });
   assert.deepEqual(parts[2], { type: 'prose', html: '<p>A `button`.</p>' });
   // The first story has no name above it, its height is what the run through Vitest measured, and it has its toolbar.
-  // It is its component and its args, so its code can be written from them.
+  // Its code is how it is drawn, as the renderer wrote it: one expression, which can be edited.
   assert.deepEqual(parts[3], {
     type: 'canvas',
     story: { id: 'example-button--primary', name: '', height: 68 },
-    code: {
-      text: 'export const Primary = meta.story();',
-      jsx: { component: 'Button', args: { label: 'Button' } },
-    },
+    code: { ...code('<Button label="Button" />'), edit: 'jsx' },
     toolbar: true,
   });
   assert.equal(parts[4].type === 'controls' && parts[4].storyId, 'example-button--primary');
@@ -264,7 +268,7 @@ test('prose passes as it is, and a piece of the author’s JSX is its inline sto
   );
 });
 
-test('a story that `of` names: in a canvas with its code open or left out, with nothing around it, and only as it is written', async () => {
+test('a story that `of` names: in a canvas with its code or without, with nothing around it, and only as it is written', async () => {
   const of = { $story: 'example-button--large' };
   const large = { id: 'example-button--large', name: 'Large', height: 68 };
   assert.deepEqual(
@@ -280,16 +284,14 @@ test('a story that `of` names: in a canvas with its code open or left out, with 
         type: 'canvas',
         story: large,
         code: code('export const Large = meta.story();'),
-        open: true,
       },
       { type: 'canvas', story: large },
       { type: 'frame', story: large },
       {
         type: 'source',
         code: code('export const Large = meta.story();'),
-        storyId: 'example-button--large',
       },
-      { type: 'source', code: code('npm install') },
+      { type: 'source', code: { text: 'npm install', html: '<pre>npm install</pre>' } },
     ],
   );
 });

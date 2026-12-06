@@ -3,8 +3,6 @@ import { fn } from 'turbobook/test';
 import preview from '../../../../.turbobook/preview.tsx';
 import { RadioGroup, RadioGroupItem } from './radio-group.tsx';
 
-const SIZES = ['small', 'medium', 'large'];
-
 const meta = preview.meta({
   title: 'Shadcn/Radio Group',
   tags: ['autodocs'],
@@ -13,12 +11,22 @@ const meta = preview.meta({
     'aria-label': 'Size',
     defaultValue: 'medium',
     onValueChange: fn(),
-    children: SIZES.map((size) => (
-      <label key={size} className="flex w-fit items-center gap-2 text-[13px]">
-        <RadioGroupItem value={size} />
-        {size}
-      </label>
-    )),
+    children: (
+      <>
+        <label className="flex w-fit items-center gap-2 text-[13px]">
+          <RadioGroupItem value="small" />
+          small
+        </label>
+        <label className="flex w-fit items-center gap-2 text-[13px]">
+          <RadioGroupItem value="medium" />
+          medium
+        </label>
+        <label className="flex w-fit items-center gap-2 text-[13px]">
+          <RadioGroupItem value="large" />
+          large
+        </label>
+      </>
+    ),
   },
 });
 

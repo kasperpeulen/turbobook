@@ -27,6 +27,16 @@ test('a story page URL without state is the bare path, with its trailing slash',
   assert.equal(c.storyPageUrl('', { storyId: 'a--b', args: {}, globals: {} }), '/preview/a--b/');
 });
 
+test('an edited story has its render in its page URL, as it was typed', () => {
+  const code = `(args) => (\n  <Button {...args} label="a & b = 100%" />\n)`;
+  const state = { storyId: 'a--b', args: { size: 'large' }, globals: {}, code };
+  const url = c.storyPageUrl('', state);
+  assert.deepEqual(c.parseStoryPageUrl('', url), state);
+  // A story nobody edited has no such parameter, and an edit to nothing is still an edit.
+  assert.equal('code' in c.parseStoryPageUrl('', '/preview/a--b/')!, false);
+  assert.equal(c.parseStoryPageUrl('', c.storyPageUrl('', { ...state, code: '' }))?.code, '');
+});
+
 test('a manager URL is not a story page URL', () => {
   assert.equal(c.parseStoryPageUrl('', '/story/a--b'), null);
 });

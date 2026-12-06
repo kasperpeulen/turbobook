@@ -24,4 +24,12 @@ export default defineConfig({
     // takes a terminal's colour codes out of an assertion's message (`preview/run.ts`, `plain`).
     'eslint/no-control-regex': 'off',
   },
+  overrides: [
+    {
+      // The one place that runs code someone typed next to a story, which is what it is for. The
+      // rule is against a function made of text.
+      files: ['packages/turbobook/src/preview/edit.ts'],
+      rules: { 'typescript/no-implied-eval': 'off' },
+    },
+  ],
 });

@@ -1,7 +1,14 @@
 // CSF4 for React: `definePreview`, `preview.meta`, `meta.story`. A project's preview file imports
 // `definePreview` from here, and that import is how Turbobook knows the project is on React. What a
 // story is, and its run, are the core's (`turbobook/preview`); this adds how React shows one, and the types.
-import { Component, type ComponentProps, type ComponentType, type ReactNode } from 'react';
+import {
+  Component,
+  createElement,
+  Fragment,
+  type ComponentProps,
+  type ComponentType,
+  type ReactNode,
+} from 'react';
 import { flushSync } from 'react-dom';
 import { createRoot, type Root } from 'react-dom/client';
 import {
@@ -114,6 +121,7 @@ const roots = new WeakMap<HTMLElement, Root>();
 const mounted = new WeakMap<StoryContext, ComponentType>();
 
 const react: PreviewRenderer<ReactNode> = {
+  jsx: { createElement, Fragment },
   render(args, { component }) {
     const Target = component as ComponentType<any>;
     return <Target {...args} />;

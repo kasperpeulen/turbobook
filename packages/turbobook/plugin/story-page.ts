@@ -44,8 +44,9 @@ ${head.join('\n')}
 </html>`;
 }
 
+/** `names`: the story's file says what its names are (`edit.ts`), which an edited story is run with. A docs page's own pieces of JSX have no such file. */
 const entryModule = (story: StoryEntry, file: string, css: string[] = []) =>
-  `export { ${story.exportName} as default } from ${JSON.stringify(file)};
+  `export { ${story.exportName} as default${story.importPath.endsWith('.mdx') ? '' : ', __turbobookEdit as names'} } from ${JSON.stringify(file)};
 export const title = ${JSON.stringify(story.title)};
 export const name = ${JSON.stringify(story.name)};
 ${css.length > 0 ? `export const css = ${JSON.stringify(css)};\n` : ''}`;

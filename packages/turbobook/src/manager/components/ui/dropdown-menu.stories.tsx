@@ -23,26 +23,6 @@ import {
 
 const onAbout = fn().mockName('onAbout');
 
-const items = (
-  <>
-    <DropdownMenuItem onClick={onAbout}>
-      <InfoIcon />
-      About your Turbobook
-    </DropdownMenuItem>
-    <DropdownMenuItem>
-      <CogIcon />
-      Keyboard shortcuts
-      <DropdownMenuShortcut>⌘ ⇧ ,</DropdownMenuShortcut>
-    </DropdownMenuItem>
-    <DropdownMenuItem disabled>Check for updates</DropdownMenuItem>
-    <DropdownMenuSeparator />
-    <DropdownMenuItem variant="destructive">
-      <TrashIcon />
-      Clear what was remembered
-    </DropdownMenuItem>
-  </>
-);
-
 const meta = preview.meta({
   title: 'Shadcn/Dropdown Menu',
   tags: ['autodocs'],
@@ -53,7 +33,23 @@ const meta = preview.meta({
     children: (
       <>
         <DropdownMenuTrigger render={<Button variant="outline" />}>Settings</DropdownMenuTrigger>
-        <DropdownMenuContent className="w-60">{items}</DropdownMenuContent>
+        <DropdownMenuContent className="w-60">
+          <DropdownMenuItem onClick={onAbout}>
+            <InfoIcon />
+            About your Turbobook
+          </DropdownMenuItem>
+          <DropdownMenuItem>
+            <CogIcon />
+            Keyboard shortcuts
+            <DropdownMenuShortcut>⌘ ⇧ ,</DropdownMenuShortcut>
+          </DropdownMenuItem>
+          <DropdownMenuItem disabled>Check for updates</DropdownMenuItem>
+          <DropdownMenuSeparator />
+          <DropdownMenuItem variant="destructive">
+            <TrashIcon />
+            Clear what was remembered
+          </DropdownMenuItem>
+        </DropdownMenuContent>
       </>
     ),
   },
@@ -93,17 +89,36 @@ function Tags() {
     <>
       <DropdownMenuTrigger render={<Button variant="outline" />}>Tags</DropdownMenuTrigger>
       <DropdownMenuContent className="w-48">
-        {['autodocs', 'play-fn', 'experimental'].map((tag) => (
-          <DropdownMenuCheckboxItem
-            key={tag}
-            checked={chosen.includes(tag)}
-            onCheckedChange={(checked) =>
-              setChosen(checked ? [...chosen, tag] : chosen.filter((other) => other !== tag))
-            }
-          >
-            {tag}
-          </DropdownMenuCheckboxItem>
-        ))}
+        <DropdownMenuCheckboxItem
+          checked={chosen.includes('autodocs')}
+          onCheckedChange={(checked) =>
+            setChosen(
+              checked ? [...chosen, 'autodocs'] : chosen.filter((tag) => tag !== 'autodocs'),
+            )
+          }
+        >
+          autodocs
+        </DropdownMenuCheckboxItem>
+        <DropdownMenuCheckboxItem
+          checked={chosen.includes('play-fn')}
+          onCheckedChange={(checked) =>
+            setChosen(checked ? [...chosen, 'play-fn'] : chosen.filter((tag) => tag !== 'play-fn'))
+          }
+        >
+          play-fn
+        </DropdownMenuCheckboxItem>
+        <DropdownMenuCheckboxItem
+          checked={chosen.includes('experimental')}
+          onCheckedChange={(checked) =>
+            setChosen(
+              checked
+                ? [...chosen, 'experimental']
+                : chosen.filter((tag) => tag !== 'experimental'),
+            )
+          }
+        >
+          experimental
+        </DropdownMenuCheckboxItem>
       </DropdownMenuContent>
     </>
   );

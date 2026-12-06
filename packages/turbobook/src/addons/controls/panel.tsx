@@ -1,4 +1,11 @@
-import { api, read, useParams, useSuspenseQuery, type LoaderArgs } from 'turbobook/manager';
+import {
+  api,
+  read,
+  StoryEditor,
+  useParams,
+  useSuspenseQuery,
+  type LoaderArgs,
+} from 'turbobook/manager';
 
 import type server from './api.ts';
 import { StoryControls } from './story.tsx';
@@ -10,10 +17,36 @@ const controls = (storyId: string) =>
 export const loader = ({ params, context }: LoaderArgs) =>
   context.queryClient.query(controls(params.storyId));
 
-/** The Controls panel: the controls of the story that is open. */
+/**
+ * The Controls panel, of the story that is open: what its file says of it, how it is drawn, which
+ * is an editor the story follows, and its controls. In that order: reading comes before changing,
+ * and the code says what the controls change. The Reset in the table's corner puts the story
+ * back as its file has it, code and args.
+ */
 export default function ControlsPanel() {
   const { storyId } = useParams();
   const { data } = useSuspenseQuery(controls(storyId));
-  // Another story starts with every section open again.
-  return <StoryControls key={storyId} storyId={storyId} data={data} />;
+  return (
+    <>
+      {data.description && (
+        // What Markdown stands for, made on the server from the comment above the story.
+        <div
+          className="turbobook-prose border-border border-b px-4 py-3 text-[13px] [&>:first-child]:mt-0 [&>:last-child]:mb-0"
+          data-testid="story-description"
+          dangerouslySetInnerHTML={{ __html: data.description }}
+        />
+      )}
+      {data.code && (
+        <StoryEditor
+          key={`code:${storyId}`}
+          storyId={storyId}
+          name={data.name}
+          code={data.code}
+          className="border-border border-b"
+        />
+      )}
+      {/* Another story starts with every section open again. */}
+      <StoryControls key={storyId} storyId={storyId} data={data} />
+    </>
+  );
 }

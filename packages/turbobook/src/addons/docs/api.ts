@@ -1,6 +1,6 @@
 import { slug } from 'github-slugger';
 import { inlineStoryId, isInline } from 'turbobook/contracts';
-import type { Encoded, Json } from 'turbobook/contracts';
+import type { Json } from 'turbobook/contracts';
 import {
   createApi,
   everyDocsPage,
@@ -11,6 +11,7 @@ import {
   type ImportRef,
   type Prop,
   type ServerApi,
+  type StoryCode,
   type StoryEntry,
 } from 'turbobook/server';
 
@@ -23,17 +24,6 @@ import { controlsOf } from '../controls/rows.ts';
 
 /** A story in a frame. `height` is how tall it is, if a run through Vitest has run it. */
 export type DocsStory = { id: string; name: string; height?: number };
-/**
- * How a story is written, to show under it. `text` is its code as it stands in its file, and `html`
- * that coloured. `jsx` is there instead of `html` when the story is its component and its args and
- * nothing else: the page then writes `<Button primary label="Go" />` itself, from the args as they
- * are now, so the code follows the controls. `args` are the story's own, as its run reported them.
- */
-export type StoryCode = {
-  text: string;
-  html?: string;
-  jsx?: { component: string; args: Record<string, Encoded> };
-};
 /** What the page draws. A block is one of these, or several: every story of `<Stories>` is a heading and a canvas. */
 export type ArticlePart =
   /** What Markdown stands for, as the split made it: the one HTML the page takes as it is. */
@@ -43,9 +33,9 @@ export type ArticlePart =
   | { type: 'subtitle'; text: string }
   /** A story in its frame and nothing around it: `<Story>`, and a piece of the author's own JSX. */
   | { type: 'frame'; story: DocsStory }
-  /** A story in its frame, and under it the story's code, open or not. `toolbar`: reload, zoom, and a link to its own page above it. */
-  | { type: 'canvas'; story: DocsStory; code?: StoryCode; open?: boolean; toolbar?: boolean }
-  | { type: 'source'; code: StoryCode; storyId?: string }
+  /** A story in its frame, and under it its code, unless the page leaves that out. `toolbar`: reload, zoom, and a link to its own page above it. */
+  | { type: 'canvas'; story: DocsStory; code?: StoryCode; toolbar?: boolean }
+  | { type: 'source'; code: StoryCode }
   | {
       type: 'controls';
       storyId: string;
@@ -93,31 +83,21 @@ const problem = (message: string): ArticlePart[] => [{ type: 'problem', message 
 const frame = async ({ turbobook }: Context, entry: StoryEntry, { withCode = true } = {}) => {
   const story = await turbobook.story(entry.id);
   const height = story?.reports['core/height']?.value as { height: number } | undefined;
-  const text = (story ?? entry).code;
-  const args = story?.prepared?.args;
-  // A story that is its component and its args: its code is written from the args, by the page. Any other is coloured here.
-  const code: StoryCode | undefined =
-    !withCode || text === undefined
-      ? undefined
-      : entry.argsOnly && entry.component && args
-        ? { text, jsx: { component: entry.component.name, args } }
-        : { text, html: await turbobook.highlight(text) };
   return {
     story: { id: entry.id, name: entry.name, height: height?.height } satisfies DocsStory,
-    code,
+    code: withCode ? await turbobook.code(story ?? entry) : undefined,
   };
 };
 const canvas = async (
   context: Context,
   entry: StoryEntry,
-  more: { name?: string; open?: boolean; code?: boolean; toolbar?: boolean } = {},
+  more: { name?: string; code?: boolean; toolbar?: boolean } = {},
 ): Promise<ArticlePart> => {
   const { story, code } = await frame(context, entry, { withCode: more.code !== false });
   return {
     type: 'canvas',
     story: { ...story, ...(more.name !== undefined && { name: more.name }) },
     ...(more.code !== false && code && { code }),
-    ...(more.open && { open: true }),
     ...(more.toolbar && { toolbar: true }),
   };
 };
@@ -235,7 +215,7 @@ const BLOCKS = {
     return story
       ? [
           await canvas(context, story, {
-            open: props.sourceState === 'shown',
+            // Storybook's `shown` and `hidden` are one here: the code is always there, unless the page says none.
             code: props.sourceState !== 'none',
             toolbar: props.withToolbar === true,
           }),
@@ -264,7 +244,7 @@ const BLOCKS = {
       ];
     const story = storyOf(context, props);
     const code = story && (await frame(context, story)).code;
-    return code ? [{ type: 'source', code, storyId: story.id }] : noStory('Source', props);
+    return code ? [{ type: 'source', code }] : noStory('Source', props);
   },
   async Controls(context, props) {
     const entry = storyOf(context, props);

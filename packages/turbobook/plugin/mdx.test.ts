@@ -176,7 +176,7 @@ test('a link that would run script is not a link in the manager', async () => {
   // Code is coloured on the server, light and dark.
   assert.match(
     html,
-    /<pre class="shiki shiki-themes github-light github-dark"[^>]*><code><span class="line"><span style="color:light-dark\(#D73A49, #F97583\);[^"]*">const<\/span>/,
+    /<pre class="shiki shiki-themes turbobook-light turbobook-dark"[^>]*><code><span class="line"><span style="color:light-dark\(#D73A49, #77B7D7\);[^"]*">const<\/span>/,
   );
 });
 

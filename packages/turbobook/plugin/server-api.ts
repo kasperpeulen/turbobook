@@ -1,9 +1,10 @@
-// What an endpoint of the API gets as `c.var.turbobook`: the list of stories, component meta, and each story with the
-// facts of its last run. It is the same in dev and in a static build; what differs is handed in:
-// how a revision is found, and what runs a story when someone asks for a run.
 import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 
+// What an endpoint of the API gets as `c.var.turbobook`: the list of stories, component meta, and each story with the
+// facts of its last run. It is the same in dev and in a static build; what differs is handed in:
+// how a revision is found, and what runs a story when someone asks for a run.
+import type { FormatConfig } from 'oxfmt';
 import { isCSSRequest } from 'vite';
 
 import {
@@ -34,6 +35,7 @@ import { readProjectTools } from './project-tools.ts';
 import type { ProjectRenderer } from './renderer.ts';
 import { createReports } from './reports.ts';
 import type { Signal } from './signal.ts';
+import { componentImports, expressionOf, formatted, NARROW, WIDE } from './snippet.ts';
 import { buildIndex, type StoryEntry, type StoryIndex } from './story-index.ts';
 import { createTests, type Fact, type Runner } from './tests.ts';
 
@@ -62,6 +64,8 @@ type Options = {
   live: boolean;
   /** Tags every story starts with, after Storybook's own: `screenshot` when the project compares every story with its picture. */
   tags?: string[];
+  /** How the project formats its code (`TurbobookOptions.format`). */
+  format?: FormatConfig;
 };
 
 /** Statuses that change within this time are told as one change: a round of runs can change many. */
@@ -103,12 +107,15 @@ export function createServerApi({
   reportsFile,
   live,
   tags = [],
+  format,
 }: Options) {
   /** The project's tools, kept for the text of the preview file they were read from. */
   let tools: { code: string; read: ProjectTools } | undefined;
   const store = createReports(reportsFile);
   const parsed: Parameters<typeof buildIndex>[3] = new Map();
   const meta = new Map<string, Promise<ComponentMeta | undefined>>();
+  /** What the renderer wrote of the stories of a file, by story id. */
+  const snippets = new Map<string, Promise<Record<string, string>>>();
   /** The files an answer read as text (`text`). */
   const read = new Set<string>();
   let index: Promise<StoryIndex> | undefined;
@@ -248,6 +255,50 @@ export function createServerApi({
           // By the rule of `statuses`: a story that is no test has none.
           status: isTest(entry) ? worst(Object.values(facts)) : undefined,
           source: { file: path.join(root, entry.importPath), line: entry.line },
+        };
+      },
+      async tags(story) {
+        const file = path.join(root, story.importPath);
+        const found = await Promise.all(
+          componentImports(await readFile(file, 'utf8')).map(
+            async ({ local, imported, source }) => {
+              const from = await resolve(source, file);
+              // A file of the project: the types of a package are the package's to document.
+              if (!from || from.includes('/node_modules/')) return [];
+              const meta = await api.component({ file: from, exportName: imported, name: local });
+              return meta && meta.props.length > 0 ? [[local, meta.props] as const] : [];
+            },
+          ),
+        );
+        return Object.fromEntries(found.flat());
+      },
+      async code(story) {
+        const coloured = async (text: string) => ({ text, html: await highlight(text) });
+        const file = path.join(root, story.importPath);
+        const written = snippets.getOrInsertComputed(file, () =>
+          renderer()
+            .then(async (found) => (await found?.node.snippets?.(file, story.title)) ?? {})
+            // What the renderer cannot write is a story without such code: it is shown as it is written.
+            .catch(
+              (error) => (
+                console.warn(
+                  `Turbobook: the code of the stories of ${story.importPath} could not be written. ${error?.message ?? error}`,
+                ),
+                {}
+              ),
+            ),
+        );
+        const declaration = (await written)[story.id];
+        const drawn = declaration === undefined ? undefined : expressionOf(declaration);
+        // A story as it is written, for a renderer that writes no such code, stays as its file has it.
+        if (!drawn) return story.code === undefined ? undefined : coloured(story.code);
+        const [wide, narrow] = await Promise.all(
+          [WIDE, NARROW].map((width) => formatted(drawn.code, width, format)),
+        );
+        return {
+          ...(await coloured(wide)),
+          edit: drawn.jsx ? 'jsx' : 'function',
+          ...(narrow !== wide && { narrow: await coloured(narrow) }),
         };
       },
       async docs(id) {
@@ -432,6 +483,7 @@ export function createServerApi({
         ))
           signal.bump(`component:${file}`);
         meta.clear();
+        snippets.clear();
       }
 
       // A story whose revision is another one has no valid facts until it has run again, so no status either.

@@ -54,7 +54,7 @@ What keeps Storybook's name, because it is Storybook's: the packages `@storybook
 **The path says which document. The query is that document's input, and every parameter has exactly one reader.**
 
 - A path comes from a list a build knows: the stories, the docs pages, the pages without a parameter. So a static build writes one file per path, and only those, and `404.html` for every other address.
-- A parameter of the query belongs to whoever acts on it, and a change of it reaches only that reader. In the manager's URL: `panel` is the story's page (which panel is open; the first one when it is not said, and then it is never written), `args` and `globals` the session's, `tags` and `status` the sidebar's. In a story page's URL: `args` and `globals` are the story's.
+- A parameter of the query belongs to whoever acts on it, and a change of it reaches only that reader. In the manager's URL: `panel` is the story's page (which panel is open; the first one when it is not said, and then it is never written), `args` and `globals` the session's, `tags` and `status` the sidebar's. In a story page's URL: `args` and `globals` are the story's, and `code` is the story's render as someone edited it in that tab, compiled by the manager, which the page runs only when its host says the same on the frame (`data-code`).
 - A dev server renders the page for the whole URL. A file server cannot read a query, so a static page is final on its first paint for its path, and applies its query when it has come to life.
 
 So something new that a URL should say is a path only when it is another document, with a list a build can write. Anything else is a parameter of the one that reads it. Make the URLs with `managerHref` and `storyPageUrl` of `contracts.ts`.
@@ -123,7 +123,7 @@ Nothing reaches `main` without a pull request and a green `check`. That holds fo
 
 `https://turbobook.vercel.app` is public and is the static build of the repository's one Turbobook. The second job of the workflow, `deploy`, uploads the very files `check` built to the Vercel project `turbobook`, which is not connected to Git and builds nothing itself.
 
-- **Every pull request gets a preview** of its own build, linked on the pull request as its deployment. It is behind the product owner's Vercel login.
+- **Every pull request gets a preview** of its own build, linked on the pull request as its deployment. It is public: anyone with its link can open it, without a Vercel login (the project's Deployment Protection is off, a setting of the project on Vercel).
 - **Every push to `main` deploys** `https://turbobook.vercel.app`, the one Turbobook of the repository.
 - `deploy` is not required for a merge. When it is red (Vercel is down, the token has expired), say so to the product owner and do not wait for it.
 

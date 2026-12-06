@@ -2,14 +2,15 @@
 // and nothing else is. Three runtimes import this file: the server (Node, inside the user's Vite),
 // the manager (the top page) and the story page (a frame, the user's own React).
 //
-// Import it as `turbobook/contracts`, or by its path inside this package. It has no imports and only
-// erasable syntax, so it loads as it is in Node, in Vite and in a browser build.
+// Import it as `turbobook/contracts`, or by its path inside this package. It imports nothing but a
+// type and has only erasable syntax, so it loads as it is in Node, in Vite and in a browser build.
 // The explanation is the README at the root; the design it came from is docs/history/architecture-v2.md. The checks are next to this file: `pnpm test`.
 //
 // Sections 1 to 8 are settled: builders code against these today. How the manager reads the server
 // is not a shape of our own any more, so it is not in this file: an endpoint is a route of a Hono
 // app, the manager calls it through Hono's typed client, and TanStack Query keeps the answer.
 // Section 7 says what an endpoint is handed, and section 8 how an addon declares its part.
+import type { FormatConfig } from 'oxfmt';
 
 // ───────────────────────────── 1. Values ─────────────────────────────
 
@@ -174,7 +175,28 @@ export type Globals = Record<string, unknown>;
  * The whole input of a story page. It is always a URL: the page reads it at load, and every later
  * change is a navigation to the next URL (section 3).
  */
-export type PageState = { storyId: StoryId; args: Args; globals: Globals };
+export type PageState = {
+  storyId: StoryId;
+  args: Args;
+  globals: Globals;
+  /**
+   * How the story is drawn, as someone edited it in the tab (`Edit.compiled`): a render function
+   * in place of the story's own, compiled by the manager to JavaScript the page can run. A frame
+   * of the manager has it, and no link to the story does. A story page runs it only when its host
+   * says the same on its frame (`taken` in `preview/page.ts`).
+   */
+  code?: string;
+};
+
+/**
+ * How a story is drawn, as someone edited it in this tab. `text` is what was typed, which every
+ * place that shows the story's code says. `compiled` is what of it last compiled, as a render a
+ * story page can run (`PageState.code`), which every frame of the story in the tab has: while the
+ * text does not compile, the story stays as it last did. `args`: the render takes the story's args,
+ * as a function that was typed does. A piece of JSX has its props written in it, so the story's
+ * args change nothing of it, and the controls say so (`addons/controls/story.tsx`).
+ */
+export type Edit = { text: string; compiled?: string; args: boolean };
 
 /**
  * What the top-level page owns. A global is session-wide. Addon state that belongs to one story and
@@ -187,7 +209,7 @@ export type SessionState = {
   /** An id for this tab, made once. Nothing reads it yet; it is the seam for shared state later. */
   tab: string;
   globals: Globals;
-  stories: Record<StoryId, { args: Args; globals: Globals }>;
+  stories: Record<StoryId, { args: Args; globals: Globals; edit?: Edit }>;
 };
 
 export const pageStateFor = (session: SessionState, storyId: StoryId): PageState => ({
@@ -226,16 +248,19 @@ const withSearch = (path: string, search: URLSearchParams) =>
   search.size > 0 ? `${path}?${search}` : path;
 
 /**
- * The story page: `<base>/preview/<storyId>/?args=<json>&globals=<json>`.
+ * The story page: `<base>/preview/<storyId>/?args=<json>&globals=<json>&code=<text>`. `code` is
+ * there only in a frame of a tab the story was edited in: the render that was typed there.
  * `base` has no trailing slash (`/__turbobook` in dev, `` or a deploy path in a static build).
  * The trailing slash is part of the format: the page's entry module is found relative to it.
- * A limit to know: args are in the URL, and a fresh page asks the server for it. Node refuses a
- * request whose headers pass 16 KB, which an object arg of about 200 small rows reaches.
+ * A limit to know: args and code are in the URL, and a fresh page asks the server for it. Node
+ * refuses a request whose headers pass 16 KB, which an object arg of about 200 small rows reaches,
+ * or an edited render of about 300 lines. A page that is navigated in place asks no server.
  */
 export function storyPageUrl(base: string, state: PageState): string {
   const search = new URLSearchParams();
   setRecord(search, 'args', state.args);
   setRecord(search, 'globals', state.globals);
+  if (state.code !== undefined) search.set('code', state.code);
   return withSearch(`${base}/preview/${encodeURIComponent(state.storyId)}/`, search);
 }
 
@@ -251,6 +276,7 @@ export function parseStoryPageUrl(base: string, href: string): PageState | null 
     storyId,
     args: record(url.searchParams.get('args')),
     globals: record(url.searchParams.get('globals')),
+    ...(url.searchParams.has('code') && { code: url.searchParams.get('code')! }),
   };
 }
 
@@ -1272,6 +1298,13 @@ export type TurbobookOptions = {
    * its picture is not looked at. `platforms` names others to keep pictures of too, each its own file.
    */
   screenshots?: boolean | { platforms: Platform[] };
+  /**
+   * How the project formats its code: the config of its formatter, as its own config file exports
+   * it (`import format from './oxfmt.config.ts'`; Prettier's options have the same names). The
+   * code of a story is written that way, at Turbobook's own widths. Without it, the formatter's
+   * defaults.
+   */
+  format?: FormatConfig;
 };
 
 /** Where a picture of a story is made: what Node calls the platform. */

@@ -37,6 +37,7 @@ export type {
   Entry,
   ImportRef,
   Prop,
+  StoryCode,
   StoryEntry,
 } from '../shared/server-api.ts';
 
@@ -379,6 +380,13 @@ export const core = createApi()
       return c.json(components);
     },
   )
+  // What the editor of a story's code offers while someone types: the components the story's file
+  // has, with their props. Asked for when a story's code becomes an editor, and not with the page.
+  .get('/tags/:storyId', everyStory, async (c) => {
+    const story = await c.var.turbobook.story(c.req.param('storyId'));
+    if (!story) return c.json(missing(`There is no story "${c.req.param('storyId')}".`), 404);
+    return c.json(await c.var.turbobook.tags(story));
+  })
   /**
    * A component, as one needs it to use it or to write a story of it: what it is, its props, its
    * story file and what that file starts with, and every story with its code and how it last ran.
