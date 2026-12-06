@@ -17,7 +17,7 @@ import {
 import { isPageState } from '../shared/navigate.ts';
 import { base, report, sendKey, setState, startRun } from './channel.ts';
 import type { Story } from './csf.ts';
-import { editedStory, type Names } from './edit.ts';
+import { editedStory } from './edit.ts';
 import { describe, type Running } from './run.ts';
 
 /**
@@ -30,7 +30,7 @@ type Entry = {
   title: string;
   name: string;
   css?: string[];
-  names?: () => Promise<Names>;
+  names?: () => Record<string, unknown>;
 };
 
 /** A story this page holds: from loading its entry to the end of its run. */
@@ -129,7 +129,7 @@ async function loadStory({ storyId, code }: PageState): Promise<Entry> {
   if (!entry.names) throw new Error(`${entry.title} / ${entry.name} cannot be drawn another way.`);
   return {
     ...entry,
-    default: editedStory(entry.default, await entry.names(), code),
+    default: editedStory(entry.default, entry.names(), code),
   };
 }
 

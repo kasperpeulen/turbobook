@@ -7,8 +7,6 @@
 // the same component, and a story page that nobody edits loads nothing more.
 //
 // `src/preview/edit.ts` is the other half: what a story page does with it.
-import path from 'node:path';
-
 import { parseSync, type Plugin } from 'vite';
 
 const js = (value: unknown) => JSON.stringify(value);
@@ -61,11 +59,9 @@ function declared(pattern: unknown, names: string[] = []): string[] {
 
 /**
  * What is added to a story file's module, given the module as it is once it is JavaScript: its
- * types are gone by then, so every name that is left is one that has a value. `jsx` is where the
- * module finds the JSX runtime of the project's renderer: the file may have no JSX, and what is
- * typed next to a story may have some.
+ * types are gone by then, so every name that is left is one that has a value.
  */
-export function editExport(code: string, jsx?: string) {
+export function editExport(code: string) {
   const { program } = parseSync('story.js', code, { lang: 'js' });
   /** Every name at the top of the module, as an entry of an object: `"Button": Button`. */
   const names: string[] = [];
@@ -96,28 +92,14 @@ export function editExport(code: string, jsx?: string) {
         `${js((declaration.id as Node).name)}: ${(declaration.id as Node).name as string}`,
       );
   }
-  // A function: nothing of it runs, and nothing is loaded for it, until a story is edited.
+  // A function: nothing of it runs until a story is edited.
   return `
-export const __turbobookEdit = async () => ({
-  names: { ${names.join(', ')} },
-  jsx: ${jsx ? `await import(${js(jsx)})` : 'undefined'},
-});
+export const __turbobookEdit = () => ({ ${names.join(', ')} });
 `;
 }
 
-/**
- * `isStoryFile`: a file of the project's stories that is not a docs page. `jsx`: the package the
- * project's renderer compiles JSX against, when it has one (`@turbobook/react`).
- */
-export function editPlugin({
-  root,
-  isStoryFile,
-  jsx,
-}: {
-  root: () => string;
-  isStoryFile: (file: string) => boolean;
-  jsx: () => Promise<string | undefined>;
-}): Plugin {
+/** `isStoryFile`: a file of the project's stories that is not a docs page. */
+export function editPlugin({ isStoryFile }: { isStoryFile: (file: string) => boolean }): Plugin {
   return {
     name: 'turbobook:edit',
     // After the plugins that make the module JavaScript, whatever it was written in.
@@ -126,16 +108,10 @@ export function editPlugin({
     transform: {
       // A script, by itself or, under Vitest, as its code without its tests (`?story`).
       filter: { id: /\.[cm]?[jt]sx?(\?story)?$/ },
-      async handler(code, id) {
+      handler(code, id) {
         const [file] = id.split('?');
         if (!isStoryFile(file)) return;
-        const name = await jsx();
-        // Found from the project, which has the renderer: a story file of another package, shown
-        // here, need not. A renderer without a JSX runtime: a story of it is edited without JSX.
-        const runtime = name
-          ? await this.resolve(`${name}/jsx-runtime`, path.join(root(), 'package.json'))
-          : null;
-        return { code: code + editExport(code, runtime?.id), map: null };
+        return { code: code + editExport(code), map: null };
       },
     },
   };

@@ -697,12 +697,7 @@ export function turbobook({
     stories.some((pattern) => path.matchesGlob(path.relative(config.root, file), pattern));
   return [
     core,
-    editPlugin({
-      root: () => config.root,
-      isStoryFile: (file) => !file.endsWith('.mdx') && isDocsPage(file),
-      // As a docs page's JSX is: against the renderer's own package.
-      jsx: async () => (await getRenderer())?.name,
-    }),
+    editPlugin({ isStoryFile: (file) => !file.endsWith('.mdx') && isDocsPage(file) }),
     mdxStories(async () => ({
       modules: docsModules(config.root),
       preview: previewFile(config.root),

@@ -24,7 +24,7 @@ export const Primary = meta.story({ args: { icon: icons.Plus, more: icons.Minus,
 
 test('a story file says every name it has at its top: what it imports and what it declares', () => {
   const added = editExport(COMPILED);
-  const names = /names: \{ (.*) \},\n/.exec(added)![1];
+  const names = /=> \(\{ (.*) \}\);\n/.exec(added)![1];
   assert.equal(
     names,
     [
@@ -48,31 +48,20 @@ test('a story file says every name it has at its top: what it imports and what i
       '"Primary": Primary',
     ].join(', '),
   );
-  // Nothing of it runs when the module loads, and it imports nothing by itself.
-  assert.match(added, /export const __turbobookEdit = async \(\) => \(\{/);
-  assert.doesNotMatch(added, /^import /m);
-  assert.match(added, /jsx: undefined,/);
-});
-
-test('the JSX runtime is found where the project has it, and asked for when a story is edited', () => {
-  const added = editExport(COMPILED, '/project/node_modules/@turbobook/react/src/jsx-runtime.ts');
-  assert.ok(
-    added.includes(
-      'jsx: await import("/project/node_modules/@turbobook/react/src/jsx-runtime.ts"),',
-    ),
-  );
+  // Nothing of it runs when the module loads, and it imports nothing.
+  assert.match(added, /export const __turbobookEdit = \(\) => \(\{/);
+  assert.doesNotMatch(added, /import/);
 });
 
 test('what it adds is a module that runs', async () => {
   const module = `import * as os from 'node:os';\nimport path from 'node:path';\nconst here = path.sep;\nexport const all = [os.tmpdir()];\n`;
   const url = `data:text/javascript,${encodeURIComponent(module + editExport(module))}`;
   const { __turbobookEdit } = (await import(url)) as {
-    __turbobookEdit: () => Promise<{ names: Record<string, unknown>; jsx?: object }>;
+    __turbobookEdit: () => Record<string, unknown>;
   };
-  const { names, jsx } = await __turbobookEdit();
+  const names = __turbobookEdit();
   assert.deepEqual(Object.keys(names), ['os', 'path', 'here', 'all']);
   assert.equal(names.path, path);
   assert.equal((names.os as { tmpdir: unknown }).tmpdir, tmpdir);
   assert.equal(names.here, path.sep);
-  assert.equal(jsx, undefined);
 });

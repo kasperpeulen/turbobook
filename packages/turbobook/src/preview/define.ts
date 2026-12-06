@@ -48,6 +48,15 @@ export type PreviewRenderer<TElement = unknown> = {
     story: (context: StoryContext) => () => TElement,
     onError: (error: Error) => void,
   ): void;
+  /**
+   * What a tag is in code typed next to a story (`edit.ts`): the manager compiles `<Button primary>x</Button>`
+   * to `createElement(Button, { primary: true }, 'x')`, the tag's children after its props, and
+   * `<>` to `Fragment`. A renderer without it has stories that are edited without JSX.
+   */
+  jsx?: {
+    createElement(type: unknown, props: object | null, ...children: unknown[]): TElement;
+    Fragment: unknown;
+  };
 };
 
 type Level = ProjectAnnotations & RenderAnnotations<any, any>;
@@ -62,6 +71,8 @@ export type PreviewInput = Level & {
 export type Story = BaseStory & {
   input: Level & { name?: string };
   extend(input: Level & { name?: string }): Story;
+  /** The JSX of the story's renderer, for code typed next to it. */
+  jsx?: PreviewRenderer['jsx'];
 };
 export type Meta = {
   input: Level & { title?: string; component?: unknown };
@@ -106,6 +117,7 @@ function defineStory(
     component,
     input: own.at(-1)!,
     extend: (input) => defineStory(renderer, project, [...own, input], component),
+    jsx: renderer.jsx,
     // The run is the same for every renderer (`run.ts`): what a renderer adds is how the story is shown.
     run: (options) => runStory(story, options),
     render: (canvas, context, onError) =>

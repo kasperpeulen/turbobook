@@ -4,20 +4,19 @@ import { compileFunction } from 'node:vm';
 
 import { test } from 'vitest';
 
-import { jsxOf } from '../../preview/edit.ts';
 import { compile } from './compile.ts';
 
-/** Runs what `compile` made as a story page does: one expression, with the names of a story file and the page's JSX. */
+/** Runs what `compile` made as a story page does: one expression, with the names of a story file and a renderer's JSX. */
 function run(compiled: string | undefined, names: Record<string, unknown>) {
   assert.ok(compiled !== undefined);
-  // A runtime that says what it was called with.
-  const jsx = (type: unknown, props: object, key?: unknown) => ({
+  // A renderer's JSX that says what it was called with.
+  const createElement = (type: unknown, props: object | null, ...children: unknown[]) => ({
     type,
     props,
-    ...(key !== undefined && { key }),
+    ...(children.length > 0 && { children }),
   });
   return compileFunction(`return ${compiled}`, ['__turbobook', ...Object.keys(names)])(
-    jsxOf({ jsx, jsxs: jsx, Fragment: 'Fragment' }),
+    { createElement, Fragment: 'Fragment' },
     ...Object.values(names),
   ) as (...args: unknown[]) => unknown;
 }
@@ -36,26 +35,26 @@ test('a piece of JSX is a render function that returns it', () => {
       true,
     ),
     { Button, SIZES },
-  )() as { props: { children: object[] } };
-  // A key is the runtime's third argument, not a prop.
-  assert.deepEqual(drawn.props.children, [
-    { type: Button, props: { size: 'sm' }, key: 'sm' },
-    { type: Button, props: { size: 'lg' }, key: 'lg' },
+  )() as { children: unknown[] };
+  // A tag's children come after its props, and its key is among them: a renderer's own JSX takes it from there.
+  assert.deepEqual(drawn.children, [
+    [
+      { type: Button, props: { key: 'sm', size: 'sm' } },
+      { type: Button, props: { key: 'lg', size: 'lg' } },
+    ],
   ]);
 });
 
-test('children are props, and a fragment is the runtime’s', () => {
+test('a fragment is the renderer’s, and the code may end in a comment', () => {
   assert.deepEqual(run(compile('<>\n  <i />\n  <b>x</b>\n</>', true), {})(), {
     type: 'Fragment',
-    props: {
-      children: [
-        { type: 'i', props: {} },
-        { type: 'b', props: { children: 'x' } },
-      ],
-    },
+    props: null,
+    children: [
+      { type: 'i', props: null },
+      { type: 'b', props: null, children: ['x'] },
+    ],
   });
-  // The code may end in a comment.
-  assert.deepEqual(run(compile('<i /> // done', true), {})(), { type: 'i', props: {} });
+  assert.deepEqual(run(compile('<i /> // done', true), {})(), { type: 'i', props: null });
 });
 
 test('a function is that function, with its types taken out', () => {
@@ -65,10 +64,11 @@ test('a function is that function, with its types taken out', () => {
   );
   assert.deepEqual(run(arrow, {})({ label: 'Go' }), {
     type: 'b',
-    props: { title: 'Go', children: 'x' },
+    props: { title: 'Go' },
+    children: ['x'],
   });
   const declared = compile('function Counter({ start }) {\n  return <b>{start + 1}</b>;\n}', false);
-  assert.deepEqual(run(declared, {})({ start: 1 }), { type: 'b', props: { children: 2 } });
+  assert.deepEqual(run(declared, {})({ start: 1 }), { type: 'b', props: null, children: [2] });
 });
 
 test('code that does not compile is nothing', () => {
