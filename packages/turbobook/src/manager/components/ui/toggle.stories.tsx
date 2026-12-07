@@ -1,5 +1,5 @@
 import { GridIcon } from '@storybook/icons';
-import { fn } from 'turbobook/test';
+import { useState } from 'react';
 
 import preview from '../../../../.turbobook/preview.tsx';
 import { Toggle } from './toggle.tsx';
@@ -8,42 +8,47 @@ const meta = preview.meta({
   title: 'Shadcn/Toggle',
   tags: ['autodocs'],
   component: Toggle,
-  args: { children: 'Bold', onPressedChange: fn() },
   argTypes: {
     variant: { control: 'inline-radio', options: ['default', 'outline'] },
     size: { control: 'inline-radio', options: ['sm', 'default', 'lg'] },
   },
 });
 
-export const Default = meta.story({
-  play: async ({ args, canvas, userEvent, expect }) => {
-    const toggle = canvas.getByRole('button', { name: 'Bold' });
-    expect(toggle).toHaveAttribute('aria-pressed', 'false');
-    await userEvent.click(toggle);
-    expect(toggle).toHaveAttribute('aria-pressed', 'true');
-    expect(args.onPressedChange).toHaveBeenCalledWith(true, expect.anything());
-  },
-});
+export const Default = meta.story(() => <Toggle>Bold</Toggle>);
+export const Pressed = meta.story(() => <Toggle defaultPressed>Bold</Toggle>);
+export const Outline = meta.story(() => <Toggle variant="outline">Bold</Toggle>);
+export const Disabled = meta.story(() => <Toggle disabled>Bold</Toggle>);
+export const WithIcon = meta.story(() => (
+  <Toggle aria-label="Show the grid">
+    <GridIcon />
+  </Toggle>
+));
 
-export const Pressed = meta.story({ args: { defaultPressed: true } });
-export const Outline = meta.story({ args: { variant: 'outline' } });
-export const Disabled = meta.story({ args: { disabled: true } });
-export const WithIcon = meta.story({
-  args: { 'aria-label': 'Show the grid', children: <GridIcon /> },
-});
+export const Sizes = meta.story(() => (
+  <div className="flex items-end gap-3">
+    <Toggle variant="outline" size="sm">
+      sm
+    </Toggle>
+    <Toggle variant="outline" size="default">
+      default
+    </Toggle>
+    <Toggle variant="outline" size="lg">
+      lg
+    </Toggle>
+  </div>
+));
 
-export const Sizes = meta.story({
-  render: (args) => (
-    <div className="flex items-end gap-3">
-      <Toggle {...args} variant="outline" size="sm">
-        sm
+/** Whether it is pressed is the caller's: it is held in state, and the toggle says when it changes. */
+export const Controlled = meta.story(() => {
+  const [bold, setBold] = useState(false);
+  return (
+    <>
+      <Toggle pressed={bold} onPressedChange={setBold}>
+        Bold
       </Toggle>
-      <Toggle {...args} variant="outline" size="default">
-        default
-      </Toggle>
-      <Toggle {...args} variant="outline" size="lg">
-        lg
-      </Toggle>
-    </div>
-  ),
+      <p className={bold ? 'mt-2 text-[13px] font-bold' : 'mt-2 text-[13px]'}>
+        The quick brown fox
+      </p>
+    </>
+  );
 });

@@ -1,5 +1,5 @@
 // Runs one story page alone and prints what it reported: how the run went, its steps, what failed.
-// Usage: node tools/story-run.ts <base> <story id>     e.g. http://localhost:6700/__turbobook shadcn-button--default
+// Usage: node tools/story-run.ts <base> <story id>     e.g. http://localhost:6700/__turbobook fixture-subscribe--subscribes
 import { chromium } from 'playwright-core';
 
 import { a11yResult, type A11yResult } from '../packages/addon-a11y/src/report.ts';

@@ -1,5 +1,7 @@
 // The story index: the list of stories and docs pages, read from their files without running them.
 // A story file is CSF4 only: `const meta = preview.meta({...})` and `export const Name = meta.story({...})`.
+// A story that is its render alone may be written as that function, `meta.story(() => <Button />)`:
+// it has no annotations to read, so its name is its export's and its tags are its meta's.
 // A docs page is an MDX file (`mdx.ts` splits it), or the page a component gets for the tag `autodocs`.
 // The index holds what the text says for certain: ids, titles, names, tags. What a story's code makes
 // (its args, argTypes and parameters) is known once it has run, and comes from its reports.

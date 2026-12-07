@@ -17,6 +17,8 @@ export default createApi().get('/controls/:storyId', everyStory, async (c) => {
     ...controlsOf(props, story.prepared),
     // The props go along: the story page of the tab reports the story too, and what it says is newer.
     props,
+    // The name the story's file has its component under: an element of that name has these props.
+    component: story.component?.name,
     name: story.name,
     description: story.description && (await turbobook.markdown(story.description)),
     code: await turbobook.code(story),

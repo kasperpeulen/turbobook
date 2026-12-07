@@ -7,6 +7,7 @@ import path from 'node:path';
 import type { FormatConfig } from 'oxfmt';
 import { isCSSRequest } from 'vite';
 
+import { firstElement, takesArgs } from '../src/shared/code-element.ts';
 import {
   isTest,
   reports as defs,
@@ -295,9 +296,13 @@ export function createServerApi({
         const [wide, narrow] = await Promise.all(
           [WIDE, NARROW].map((width) => formatted(drawn.code, width, format)),
         );
+        // Code that takes no args has its props written in it, as JSX or as a function that draws
+        // on its own: its controls are of its elements, and start with the story's component.
+        const element = takesArgs(wide) ? undefined : firstElement(wide, story.component?.name);
         return {
           ...(await coloured(wide)),
           edit: drawn.jsx ? 'jsx' : 'function',
+          ...(element && { element }),
           ...(narrow !== wide && { narrow: await coloured(narrow) }),
         };
       },

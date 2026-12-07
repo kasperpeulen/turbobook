@@ -2,6 +2,7 @@
 // its own page. It is how the story is drawn, as one expression, and it is an editor: the story
 // follows what is typed. What was typed is the session's (`useEdit`), so every place that shows
 // the story's code in this tab says the same, and every frame of the story draws it.
+import type { EditorState } from '@codemirror/state';
 import type { EditorView } from '@codemirror/view';
 import { CheckIcon, CopyIcon, UndoIcon } from '@storybook/icons';
 import { useQueryClient } from '@tanstack/react-query';
@@ -16,6 +17,7 @@ import {
 } from 'react';
 
 import { CODE_BACKGROUND, lightDark } from '../../shared/code-colours.ts';
+import type { CodeElement } from '../../shared/code-element.ts';
 import type { StoryCode } from '../../shared/server-api.ts';
 import { cn } from '../lib/utils.ts';
 import { api, read } from '../read.ts';
@@ -73,11 +75,82 @@ let loaded: Editor | undefined;
 const waiting = new Set<() => void>();
 const whenLoaded = (tell: () => void) => (waiting.add(tell), () => void waiting.delete(tell));
 const codeMirror = async () => {
-  loaded = await import('./code-mirror.ts');
+  loaded ??= await import('./code-mirror.ts');
   for (const tell of waiting) tell();
+  return loaded;
 };
 /** The compiler, asked for when something was typed. */
 const compiler = () => import('./compile.ts');
+
+/** An element of a story's code, and the code it is an element of. */
+type InCode = CodeElement & { text: string };
+/**
+ * The element of a story's code that its controls are of. `first` are the props its tag wrote
+ * when the caret came to it or its code was last typed: they are shown first, and a control that
+ * writes another one does not move it under the hand that sets it.
+ */
+type Selected = InCode & { first: string[] };
+/** `set` writes one of its props in the story's code. `undefined` takes the prop out. */
+export type SelectedElement = Selected & { set: (name: string, value: unknown) => Promise<void> };
+
+// What the editor of a story that was last used says its controls are of: the element its caret is in.
+const selected = new Map<string, Selected>();
+const selecting = new Set<() => void>();
+const whenSelected = (tell: () => void) => (selecting.add(tell), () => void selecting.delete(tell));
+const says = (element?: InCode) =>
+  element && JSON.stringify([element.name, element.at, element.props, element.text]);
+function select(storyId: string, element?: InCode, first = Object.keys(element?.props ?? {})) {
+  // The caret moved within the element: it is the same to who shows it.
+  if (says(selected.get(storyId)) === says(element)) return;
+  if (element) selected.set(storyId, { ...element, first });
+  else selected.delete(storyId);
+  for (const tell of selecting) tell();
+}
+
+/**
+ * The element a story's controls are of, when its code takes no args: the one the caret is in. Before a
+ * caret is anywhere it is the first element that is the story's component. The server says that
+ * one with the code (`StoryCode.element`), so the controls are right with the page, before any
+ * editor has loaded; of code that was edited in this tab, it is read here.
+ */
+export function useElement(storyId: string, code?: StoryCode): SelectedElement | undefined {
+  const said = useSyncExternalStore(
+    whenSelected,
+    () => selected.get(storyId),
+    () => undefined,
+  );
+  const [edit, setEdit] = useEdit(storyId);
+  const start = code?.element;
+  if (!start) return undefined;
+  const whole = (element: CodeElement | undefined, text: string) =>
+    element && { ...element, text, first: Object.keys(element.props) };
+  // An edit was typed in this tab, with the editor: it is loaded.
+  const element =
+    said ??
+    (edit
+      ? whole(loaded?.firstElement(edit.text, start.name), edit.text)
+      : whole(start, code.text));
+  if (!element) return undefined;
+  return {
+    ...element,
+    async set(name, value) {
+      const [{ withProp, elementOf }, { compile }] = await Promise.all([codeMirror(), compiler()]);
+      // Of the code as it is now: a control can be set again before this is drawn again.
+      const now = selected.get(storyId) ?? element;
+      const text = withProp(now.text, now.at, name, value);
+      if (text === undefined) return;
+      const args = code.edit === 'function';
+      // Code that says what the story's file says is no edit.
+      setEdit(
+        text === code.text || text === code.narrow?.text
+          ? undefined
+          : { text, compiled: compile(text, !args) ?? edit?.compiled, args },
+      );
+      const written = elementOf(text, now.at);
+      select(storyId, written && { ...written, text }, now.first);
+    },
+  };
+}
 
 /** How long the code has to be still before the story runs it: half-typed code is an error most of the time. */
 const TYPING_MS = 200;
@@ -170,6 +243,16 @@ export function StoryEditor({
     clearTimeout(typed.current);
     typed.current = setTimeout(() => void settle(typedText), TYPING_MS);
   });
+  /** Someone put the caret in this editor: from then on the controls are of the element it is in. */
+  const touched = useRef(false);
+  const caret = useEffectEvent((state: EditorState, focused = false) => {
+    if (focused) touched.current = true;
+    const text = state.doc.toString();
+    const element = touched.current
+      ? editor!.elementAt(state)
+      : editor!.firstElement(text, code.element?.name);
+    select(storyId, element && { ...element, text });
+  });
   /** The editor holds this text, whatever was typed in it. */
   const put = (next: string) => {
     clearTimeout(typed.current);
@@ -178,6 +261,8 @@ export function StoryEditor({
     if (view.current) editor!.replace(view.current, next);
   };
   const start = useEffectEvent(() => text);
+  /** The code's elements have the controls. */
+  const controlled = code.element !== undefined;
   // What the code can name, for what the editor offers while typing. The server says it once per
   // story, when it is first asked for; an editor that hears nothing offers nothing.
   const queryClient = useQueryClient();
@@ -212,14 +297,18 @@ export function StoryEditor({
       doc: start(),
       label: `Code of ${name}`,
       onChange: change,
+      // Code that takes no args has its props written in it. A function that takes the story's args has controls of those.
+      onCaret: controlled ? caret : undefined,
       tags,
     });
+    if (controlled) caret(view.current.state);
     return () => {
+      select(storyId, undefined);
       clearTimeout(typed.current);
       view.current?.destroy();
       view.current = undefined;
     };
-  }, [editor, name]);
+  }, [editor, name, storyId, controlled]);
   // The code changed somewhere else: in another editor of the story, by a Reset, or in its file. This one follows.
   const follow = useEffectEvent(() => text !== held.current && put(text));
   useEffect(() => {

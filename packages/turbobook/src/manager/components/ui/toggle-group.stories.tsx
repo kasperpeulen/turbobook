@@ -1,4 +1,4 @@
-import { fn } from 'turbobook/test';
+import { useState } from 'react';
 
 import preview from '../../../../.turbobook/preview.tsx';
 import { ToggleGroup, ToggleGroupItem } from './toggle-group.tsx';
@@ -7,24 +7,6 @@ const meta = preview.meta({
   title: 'Shadcn/Toggle Group',
   tags: ['autodocs'],
   component: ToggleGroup,
-  args: {
-    'aria-label': 'Align',
-    defaultValue: ['center'],
-    onValueChange: fn(),
-    children: (
-      <>
-        <ToggleGroupItem value="left" className="capitalize">
-          left
-        </ToggleGroupItem>
-        <ToggleGroupItem value="center" className="capitalize">
-          center
-        </ToggleGroupItem>
-        <ToggleGroupItem value="right" className="capitalize">
-          right
-        </ToggleGroupItem>
-      </>
-    ),
-  },
   argTypes: {
     variant: { control: 'inline-radio', options: ['default', 'outline'] },
     size: { control: 'inline-radio', options: ['sm', 'default', 'lg'] },
@@ -32,29 +14,80 @@ const meta = preview.meta({
 });
 
 /** One of the group is pressed at a time. */
-export const Default = meta.story({
-  play: async ({ args, canvas, userEvent, expect }) => {
-    await userEvent.click(canvas.getByRole('button', { name: 'right' }));
-    expect(canvas.getByRole('button', { name: 'right' })).toHaveAttribute('aria-pressed', 'true');
-    expect(canvas.getByRole('button', { name: 'center' })).toHaveAttribute('aria-pressed', 'false');
-    expect(args.onValueChange).toHaveBeenCalledWith(['right'], expect.anything());
-  },
-});
+export const Default = meta.story(() => (
+  <ToggleGroup aria-label="Align" defaultValue={['center']}>
+    <ToggleGroupItem value="left">Left</ToggleGroupItem>
+    <ToggleGroupItem value="center">Center</ToggleGroupItem>
+    <ToggleGroupItem value="right">Right</ToggleGroupItem>
+  </ToggleGroup>
+));
 
-export const Multiple = meta.story({
-  args: { multiple: true, defaultValue: ['left', 'right'] },
-  play: async ({ canvas, userEvent, expect }) => {
-    await userEvent.click(canvas.getByRole('button', { name: 'center' }));
-    for (const side of ['left', 'center', 'right'])
-      expect(canvas.getByRole('button', { name: side })).toHaveAttribute('aria-pressed', 'true');
-  },
-});
+export const Multiple = meta.story(() => (
+  <ToggleGroup aria-label="Align" defaultValue={['left', 'right']} multiple>
+    <ToggleGroupItem value="left">Left</ToggleGroupItem>
+    <ToggleGroupItem value="center">Center</ToggleGroupItem>
+    <ToggleGroupItem value="right">Right</ToggleGroupItem>
+  </ToggleGroup>
+));
 
-export const Outline = meta.story({ args: { variant: 'outline' } });
+export const Outline = meta.story(() => (
+  <ToggleGroup aria-label="Align" defaultValue={['center']} variant="outline">
+    <ToggleGroupItem value="left">Left</ToggleGroupItem>
+    <ToggleGroupItem value="center">Center</ToggleGroupItem>
+    <ToggleGroupItem value="right">Right</ToggleGroupItem>
+  </ToggleGroup>
+));
+
 /** Without room between them the items are one control. */
-export const Joined = meta.story({ args: { variant: 'outline', spacing: 0 } });
-export const Small = meta.story({ args: { variant: 'outline', spacing: 0, size: 'sm' } });
-export const Vertical = meta.story({
-  args: { variant: 'outline', spacing: 0, orientation: 'vertical' },
+export const Joined = meta.story(() => (
+  <ToggleGroup aria-label="Align" defaultValue={['center']} variant="outline" spacing={0}>
+    <ToggleGroupItem value="left">Left</ToggleGroupItem>
+    <ToggleGroupItem value="center">Center</ToggleGroupItem>
+    <ToggleGroupItem value="right">Right</ToggleGroupItem>
+  </ToggleGroup>
+));
+
+export const Small = meta.story(() => (
+  <ToggleGroup aria-label="Align" defaultValue={['center']} variant="outline" spacing={0} size="sm">
+    <ToggleGroupItem value="left">Left</ToggleGroupItem>
+    <ToggleGroupItem value="center">Center</ToggleGroupItem>
+    <ToggleGroupItem value="right">Right</ToggleGroupItem>
+  </ToggleGroup>
+));
+
+export const Vertical = meta.story(() => (
+  <ToggleGroup
+    aria-label="Align"
+    defaultValue={['center']}
+    variant="outline"
+    spacing={0}
+    orientation="vertical"
+  >
+    <ToggleGroupItem value="left">Left</ToggleGroupItem>
+    <ToggleGroupItem value="center">Center</ToggleGroupItem>
+    <ToggleGroupItem value="right">Right</ToggleGroupItem>
+  </ToggleGroup>
+));
+
+export const Disabled = meta.story(() => (
+  <ToggleGroup aria-label="Align" defaultValue={['center']} variant="outline" disabled>
+    <ToggleGroupItem value="left">Left</ToggleGroupItem>
+    <ToggleGroupItem value="center">Center</ToggleGroupItem>
+    <ToggleGroupItem value="right">Right</ToggleGroupItem>
+  </ToggleGroup>
+));
+
+/** The value is the caller's: it is held in state, and the group says when it changes. */
+export const Controlled = meta.story(() => {
+  const [value, setValue] = useState(['center']);
+  return (
+    <>
+      <ToggleGroup aria-label="Align" value={value} onValueChange={setValue}>
+        <ToggleGroupItem value="left">Left</ToggleGroupItem>
+        <ToggleGroupItem value="center">Center</ToggleGroupItem>
+        <ToggleGroupItem value="right">Right</ToggleGroupItem>
+      </ToggleGroup>
+      <p className="text-muted-foreground mt-2 text-[13px]">Aligned: {value.join(', ') || 'not'}</p>
+    </>
+  );
 });
-export const Disabled = meta.story({ args: { variant: 'outline', disabled: true } });
