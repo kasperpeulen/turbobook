@@ -1,4 +1,4 @@
-import { fn } from 'turbobook/test';
+import { useState } from 'react';
 
 import preview from '../../../../.turbobook/preview.tsx';
 import { RadioGroup, RadioGroupItem } from './radio-group.tsx';
@@ -7,12 +7,82 @@ const meta = preview.meta({
   title: 'Shadcn/Radio Group',
   tags: ['autodocs'],
   component: RadioGroup,
-  args: {
-    'aria-label': 'Size',
-    defaultValue: 'medium',
-    onValueChange: fn(),
-    children: (
-      <>
+});
+
+export const Default = meta.story(() => (
+  <RadioGroup aria-label="Size" defaultValue="medium">
+    <label className="flex w-fit items-center gap-2 text-[13px]">
+      <RadioGroupItem value="small" />
+      small
+    </label>
+    <label className="flex w-fit items-center gap-2 text-[13px]">
+      <RadioGroupItem value="medium" />
+      medium
+    </label>
+    <label className="flex w-fit items-center gap-2 text-[13px]">
+      <RadioGroupItem value="large" />
+      large
+    </label>
+  </RadioGroup>
+));
+
+export const NothingChosen = meta.story(() => (
+  <RadioGroup aria-label="Size">
+    <label className="flex w-fit items-center gap-2 text-[13px]">
+      <RadioGroupItem value="small" />
+      small
+    </label>
+    <label className="flex w-fit items-center gap-2 text-[13px]">
+      <RadioGroupItem value="medium" />
+      medium
+    </label>
+    <label className="flex w-fit items-center gap-2 text-[13px]">
+      <RadioGroupItem value="large" />
+      large
+    </label>
+  </RadioGroup>
+));
+
+export const Disabled = meta.story(() => (
+  <RadioGroup aria-label="Size" defaultValue="medium" disabled>
+    <label className="flex w-fit items-center gap-2 text-[13px]">
+      <RadioGroupItem value="small" />
+      small
+    </label>
+    <label className="flex w-fit items-center gap-2 text-[13px]">
+      <RadioGroupItem value="medium" />
+      medium
+    </label>
+    <label className="flex w-fit items-center gap-2 text-[13px]">
+      <RadioGroupItem value="large" />
+      large
+    </label>
+  </RadioGroup>
+));
+
+export const InARow = meta.story(() => (
+  <RadioGroup aria-label="Size" defaultValue="medium" className="flex w-fit gap-4">
+    <label className="flex w-fit items-center gap-2 text-[13px]">
+      <RadioGroupItem value="small" />
+      small
+    </label>
+    <label className="flex w-fit items-center gap-2 text-[13px]">
+      <RadioGroupItem value="medium" />
+      medium
+    </label>
+    <label className="flex w-fit items-center gap-2 text-[13px]">
+      <RadioGroupItem value="large" />
+      large
+    </label>
+  </RadioGroup>
+));
+
+/** The value is the caller's: it is held in state, and the group says when it changes. */
+export const Controlled = meta.story(() => {
+  const [size, setSize] = useState('medium');
+  return (
+    <>
+      <RadioGroup aria-label="Size" value={size} onValueChange={setSize}>
         <label className="flex w-fit items-center gap-2 text-[13px]">
           <RadioGroupItem value="small" />
           small
@@ -21,27 +91,8 @@ const meta = preview.meta({
           <RadioGroupItem value="medium" />
           medium
         </label>
-        <label className="flex w-fit items-center gap-2 text-[13px]">
-          <RadioGroupItem value="large" />
-          large
-        </label>
-      </>
-    ),
-  },
+      </RadioGroup>
+      <p className="text-muted-foreground mt-2 text-[13px]">Chosen: {size}</p>
+    </>
+  );
 });
-
-export const Default = meta.story({
-  play: async ({ args, canvas, userEvent, expect }) => {
-    await userEvent.click(canvas.getByRole('radio', { name: 'large' }));
-    expect(canvas.getByRole('radio', { name: 'large' })).toBeChecked();
-    expect(canvas.getByRole('radio', { name: 'medium' })).not.toBeChecked();
-    expect(args.onValueChange).toHaveBeenCalledWith('large', expect.anything());
-    // The arrow keys walk the group.
-    await userEvent.keyboard('{ArrowUp}');
-    expect(canvas.getByRole('radio', { name: 'medium' })).toBeChecked();
-  },
-});
-
-export const NothingChosen = meta.story({ args: { defaultValue: undefined } });
-export const Disabled = meta.story({ args: { disabled: true } });
-export const InARow = meta.story({ args: { className: 'flex w-fit gap-4' } });

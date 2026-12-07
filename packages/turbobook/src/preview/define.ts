@@ -76,7 +76,12 @@ export type Story = BaseStory & {
 };
 export type Meta = {
   input: Level & { title?: string; component?: unknown };
-  story(input?: Level & { name?: string }): Story;
+  /**
+   * A story of its annotations, or of a function alone: CSF4's short form, where the function is
+   * the story's `render` and the story has nothing else of its own. `meta.story(() => <Button />)`
+   * is `meta.story({ render: () => <Button /> })`.
+   */
+  story(input?: (Level & { name?: string }) | (() => unknown)): Story;
 };
 export type Preview = {
   input: PreviewInput;
@@ -90,7 +95,13 @@ export function definePreview(renderer: PreviewRenderer<any>, input: PreviewInpu
     meta: (metaInput) => ({
       input: metaInput,
       story: (storyInput = {}) =>
-        defineStory(renderer, project, [metaInput, storyInput], metaInput.component),
+        defineStory(
+          renderer,
+          project,
+          // From here on a story is its annotations, however it was written.
+          [metaInput, typeof storyInput === 'function' ? { render: storyInput } : storyInput],
+          metaInput.component,
+        ),
     }),
   };
 }

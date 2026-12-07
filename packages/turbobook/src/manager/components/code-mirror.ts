@@ -21,6 +21,8 @@ import { tags } from '@lezer/highlight';
 import { CODE_BACKGROUND, CODE_COLOURS, lightDark } from '../../shared/code-colours.ts';
 import { completions, type Tags } from './complete.ts';
 
+export { elementAt, elementOf, firstElement, withProp } from '../../shared/code-element.ts';
+
 const colour = (kind: keyof typeof CODE_COLOURS) => lightDark(CODE_COLOURS[kind]);
 
 // Which kind a token is, as react.dev's examples sort them.
@@ -84,7 +86,9 @@ const look = EditorView.theme({
 
 /**
  * An editor in `parent`, with `doc` in it. `onChange` hears the text after every change of it.
- * `tags` gives what the code can name (`complete.ts`), asked for when something is first offered.
+ * `onCaret` hears the editor's state and whether it has the focus, whenever the code, the caret
+ * or the focus changed. `tags` gives what the code can name (`complete.ts`), asked for when
+ * something is first offered.
  */
 export function mount(
   parent: HTMLElement,
@@ -92,11 +96,13 @@ export function mount(
     doc,
     label,
     onChange,
+    onCaret,
     tags: known,
   }: {
     doc: string;
     label: string;
     onChange: (text: string) => void;
+    onCaret?: (state: EditorState, focused: boolean) => void;
     tags: () => Promise<Tags>;
   },
 ) {
@@ -126,9 +132,11 @@ export function mount(
           right:
             parseFloat(getComputedStyle(view.dom).getPropertyValue('--turbobook-code-end')) || 0,
         })),
-        EditorView.updateListener.of(
-          (update) => update.docChanged && onChange(update.state.doc.toString()),
-        ),
+        EditorView.updateListener.of((update) => {
+          if (update.docChanged) onChange(update.state.doc.toString());
+          if (update.docChanged || update.selectionSet || update.focusChanged)
+            onCaret?.(update.state, update.view.hasFocus);
+        }),
       ],
     }),
   });
@@ -147,12 +155,19 @@ export function mistakeLine(view: EditorView): number | undefined {
   return at === undefined ? undefined : state.doc.lineAt(at).number;
 }
 
-/** Puts `doc` in the editor, in place of what is there, and shows it from its start: a long line that was typed may have scrolled it away. */
+/**
+ * Puts `doc` in the editor, in place of what is there. Only what differs is changed, so the caret
+ * stays where it is in the code around it: a control that wrote one prop leaves it in its element.
+ */
 export function replace(view: EditorView, doc: string) {
-  if (view.state.doc.toString() !== doc)
-    view.dispatch({
-      changes: { from: 0, to: view.state.doc.length, insert: doc },
-      selection: { anchor: 0 },
-      scrollIntoView: true,
-    });
+  const held = view.state.doc.toString();
+  if (held === doc) return;
+  const most = Math.min(held.length, doc.length);
+  let start = 0;
+  while (start < most && held[start] === doc[start]) start++;
+  let end = 0;
+  while (end < most - start && held.at(-1 - end) === doc.at(-1 - end)) end++;
+  view.dispatch({
+    changes: { from: start, to: held.length - end, insert: doc.slice(start, doc.length - end) },
+  });
 }

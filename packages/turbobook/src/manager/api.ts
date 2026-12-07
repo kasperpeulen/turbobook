@@ -2,7 +2,7 @@
 // a plain import: both get the same React and the same router, and never the host app's copies.
 // It is also all an addon without a package of its own can import, so what an addon's route needs of
 // the cache is passed on here.
-export { useSuspenseQuery } from '@tanstack/react-query';
+export { useQuery, useSuspenseQuery } from '@tanstack/react-query';
 
 export { api, read } from './read.ts';
 export { useParams } from './router.tsx';
@@ -42,7 +42,9 @@ export type {
 export { useDocsComponents, useManager } from './context.tsx';
 export { useOpenInEditor } from './editor.ts';
 export { rerun } from './rerun.ts';
-export { Source, StoryEditor } from './components/story-editor.tsx';
+export { Source, StoryEditor, useElement } from './components/story-editor.tsx';
+export type { SelectedElement } from './components/story-editor.tsx';
+export { valuesOf } from '../shared/prop-values.ts';
 export { StoryFrame } from './components/story-frame.tsx';
 export { Tool } from './components/tool.tsx';
 export { clearStream, useReport, useStream } from './reports.ts';

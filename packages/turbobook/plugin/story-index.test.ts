@@ -128,6 +128,62 @@ export const NotAStory = other({});
   assert.equal(stories[0].importPath, '/Button.stories.tsx');
 });
 
+test("a story written as its render alone is a story like any other: its name is its export's, its tags its meta's, its code what is written", async () => {
+  const stories = await read(
+    'Toggle.stories.tsx',
+    `import preview from '../.turbobook/preview';
+import { Toggle } from './Toggle';
+
+const meta = preview.meta({ title: 'Kit/Toggle', component: Toggle, tags: ['autodocs'], play: async () => {} });
+
+/** Pressed from the start. */
+export const Pressed = meta.story(() => <Toggle defaultPressed>Bold</Toggle>);
+export const WithABody = meta.story(function () {
+  return <Toggle>Bold</Toggle>;
+});
+export const Extended = Pressed.extend({ name: 'More', tags: ['b'] });
+`,
+  );
+  assert.deepEqual(
+    stories.map(({ id, name, tags, line, description, code }) => ({
+      id,
+      name,
+      tags,
+      line,
+      description,
+      code,
+    })),
+    [
+      {
+        id: 'kit-toggle--pressed',
+        name: 'Pressed',
+        tags: ['autodocs', 'play-fn'],
+        line: 7,
+        description: 'Pressed from the start.',
+        code: 'export const Pressed = meta.story(() => <Toggle defaultPressed>Bold</Toggle>);',
+      },
+      {
+        id: 'kit-toggle--with-a-body',
+        name: 'With A Body',
+        tags: ['autodocs', 'play-fn'],
+        line: 8,
+        description: undefined,
+        code: 'export const WithABody = meta.story(function () {\n  return <Toggle>Bold</Toggle>;\n});',
+      },
+      {
+        id: 'kit-toggle--extended',
+        name: 'More',
+        tags: ['autodocs', 'play-fn', 'b'],
+        line: 11,
+        description: undefined,
+        code: "export const Extended = Pressed.extend({ name: 'More', tags: ['b'] });",
+      },
+    ],
+  );
+  assert.equal(stories[0].component?.name, 'Toggle');
+  assert.equal(stories[0].problems, undefined);
+});
+
 test('a file that does not parse is an error that names the file, not a file without stories', async () => {
   await assert.rejects(
     read('Broken.stories.tsx', 'export const A = meta.story({\n'),

@@ -13,24 +13,12 @@ import {
 import { syntaxTree } from '@codemirror/language';
 import type { EditorState } from '@codemirror/state';
 
+import { isTag, nameOf, type Node } from '../../shared/code-element.ts';
 import type { Prop } from '../../shared/contracts.ts';
+import { valuesOf } from '../../shared/prop-values.ts';
 
 /** The components a story's code can draw, by the name the story's file has them under, each with its props. */
 export type Tags = Record<string, Prop[]>;
-
-/** A node of the editor's syntax tree. */
-type Node = ReturnType<ReturnType<typeof syntaxTree>['resolveInner']>;
-
-const isTag = (node: Node | null): node is Node =>
-  node?.name === 'JSXSelfClosingTag' || node?.name === 'JSXOpenTag';
-
-/** The name a tag is opened with: `Button` of `<Button size="sm">`, `Menu.Item` of `<Menu.Item>`. */
-function nameOf(state: EditorState, tag: Node) {
-  const name = tag.firstChild?.nextSibling;
-  return name && name.name.startsWith('JSX') && name.name !== 'JSXAttribute'
-    ? { text: state.sliceDoc(name.from, name.to), to: name.to }
-    : undefined;
-}
 
 /** The names of the attributes a tag has already. */
 function written(state: EditorState, tag: Node) {
@@ -39,21 +27,6 @@ function written(state: EditorState, tag: Node) {
     if (child.name === 'JSXAttribute' && child.firstChild)
       names.add(state.sliceDoc(child.firstChild.from, child.firstChild.to));
   return names;
-}
-
-/** A value as it is written between quotes: a type says `'small'`, and an option may say it with its quotes too. */
-const bare = (value: string) => value.replace(/^(['"])(.*)\1$/, '$2');
-
-/** The values a prop can have, when they are a few strings: its options, or what its type lists (`"sm" | "lg"`). */
-function valuesOf(prop: Prop): string[] | undefined {
-  if (prop.options) return prop.options.map(bare);
-  const members = prop.type
-    .split('|')
-    .map((member) => member.trim())
-    .filter((member) => member !== 'undefined' && member !== 'null');
-  return members.length > 0 && members.every((member) => /^(['"]).*\1$/.test(member))
-    ? members.map(bare)
-    : undefined;
 }
 
 /**

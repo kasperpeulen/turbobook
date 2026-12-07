@@ -1,5 +1,6 @@
-// What an endpoint can ask Turbobook for: it is `c.var.turbobook` in every route of the API.
 import type { DocsEntry, Entry, StoryEntry, StoryIndex } from '../../plugin/story-index.ts';
+// What an endpoint can ask Turbobook for: it is `c.var.turbobook` in every route of the API.
+import type { CodeElement } from './code-element.ts';
 import type { Prop, Turbobook, Story } from './contracts.ts';
 
 export type { DocsEntry, Entry, StoryEntry, StoryIndex };
@@ -18,6 +19,11 @@ export type StoryCode = {
   text: string;
   html: string;
   edit?: 'jsx' | 'function';
+  /**
+   * Of JSX: the element the story's controls are of until a caret is in another, which is the
+   * first one that is the story's component (`shared/code-element.ts`).
+   */
+  element?: CodeElement;
   /** The same code written narrower, when that reads differently: for where the code as it is has no room (a phone, a panel at the side). */
   narrow?: { text: string; html: string };
 };

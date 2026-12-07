@@ -74,7 +74,13 @@ export type Story<TArgs = Args, TTypes extends AddonTypes = {}> = Omit<
 
 export type Meta<TComponent, TTypes extends AddonTypes = {}> = {
   input: MetaInput<TComponent, TTypes>;
-  story(input?: StoryInput<PropsOf<TComponent>, TTypes>): Story<PropsOf<TComponent>, TTypes>;
+  /**
+   * A story of its annotations, or of a function alone, which is its `render`: CSF4's short form,
+   * `meta.story(() => h(Button, { primary: true }))`. Such a story takes no args, as it has none of its own.
+   */
+  story(
+    input?: StoryInput<PropsOf<TComponent>, TTypes> | (() => VNodeChild),
+  ): Story<PropsOf<TComponent>, TTypes>;
 };
 
 /** An addon's preview entry, for Vue: it may have decorators. One without needs no renderer, and is made with `definePreviewAddon` of `turbobook/preview`. */

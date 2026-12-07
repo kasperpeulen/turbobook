@@ -62,8 +62,12 @@ export type Story<TArgs = Args, TTypes extends AddonTypes = {}> = Omit<
 
 export type Meta<TComponent extends ComponentType<any>, TTypes extends AddonTypes = {}> = {
   input: MetaInput<TComponent, TTypes>;
+  /**
+   * A story of its annotations, or of a function alone, which is its `render`: CSF4's short form,
+   * `meta.story(() => <Button primary />)`. Such a story takes no args, as it has none of its own.
+   */
   story(
-    input?: StoryInput<ComponentProps<TComponent>, TTypes>,
+    input?: StoryInput<ComponentProps<TComponent>, TTypes> | (() => ReactNode),
   ): Story<ComponentProps<TComponent>, TTypes>;
 };
 

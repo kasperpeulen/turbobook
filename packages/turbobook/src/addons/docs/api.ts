@@ -39,7 +39,11 @@ export type ArticlePart =
   | {
       type: 'controls';
       storyId: string;
-      controls: ReturnType<typeof controlsOf> & { props: Prop[] };
+      controls: ReturnType<typeof controlsOf> & {
+        props: Prop[];
+        component?: string;
+        code?: StoryCode;
+      };
     }
   | { type: 'props'; props: Prop[] }
   /** A docs component of the manager: an export of a module it links, drawn with its props and what is inside it. */
@@ -256,7 +260,12 @@ const BLOCKS = {
       {
         type: 'controls',
         storyId: story.id,
-        controls: { ...controlsOf(found, story.prepared), props: found },
+        controls: {
+          ...controlsOf(found, story.prepared),
+          props: found,
+          component: story.component?.name,
+          code: await context.turbobook.code(story),
+        },
       },
     ];
   },

@@ -72,7 +72,7 @@ stories: ['../packages/turbobook/src/manager/components/ui/*.stories.tsx', '../p
 
 | Section                        | What                                                                                                                                                          | Where the stories are                                                                         |
 | ------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------- |
-| Shadcn                         | The 12 shadcn/ui components the manager has, every variant and state, each with a docs page                                                                   | `packages/turbobook/src/manager/components/ui/*.stories.tsx`                                  |
+| Shadcn                         | The 12 shadcn/ui components the manager has, every variant and state, each with a docs page. A story is its JSX alone: `meta.story(() => <Button />)`         | `packages/turbobook/src/manager/components/ui/*.stories.tsx`                                  |
 | Pages                          | A docs page                                                                                                                                                   | `packages/turbobook/src/addons/docs/docs.stories.tsx`                                         |
 | Panels                         | Controls (every control type, the table, the wired panel), Actions, Interactions (the panel, and a call as it is written)                                     | `packages/turbobook/src/addons/*/*.stories.tsx`                                               |
 | Shell                          | The whole shell, the brand, a tool, the toolbar, the resizer, the story frame, a story's page, the settings pages (About, Keyboard shortcuts), the error page | `packages/turbobook/src/manager/components/*.stories.tsx`, `src/manager/routes/*.stories.tsx` |
@@ -122,8 +122,8 @@ export const Default = meta.story({
 - **For a screenshot**: nothing on screen comes from a clock or a random value. Two things still follow the machine: the browser's own file and date fields are written in its language, and a font that is not there yet is not swapped in.
 
 ```sh
-pnpm node tools/stories-report.ts http://localhost:6700/__turbobook                        # every story as the server last ran it; the first of `pnpm check`
-pnpm node tools/story-run.ts http://localhost:6700/__turbobook shadcn-button--default      # one story page alone: its steps, its failure, its violations
+pnpm node tools/stories-report.ts http://localhost:6700/__turbobook                          # every story as the server last ran it; the first of `pnpm check`
+pnpm node tools/story-run.ts http://localhost:6700/__turbobook fixture-subscribe--subscribes # one story page alone: its steps, its failure, its violations
 ```
 
 The report fails on a story that did not run to its end, and on one that failed, unless it is tagged `!test`: some fixtures are there to fail.
