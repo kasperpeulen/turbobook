@@ -272,5 +272,22 @@ export function withProp(text: string, at: number, name: string, value: unknown)
   return changes ? state.update({ changes }).state.doc.toString() : undefined;
 }
 
+/**
+ * Whether code that is a function takes something: the story's args. A function that takes
+ * nothing has all it draws written in it, as JSX has, and its controls are of its elements too.
+ */
+export function takesArgs(text: string): boolean {
+  const state = read(text);
+  // The code is one expression. A function inside it (a handler in JSX) has parameters of its own.
+  const statement = tree(state).topNode.firstChild;
+  // An arrow function is an expression, and `function () {}` on its own is a statement.
+  const expression = statement?.name === 'ExpressionStatement' ? statement.firstChild : statement;
+  const list =
+    expression && /^(ArrowFunction|Function(Expression|Declaration))$/.test(expression.name)
+      ? children(expression).find((node) => node.name === 'ParamList')
+      : undefined;
+  return list !== undefined && children(list).some(isCode);
+}
+
 /** The element at `at` of this code. */
 export const elementOf = (text: string, at: number) => elementAt(read(text), at);

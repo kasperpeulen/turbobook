@@ -20,8 +20,8 @@ export type StoryCode = {
   html: string;
   edit?: 'jsx' | 'function';
   /**
-   * Of JSX: the element the story's controls are of until a caret is in another, which is the
-   * first one that is the story's component (`shared/code-element.ts`).
+   * Of code that takes no args, JSX or a function: the element the story's controls are of until
+   * a caret is in another, which is the first one that is the story's component (`shared/code-element.ts`).
    */
   element?: CodeElement;
   /** The same code written narrower, when that reads differently: for where the code as it is has no room (a phone, a panel at the side). */

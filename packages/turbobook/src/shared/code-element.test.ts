@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest';
 
-import { elementOf, firstElement, withProp } from './code-element.ts';
+import { elementOf, firstElement, takesArgs, withProp } from './code-element.ts';
 
 /** The element of `code` at the place where the code says `|`. */
 const element = (code: string) => elementOf(code.replace('|', ''), code.indexOf('|'));
@@ -123,4 +123,30 @@ test("a story's controls start with the first element that is its component, and
   expect(firstElement(code, 'Button')?.name).toBe('div');
   expect(firstElement(code)?.name).toBe('div');
   expect(firstElement('args.label')).toBeUndefined();
+});
+
+test('a function takes args when it has a parameter, and JSX never does', () => {
+  expect(takesArgs('<Button primary />')).toBe(false);
+  expect(takesArgs('() => <Button primary />')).toBe(false);
+  expect(takesArgs('<Button onClick={(event) => go(event)} />')).toBe(false);
+  expect(takesArgs('args => <Button {...args} />')).toBe(true);
+  expect(
+    takesArgs(
+      '() => {\n  const [on, setOn] = useState(false);\n  return <Toggle pressed={on} onPressedChange={(next) => setOn(next)} />;\n}',
+    ),
+  ).toBe(false);
+  expect(takesArgs('(args) => <Button {...args} />')).toBe(true);
+  expect(takesArgs('({ label }) => <Button label={label} />')).toBe(true);
+  expect(takesArgs('function (args) {\n  return <Button {...args} />;\n}')).toBe(true);
+});
+
+test('the elements of a function are read and written as those of JSX', () => {
+  const code =
+    '() => {\n  const [value, setValue] = useState([1]);\n  return <Slider| aria-label="Opacity" value={value} onValueChange={setValue} />;\n}';
+  expect(element(code)?.props).toEqual({
+    'aria-label': 'Opacity',
+    value: { $instance: 'value' },
+    onValueChange: { $instance: 'setValue' },
+  });
+  expect(set(code, 'disabled', true)).toContain('onValueChange={setValue} disabled />');
 });

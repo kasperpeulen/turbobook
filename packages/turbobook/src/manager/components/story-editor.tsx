@@ -108,7 +108,7 @@ function select(storyId: string, element?: InCode, first = Object.keys(element?.
 }
 
 /**
- * The element a story's controls are of, when its code is JSX: the one the caret is in. Before a
+ * The element a story's controls are of, when its code takes no args: the one the caret is in. Before a
  * caret is anywhere it is the first element that is the story's component. The server says that
  * one with the code (`StoryCode.element`), so the controls are right with the page, before any
  * editor has loaded; of code that was edited in this tab, it is read here.
@@ -139,11 +139,12 @@ export function useElement(storyId: string, code?: StoryCode): SelectedElement |
       const now = selected.get(storyId) ?? element;
       const text = withProp(now.text, now.at, name, value);
       if (text === undefined) return;
+      const args = code.edit === 'function';
       // Code that says what the story's file says is no edit.
       setEdit(
         text === code.text || text === code.narrow?.text
           ? undefined
-          : { text, compiled: compile(text, true) ?? edit?.compiled, args: false },
+          : { text, compiled: compile(text, !args) ?? edit?.compiled, args },
       );
       const written = elementOf(text, now.at);
       select(storyId, written && { ...written, text }, now.first);
@@ -296,7 +297,7 @@ export function StoryEditor({
       doc: start(),
       label: `Code of ${name}`,
       onChange: change,
-      // JSX has its props written in it. A function takes the story's args, and the controls are theirs.
+      // Code that takes no args has its props written in it. A function that takes the story's args has controls of those.
       onCaret: controlled ? caret : undefined,
       tags,
     });
