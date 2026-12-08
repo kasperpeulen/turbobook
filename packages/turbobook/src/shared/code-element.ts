@@ -38,13 +38,6 @@ export type CodeElement = {
    * code says another way (a call, a function, JSX) is the code, as an `Opaque`.
    */
   props: Record<string, unknown>;
-  /** The elements it is in, outermost first. */
-  within: { name: string; at: number }[];
-  /**
-   * The elements between its tags, in order. Nothing when code stands there too (`{items.map(…)}`):
-   * then what it holds is not written out.
-   */
-  holds?: { name: string; at: number }[];
 };
 
 const tree = (state: EditorState) =>
@@ -174,38 +167,7 @@ export function elementAt(
     props[nameOfAttribute(state, attribute)] = given(state, children(attribute)[2]);
   const content = contentOf(state, tag);
   if (content?.value !== undefined) props.children = content.value;
-  const within: CodeElement['within'] = [];
-  // An element is its tags and what is between them: what it is in starts above that.
-  for (let outer = tag.parent?.parent; outer; outer = outer.parent) {
-    const name = isTag(outer.firstChild) ? nameOf(state, outer.firstChild) : undefined;
-    if (outer.name === 'JSXElement' && name)
-      within.unshift({ name: name.text, at: outer.firstChild!.from });
-  }
-  const holds = heldBy(state, tag)?.map((held) => ({
-    name: nameOf(state, held)!.text,
-    at: held.from,
-  }));
-  return { name: nameOf(state, tag)!.text, at: tag.from, props, within, ...(holds && { holds }) };
-}
-
-/** The parts between an element's tags: nothing for a tag that is not closed yet. */
-function between(tag: Node) {
-  const parts: Node[] = [];
-  let node = tag.nextSibling;
-  for (; node && node.name !== 'JSXCloseTag'; node = node.nextSibling) parts.push(node);
-  return node || tag.name === 'JSXSelfClosingTag' ? parts : undefined;
-}
-/** The tag an element starts with, when it has a name: a fragment has none. */
-const tagOf = (state: EditorState, node: Node) => {
-  const tag = node.name === 'JSXElement' ? node.firstChild : node;
-  return isTag(tag) && nameOf(state, tag) ? tag : undefined;
-};
-/** The elements an element holds, and nothing when it holds code or a fragment too. */
-function heldBy(state: EditorState, tag: Node) {
-  const parts = between(tag)?.filter((part) => part.name !== 'JSXText');
-  if (!parts) return undefined;
-  const tags = parts.map((part) => tagOf(state, part));
-  return tags.every((held) => held !== undefined) ? tags : undefined;
+  return { name: nameOf(state, tag)!.text, at: tag.from, props };
 }
 
 /** A value as code, as a story's file would write it. */
@@ -308,72 +270,6 @@ export function withProp(text: string, at: number, name: string, value: unknown)
       ? contentChange(state, tag, value)
       : attributeChange(state, tag, name, value));
   return changes ? state.update({ changes }).state.doc.toString() : undefined;
-}
-
-/** The room a line starts with, up to `at`, and whether there is nothing else before `at` on it. */
-function indentAt(state: EditorState, at: number) {
-  const line = state.doc.lineAt(at);
-  const room = /^\s*/.exec(line.text)![0];
-  return { room, alone: at - line.from <= room.length };
-}
-/** Code of several lines, each after the first set in by `room`. */
-const setIn = (code: string, room: string) => code.replaceAll('\n', `\n${room}`);
-
-/**
- * The code with what the element at `at` holds changed: `take` of its elements out from the one
- * at `index` on, and `put` there in their place (after the last one, when `index` is their
- * number). `put` is code as `codeOf` of `shared/subcomponents.ts` writes it, and is laid out as
- * what stands around it: on lines of its own where the others are. Nothing when the element is
- * not one that holds elements only.
- */
-export function withHeld(
-  text: string,
-  at: number,
-  { index, take = 0, put }: { index: number; take?: number; put?: string },
-) {
-  const state = read(text);
-  const tag = tagAt(state, at);
-  const held = tag && heldBy(state, tag);
-  if (!tag || !held) return undefined;
-  const element = (node: Node) => (node.name === 'JSXSelfClosingTag' ? node : node.parent!);
-  const first = held[index] && element(held[index]);
-  const last = take > 0 && held[index + take - 1] && element(held[index + take - 1]);
-  let changes: ChangeSpec;
-  if (take > 0 && !(first && last)) return undefined;
-  if (first && last) {
-    // In the place of what is taken out; and with nothing to put, its line goes too.
-    const { room, alone } = indentAt(state, first.from);
-    const from = put === undefined && alone ? state.doc.lineAt(first.from).from - 1 : first.from;
-    changes = { from: Math.max(from, tag.to), to: last.to, insert: put && setIn(put, room) };
-  } else if (put === undefined) return undefined;
-  else if (first) {
-    const { room, alone } = indentAt(state, first.from);
-    const after = alone ? `\n${room}` : '';
-    changes = { from: first.from, insert: `${setIn(put, room)}${after}` };
-  } else if (held.length > 0) {
-    const before = element(held.at(-1)!);
-    const { room, alone } = indentAt(state, before.from);
-    changes = { from: before.to, insert: `${alone ? `\n${room}` : ''}${setIn(put, room)}` };
-  } else {
-    // The first thing it holds: on a line of its own, set in from the line its tag starts on.
-    const { room } = indentAt(state, tag.from);
-    const inner = `\n${room}  ${setIn(put, `${room}  `)}\n${room}`;
-    const end = tag.lastChild!;
-    if (tag.name === 'JSXSelfClosingTag')
-      changes = {
-        from: end.prevSibling!.to,
-        to: end.to,
-        insert: `>${inner}</${nameOf(state, tag)!.text}>`,
-      };
-    else {
-      const content = contentOf(state, tag);
-      if (!content) return undefined;
-      // After the text it holds, when it holds any.
-      const kept = content.code.trimEnd();
-      changes = { from: content.from + kept.length, to: content.to, insert: inner };
-    }
-  }
-  return state.update({ changes }).state.doc.toString();
 }
 
 /**

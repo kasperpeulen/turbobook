@@ -21,13 +21,7 @@ import { tags } from '@lezer/highlight';
 import { CODE_BACKGROUND, CODE_COLOURS, lightDark } from '../../shared/code-colours.ts';
 import { completions, type Tags } from './complete.ts';
 
-export {
-  elementAt,
-  elementOf,
-  firstElement,
-  withHeld,
-  withProp,
-} from '../../shared/code-element.ts';
+export { elementAt, elementOf, firstElement, withProp } from '../../shared/code-element.ts';
 
 const colour = (kind: keyof typeof CODE_COLOURS) => lightDark(CODE_COLOURS[kind]);
 

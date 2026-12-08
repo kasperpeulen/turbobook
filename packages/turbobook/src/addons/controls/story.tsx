@@ -1,23 +1,12 @@
-import type { ReactNode } from 'react';
 // The controls of one story, wired: the rows the server worked out, and the args and globals of the
 // session. The Controls panel shows them for the story that is open, and a docs page for the story
 // its block names.
 import { reports } from 'turbobook/contracts';
 import {
   api,
-  CrossIcon,
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-  exampleOf,
   isOpaque,
-  placeOf,
-  PlusIcon,
   read,
   sameArg,
-  stepsOf,
-  TransferIcon,
   useArgs,
   useEdit,
   useElement,
@@ -28,7 +17,6 @@ import {
   type Prop,
   type SelectedElement,
   type StoryCode,
-  type Subcomponent,
 } from 'turbobook/manager';
 
 import { controlsOf, ownArgs, toRows, type Row } from './rows.ts';
@@ -43,8 +31,6 @@ export type StoryControlsData = ReturnType<typeof controlsOf> & {
   props: Prop[];
   /** The name the story's file has its component under. */
   component?: string;
-  /** How the story's meta says that component is put together of others. */
-  subcomponents?: Subcomponent;
   code?: StoryCode;
 };
 
@@ -75,7 +61,6 @@ export function StoryControls({ storyId, data }: { storyId: string; data: StoryC
         // The props of the story's component are here with the page, and so is what the story says of them.
         known={data.component === undefined ? {} : { [data.component]: data.props }}
         declared={element.name === data.component ? rows : []}
-        subcomponents={data.subcomponents}
         edited={edit !== undefined}
         onReset={reset}
       />
@@ -107,14 +92,11 @@ function ElementControls({
   element,
   known,
   declared,
-  subcomponents,
   edited,
   onReset,
 }: {
   storyId: string;
   element: SelectedElement;
-  /** How the story's meta says its component is put together of others. */
-  subcomponents?: Subcomponent;
   /** The props of the components that are known without asking, by the name the story's file has them under. */
   known: Record<string, Prop[]>;
   /** The story's own rows, when the element is the story's component: what its argTypes say holds for it. */
@@ -166,26 +148,12 @@ function ElementControls({
   return (
     <>
       <div
-        className="border-border bg-muted/40 text-muted-foreground flex flex-wrap items-center gap-1.5 border-b px-5 py-2 text-[13px]"
+        className="border-border bg-muted/40 text-muted-foreground flex items-center gap-1.5 border-b px-5 py-2 text-[13px]"
         data-testid="controls-of"
       >
         Props of
-        {/* What it is in, each a way to that element's controls. */}
-        {element.within.map((outer) => (
-          <span key={outer.at} className="flex items-center gap-1.5">
-            <button
-              type="button"
-              className="hover:text-foreground font-mono text-[12px] underline-offset-2 hover:underline"
-              onClick={() => void element.go(outer.at)}
-            >
-              &lt;{outer.name}&gt;
-            </button>
-            <span aria-hidden="true">›</span>
-          </span>
-        ))}
         <code className="text-foreground font-mono text-[12px]">&lt;{element.name}&gt;</code>
       </div>
-      {subcomponents && <Held element={element} root={subcomponents} />}
       <ControlsTable
         rows={rows}
         own={ownArgs(story)}
@@ -196,137 +164,5 @@ function ElementControls({
         edited={edited}
       />
     </>
-  );
-}
-
-const chip =
-  'border-border bg-background inline-flex overflow-hidden rounded-md border font-mono text-[12px]';
-const inChip =
-  'text-muted-foreground hover:bg-muted hover:text-foreground flex items-center gap-1 px-2 py-1 outline-none focus-visible:ring-2 focus-visible:ring-inset';
-
-type Addition = ReturnType<typeof stepsOf>['add'][number];
-
-/** One of several names, picked from a menu: what to put in, or what to put in another's place. */
-function Pick({
-  label,
-  options,
-  onPick,
-  className,
-  children,
-}: {
-  label: string;
-  options: Addition[];
-  onPick: (option: Addition) => void;
-  className: string;
-  children: ReactNode;
-}) {
-  return (
-    <DropdownMenu>
-      <DropdownMenuTrigger className={className} aria-label={label} title={label}>
-        {children}
-      </DropdownMenuTrigger>
-      <DropdownMenuContent className="w-auto">
-        {options.map((option) => (
-          <DropdownMenuItem
-            key={option.name}
-            className="font-mono text-[12px]"
-            onClick={() => onPick(option)}
-          >
-            {option.name}
-          </DropdownMenuItem>
-        ))}
-      </DropdownMenuContent>
-    </DropdownMenu>
-  );
-}
-
-/**
- * What the element holds, where the meta's `subcomponents` says what it can hold: each element
- * between its tags, and what can be done so that it is still put together as the tree says. One
- * more can be put in, one can be taken out, and one can make place for another. Each writes the
- * story's code, as a control does. A name goes to that element's controls.
- */
-function Held({ element, root }: { element: SelectedElement; root: Subcomponent }) {
-  const place = placeOf(root, [...element.within.map((outer) => outer.name), element.name]);
-  // An element the tree says nothing of, or whose tags hold code: there is nothing to offer.
-  if (!place || place.parts.length === 0 || !element.holds) return null;
-  const steps = stepsOf(
-    place,
-    element.holds.map((held) => held.name),
-  );
-  const put = (addition: Addition, take = 0) =>
-    void element.setHeld({ index: addition.index, take, put: exampleOf(addition.as) });
-  const [one, ...more] = steps.add;
-  return (
-    <div
-      className="border-border text-muted-foreground flex flex-wrap items-center gap-1.5 border-b px-5 py-2 text-[13px]"
-      data-testid="subcomponents"
-    >
-      Holds
-      {element.holds.map((held, index) => {
-        const { remove, swap } = steps.held[index];
-        return (
-          <span key={held.at} className={chip}>
-            <button
-              type="button"
-              className={`${inChip} text-foreground`}
-              title={`The props of <${held.name}>`}
-              onClick={() => void element.go(held.at)}
-            >
-              {held.name}
-            </button>
-            {swap.length > 0 && (
-              <Pick
-                label={`Put another in the place of ${held.name}`}
-                options={swap}
-                onPick={(other) => put(other, 1)}
-                className={`${inChip} border-border border-l`}
-              >
-                <TransferIcon className="size-2.5" />
-              </Pick>
-            )}
-            {remove && (
-              <button
-                type="button"
-                className={`${inChip} border-border border-l`}
-                aria-label={`Take ${held.name} out`}
-                title="Take it out"
-                onClick={() => void element.setHeld({ index, take: 1 })}
-              >
-                <CrossIcon className="size-2.5" />
-              </button>
-            )}
-          </span>
-        );
-      })}
-      {one && more.length === 0 && (
-        <button
-          type="button"
-          className={`${chip} ${inChip} border-dashed`}
-          aria-label={`Put a ${one.name} in`}
-          onClick={() => put(one)}
-        >
-          <PlusIcon className="size-2.5" />
-          {one.name}
-        </button>
-      )}
-      {/* Of several kinds, the one to put in is picked. */}
-      {more.length > 0 && (
-        <Pick
-          label="Put one in"
-          options={steps.add}
-          onPick={put}
-          className={`${chip} ${inChip} border-dashed`}
-        >
-          <PlusIcon className="size-2.5" />
-          Add
-        </Pick>
-      )}
-      {steps.fits === false && (
-        <span className="text-destructive" role="note">
-          Not put together as its <code className="font-mono text-[12px]">subcomponents</code> say.
-        </span>
-      )}
-    </div>
   );
 }

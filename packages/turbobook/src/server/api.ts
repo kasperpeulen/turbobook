@@ -40,7 +40,6 @@ export type {
   StoryCode,
   StoryEntry,
 } from '../shared/server-api.ts';
-export type { Subcomponent } from '../shared/subcomponents.ts';
 
 /**
  * `c.var.turbobook` is Turbobook's own data: the index, a story with what its last run reported,

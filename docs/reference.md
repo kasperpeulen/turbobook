@@ -419,8 +419,6 @@ Not there: a tool's shortcut, zoom in and out by steps, the size fields and the 
 
 `host/src/stories/EventCard.stories.tsx` has a prop for every control type and every way to arrange a row.
 
-**The controls of an element of the code.** A story whose code takes no args (JSX, or a function without parameters) has its props written in that code, so its controls are of an element of it: the one the caret is in, and before any caret the first one that is the story's component (`StoryCode.element`, which the server reads with the editor's own parser, `shared/code-element.ts`, so the table is right in the first HTML). A control shows what the tag writes and writes what it is set to into the code (`useElement` of `manager/components/story-editor.tsx`). The bar over the table names the element and what it is in, each a way to that element's controls.
-
 **`subcomponents`: how a component is put together.** A meta says it as the JSX of a component that has all of its parts, read as a pattern, place by place:
 
 ```tsx
@@ -438,17 +436,17 @@ const meta = preview.meta({
 });
 ```
 
-| In the tree                 | Means                                | As a type |
-| --------------------------- | ------------------------------------ | --------- |
-| elements next to each other | each once, in that order             | `[A, B]`  |
-| `<Many>`                    | once or more, what it holds as a row | `A[]`     |
-| `<OneOf>`                   | one of what it holds                 | `A \| B`  |
-| `<Optional>`                | there or not                         | `A?`      |
-| a fragment                  | a group: several as one              | `[A, B]`  |
+| In the tree                 | Means                                | As a type     |
+| --------------------------- | ------------------------------------ | ------------- |
+| elements next to each other | each once, in that order             | `[A, B]`      |
+| `<Many>`                    | once or more, what it holds as a row | `[A, ...A[]]` |
+| `<OneOf>`                   | one of what it holds                 | `A \| B`      |
+| `<Optional>`                | there or not                         | `A?`          |
+| a fragment                  | a group: several as one              | `[A, B]`      |
 
-An element that holds nothing in the tree says nothing of what it holds. A tag gives what its component must be given, as an example: the type checker asks for it, and it is what is written when the element is put in. The three names are the renderer's (`@turbobook/react`) and draw nothing: the server reads the tree from the story file's text with the rest of the meta (`readSubcomponents` in `plugin/story-index.ts`; a tag is one of the three when the file imports it under that name from the module its preview file imports `definePreview` from, which is what the renderer is), and gives it with the story's code (`StoryCode.subcomponents`). So it is data in the manager (`shared/subcomponents.ts`), and three functions say everything that follows from it. `placeOf` finds the element of the tree that an element of the code is, by the names of the elements it is in: a row of a table's head holds other things than a row of its body. `stepsOf` says what can be done to what the element holds, one step at a time, so that it is then put together as the tree says: it tries every step (one more of each name at each place, each one out, each one replaced) against the pattern, so no part of a pattern has a rule of its own. `codeOf` writes an element as the tree writes its tag, around the least it must hold. Under the bar of an element's controls stands what it holds (`Held` in `addons/controls/story.tsx`): a name goes to that element's controls, and next to it stand the steps, which write the story's code as a control does (`withHeld` of `shared/code-element.ts`, which lays the new code out as what stands around it). What the tree does not name (a `div` between the parts) is passed by, and an element whose tags hold code (`{items.map(…)}`) is offered nothing. Code that is not put together as the tree says is said so, and nothing more: whether that is an error is not decided.
+An element that holds nothing in the tree says nothing of what it holds. A tag gives what its component must be given, as an example: the type checker asks for it. The three names are exports of the renderer (`@turbobook/react`) and draw nothing: the server reads the tree from the story file's text with the rest of the meta (`readSubcomponents` in `plugin/story-index.ts`), into data (`Subcomponent` of `shared/subcomponents.ts`) that every story of the file has in the index (`StoryEntry.subcomponents`). A tag is one of the three when the file imports it, under any name or off the whole module, from the module its preview file imports `definePreview` from, which is what the renderer is: no package is named by a string. One that comes another way (re-exported by a file of the project) is read as a component.
 
-Not there: the tree on a docs page, what the editor offers while typing by the place the caret is in, a submenu that holds what its menu holds without writing it out, and `subcomponents` for Vue, whose stories have no code that is edited.
+Not there: anything that uses the pattern. Nothing in the manager reads it yet: not the controls, not a docs page, not what the editor offers. Nor `subcomponents` for Vue.
 
 ## The session
 

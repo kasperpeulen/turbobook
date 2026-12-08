@@ -51,8 +51,7 @@ export type MetaInput<
    * How the component is put together of others, as the JSX of one that has all of them: elements
    * next to each other are each there once, in that order, `<Many>` once or more, `<OneOf>` one of
    * what it holds, `<Optional>` there or not (all three of this package), and a fragment is
-   * a group. A tag gives what its component must be given, as an example. The controls of a
-   * story's element offer what the tree says it can hold.
+   * a group. A tag gives what its component must be given, as an example.
    */
   subcomponents?: ReactElement;
 };

@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest';
 
-import { elementOf, firstElement, takesArgs, withHeld, withProp } from './code-element.ts';
+import { elementOf, firstElement, takesArgs, withProp } from './code-element.ts';
 
 /** The element of `code` at the place where the code says `|`. */
 const element = (code: string) => elementOf(code.replace('|', ''), code.indexOf('|'));
@@ -22,8 +22,6 @@ test('the element is the innermost one the caret is in, with what its tag writes
     name: 'ToggleGroupItem',
     at: group.indexOf('<ToggleGroupItem'),
     props: { value: 'left', disabled: true, children: 'left' },
-    within: [{ name: 'ToggleGroup', at: 0 }],
-    holds: [],
   });
 });
 
@@ -37,7 +35,6 @@ test('a fragment has no name, so the caret in it is in the element around it', (
       onValueChange: { $instance: 'fn()' },
       children: expect.objectContaining({ $jsx: expect.any(String) }),
     },
-    within: [],
   });
 });
 
@@ -46,8 +43,6 @@ test('at the very start of the code the caret is in the first element', () => {
     name: 'Button',
     at: 0,
     props: { primary: true },
-    within: [],
-    holds: [],
   });
 });
 
@@ -124,8 +119,6 @@ test("a story's controls start with the first element that is its component, and
     name: 'Input',
     at: code.indexOf('<Input'),
     props: { size: 'sm' },
-    within: [{ name: 'div', at: 0 }],
-    holds: [],
   });
   expect(firstElement(code, 'Button')?.name).toBe('div');
   expect(firstElement(code)?.name).toBe('div');
@@ -156,74 +149,4 @@ test('the elements of a function are read and written as those of JSX', () => {
     onValueChange: { $instance: 'setValue' },
   });
   expect(set(code, 'disabled', true)).toContain('onValueChange={setValue} disabled />');
-});
-
-const tabs = `<Tabs defaultValue="a">
-  <TabsList>
-    <TabsTrigger value="a">A</TabsTrigger>
-    <TabsTrigger value="b">B</TabsTrigger>
-  </TabsList>
-  <TabsContent value="a">One</TabsContent>
-</Tabs>`;
-
-test('an element says what it is in, outermost first, and which elements it holds', () => {
-  const list = elementOf(tabs, tabs.indexOf('<TabsList'));
-  expect(list?.within).toEqual([{ name: 'Tabs', at: 0 }]);
-  expect(list?.holds).toEqual([
-    { name: 'TabsTrigger', at: tabs.indexOf('<TabsTrigger') },
-    { name: 'TabsTrigger', at: tabs.lastIndexOf('<TabsTrigger') },
-  ]);
-  expect(elementOf(tabs, tabs.lastIndexOf('<TabsTrigger'))?.within.map(({ name }) => name)).toEqual(
-    ['Tabs', 'TabsList'],
-  );
-});
-
-test('an element that holds code or a fragment does not say what it holds', () => {
-  expect(elementOf('<List>{items.map(draw)}</List>', 0)?.holds).toBeUndefined();
-  expect(elementOf('<List><><Item /></></List>', 0)?.holds).toBeUndefined();
-  expect(elementOf('<List>\n  text\n  <Item />\n</List>', 0)?.holds).toHaveLength(1);
-});
-
-test('what an element holds is put in on a line of its own, set in as what stands around it', () => {
-  const at = tabs.indexOf('<TabsList');
-  const trigger = '<TabsTrigger value="c">C</TabsTrigger>';
-  expect(withHeld(tabs, at, { index: 2, put: trigger })).toBe(
-    tabs.replace('B</TabsTrigger>', `B</TabsTrigger>\n    ${trigger}`),
-  );
-  expect(withHeld(tabs, at, { index: 0, put: trigger })).toBe(
-    tabs.replace('<TabsTrigger value="a"', `${trigger}\n    <TabsTrigger value="a"`),
-  );
-  // Between two that are held, on lines of their own and on one line.
-  expect(withHeld(tabs, at, { index: 1, put: trigger })).toBe(
-    tabs.replace('<TabsTrigger value="b"', `${trigger}\n    <TabsTrigger value="b"`),
-  );
-  expect(withHeld('<A><B /><C /></A>', 0, { index: 1, put: '<X />' })).toBe(
-    '<A><B /><X /><C /></A>',
-  );
-  expect(withHeld(tabs, at, { index: 2, take: 1 })).toBeUndefined();
-  // Code of more lines keeps its own lines, each set in.
-  expect(withHeld(tabs, 0, { index: 2, put: '<TabsContent>\n  <p />\n</TabsContent>' })).toContain(
-    'One</TabsContent>\n  <TabsContent>\n    <p />\n  </TabsContent>\n</Tabs>',
-  );
-});
-
-test('what is taken out goes with its line, and what is put in its place stands where it stood', () => {
-  const at = tabs.indexOf('<TabsList');
-  expect(withHeld(tabs, at, { index: 1, take: 1 })).toBe(
-    tabs.replace('\n    <TabsTrigger value="b">B</TabsTrigger>', ''),
-  );
-  expect(withHeld(tabs, at, { index: 0, take: 1, put: '<Other />' })).toBe(
-    tabs.replace('<TabsTrigger value="a">A</TabsTrigger>', '<Other />'),
-  );
-  expect(withHeld('<A><B /><C /></A>', 0, { index: 0, take: 1 })).toBe('<A><C /></A>');
-});
-
-test('the first thing an element holds opens a tag that closed itself, and comes after text', () => {
-  expect(withHeld('<div>\n  <Group />\n</div>', 9, { index: 0, put: '<Item />' })).toBe(
-    '<div>\n  <Group>\n    <Item />\n  </Group>\n</div>',
-  );
-  expect(withHeld('<Group></Group>', 0, { index: 0, put: '<Item />' })).toBe(
-    '<Group>\n  <Item />\n</Group>',
-  );
-  expect(withHeld('<List>{items}</List>', 0, { index: 0, put: '<Item />' })).toBeUndefined();
 });

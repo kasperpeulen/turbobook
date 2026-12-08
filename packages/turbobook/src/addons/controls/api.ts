@@ -19,8 +19,6 @@ export default createApi().get('/controls/:storyId', everyStory, async (c) => {
     props,
     // The name the story's file has its component under: an element of that name has these props.
     component: story.component?.name,
-    // How the meta says that component is put together of others: what an element of the code can hold.
-    subcomponents: story.subcomponents,
     name: story.name,
     description: story.description && (await turbobook.markdown(story.description)),
     code: await turbobook.code(story),
