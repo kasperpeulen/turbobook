@@ -6,6 +6,13 @@ const meta = preview.meta({
   title: 'Shadcn/Tooltip',
   tags: ['autodocs'],
   component: Tooltip,
+  // What it is a tooltip of, and what it says: one of each, in that order.
+  subcomponents: (
+    <Tooltip>
+      <TooltipTrigger>Trigger</TooltipTrigger>
+      <TooltipContent>Tooltip</TooltipContent>
+    </Tooltip>
+  ),
   parameters: { layout: 'centered' },
   // Room for the tooltip on every side of the button.
   decorators: [(Story) => <div className="p-12">{Story()}</div>],

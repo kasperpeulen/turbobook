@@ -1,5 +1,7 @@
 import { useState } from 'react';
 
+// `@turbobook/react`, which the core's own stories reach as its preview file does.
+import { Many } from '../../../../../react/src/index.tsx';
 import preview from '../../../../.turbobook/preview.tsx';
 import { ToggleGroup, ToggleGroupItem } from './toggle-group.tsx';
 
@@ -7,6 +9,14 @@ const meta = preview.meta({
   title: 'Shadcn/Toggle Group',
   tags: ['autodocs'],
   component: ToggleGroup,
+  // A group is any number of items.
+  subcomponents: (
+    <ToggleGroup>
+      <Many>
+        <ToggleGroupItem value="item">Item</ToggleGroupItem>
+      </Many>
+    </ToggleGroup>
+  ),
   argTypes: {
     variant: { control: 'inline-radio', options: ['default', 'outline'] },
     size: { control: 'inline-radio', options: ['sm', 'default', 'lg'] },

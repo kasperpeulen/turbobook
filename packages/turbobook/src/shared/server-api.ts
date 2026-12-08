@@ -2,6 +2,7 @@ import type { DocsEntry, Entry, StoryEntry, StoryIndex } from '../../plugin/stor
 // What an endpoint can ask Turbobook for: it is `c.var.turbobook` in every route of the API.
 import type { CodeElement } from './code-element.ts';
 import type { Prop, Turbobook, Story } from './contracts.ts';
+import type { Subcomponent } from './subcomponents.ts';
 
 export type { DocsEntry, Entry, StoryEntry, StoryIndex };
 export type { BlockProp, DocsPart, ImportRef, Prop } from './contracts.ts';
@@ -24,6 +25,11 @@ export type StoryCode = {
    * a caret is in another, which is the first one that is the story's component (`shared/code-element.ts`).
    */
   element?: CodeElement;
+  /**
+   * How the story's meta says its component is put together of others (`subcomponents`), for code
+   * that has controls of its elements: what an element can hold is offered with its controls.
+   */
+  subcomponents?: Subcomponent;
   /** The same code written narrower, when that reads differently: for where the code as it is has no room (a phone, a panel at the side). */
   narrow?: { text: string; html: string };
 };

@@ -90,8 +90,19 @@ type InCode = CodeElement & { text: string };
  * writes another one does not move it under the hand that sets it.
  */
 type Selected = InCode & { first: string[] };
-/** `set` writes one of its props in the story's code. `undefined` takes the prop out. */
-export type SelectedElement = Selected & { set: (name: string, value: unknown) => Promise<void> };
+/**
+ * `set` writes one of its props in the story's code. `undefined` takes the prop out.
+ * `hold` changes what it holds: `take` of its elements out from the one at `index` on, and the
+ * code `put` in their place. `go` makes the controls those of another element: the one at `at`.
+ */
+export type SelectedElement = Selected & {
+  set: (name: string, value: unknown) => Promise<void>;
+  hold: (change: { index: number; take?: number; put?: string }) => Promise<void>;
+  go: (at: number) => Promise<void>;
+};
+
+/** The editors that are on the page, by their story: the caret of one says which element the controls are of. */
+const editors = new Map<string, (at: number) => void>();
 
 // What the editor of a story that was last used says its controls are of: the element its caret is in.
 const selected = new Map<string, Selected>();
@@ -131,23 +142,46 @@ export function useElement(storyId: string, code?: StoryCode): SelectedElement |
       ? whole(loaded?.firstElement(edit.text, start.name), edit.text)
       : whole(start, code.text));
   if (!element) return undefined;
+  /** Writes the code another way, as `next` says of the element as it is now. */
+  const write = async (
+    next: (editor: Editor, now: Selected) => string | undefined,
+    first?: (now: Selected) => string[],
+  ) => {
+    const [editor, { compile }] = await Promise.all([codeMirror(), compiler()]);
+    // Of the code as it is now: a control can be set again before this is drawn again.
+    const now = selected.get(storyId) ?? element;
+    const text = next(editor, now);
+    if (text === undefined) return;
+    const args = code.edit === 'function';
+    // Code that says what the story's file says is no edit.
+    setEdit(
+      text === code.text || text === code.narrow?.text
+        ? undefined
+        : { text, compiled: compile(text, !args) ?? edit?.compiled, args },
+    );
+    const written = editor.elementOf(text, now.at);
+    select(storyId, written && { ...written, text }, first?.(now));
+  };
   return {
     ...element,
-    async set(name, value) {
-      const [{ withProp, elementOf }, { compile }] = await Promise.all([codeMirror(), compiler()]);
-      // Of the code as it is now: a control can be set again before this is drawn again.
-      const now = selected.get(storyId) ?? element;
-      const text = withProp(now.text, now.at, name, value);
-      if (text === undefined) return;
-      const args = code.edit === 'function';
-      // Code that says what the story's file says is no edit.
-      setEdit(
-        text === code.text || text === code.narrow?.text
-          ? undefined
-          : { text, compiled: compile(text, !args) ?? edit?.compiled, args },
-      );
-      const written = elementOf(text, now.at);
-      select(storyId, written && { ...written, text }, now.first);
+    set: (name, value) =>
+      write(
+        ({ withProp }, now) => withProp(now.text, now.at, name, value),
+        (now) => now.first,
+      ),
+    hold: (change) =>
+      write(
+        ({ withHeld }, now) => withHeld(now.text, now.at, change),
+        (now) => now.first,
+      ),
+    async go(at) {
+      // An editor of the story that is on the page puts its caret there, and says so itself.
+      const editor = editors.get(storyId);
+      if (editor) return editor(at);
+      const { elementOf } = await codeMirror();
+      const { text } = selected.get(storyId) ?? element;
+      const there = elementOf(text, at);
+      select(storyId, there && { ...there, text });
     },
   };
 }
@@ -302,7 +336,15 @@ export function StoryEditor({
       tags,
     });
     if (controlled) caret(view.current.state);
+    const here = view.current;
+    const go = (at: number) => {
+      touched.current = true;
+      // Inside the tag, past its `<`: there the element at the caret is this one.
+      here.dispatch({ selection: { anchor: at + 1 }, scrollIntoView: true });
+    };
+    if (controlled) editors.set(storyId, go);
     return () => {
+      if (editors.get(storyId) === go) editors.delete(storyId);
       select(storyId, undefined);
       clearTimeout(typed.current);
       view.current?.destroy();

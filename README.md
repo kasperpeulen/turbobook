@@ -535,6 +535,7 @@ An address that is not there keeps the shell: the build writes `404.html`, the m
 ### Left out on purpose
 
 - **CSF4 only**, Storybook's newest story format: `definePreview`, `preview.meta`, `meta.story`. A story is its annotations, `meta.story({ args: { primary: true } })`, or its render alone, `meta.story(() => <Button primary />)`: CSF4's short form, which is `meta.story({ render })` to everything that reads a story.
+- **`subcomponents` is a tree of JSX.** A meta says how its component is put together of others as the JSX of one that has all its parts, read as a pattern: elements next to each other are each there once, `<Many>` once or more, `<OneOf>` one of what it holds, `<Optional>` there or not. The controls of an element of a story's code offer what that says it can hold: one more, one out, another in its place ([reference](docs/reference.md#controls)).
 - **Vite only.**
 - **Two renderers**, React and Vue: each a package of its own (`@turbobook/react`, `@turbobook/vue`) that the preview file imports `definePreview` from. The manager is React in every project, so a project's own docs components are React in a Vue project too.
 - **No compatibility** with Storybook's URLs (`?path=`), its `index.json`, its `iframe.html` or its addon API.

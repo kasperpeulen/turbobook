@@ -45,6 +45,8 @@ export { rerun } from './rerun.ts';
 export { Source, StoryEditor, useElement } from './components/story-editor.tsx';
 export type { SelectedElement } from './components/story-editor.tsx';
 export { valuesOf } from '../shared/prop-values.ts';
+export { codeOf, placeOf, stepsOf } from '../shared/subcomponents.ts';
+export type { Subcomponent } from '../shared/subcomponents.ts';
 export { StoryFrame } from './components/story-frame.tsx';
 export { Tool } from './components/tool.tsx';
 export { clearStream, useReport, useStream } from './reports.ts';
@@ -69,8 +71,10 @@ export {
   ChevronSmallDownIcon,
   ChevronSmallRightIcon,
   CopyIcon,
+  CrossIcon,
   DocumentIcon,
   MarkupIcon,
+  PlusIcon,
   ShareAltIcon,
   SyncIcon,
   UndoIcon,

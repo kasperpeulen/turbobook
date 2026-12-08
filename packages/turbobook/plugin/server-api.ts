@@ -303,6 +303,8 @@ export function createServerApi({
           ...(await coloured(wide)),
           edit: drawn.jsx ? 'jsx' : 'function',
           ...(element && { element }),
+          // What the meta says its component is put together of: the controls offer it for the elements of the code.
+          ...(element && story.subcomponents && { subcomponents: story.subcomponents }),
           ...(narrow !== wide && { narrow: await coloured(narrow) }),
         };
       },

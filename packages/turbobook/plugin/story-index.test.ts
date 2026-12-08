@@ -258,3 +258,93 @@ export const Unread = meta.story({ globals: { theme: chosen } });
     [[5, 'this is not a literal']],
   );
 });
+
+test("a meta's subcomponents are read as a pattern: Many, OneOf and Optional of the renderer, a fragment as a group, and a tag as it is written", async () => {
+  // The renderer is what the preview file imports `definePreview` from, whatever that is called.
+  const root = realpathSync(mkdtempSync(path.join(tmpdir(), 'turbobook-subcomponents-')));
+  onTestFinished(() => rmSync(root, { recursive: true, force: true }));
+  writeFileSync(
+    path.join(root, 'preview.ts'),
+    `import { definePreview } from './lib/../renderer.ts';\nexport default definePreview();\n`,
+  );
+  const read = (name: string, code: string) => {
+    writeFileSync(path.join(root, name), code);
+    return parseStoryFile(path.join(root, name), root, async (source, importer) =>
+      path.resolve(path.dirname(importer), source),
+    );
+  };
+  const [story] = await read(
+    'Menu.stories.tsx',
+    `import preview from './preview.ts';
+import { Many, OneOf as Either, Optional } from './renderer.ts';
+import { Menu, Item, Label, Separator, Many as Mine } from './Menu';
+
+const meta = preview.meta({
+  component: Menu,
+  subcomponents: (
+    <Menu>
+      <Optional>
+        <Label>Label</Label>
+      </Optional>
+      <Many>
+        <Either>
+          <Item
+            value="item"
+            disabled
+          >
+            An item
+          </Item>
+          <>
+            <Separator />
+            <Menu.Sub />
+          </>
+        </Either>
+      </Many>
+      {note}
+      <Mine />
+    </Menu>
+  ),
+});
+export const Default = meta.story();
+`,
+  );
+  const element = (name: string, more: object = {}) => ({
+    is: 'element',
+    name,
+    attributes: '',
+    parts: [],
+    ...more,
+  });
+  assert.deepEqual(
+    story.subcomponents,
+    element('Menu', {
+      parts: [
+        { is: 'optional', parts: [element('Label', { text: 'Label' })] },
+        {
+          is: 'many',
+          parts: [
+            {
+              is: 'oneOf',
+              parts: [
+                element('Item', { attributes: ' value="item" disabled', text: 'An item' }),
+                { is: 'group', parts: [element('Separator'), element('Menu.Sub')] },
+              ],
+            },
+          ],
+        },
+        // A component of the project's own that is called as one of the three is a component.
+        element('Mine'),
+      ],
+    }),
+  );
+});
+
+test('a meta without subcomponents, or with something else than a tree of JSX there, has none', async () => {
+  const meta = (more: string) =>
+    `import preview from '../.turbobook/preview';\nconst meta = preview.meta({ ${more} });\nexport const Default = meta.story();\n`;
+  assert.equal((await read('A.stories.tsx', meta('')))[0].subcomponents, undefined);
+  assert.equal(
+    (await read('B.stories.tsx', meta('subcomponents: { Item }')))[0].subcomponents,
+    undefined,
+  );
+});

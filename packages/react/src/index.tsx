@@ -7,6 +7,7 @@ import {
   Fragment,
   type ComponentProps,
   type ComponentType,
+  type ReactElement,
   type ReactNode,
 } from 'react';
 import { flushSync } from 'react-dom';
@@ -46,7 +47,35 @@ export type MetaInput<
 > = Annotations<ComponentProps<TComponent>, TTypes> & {
   title?: string;
   component: TComponent;
+  /**
+   * How the component is put together of others, as the JSX of one that has all of them: elements
+   * next to each other are each there once, in that order, `<Many>` once or more, `<OneOf>` one of
+   * what it holds, `<Optional>` there or not (all three of this package), and a fragment is
+   * a group. A tag gives what its component must be given, as an example. The controls of a
+   * story's element offer what the tree says it can hold.
+   */
+  subcomponents?: ReactElement;
 };
+// What a meta's `subcomponents` is written with, next to the components themselves:
+//
+//     subcomponents: (
+//       <ToggleGroup>
+//         <Many>
+//           <ToggleGroupItem value="item">Item</ToggleGroupItem>
+//         </Many>
+//       </ToggleGroup>
+//     ),
+//
+// The server reads the tree from the story file's text (`story-index.ts` of the core), so these
+// draw nothing: they are names.
+type Marker = (props: { children: ReactNode }) => null;
+/** Once or more: what it holds, as a row. */
+export const Many: Marker = () => null;
+/** One of what it holds. A fragment is a choice of several elements together. */
+export const OneOf: Marker = () => null;
+/** There or not: what it holds, together. */
+export const Optional: Marker = () => null;
+
 export type StoryInput<TArgs = Args, TTypes extends AddonTypes = {}> = Annotations<
   TArgs,
   TTypes
