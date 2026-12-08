@@ -337,8 +337,9 @@ export function withHeld(
   if (!tag || !held) return undefined;
   const element = (node: Node) => (node.name === 'JSXSelfClosingTag' ? node : node.parent!);
   const first = held[index] && element(held[index]);
-  const last = held[index + take - 1] && element(held[index + take - 1]);
+  const last = take > 0 && held[index + take - 1] && element(held[index + take - 1]);
   let changes: ChangeSpec;
+  if (take > 0 && !(first && last)) return undefined;
   if (first && last) {
     // In the place of what is taken out; and with nothing to put, its line goes too.
     const { room, alone } = indentAt(state, first.from);

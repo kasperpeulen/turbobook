@@ -193,6 +193,14 @@ test('what an element holds is put in on a line of its own, set in as what stand
   expect(withHeld(tabs, at, { index: 0, put: trigger })).toBe(
     tabs.replace('<TabsTrigger value="a"', `${trigger}\n    <TabsTrigger value="a"`),
   );
+  // Between two that are held, on lines of their own and on one line.
+  expect(withHeld(tabs, at, { index: 1, put: trigger })).toBe(
+    tabs.replace('<TabsTrigger value="b"', `${trigger}\n    <TabsTrigger value="b"`),
+  );
+  expect(withHeld('<A><B /><C /></A>', 0, { index: 1, put: '<X />' })).toBe(
+    '<A><B /><X /><C /></A>',
+  );
+  expect(withHeld(tabs, at, { index: 2, take: 1 })).toBeUndefined();
   // Code of more lines keeps its own lines, each set in.
   expect(withHeld(tabs, 0, { index: 2, put: '<TabsContent>\n  <p />\n</TabsContent>' })).toContain(
     'One</TabsContent>\n  <TabsContent>\n    <p />\n  </TabsContent>\n</Tabs>',

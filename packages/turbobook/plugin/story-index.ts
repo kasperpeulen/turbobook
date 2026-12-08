@@ -164,7 +164,14 @@ async function markersOf(
   imports: Map<string, { source: string; imported: string }>,
   resolve: Resolve,
 ): Promise<Map<string, Marker>> {
-  const named = [...imports].filter(([, from]) => isMarker(from.imported));
+  // By its own name, or off all of a module: `<Many>`, `<turbobook.Many>`.
+  const named = [...imports].flatMap(([local, from]): [string, typeof from][] =>
+    from.imported === '*'
+      ? Object.keys(MARKERS).map((name) => [`${local}.${name}`, { ...from, imported: name }])
+      : isMarker(from.imported)
+        ? [[local, from]]
+        : [],
+  );
   const code = named.length > 0 && preview && (await readFile(preview, 'utf8').catch(() => ''));
   const source = code && definePreviewSource(preview, code);
   const renderer = source && (await resolve(source, preview));
@@ -199,7 +206,8 @@ function readSubcomponents(
       const attributes = code
         .slice(end, child.openingElement.end)
         .replace(/\s*\/?>$/, '')
-        .replaceAll(/\s+/g, ' ');
+        // One a line in the tree is one after the other in a story.
+        .replaceAll(/\s*\n\s*/g, ' ');
       const text = child.children.every((part) => part.type === 'JSXText')
         ? child.children
             .map((part) => (part.type === 'JSXText' ? part.value : ''))

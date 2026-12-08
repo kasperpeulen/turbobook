@@ -45,7 +45,7 @@ export { rerun } from './rerun.ts';
 export { Source, StoryEditor, useElement } from './components/story-editor.tsx';
 export type { SelectedElement } from './components/story-editor.tsx';
 export { valuesOf } from '../shared/prop-values.ts';
-export { codeOf, placeOf, stepsOf } from '../shared/subcomponents.ts';
+export { exampleOf, placeOf, stepsOf } from '../shared/subcomponents.ts';
 export type { Subcomponent } from '../shared/subcomponents.ts';
 export { StoryFrame } from './components/story-frame.tsx';
 export { Tool } from './components/tool.tsx';
@@ -57,6 +57,12 @@ export { cn } from './lib/utils.ts';
 export { Button } from './components/ui/button.tsx';
 export { Checkbox } from './components/ui/checkbox.tsx';
 export { Input } from './components/ui/input.tsx';
+export {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from './components/ui/dropdown-menu.tsx';
 export { NativeSelect, NativeSelectOption } from './components/ui/native-select.tsx';
 export { RadioGroup, RadioGroupItem } from './components/ui/radio-group.tsx';
 export { Slider } from './components/ui/slider.tsx';
@@ -77,6 +83,7 @@ export {
   PlusIcon,
   ShareAltIcon,
   SyncIcon,
+  TransferIcon,
   UndoIcon,
   ZoomIcon,
   ZoomOutIcon,

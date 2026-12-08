@@ -1,17 +1,23 @@
+import type { ReactNode } from 'react';
 // The controls of one story, wired: the rows the server worked out, and the args and globals of the
 // session. The Controls panel shows them for the story that is open, and a docs page for the story
 // its block names.
 import { reports } from 'turbobook/contracts';
 import {
   api,
-  codeOf,
   CrossIcon,
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+  exampleOf,
   isOpaque,
   placeOf,
   PlusIcon,
   read,
   sameArg,
   stepsOf,
+  TransferIcon,
   useArgs,
   useEdit,
   useElement,
@@ -37,6 +43,8 @@ export type StoryControlsData = ReturnType<typeof controlsOf> & {
   props: Prop[];
   /** The name the story's file has its component under. */
   component?: string;
+  /** How the story's meta says that component is put together of others. */
+  subcomponents?: Subcomponent;
   code?: StoryCode;
 };
 
@@ -67,7 +75,7 @@ export function StoryControls({ storyId, data }: { storyId: string; data: StoryC
         // The props of the story's component are here with the page, and so is what the story says of them.
         known={data.component === undefined ? {} : { [data.component]: data.props }}
         declared={element.name === data.component ? rows : []}
-        subcomponents={data.code?.subcomponents}
+        subcomponents={data.subcomponents}
         edited={edit !== undefined}
         onReset={reset}
       />
@@ -194,7 +202,43 @@ function ElementControls({
 const chip =
   'border-border bg-background inline-flex overflow-hidden rounded-md border font-mono text-[12px]';
 const inChip =
-  'text-muted-foreground hover:bg-muted hover:text-foreground flex items-center px-1.5 py-1 outline-none focus-visible:ring-2 focus-visible:ring-inset';
+  'text-muted-foreground hover:bg-muted hover:text-foreground flex items-center gap-1 px-2 py-1 outline-none focus-visible:ring-2 focus-visible:ring-inset';
+
+type Addition = ReturnType<typeof stepsOf>['add'][number];
+
+/** One of several names, picked from a menu: what to put in, or what to put in another's place. */
+function Pick({
+  label,
+  options,
+  onPick,
+  className,
+  children,
+}: {
+  label: string;
+  options: Addition[];
+  onPick: (option: Addition) => void;
+  className: string;
+  children: ReactNode;
+}) {
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger className={className} aria-label={label} title={label}>
+        {children}
+      </DropdownMenuTrigger>
+      <DropdownMenuContent className="w-auto">
+        {options.map((option) => (
+          <DropdownMenuItem
+            key={option.name}
+            className="font-mono text-[12px]"
+            onClick={() => onPick(option)}
+          >
+            {option.name}
+          </DropdownMenuItem>
+        ))}
+      </DropdownMenuContent>
+    </DropdownMenu>
+  );
+}
 
 /**
  * What the element holds, where the meta's `subcomponents` says what it can hold: each element
@@ -210,6 +254,9 @@ function Held({ element, root }: { element: SelectedElement; root: Subcomponent 
     place,
     element.holds.map((held) => held.name),
   );
+  const put = (addition: Addition, take = 0) =>
+    void element.setHeld({ index: addition.index, take, put: exampleOf(addition.as) });
+  const [one, ...more] = steps.add;
   return (
     <div
       className="border-border text-muted-foreground flex flex-wrap items-center gap-1.5 border-b px-5 py-2 text-[13px]"
@@ -229,25 +276,14 @@ function Held({ element, root }: { element: SelectedElement; root: Subcomponent 
               {held.name}
             </button>
             {swap.length > 0 && (
-              <select
-                className={`${inChip} border-border w-6 cursor-pointer appearance-none border-l bg-transparent px-0 text-center`}
-                aria-label={`Put another in the place of ${held.name}`}
-                title="Put another in its place"
-                value=""
-                onChange={(event) => {
-                  const other = swap.find((option) => option.name === event.target.value);
-                  if (other) void element.hold({ index, take: 1, put: codeOf(other.as) });
-                }}
+              <Pick
+                label={`Put another in the place of ${held.name}`}
+                options={swap}
+                onPick={(other) => put(other, 1)}
+                className={`${inChip} border-border border-l`}
               >
-                <option value="" disabled>
-                  ⇄
-                </option>
-                {swap.map((option) => (
-                  <option key={option.name} value={option.name}>
-                    {option.name}
-                  </option>
-                ))}
-              </select>
+                <TransferIcon className="size-2.5" />
+              </Pick>
             )}
             {remove && (
               <button
@@ -255,7 +291,7 @@ function Held({ element, root }: { element: SelectedElement; root: Subcomponent 
                 className={`${inChip} border-border border-l`}
                 aria-label={`Take ${held.name} out`}
                 title="Take it out"
-                onClick={() => void element.hold({ index, take: 1 })}
+                onClick={() => void element.setHeld({ index, take: 1 })}
               >
                 <CrossIcon className="size-2.5" />
               </button>
@@ -263,41 +299,30 @@ function Held({ element, root }: { element: SelectedElement; root: Subcomponent 
           </span>
         );
       })}
-      {steps.add.length === 1 &&
-        steps.add.map((addition) => (
-          <button
-            key={addition.name}
-            type="button"
-            className={`${chip} ${inChip} gap-1 border-dashed`}
-            aria-label={`Put a ${addition.name} in`}
-            onClick={() => void element.hold({ index: addition.index, put: codeOf(addition.as) })}
-          >
-            <PlusIcon className="size-2.5" />
-            {addition.name}
-          </button>
-        ))}
-      {/* Of several kinds, the one to put in is picked. */}
-      {steps.add.length > 1 && (
-        <select
-          className={`${chip} ${inChip} cursor-pointer border-dashed bg-transparent`}
-          aria-label="Put one in"
-          value=""
-          onChange={(event) => {
-            const addition = steps.add.find((option) => option.name === event.target.value);
-            if (addition) void element.hold({ index: addition.index, put: codeOf(addition.as) });
-          }}
+      {one && more.length === 0 && (
+        <button
+          type="button"
+          className={`${chip} ${inChip} border-dashed`}
+          aria-label={`Put a ${one.name} in`}
+          onClick={() => put(one)}
         >
-          <option value="" disabled>
-            + Add
-          </option>
-          {steps.add.map((addition) => (
-            <option key={addition.name} value={addition.name}>
-              {addition.name}
-            </option>
-          ))}
-        </select>
+          <PlusIcon className="size-2.5" />
+          {one.name}
+        </button>
       )}
-      {!steps.fits && (
+      {/* Of several kinds, the one to put in is picked. */}
+      {more.length > 0 && (
+        <Pick
+          label="Put one in"
+          options={steps.add}
+          onPick={put}
+          className={`${chip} ${inChip} border-dashed`}
+        >
+          <PlusIcon className="size-2.5" />
+          Add
+        </Pick>
+      )}
+      {steps.fits === false && (
         <span className="text-destructive" role="note">
           Not put together as its <code className="font-mono text-[12px]">subcomponents</code> say.
         </span>

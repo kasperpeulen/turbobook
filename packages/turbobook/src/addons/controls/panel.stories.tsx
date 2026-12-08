@@ -96,6 +96,70 @@ export const TheCodeIsEdited = meta.story({
   },
 });
 
+const GROUP = `<ToggleGroup aria-label="Align">
+  <ToggleGroupItem value="left">Left</ToggleGroupItem>
+  <ToggleGroupItem value="right">Right</ToggleGroupItem>
+</ToggleGroup>`;
+const item = { is: 'element', name: 'ToggleGroupItem', attributes: ' value="item"', text: 'Item' };
+
+/**
+ * A story that is drawn by JSX has the controls of an element of its code, and where the meta's
+ * `subcomponents` says what that element can hold, the row under its name offers it: one more,
+ * one out, and each name is a way to that element's controls.
+ */
+export const WhatAnElementHolds = meta.story({
+  parameters: inManager({
+    path: 'story/$storyId',
+    url,
+    answers: {
+      [`controls/${ID}`]: {
+        name: 'Default',
+        rows: [],
+        args: {},
+        props: [],
+        component: 'ToggleGroup',
+        // A group is any number of items.
+        subcomponents: {
+          is: 'element',
+          name: 'ToggleGroup',
+          attributes: '',
+          parts: [{ is: 'many', parts: [{ ...item, parts: [] }] }],
+        },
+        code: {
+          ...code(GROUP, 'jsx'),
+          element: {
+            name: 'ToggleGroup',
+            at: 0,
+            props: { 'aria-label': 'Align' },
+            within: [],
+            holds: [
+              { name: 'ToggleGroupItem', at: GROUP.indexOf('<ToggleGroupItem') },
+              { name: 'ToggleGroupItem', at: GROUP.lastIndexOf('<ToggleGroupItem') },
+            ],
+          },
+        },
+      },
+    },
+  }),
+  play: async ({ canvas, userEvent, expect, waitFor }) => {
+    const out = () => canvas.queryAllByRole('button', { name: 'Take ToggleGroupItem out' });
+    expect(out()).toHaveLength(2);
+    // The editor and the compiler are loaded at the first step.
+    await userEvent.click(canvas.getByRole('button', { name: 'Put a ToggleGroupItem in' }));
+    await waitFor(() => expect(out()).toHaveLength(3), { timeout: 5000 });
+    // What is put in is the element as the tree writes it.
+    expect(canvas.getByTestId('story-code')).toHaveTextContent('value="item">Item<');
+    await userEvent.click(out()[0]);
+    await waitFor(() => expect(out()).toHaveLength(2));
+    expect(canvas.getByTestId('story-code')).not.toHaveTextContent('Left');
+    await userEvent.click(canvas.getAllByRole('button', { name: 'ToggleGroupItem' })[0]);
+    await waitFor(() =>
+      expect(canvas.getByTestId('controls-of')).toHaveTextContent(/ToggleGroup>.*ToggleGroupItem>/),
+    );
+    expect(canvas.queryByTestId('subcomponents')).toBeNull();
+  },
+});
+
 /** A link is the whole state: the args of the URL are in the controls. */
 export const ArgsFromTheUrl = meta.story({
   parameters: inManager({

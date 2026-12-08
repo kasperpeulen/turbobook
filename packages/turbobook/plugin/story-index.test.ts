@@ -276,16 +276,17 @@ test("a meta's subcomponents are read as a pattern: Many, OneOf and Optional of 
   const [story] = await read(
     'Menu.stories.tsx',
     `import preview from './preview.ts';
-import { Many, OneOf as Either, Optional } from './renderer.ts';
+import { Many, OneOf as Either } from './renderer.ts';
+import * as renderer from './renderer.ts';
 import { Menu, Item, Label, Separator, Many as Mine } from './Menu';
 
 const meta = preview.meta({
   component: Menu,
   subcomponents: (
     <Menu>
-      <Optional>
+      <renderer.Optional>
         <Label>Label</Label>
-      </Optional>
+      </renderer.Optional>
       <Many>
         <Either>
           <Item

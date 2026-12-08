@@ -92,12 +92,12 @@ type InCode = CodeElement & { text: string };
 type Selected = InCode & { first: string[] };
 /**
  * `set` writes one of its props in the story's code. `undefined` takes the prop out.
- * `hold` changes what it holds: `take` of its elements out from the one at `index` on, and the
- * code `put` in their place. `go` makes the controls those of another element: the one at `at`.
+ * `setHeld` changes what it holds: `take` of its elements out from the one at `index` on, and
+ * the code `put` in their place. `go` makes the controls those of another element: the one at `at`.
  */
 export type SelectedElement = Selected & {
   set: (name: string, value: unknown) => Promise<void>;
-  hold: (change: { index: number; take?: number; put?: string }) => Promise<void>;
+  setHeld: (change: { index: number; take?: number; put?: string }) => Promise<void>;
   go: (at: number) => Promise<void>;
 };
 
@@ -143,10 +143,7 @@ export function useElement(storyId: string, code?: StoryCode): SelectedElement |
       : whole(start, code.text));
   if (!element) return undefined;
   /** Writes the code another way, as `next` says of the element as it is now. */
-  const write = async (
-    next: (editor: Editor, now: Selected) => string | undefined,
-    first?: (now: Selected) => string[],
-  ) => {
+  const write = async (next: (editor: Editor, now: Selected) => string | undefined) => {
     const [editor, { compile }] = await Promise.all([codeMirror(), compiler()]);
     // Of the code as it is now: a control can be set again before this is drawn again.
     const now = selected.get(storyId) ?? element;
@@ -160,20 +157,12 @@ export function useElement(storyId: string, code?: StoryCode): SelectedElement |
         : { text, compiled: compile(text, !args) ?? edit?.compiled, args },
     );
     const written = editor.elementOf(text, now.at);
-    select(storyId, written && { ...written, text }, first?.(now));
+    select(storyId, written && { ...written, text }, now.first);
   };
   return {
     ...element,
-    set: (name, value) =>
-      write(
-        ({ withProp }, now) => withProp(now.text, now.at, name, value),
-        (now) => now.first,
-      ),
-    hold: (change) =>
-      write(
-        ({ withHeld }, now) => withHeld(now.text, now.at, change),
-        (now) => now.first,
-      ),
+    set: (name, value) => write(({ withProp }, now) => withProp(now.text, now.at, name, value)),
+    setHeld: (change) => write(({ withHeld }, now) => withHeld(now.text, now.at, change)),
     async go(at) {
       // An editor of the story that is on the page puts its caret there, and says so itself.
       const editor = editors.get(storyId);
@@ -335,13 +324,16 @@ export function StoryEditor({
       onCaret: controlled ? caret : undefined,
       tags,
     });
-    if (controlled) caret(view.current.state);
     const here = view.current;
     const go = (at: number) => {
       touched.current = true;
       // Inside the tag, past its `<`: there the element at the caret is this one.
-      here.dispatch({ selection: { anchor: at + 1 }, scrollIntoView: true });
+      here.dispatch({ selection: { anchor: at + 1 } });
     };
+    // An element that was gone to before this editor was there, in this same text, stays the one.
+    const before = selected.get(storyId);
+    if (controlled && before?.text === here.state.doc.toString()) go(before.at);
+    else if (controlled) caret(here.state);
     if (controlled) editors.set(storyId, go);
     return () => {
       if (editors.get(storyId) === go) editors.delete(storyId);

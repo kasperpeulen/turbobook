@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest';
 
-import { codeOf, placeOf, stepsOf, type Part, type Subcomponent } from './subcomponents.ts';
+import { exampleOf, placeOf, stepsOf, type Part, type Subcomponent } from './subcomponents.ts';
 
 const element = (
   name: string,
@@ -104,7 +104,7 @@ test('a fragment is a group: a choice of several together, and a row that comes 
 test('what the tree does not name is passed by, and counted where something is put', () => {
   const group_ = element('ToggleGroup', [many(element('Item'))]);
   expect(said(group_, ['Item', 'p'])).toEqual({
-    fits: true,
+    fits: undefined,
     add: ['Item@2'],
     remove: [false, false],
     swap: [[], []],
@@ -127,18 +127,59 @@ test('an element of the code is found in the tree by what it is in: a row of the
   expect(holds(['div', 'Table', 'Body', 'Row'])).toEqual(['Cell']);
   expect(placeOf(table, ['Table', 'Row'])).toBeUndefined();
   expect(placeOf(table, ['div'])).toBeUndefined();
+  // What stands around it and the tree does not name is passed by.
+  expect(holds(['Table', 'div', 'Body', 'section', 'Row'])).toEqual(['Cell']);
+  expect(placeOf(table, ['Table', 'Body', 'div'])).toBeUndefined();
+});
+
+test('a component in itself is found from the innermost one that leads somewhere', () => {
+  const tabs = element('Tabs', [
+    element('List', [many(element('Trigger'))]),
+    many(element('Content')),
+  ]);
+  expect(placeOf(tabs, ['Tabs', 'Content', 'Tabs', 'List'])?.name).toBe('List');
+  const menu = element('Menu', [element('Sub', [element('Menu', [element('Leaf')])])]);
+  expect(placeOf(menu, ['Menu', 'Sub', 'Menu', 'Leaf'])?.name).toBe('Leaf');
+});
+
+test('what does not fit yet is offered what brings it closer, and what it cannot read it does not judge', () => {
+  const tabs = element('Tabs', [element('List'), many(element('Content'))]);
+  expect(said(tabs, [])).toEqual({
+    fits: false,
+    add: ['List@0', 'Content@0'],
+    remove: [],
+    swap: [],
+  });
+  expect(said(tabs, ['Content']).add).toEqual(['List@0', 'Content@1']);
+  // Nothing that is wrong becomes right by one more.
+  expect(said(tabs, ['Content', 'List']).add).toEqual([]);
+  const radios = element('RadioGroup', [many(element('Item'))]);
+  expect(stepsOf(radios, ['label', 'label']).fits).toBeUndefined();
+});
+
+test('a pattern that reads in many ways is read as fast as one that reads in one', () => {
+  // Sections of a label that may be left out and items: every cut of a row of items is a way.
+  const menu = element('Menu', [many(optional(element('Label')), many(element('Item')))]);
+  const started = performance.now();
+  const steps = stepsOf(
+    menu,
+    Array.from({ length: 40 }, () => 'Item'),
+  );
+  expect(steps.fits).toBe(true);
+  expect(steps.add.map(({ name }) => name)).toEqual(['Label', 'Item']);
+  expect(performance.now() - started).toBeLessThan(1000);
 });
 
 test('an element is written as the tree writes its tag, around the least it must hold', () => {
   const item = element('Item', [], { attributes: ' value="item"', text: 'Item' });
-  expect(codeOf(item)).toBe('<Item value="item">Item</Item>');
-  expect(codeOf(element('Separator'))).toBe('<Separator />');
+  expect(exampleOf(item)).toBe('<Item value="item">Item</Item>');
+  expect(exampleOf(element('Separator'))).toBe('<Separator />');
   const sub = element('Sub', [
     element('Trigger', [], { text: 'More' }),
     optional(element('Label')),
     element('Content', [many(oneOf(item, element('Separator')))]),
   ]);
-  expect(codeOf(sub)).toBe(
+  expect(exampleOf(sub)).toBe(
     '<Sub>\n  <Trigger>More</Trigger>\n  <Content>\n    <Item value="item">Item</Item>\n  </Content>\n</Sub>',
   );
 });

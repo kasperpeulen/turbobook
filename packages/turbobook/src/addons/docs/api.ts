@@ -13,6 +13,7 @@ import {
   type ServerApi,
   type StoryCode,
   type StoryEntry,
+  type Subcomponent,
 } from 'turbobook/server';
 
 // Runs on the server: a docs page as data, complete. A page is a tree of parts (`DocsPart`): the
@@ -42,6 +43,7 @@ export type ArticlePart =
       controls: ReturnType<typeof controlsOf> & {
         props: Prop[];
         component?: string;
+        subcomponents?: Subcomponent;
         code?: StoryCode;
       };
     }
@@ -264,6 +266,7 @@ const BLOCKS = {
           ...controlsOf(found, story.prepared),
           props: found,
           component: story.component?.name,
+          subcomponents: story.subcomponents,
           code: await context.turbobook.code(story),
         },
       },
