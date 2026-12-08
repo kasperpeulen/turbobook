@@ -1,5 +1,7 @@
 import { CogIcon, InfoIcon, TrashIcon } from '@storybook/icons';
 
+// `@turbobook/react`, which the core's own stories reach as its preview file does.
+import { Many, OneOf, Optional } from '../../../../../react/src/index.tsx';
 import preview from '../../../../.turbobook/preview.tsx';
 import { Button } from './button.tsx';
 import {
@@ -23,6 +25,43 @@ const meta = preview.meta({
   title: 'Shadcn/Dropdown Menu',
   tags: ['autodocs'],
   component: DropdownMenu,
+  // A trigger and what it opens: any number of items of any kind, in any order. A submenu is
+  // written out one level deep.
+  subcomponents: (
+    <DropdownMenu>
+      <DropdownMenuTrigger>Open</DropdownMenuTrigger>
+      <DropdownMenuContent>
+        <Many>
+          <OneOf>
+            <DropdownMenuItem>Item</DropdownMenuItem>
+            <DropdownMenuCheckboxItem>Checkbox item</DropdownMenuCheckboxItem>
+            <DropdownMenuSeparator />
+            <DropdownMenuGroup>
+              <Optional>
+                <DropdownMenuLabel>Label</DropdownMenuLabel>
+              </Optional>
+              <Many>
+                <DropdownMenuItem>Item</DropdownMenuItem>
+              </Many>
+            </DropdownMenuGroup>
+            <DropdownMenuRadioGroup>
+              <Many>
+                <DropdownMenuRadioItem value="item">Radio item</DropdownMenuRadioItem>
+              </Many>
+            </DropdownMenuRadioGroup>
+            <DropdownMenuSub>
+              <DropdownMenuSubTrigger>Submenu</DropdownMenuSubTrigger>
+              <DropdownMenuSubContent>
+                <Many>
+                  <DropdownMenuItem>Item</DropdownMenuItem>
+                </Many>
+              </DropdownMenuSubContent>
+            </DropdownMenuSub>
+          </OneOf>
+        </Many>
+      </DropdownMenuContent>
+    </DropdownMenu>
+  ),
   // The menu is drawn on the page, under its trigger: the story leaves it room.
   decorators: [(Story) => <div className="min-h-64">{Story()}</div>],
 });

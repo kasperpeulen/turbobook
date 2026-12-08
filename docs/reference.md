@@ -419,6 +419,35 @@ Not there: a tool's shortcut, zoom in and out by steps, the size fields and the 
 
 `host/src/stories/EventCard.stories.tsx` has a prop for every control type and every way to arrange a row.
 
+**`subcomponents`: how a component is put together.** A meta says it as the JSX of a component that has all of its parts, read as a pattern, place by place:
+
+```tsx
+import { Many, OneOf, Optional } from '@turbobook/react';
+
+const meta = preview.meta({
+  component: ToggleGroup,
+  subcomponents: (
+    <ToggleGroup>
+      <Many>
+        <ToggleGroupItem value="item">Item</ToggleGroupItem>
+      </Many>
+    </ToggleGroup>
+  ),
+});
+```
+
+| In the tree                 | Means                                | As a type     |
+| --------------------------- | ------------------------------------ | ------------- |
+| elements next to each other | each once, in that order             | `[A, B]`      |
+| `<Many>`                    | once or more, what it holds as a row | `[A, ...A[]]` |
+| `<OneOf>`                   | one of what it holds                 | `A \| B`      |
+| `<Optional>`                | there or not                         | `A?`          |
+| a fragment                  | a group: several as one              | `[A, B]`      |
+
+An element that holds nothing in the tree says nothing of what it holds. A tag gives what its component must be given, as an example: the type checker asks for it. The three names are exports of the renderer (`@turbobook/react`) and draw nothing: the server reads the tree from the story file's text with the rest of the meta (`readSubcomponents` in `plugin/story-index.ts`), into data (`Subcomponent` of `shared/subcomponents.ts`) that every story of the file has in the index (`StoryEntry.subcomponents`). A tag is one of the three when the file imports it, under any name or off the whole module, from the module its preview file imports `definePreview` from, which is what the renderer is: no package is named by a string. One that comes another way (re-exported by a file of the project) is read as a component.
+
+Not there: anything that uses the pattern. Nothing in the manager reads it yet: not the controls, not a docs page, not what the editor offers. Nor `subcomponents` for Vue.
+
 ## The session
 
 `packages/turbobook/src/manager/session.ts` is what the tab holds: the globals, and for every story the args that replace its own (the contract's `SessionState`).

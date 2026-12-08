@@ -1,5 +1,7 @@
 import { useState } from 'react';
 
+// `@turbobook/react`, which the core's own stories reach as its preview file does.
+import { Many } from '../../../../../react/src/index.tsx';
 import preview from '../../../../.turbobook/preview.tsx';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from './tabs.tsx';
 
@@ -7,6 +9,19 @@ const meta = preview.meta({
   title: 'Shadcn/Tabs',
   tags: ['autodocs'],
   component: Tabs,
+  // One list of triggers, and then what each of them shows.
+  subcomponents: (
+    <Tabs>
+      <TabsList>
+        <Many>
+          <TabsTrigger value="tab">Tab</TabsTrigger>
+        </Many>
+      </TabsList>
+      <Many>
+        <TabsContent value="tab">What the tab shows.</TabsContent>
+      </Many>
+    </Tabs>
+  ),
 });
 
 /** A tab is chosen by a click; the arrow keys move between the tabs. One that is disabled cannot be chosen. */

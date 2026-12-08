@@ -75,7 +75,15 @@ export type Story = BaseStory & {
   jsx?: PreviewRenderer['jsx'];
 };
 export type Meta = {
-  input: Level & { title?: string; component?: unknown };
+  input: Level & {
+    title?: string;
+    component?: unknown;
+    /**
+     * How the component is put together of others: a tree of the renderer's JSX, read as a
+     * pattern with its `Many`, `OneOf` and `Optional`. The server reads it from the file's text.
+     */
+    subcomponents?: unknown;
+  };
   /**
    * A story of its annotations, or of a function alone: CSF4's short form, where the function is
    * the story's `render` and the story has nothing else of its own. `meta.story(() => <Button />)`

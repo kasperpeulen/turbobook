@@ -24,10 +24,12 @@ import {
   type ToolbarParameters,
 } from '../src/shared/contracts.ts';
 import type * as contracts from '../src/shared/contracts.ts';
+import type { Part, Subcomponent } from '../src/shared/subcomponents.ts';
 import { mergeParameters } from '../src/shared/toolbar.ts';
 import type { Row } from '../src/shared/tree.ts';
 import { docsModules, splitMdx, type Modules } from './mdx.ts';
 import { readGlobals, readPreview, readToolbarParameters, type Node } from './project-tools.ts';
+import { definePreviewSource } from './renderer.ts';
 
 /** The contracts' entry, and what else the text says: the doc comment above the story, the line it is on, and the story as it is written. */
 export type StoryEntry = contracts.StoryEntry & {
@@ -40,6 +42,8 @@ export type StoryEntry = contracts.StoryEntry & {
   preview?: string;
   /** The meta's tags as written: a generated docs page has them, as in Storybook, and not those of a story. */
   metaTags?: string[];
+  /** How the meta says its component is put together of others: its `subcomponents`, a tree of JSX, read as a pattern. */
+  subcomponents?: Subcomponent;
 };
 /** A docs page with its parts. */
 export type DocsEntry = contracts.DocsPage;
@@ -143,6 +147,87 @@ const importedName = (specifier: ESTree.ImportDeclarationSpecifier) =>
       : specifier.imported.type === 'Identifier'
         ? specifier.imported.name
         : specifier.imported.value;
+
+/** What `subcomponents` is written with, as the pattern reads each. */
+const MARKERS = { Many: 'many', OneOf: 'oneOf', Optional: 'optional' } as const;
+type Marker = (typeof MARKERS)[keyof typeof MARKERS];
+const isMarker = (name: string): name is keyof typeof MARKERS => name in MARKERS;
+
+/**
+ * The names a story file has `Many`, `OneOf` and `Optional` under. They are the renderer's, and
+ * the renderer is the module the file's preview imports `definePreview` from: so a name is one of
+ * them when the file imports it from that same module, however either of the two writes the import.
+ */
+async function markersOf(
+  file: string,
+  preview: string | undefined,
+  imports: Map<string, { source: string; imported: string }>,
+  resolve: Resolve,
+): Promise<Map<string, Marker>> {
+  // By its own name, or off all of a module: `<Many>`, `<turbobook.Many>`.
+  const named = [...imports].flatMap(([local, from]): [string, typeof from][] =>
+    from.imported === '*'
+      ? Object.keys(MARKERS).map((name) => [`${local}.${name}`, { ...from, imported: name }])
+      : isMarker(from.imported)
+        ? [[local, from]]
+        : [],
+  );
+  const code = named.length > 0 && preview && (await readFile(preview, 'utf8').catch(() => ''));
+  const source = code && definePreviewSource(preview, code);
+  const renderer = source && (await resolve(source, preview));
+  const markers = new Map<string, Marker>();
+  for (const [local, from] of renderer ? named : [])
+    if (isMarker(from.imported) && (await resolve(from.source, file)) === renderer)
+      markers.set(local, MARKERS[from.imported]);
+  return markers;
+}
+
+/**
+ * A meta's `subcomponents` as a pattern (`shared/subcomponents.ts`): its tree of JSX, read place
+ * by place. A tag named as the renderer's `Many`, `OneOf` or `Optional` (`markers`) is that, a
+ * fragment is a group, and any other tag is an element, with what it is given as it is written.
+ * Code between braces says nothing of how the component is put together, and is passed by.
+ */
+function readSubcomponents(
+  node: ESTree.Expression | undefined,
+  code: string,
+  markers: Map<string, Marker>,
+): Subcomponent | undefined {
+  const parts = (children: ESTree.JSXChild[]): Part[] =>
+    children.flatMap((child): Part[] => {
+      if (child.type === 'JSXFragment') return [{ is: 'group', parts: parts(child.children) }];
+      if (child.type !== 'JSXElement') return [];
+      const { start, end } = child.openingElement.name;
+      const local = code.slice(start, end);
+      const marker = markers.get(local);
+      const inner = parts(child.children);
+      if (marker) return [{ is: marker, parts: inner }];
+      // What the tag gives: from its name to where it ends, without the end itself.
+      const attributes = code
+        .slice(end, child.openingElement.end)
+        .replace(/\s*\/?>$/, '')
+        // One a line in the tree is one after the other in a story.
+        .replaceAll(/\s*\n\s*/g, ' ');
+      const text = child.children.every((part) => part.type === 'JSXText')
+        ? child.children
+            .map((part) => (part.type === 'JSXText' ? part.value : ''))
+            .join('')
+            .trim()
+            .replaceAll(/\s+/g, ' ')
+        : '';
+      return [
+        {
+          is: 'element',
+          name: local,
+          attributes: attributes.trimEnd(),
+          ...(text && { text }),
+          parts: inner,
+        },
+      ];
+    });
+  const [root, ...more] = node?.type === 'JSXElement' ? parts([node]) : [];
+  return root?.is === 'element' && more.length === 0 ? root : undefined;
+}
 
 /** The `/** ... *\/` comment that ends right before `position`. */
 function docComment(code: string, position: number) {
@@ -261,6 +346,9 @@ export async function parseStoryFile(
     ],
   };
   const subtitle = value(property(property(metaInput, 'parameters'), 'docs'), 'subtitle');
+  const tree = property(metaInput, 'subcomponents');
+  const subcomponents =
+    tree && readSubcomponents(tree, code, await markersOf(file, preview, imports, resolve));
 
   const byExport = new Map<string, StoryEntry>();
   for (const story of stories) {
@@ -299,6 +387,7 @@ export async function parseStoryFile(
       // An extended story renders as the one it extends, unless it says otherwise.
       ...(typeof subtitle === 'string' && { subtitle }),
       ...(preview && { preview }),
+      ...(subcomponents && { subcomponents }),
       ...(parameters && { parameters }),
       ...(globals && { globals }),
       ...(problems.length > 0 && { problems }),
