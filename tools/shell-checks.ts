@@ -185,6 +185,7 @@ for (const [name, remembered, expected] of layouts) {
   });
   await page.frameLocator('iframe[data-story-frame]').locator('body').press('Alt+KeyF');
   await page.waitForTimeout(100);
+  expect('and back', await parts(), shown);
   await page.evaluate(() => {
     const key = { key: 'ƒ', code: 'KeyF', alt: true, ctrl: false, meta: false, shift: false };
     window.postMessage(

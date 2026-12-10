@@ -485,8 +485,6 @@ export const isUp = (data: unknown): data is Up => {
 /** A fact is replaced by the next one. A stream is appended to, and lives only in the tab. */
 export type ReportMode = 'fact' | 'stream';
 
-/** `<addon>/<name>`: a report starts with the name of the addon that makes it, and `core/` is the core's own. */
-export type ReportKind = `${string}/${string}`;
 /** Every report is about the story whose run made it. */
 export type ReportDef<T> = {
   kind: string;
@@ -494,7 +492,10 @@ export type ReportDef<T> = {
   readonly value?: T;
 };
 
-/** `kind` is `<addon id>/<name>`. An addon's manager and preview halves share the definition. */
+/**
+ * `kind` is `<addon id>/<name>`: a report starts with the name of the addon that makes it, and
+ * `core/` is the core's own. An addon's manager and preview halves share the definition.
+ */
 export const defineReport = <T>(
   kind: string,
   options: { mode?: ReportMode } = {},

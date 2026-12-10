@@ -1,5 +1,6 @@
 // The facts the server keeps: what the runs someone asked for reported (`tests.ts`).
-// A fact is kept per story and kind, together with the revision the run saw. It is handed out only for that same revision, so a value of older code is never shown.
+// A fact is kept per story and kind, together with the revision the run saw. It is handed out
+// only for that same revision, so a value of older code is never shown.
 import { mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 

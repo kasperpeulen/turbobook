@@ -1018,7 +1018,7 @@ Not there: a check that runs this comparison, and `parameters.isolate` under Vit
 
 ## Reports: what a story says once it has run
 
-The server reads the list of stories from their source text: ids, titles, names, tags. It cannot read a story's values that way. Args that are spread, imported or computed, the layout a story composes, the toolbar menus of the preview file and a story's height exist once the story has run. So the server keeps what the runs someone asked for said: through Vitest ([Runs outside the tab](#runs-outside-the-tab-vitest)).
+The server reads the list of stories from their source text: ids, titles, names, tags. It cannot read a story's values that way. Args that are spread, imported or computed, the layout a story composes and a story's height exist once the story has run. So the server keeps what the runs someone asked for said: through Vitest ([Runs outside the tab](#runs-outside-the-tab-vitest)).
 
 - **A report** is a fact a run of a story states: `core/prepared` (its args, argTypes and parameters as its code composed them), `core/height`, `core/render` (how the run ended, and whether it was the play function that failed), `core/test` (how the story's test went, with its steps), and what an addon's half on the story page reports, such as `a11y/result`. The shapes are in the contracts. What a play function did step by step is a stream, `core/steps`, and stays in the tab; `core/test` is the same steps once more, when they are complete.
 - **Nothing runs because a page was read.** A read answers with what is kept, at once. A story nobody ran yet has no reports: its page is served without them, and the tab fills in what its own story page says.

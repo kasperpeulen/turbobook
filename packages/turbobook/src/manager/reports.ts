@@ -3,7 +3,7 @@
 // about its story, newest run only. For every other story a view has what the server answered.
 import { useSyncExternalStore } from 'react';
 
-import { isUp, type Json, type ReportDef, type StoryId, type Up } from '../shared/contracts.ts';
+import { isUp, type Json, type ReportDef, type StoryId } from '../shared/contracts.ts';
 import { onKeyDown } from './shortcuts.ts';
 
 declare global {
@@ -14,7 +14,7 @@ declare global {
 }
 
 /** A frame, the story it is meant to show, and the newest run it was heard from. */
-type Frame = { storyId: StoryId; doc?: string; run: number; onMessage: (message: Up) => void };
+type Frame = { storyId: StoryId; doc?: string; run: number; onShow: (to: StoryId) => void };
 type Story = { facts: Record<string, Json>; streams: Record<string, Json[]> };
 
 const NONE: Json[] = [];
@@ -76,7 +76,7 @@ function receive(event: MessageEvent) {
     );
     changed();
   }
-  frame.onMessage(message);
+  if (message.type === 'show') frame.onShow(message.to);
 }
 
 /**
@@ -84,11 +84,7 @@ function receive(event: MessageEvent) {
  * its newest run says. When the frame shows another story, or leaves, what it said about the last
  * one is dropped: for a story no frame shows, what the server knows counts.
  */
-export function listen(
-  page: MessageEventSource,
-  storyId: StoryId,
-  onMessage: (message: Up) => void,
-) {
+export function listen(page: MessageEventSource, storyId: StoryId, onShow: (to: StoryId) => void) {
   if (!listening) {
     listening = true;
     window.addEventListener('message', receive);
@@ -98,7 +94,7 @@ export function listen(
     // The frames the server rendered all join now, in one go. What is left then is nobody's.
     queueMicrotask(() => (early = []));
   }
-  const frame: Frame = { storyId, run: 0, onMessage };
+  const frame: Frame = { storyId, run: 0, onShow };
   frames.set(page, frame);
   early.filter((event) => event.source === page).forEach(receive);
   // Unless another frame shows the same story: a docs page can name a story twice.
