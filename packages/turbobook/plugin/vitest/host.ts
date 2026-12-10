@@ -86,7 +86,7 @@ export async function runStory(
     if (!isUp(message) || message.run !== run || message.storyId !== id) return;
     // A stream lives in the run's own host. A run that is kept is its facts.
     if (message.type === 'report' && message.mode === 'fact')
-      facts.set(message.kind, { kind: message.kind, scope: message.scope, value: message.value });
+      facts.set(message.kind, { kind: message.kind, value: message.value });
   };
   const running = story.run({ canvas, state, name, signal });
   await running.ended;
@@ -107,7 +107,6 @@ export async function runStory(
     if (picture)
       facts.set(reports.picture.kind, {
         kind: reports.picture.kind,
-        scope: 'story',
         value: picture,
       });
   }

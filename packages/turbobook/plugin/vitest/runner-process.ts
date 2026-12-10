@@ -80,7 +80,7 @@ const reporter: Reporter = {
       status: 'error',
       error: { message: error.message, ...(error.stack && { stack: error.stack }) },
     };
-    const facts: Fact[] = [{ kind: reports.render.kind, scope: 'story', value }];
+    const facts: Fact[] = [{ kind: reports.render.kind, value }];
     for (const story of asked[module.moduleId] ?? [])
       send({ type: 'heard', said: { storyId: story.id, facts } });
   },

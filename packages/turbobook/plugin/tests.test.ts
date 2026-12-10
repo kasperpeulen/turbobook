@@ -7,7 +7,7 @@ import { test } from 'vitest';
 
 import { createTests, type Fact, type Runner } from './tests.ts';
 
-const FACTS: Fact[] = [{ kind: 'core/render', scope: 'story', value: { phase: 'played' } }];
+const FACTS: Fact[] = [{ kind: 'core/render', value: { phase: 'played' } }];
 
 /** A runner whose stories report when the test says so, in a project whose stories are all at one revision. */
 function start(quiet = 20) {

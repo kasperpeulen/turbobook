@@ -4,10 +4,10 @@
 //
 // This file knows nothing of what runs a story. That is a `Runner`: it is handed stories and hands
 // back what each reported. The one there is, is Vitest (`vitest/runner.ts`).
-import type { Json, ReportScope, StoryId, TestRun } from '../src/shared/contracts.ts';
+import type { Json, StoryId, TestRun } from '../src/shared/contracts.ts';
 
 /** One thing a story's page reported in its run: the latest of its kind. */
-export type Fact = { kind: string; scope: ReportScope; value: Json };
+export type Fact = { kind: string; value: Json };
 
 /**
  * Runs these stories, each in a page of its own, and says what each `reported` when its run has
