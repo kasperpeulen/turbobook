@@ -122,6 +122,37 @@ test('the status filter keeps the stories with one of the statuses, and no page 
   assert.deepEqual(filterRows(rows, { tags: [], statuses: ['error'] }, {}), []);
 });
 
+test('a word with `!` leaves out the pages that have it, also next to words that ask for pages', () => {
+  assert.deepEqual(names(filterRows(rows, tagged('!play-fn'), {})), [
+    'Lib',
+    'Button',
+    'Docs',
+    'Small',
+    'Forms',
+    'Input',
+    'Empty',
+    'Intro',
+  ]);
+  assert.deepEqual(names(filterRows(rows, tagged('new', '!play-fn'), {})), [
+    'Lib',
+    'Forms',
+    'Input',
+    'Empty',
+  ]);
+  // A page without a status has no error: leaving out errors keeps it.
+  assert.deepEqual(names(filterRows(rows, { tags: [], statuses: ['!error'] }, statuses)), [
+    'Lib',
+    'Button',
+    'Docs',
+    'Primary',
+    'Small',
+    'Forms',
+    'Input',
+    'Empty',
+    'Intro',
+  ]);
+});
+
 test('a tag and a status together: a page has to have both', () => {
   assert.deepEqual(
     names(filterRows(rows, { tags: ['play-fn'], statuses: ['error', 'warning'] }, statuses)),
@@ -135,6 +166,10 @@ test('the filter is read from the query, and a status nobody can choose is not o
     statuses: ['error', 'warning'],
   });
   assert.deepEqual(readFilter({}), { tags: [], statuses: [] });
+  assert.deepEqual(readFilter({ tags: '!autodocs', status: 'warning,!error' }), {
+    tags: ['!autodocs'],
+    statuses: ['!error', 'warning'],
+  });
 });
 
 test('a story shows its own status, a component and a group the worst below, a section nothing', () => {
