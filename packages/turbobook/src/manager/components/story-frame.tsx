@@ -90,9 +90,7 @@ export function StoryFrame({
     const element = frame.current!;
     const page = element.contentWindow!;
     // Joined once for the frame, with the story it was first sent to. A later one it is told (`shows`).
-    const joined = (heard.current = listen(page, sent.current.storyId, (message) => {
-      if (message.type === 'show') show(message.to);
-    }));
+    const joined = (heard.current = listen(page, sent.current.storyId, show));
 
     // A document that loads is owed a report. One that stays silent is not a story page that works:
     // the story navigated itself away and was reloaded there, or the server answered with something

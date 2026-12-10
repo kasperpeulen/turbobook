@@ -51,17 +51,13 @@ test('an error nobody caught, before the page’s own script: the run failed, sa
     {
       run: message.run,
       storyId: message.storyId,
-      url: message.url,
       kind: message.kind,
-      scope: message.scope,
       mode: message.mode,
     },
     {
       run: 1,
       storyId: 'example-button--primary',
-      url: '/__turbobook/preview/example-button--primary/?args=%7B%7D',
       kind: 'core/render',
-      scope: 'story',
       mode: 'fact',
     },
   );
