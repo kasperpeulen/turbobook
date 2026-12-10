@@ -18,8 +18,8 @@ type Options = {
   base: string;
   /** The server's data, for the modules of the story pages. */
   api: ServerApi;
-  /** The API: the core's endpoints and the addons', in this process. The latest, as an addon's are loaded again when they change. */
-  app: () => App;
+  /** The API: the core's endpoints and the addons', in this process. */
+  app: App;
   signal: Signal;
   /** The linked manager, linked when it is first asked for, and the folder the browser's files are in. */
   manager: () => Promise<Link<Server>>;
@@ -57,7 +57,7 @@ export function createDevMiddleware(
       // is a page of the manager: its server is a function from a request to a response, from the latest link.
       const answer = pathname.startsWith('/api/')
         ? (request: Request) =>
-            app().fetch(new Request(new URL(pathname + url.search, request.url), request))
+            app.fetch(new Request(new URL(pathname + url.search, request.url), request))
         : (await (await manager()).server()).fetch;
       await getRequestListener(
         async (request) => {

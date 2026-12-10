@@ -2,14 +2,17 @@
 // and nothing else is. Three runtimes import this file: the server (Node, inside the user's Vite),
 // the manager (the top page) and the story page (a frame, the user's own React).
 //
-// Import it as `turbobook/contracts`, or by its path inside this package. It has no imports and only
-// erasable syntax, so it loads as it is in Node, in Vite and in a browser build.
+// Import it as `turbobook/contracts`, or by its path inside this package. It imports one type (Hono's
+// app, which an addon's endpoints are) and has only erasable syntax, so it loads as it is in Node, in
+// Vite and in a browser build.
 // The explanation is the README at the root; the design it came from is docs/history/architecture-v2.md. The checks are next to this file: `pnpm test`.
 //
 // Sections 1 to 8 are settled: builders code against these today. How the manager reads the server
 // is not a shape of our own any more, so it is not in this file: an endpoint is a route of a Hono
 // app, the manager calls it through Hono's typed client, and TanStack Query keeps the answer.
 // Section 7 says what an endpoint is handed, and section 8 how an addon declares its part.
+
+import type { Hono } from 'hono';
 
 // ───────────────────────────── 1. Values ─────────────────────────────
 
@@ -1185,17 +1188,18 @@ export type Turbobook = {
 // ─────────────────────── 8. What an addon is ───────────────────────
 //
 // Everything is declared with real imports, as CSF4 does: no string names a package, a file or an
-// export where an import can stand. An addon lives in up to three runtimes, so it has up to three
-// halves, and no half imports another runtime's code:
+// export where an import can stand. An addon lives in up to three runtimes, and each is declared
+// where that runtime is:
 //
 //   Node          what `vite.config.ts` imports: `turbobook({ addons: [perf({ top: 10 })] })`. This
-//                 type. It names the other halves by address, and imports types only, so it runs
-//                 the same from a package and from a folder outside the project.
+//                 type. Its endpoints run in Node too, so they are a real value, the app itself.
+//                 Only its manager entry, which Node must not load, is named by address.
 //   the manager   its manager entry: `defineManagerAddon({ panels, pages, tools })` of
 //                 `turbobook/manager`, with plain imports of its components. The manager is linked
 //                 on the user's machine as one graph with every addon's manager entry in it.
-//   a story page  its preview entry: `definePreviewAddon(…)`, listed in a preview file,
-//                 `definePreview({ addons: [perf()] })`, which types its parameters there.
+//   a story page  its preview entry: `definePreviewAddon(…)`, which a preview file imports and lists,
+//                 `definePreview({ addons: [perf()] })`. That import is its declaration, and it
+//                 types the addon's parameters there. The Node half does not name it again.
 //
 // A project lists an addon in two places: `vite.config.ts` and its preview file.
 
@@ -1211,8 +1215,10 @@ export type ModuleUrl = URL;
  * options are that function's arguments:
  *
  *     import type { Addon } from 'turbobook/vite';
+ *     import api from './api.ts';
+ *
  *     export default function perf({ top = 5 } = {}): Addon {
- *       return { name: 'perf', manager: new URL('./manager.tsx', import.meta.url), api: new URL('./api.ts', import.meta.url) };
+ *       return { name: 'perf', manager: new URL('./manager.tsx', import.meta.url), api };
  *     }
  *
  * Every part but the name is optional. What is core (Controls, Actions, Interactions, Docs) is
@@ -1228,18 +1234,12 @@ export type Addon = {
   /** Its manager entry: a module whose default export is `defineManagerAddon(…)`. */
   manager?: ModuleUrl;
   /**
-   * Its endpoints: a module whose default export is a Hono app made with `createApi()` of
-   * `turbobook/server`. It runs in Node, in the process of the dev server or of the build, and in
-   * dev it is loaded again when it or a file it imports changes. Every path starts with the addon's
-   * name: `/perf/:storyId`. An addon needs this only when it computes something in Node.
+   * Its endpoints: a Hono app made with `createApi()` of `turbobook/server`, imported or written in
+   * place. It runs in Node, in the process of the dev server or of the build, as the rest of
+   * `vite.config.ts` does: a change to it is a change to the config. Every path starts with the
+   * addon's name: `/perf/:storyId`. An addon needs this only when it computes something in Node.
    */
-  api?: ModuleUrl;
-  /**
-   * Its preview entry: a module whose default export is a function that returns
-   * `definePreviewAddon(…)`. Nothing puts it on a story page but a preview file that imports it and
-   * lists it; it is named here so the plugin can say when the project's preview file does not.
-   */
-  preview?: ModuleUrl;
+  api?: Hono<any, any, any>;
 };
 
 /** `turbobook(options)` in the user's `vite.config.ts`. */
