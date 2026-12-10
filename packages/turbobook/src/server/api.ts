@@ -19,6 +19,7 @@ import {
   isTest,
   reports,
   type FactFields,
+  type RenderFact,
   type RunOutcome,
   type StoryId,
 } from '../shared/contracts.ts';
@@ -512,6 +513,7 @@ export const core = createApi()
         globals,
         problems,
       } = story;
+      const render = kept[reports.render.kind]?.value as RenderFact | undefined;
       // What a tab shows of a fact, for every fact that says it (`FactFields`). The facts themselves are their panels' to ask for.
       const facts: Record<string, FactFields> = {};
       for (const [kind, { value }] of Object.entries(kept)) {
@@ -557,6 +559,14 @@ export const core = createApi()
         prepared,
         status,
         facts,
+        // How the run ended, which a panel reads as the server's `core/render` (`useFact`). What it failed
+        // with goes without its stack: that names files as they are on this machine.
+        ...(render && {
+          render: {
+            ...render,
+            ...(render.error && { error: { message: render.error.message, at: render.error.at } }),
+          },
+        }),
         // What the toolbar draws from, read from the text: so it is right before the story ran.
         ...(parameters && { parameters }),
         ...(globals && { globals }),

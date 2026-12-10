@@ -1,9 +1,12 @@
-// What the story pages in this tab have reported. One store: the frame component feeds it, and
-// every view reads it with `useReport` or `useStream`. It holds what a frame that is open says
-// about its story, newest run only. For every other story a view has what the server answered.
+// What the story pages in this tab have reported. One store: the frame component feeds it. A view
+// reads what a run found with `useFact`, by the rule of `facts.ts` (the server's last run first, then
+// the last run of this tab that ended), and the run under way with `useReport` and `useStream`. It
+// holds what a frame that is open says about its story; for a story no frame shows, the server's counts.
 import { useSyncExternalStore } from 'react';
 
 import { isUp, type Json, type ReportDef, type StoryId } from '../shared/contracts.ts';
+import { factOf, heard, NOTHING, started, type Kept } from './facts.ts';
+import { usePageState } from './session.ts';
 import { onKeyDown } from './shortcuts.ts';
 
 declare global {
@@ -13,23 +16,21 @@ declare global {
   }
 }
 
-/** A frame, the story it is meant to show, and the newest run it was heard from. */
-type Frame = { storyId: StoryId; doc?: string; run: number; onShow: (to: StoryId) => void };
-type Story = { facts: Record<string, Json>; streams: Record<string, Json[]> };
+/**
+ * A frame, the story it is meant to show, and the newest run it was heard from. `shownOnly`: it shows
+ * the story to be read (a docs page), and its runs are not tests.
+ */
+type Frame = {
+  storyId: StoryId;
+  doc?: string;
+  run: number;
+  shownOnly: boolean;
+  onShow: (to: StoryId) => void;
+};
 
 const NONE: Json[] = [];
-const NOTHING: Story = { facts: {}, streams: {} };
-/** A story with one more report: a fact takes the place of the one before it, a stream gets an entry. */
-const said = (
-  { facts, streams }: Story,
-  { kind, mode }: Pick<ReportDef<unknown>, 'kind' | 'mode'>,
-  value: Json,
-): Story =>
-  mode === 'fact'
-    ? { facts: { ...facts, [kind]: value }, streams }
-    : { facts, streams: { ...streams, [kind]: [...(streams[kind] ?? NONE), value] } };
 const frames = new Map<MessageEventSource, Frame>();
-const stories = new Map<StoryId, Story>();
+const stories = new Map<StoryId, Kept>();
 const listeners = new Set<() => void>();
 /** What arrived before this tab's own script ran, from pages whose frames have not joined yet. */
 let early: MessageEvent[] = [];
@@ -69,10 +70,10 @@ function receive(event: MessageEvent) {
   if (message.type === 'report') {
     // The frame was sent on to another story, and this is the last of the one before.
     if (message.storyId !== frame.storyId) return;
-    // What a run reports replaces what the run before it reported, all of it.
+    const kept = stories.get(message.storyId) ?? NOTHING;
     stories.set(
       message.storyId,
-      said((!newRun && stories.get(message.storyId)) || NOTHING, message, message.value),
+      heard(newRun ? started(kept) : kept, message, message.value, frame),
     );
     changed();
   }
@@ -84,7 +85,12 @@ function receive(event: MessageEvent) {
  * its newest run says. When the frame shows another story, or leaves, what it said about the last
  * one is dropped: for a story no frame shows, what the server knows counts.
  */
-export function listen(page: MessageEventSource, storyId: StoryId, onShow: (to: StoryId) => void) {
+export function listen(
+  page: MessageEventSource,
+  storyId: StoryId,
+  onShow: (to: StoryId) => void,
+  { shownOnly = false }: { shownOnly?: boolean } = {},
+) {
   if (!listening) {
     listening = true;
     window.addEventListener('message', receive);
@@ -94,7 +100,7 @@ export function listen(page: MessageEventSource, storyId: StoryId, onShow: (to: 
     // The frames the server rendered all join now, in one go. What is left then is nobody's.
     queueMicrotask(() => (early = []));
   }
-  const frame: Frame = { storyId, run: 0, onShow };
+  const frame: Frame = { storyId, run: 0, shownOnly, onShow };
   frames.set(page, frame);
   early.filter((event) => event.source === page).forEach(receive);
   // Unless another frame shows the same story: a docs page can name a story twice.
@@ -117,34 +123,69 @@ export function listen(page: MessageEventSource, storyId: StoryId, onShow: (to: 
   };
 }
 
-/** What this tab knows without a message: a page that loaded and never said anything. A stream gets one more entry. */
+/** What this tab knows without a message, as a report of the run under way. A story of the manager's own parts says its runs this way. */
 export function record<T>(def: ReportDef<T>, storyId: StoryId, value: T) {
-  stories.set(storyId, said(stories.get(storyId) ?? NOTHING, def, value as Json));
+  stories.set(storyId, heard(stories.get(storyId) ?? NOTHING, def, value as Json));
+  changed();
+}
+
+/** A run of the story starts that no message says: a page that loaded and never said anything is a run of its own. */
+export function startRun(storyId: StoryId) {
+  stories.set(storyId, started(stories.get(storyId) ?? NOTHING));
   changed();
 }
 
 /** Empties a stream for this tab, as a "Clear" button does. */
 export function clearStream(def: ReportDef<unknown>, storyId: StoryId) {
   const story = stories.get(storyId);
-  if (!story?.streams[def.kind]) return;
-  stories.set(storyId, { ...story, streams: { ...story.streams, [def.kind]: NONE } });
+  if (!story?.run.streams[def.kind]) return;
+  const run = { ...story.run, streams: { ...story.run.streams, [def.kind]: NONE } };
+  stories.set(storyId, { ...story, run });
   changed();
 }
 
-/** A fact: its latest value, as the story page sent it. */
+/**
+ * What the run of a story found, by the rule of `facts.ts`: `server` is what the server's last run
+ * said of it (the panel's own answer), until a run of a frame of this tab that shows the story has
+ * ended. This is what a panel or a tab shows.
+ */
+export function useFact<T>(
+  def: ReportDef<T>,
+  storyId: StoryId,
+  server: T | undefined,
+): T | undefined {
+  const kept = useSyncExternalStore(
+    subscribe,
+    () => stories.get(storyId),
+    () => undefined,
+  );
+  return factOf(kept, def, server, { written: useWritten(storyId) });
+}
+
+/** Whether a page of this story shows it as it is written: with no args or globals of its own. The story the server ran. */
+export function useWritten(storyId: StoryId): boolean {
+  const { args, globals } = usePageState(storyId);
+  return Object.keys(args).length + Object.keys(globals).length === 0;
+}
+
+/**
+ * What the run under way in this tab's frame has said of a fact so far, and nothing before it says
+ * it. For a view that follows a run as it happens (a debugger, the frame's focus and height); what a
+ * run found is `useFact`.
+ */
 export function useReport<T>(def: ReportDef<T>, storyId: StoryId): T | undefined {
   return useSyncExternalStore(
     subscribe,
-    () => stories.get(storyId)?.facts[def.kind] as T | undefined,
+    () => stories.get(storyId)?.run.facts[def.kind] as T | undefined,
     () => undefined,
   );
 }
 
-/** A stream: every entry of the newest run. */
+/** A stream: every entry of the run under way, or of the last one. */
 export function useStream<T>(def: ReportDef<T>, storyId: StoryId): T[] {
   return useSyncExternalStore(
     subscribe,
-    () => (stories.get(storyId)?.streams[def.kind] ?? NONE) as T[],
+    () => (stories.get(storyId)?.run.streams[def.kind] ?? NONE) as T[],
     () => NONE as T[],
   );
 }

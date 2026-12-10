@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 
 import { defineReport, type FactFields, type Status } from '../../shared/contracts.ts';
-import { useReport } from '../reports.ts';
+import { useFact } from '../reports.ts';
 
 /**
  * What a tab says after its title: a count, in the colour of a status when it has one, as
@@ -32,9 +32,8 @@ export function TabBadge({
 }
 
 /**
- * What a tab says about its panel's fact: how many, and how it went. The story page of this tab
- * says it when its run has; until then it is what the server's run said (`known`, from the story's
- * own answer), so it costs no request.
+ * What a tab says about its panel's fact: how many, and how it went. It is the fact as `useFact`
+ * has it, with the server's from the story's own answer (`known`), so it costs no request.
  */
 export function FactBadge({
   kind,
@@ -45,7 +44,7 @@ export function FactBadge({
   storyId: string;
   known?: FactFields;
 }) {
-  const { status, count } = useReport(defineReport<FactFields>(kind), storyId) ?? known ?? {};
+  const { status, count } = useFact(defineReport<FactFields>(kind), storyId, known) ?? {};
   const said = status !== undefined || count !== undefined;
   const words = [count, status === 'success' ? 'passed' : status === 'error' ? 'failed' : status]
     .filter((part) => part !== undefined)

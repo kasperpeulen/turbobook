@@ -489,6 +489,13 @@ export type ReportMode = 'fact' | 'stream';
 export type ReportDef<T> = {
   kind: string;
   mode: ReportMode;
+  /**
+   * What the fact is of. `run` (the default): a finding of a run, which depends on the args and
+   * globals it ran with. A tab shows the server's for a page of the story as written, and the findings
+   * of its own last run that ended once it has one. `story`: the story itself, its composition, which
+   * no page and no run changes: a tab shows the newest a run said, else the server's, on every page.
+   */
+  of: 'run' | 'story';
   readonly value?: T;
 };
 
@@ -498,10 +505,11 @@ export type ReportDef<T> = {
  */
 export const defineReport = <T>(
   kind: string,
-  options: { mode?: ReportMode } = {},
+  options: { mode?: ReportMode; of?: 'run' | 'story' } = {},
 ): ReportDef<T> => ({
   kind,
   mode: options.mode ?? 'fact',
+  of: options.of ?? 'run',
 });
 
 export type Status = 'pending' | 'success' | 'warning' | 'error';
@@ -637,7 +645,7 @@ export type GlobalType = {
 
 export const reports = {
   render: defineReport<RenderFact>('core/render'),
-  prepared: defineReport<Prepared>('core/prepared'),
+  prepared: defineReport<Prepared>('core/prepared', { of: 'story' }),
   height: defineReport<{ height: number; width: number }>('core/height'),
   steps: defineReport<StepEntry>('core/steps', { mode: 'stream' }),
   test: defineReport<TestFact>('core/test'),
@@ -670,8 +678,9 @@ export type ServerReport<T = Json> = {
 // without, and the tab fills the value in from its own run of the story.
 // In a static build every report is of the run of that build, so all are valid.
 
-// What a tab shows for a story: the reports of a frame it has open for that story, newest run only;
-// for every other story, and for kinds that frame has not reported, the server's.
+// What a tab shows of a fact is the rule of `manager/facts.ts`: the server's last run first, for the
+// story as written; then the last run of a frame of the tab that shows the story that has ended.
+// The sidebar and the test widget are the project, and show the server's alone.
 
 // ───────────────────────────── 5. Source data ─────────────────────────────
 

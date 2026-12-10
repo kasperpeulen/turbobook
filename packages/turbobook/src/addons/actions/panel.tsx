@@ -7,6 +7,7 @@ import {
   clearStream,
   read,
   TabBadge,
+  useFact,
   useParams,
   useReport,
   useStream,
@@ -106,9 +107,7 @@ export const loader = ({ params, context }: LoaderArgs) =>
 export default function ActionsPanel() {
   const { storyId } = useParams();
   const { data } = useSuspenseQuery(story(storyId));
-  // The story page of this tab reports the story too, and what it says is the newest.
-  const reported = useReport(reports.prepared, storyId);
-  const handlers = handlersOf(reported ?? data.prepared);
+  const handlers = handlersOf(useFact(reports.prepared, storyId, data.prepared));
   // What the story page of this tab reported: the calls of its newest run, and how that run went.
   const actions = useStream(actionCalls, storyId);
   const renderedMs = useReport(reports.render, storyId)?.ms;

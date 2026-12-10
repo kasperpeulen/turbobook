@@ -19,11 +19,12 @@ import {
   TabsList,
   TabsTrigger,
   Tool,
+  useFact,
   useLinkParameter,
-  usePageState,
   useParams,
   useReport,
   useStoryGlobal,
+  useWritten,
   useSuspenseQuery,
   type LoaderArgs,
 } from 'turbobook/manager';
@@ -36,7 +37,6 @@ import {
   type A11yList,
   type A11yNode,
   type A11yParameters,
-  type A11yResult,
   type A11yRule,
 } from './report.ts';
 
@@ -113,28 +113,23 @@ export default function A11yPanel() {
   // Until then the element of the link is the chosen one: the first paint shows it so.
   const chosen = highlight ?? linked;
 
-  // A run that starts takes the facts of the one before away, so the panel keeps what the tab's last
-  // check found while the next run is under way. A run that is over without a check has none: it
-  // failed before it got that far, or the story is not checked any more.
-  const live = useReport(a11yResult, storyId);
-  const phase = useReport(reports.render, storyId)?.phase;
-  const over = phase === 'played' || phase === 'failed';
-  const [kept, keep] = useState<{ storyId: string; result: A11yResult }>();
-  if (live && kept?.result !== live) keep({ storyId, result: live });
-  const own = live ?? (!over && kept?.storyId === storyId ? kept.result : undefined);
-  const { args, globals } = usePageState(storyId);
-  const written = Object.keys(args).length + Object.keys(globals).length === 0;
-  const result: A11yResult | undefined = own ?? (written ? data.result : null) ?? undefined;
+  // What the run of the story found, and how it ended, as `useFact` has it: the server's last run
+  // first, then the last run of this tab that ended.
+  const result = useFact(a11yResult, storyId, data.result ?? undefined);
+  const parameters = useFact(reports.prepared, storyId, entry.prepared)?.parameters.a11y as
+    | A11yParameters
+    | undefined;
+  const ran = useFact(reports.render, storyId, entry.render)?.phase;
   // Other args or globals are shown and not checked again. The story page says so, and draws no
   // highlight from findings of before: a line of then could be around anything now.
   const changed = result?.changed === true;
   // The story page draws a highlight from the check of the run it is in. While a run is under way
-  // there is none yet, and what the panel keeps is of the run before: nothing would be drawn.
-  const drawn = !changed && (live !== undefined || own === undefined);
-
-  const parameters = (useReport(reports.prepared, storyId) ?? entry.prepared)?.parameters.a11y as
-    | A11yParameters
-    | undefined;
+  // and has not checked yet, what is shown is of the run before: nothing would be drawn.
+  const checked = useReport(a11yResult, storyId);
+  const now = useReport(reports.render, storyId)?.phase;
+  const drawn = !changed && (checked !== undefined || (now !== 'loading' && now !== 'rendered'));
+  // A page with args or globals of its own shows a story the sidebar does not: it says so.
+  const written = useWritten(storyId);
   const lit = (rule?: string) =>
     drawn && highlight?.list === list && highlight.rule === rule && highlight.element === undefined;
   const light = (rule?: string) =>
@@ -145,15 +140,8 @@ export default function A11yPanel() {
     if (highlight) setHighlight(highlight.rule === undefined ? { list: next } : undefined);
   };
   // A run that went to its end and reported no check: the story's preview file does not list this
-  // addon. The server's last run says so on first paint, and goes on saying it while this tab's run
-  // is under way, so nothing blinks; this tab's run says it once it is over. A run that failed
-  // before the check says nothing of it.
-  const serverUnchecked =
-    written &&
-    !data.result &&
-    entry.prepared !== undefined &&
-    entry.facts[reports.render.kind]?.status !== 'error';
-  const ranUnchecked = phase === 'played' ? !live : phase === 'failed' ? false : serverUnchecked;
+  // addon. One that failed before the check says nothing of it.
+  const ranUnchecked = ran === 'played' && !result;
   // What a list shows in place of its rules: the check that failed, or that the story is not checked.
   const instead = result?.error ? (
     <div className="px-[15px] py-3" data-testid="a11y-error">

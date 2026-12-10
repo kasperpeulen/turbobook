@@ -2,19 +2,23 @@
 // session. The Controls panel shows them for the story that is open, and a docs page for the story
 // its block names.
 import { reports } from 'turbobook/contracts';
-import { sameArg, useArgs, useGlobals, useReport, type Prop } from 'turbobook/manager';
+import type { Prepared } from 'turbobook/contracts';
+import { sameArg, useArgs, useFact, useGlobals, type Prop } from 'turbobook/manager';
 
 import { controlsOf } from './rows.ts';
 import { ControlsTable } from './table.tsx';
 
-/** What the server says of a story's controls. The props go along: the story page of the tab reports the story too, and what it says is newer. */
-export type StoryControlsData = ReturnType<typeof controlsOf> & { props: Prop[] };
+/** What the server says of a story's controls: the rows it worked out, from the component's props and the story's composition as its last run reported it, which go along. */
+export type StoryControlsData = ReturnType<typeof controlsOf> & {
+  props: Prop[];
+  prepared?: Prepared;
+};
 
 export function StoryControls({ storyId, data }: { storyId: string; data: StoryControlsData }) {
-  // The story page of this tab has run the story too, and what it reports is the newest: an edit
-  // that nobody asked a run of yet, or everything, before any run.
-  const reported = useReport(reports.prepared, storyId);
-  const { rows, args: own } = reported ? controlsOf(data.props, reported) : data;
+  // A frame of this tab that has run the story says the newest composition: an edit nobody asked a
+  // run of yet. Its rows are worked out here; those of the server's came with its answer.
+  const prepared = useFact(reports.prepared, storyId, data.prepared);
+  const { rows, args: own } = prepared === data.prepared ? data : controlsOf(data.props, prepared);
   const [args, setArgs, resetArgs] = useArgs(storyId);
   // As the story sees them: a row with `if: { global }` is there when the story gets the arg.
   const globals = useGlobals();

@@ -23,6 +23,7 @@ import {
   read,
   rerun,
   Tool,
+  useFact,
   useOpenInEditor,
   useParams,
   useReport,
@@ -62,12 +63,12 @@ export default function InteractionsPanel() {
   const { storyId } = useParams();
   const { data } = useSuspenseQuery(interactions(storyId));
   const { data: entry } = useSuspenseQuery(story(storyId));
-  // The run of this tab. Its first word is `core/render`, and its test is over when it says `core/test`,
-  // or when the run failed or ended without one.
+  // The run under way in this tab, for the step debugger. Its first word is `core/render`, and its
+  // test is over when it says `core/test`, or when the run failed or ended without one.
   const render = useReport(reports.render, storyId);
   const entries = useStream(reports.steps, storyId);
   const reported = useReport(reports.test, storyId);
-  const tested = (useReport(reports.prepared, storyId) ?? entry.prepared)?.tested;
+  const tested = useFact(reports.prepared, storyId, entry.prepared)?.tested;
   const started = foldSteps(entries);
   const run: Run | undefined = render && {
     steps: reported?.steps ?? started,
@@ -75,33 +76,18 @@ export default function InteractionsPanel() {
   };
   const live = run !== undefined && !run.over;
 
-  // The last run that finished: this tab's own, and before it has one, the server's. A run that
-  // starts takes the facts of the one before away, so the panel keeps how that one ended.
-  const ended: Result | undefined =
-    render && run?.over
+  // The last run that ended, as `useFact` has it: the server's, then this tab's.
+  const test = useFact(reports.test, storyId, data.test ?? undefined);
+  const ran = useFact(reports.render, storyId, entry.render);
+  const ended = ran?.phase === 'played' || ran?.phase === 'failed' ? ran : undefined;
+  const last: Result | undefined =
+    test || ended
       ? {
-          steps: run.steps,
-          failed: reported?.status === 'error' || render.phase === 'failed',
-          error: (render.phase === 'failed' && render.error) || undefined,
+          steps: test?.steps ?? [],
+          failed: test?.status === 'error' || ended?.phase === 'failed',
+          error: (ended?.phase === 'failed' && ended.error) || undefined,
         }
       : undefined;
-  const [kept, keep] = useState<{
-    storyId: string;
-    render: unknown;
-    reported: unknown;
-    result: Result;
-  }>();
-  if (ended && (kept?.render !== render || kept?.reported !== reported))
-    keep({ storyId, render, reported, result: ended });
-  const served: Result | undefined =
-    data.test || data.error
-      ? {
-          steps: data.test?.steps ?? [],
-          failed: data.test?.status === 'error' || data.error !== null,
-          error: data.error ?? undefined,
-        }
-      : undefined;
-  const last = ended ?? (kept?.storyId === storyId ? kept.result : undefined) ?? served;
 
   // A run is watched when someone holds it, or asked for it here. The run a page starts with is
   // not: it confirms what the page arrived with, so the page stays as it is unless that run differs.

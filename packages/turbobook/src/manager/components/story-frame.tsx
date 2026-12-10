@@ -10,7 +10,7 @@ import {
 } from '../../shared/contracts.ts';
 import { rerunPage, showPage } from '../../shared/navigate.ts';
 import { useManager } from '../context.tsx';
-import { listen, record, useReport } from '../reports.ts';
+import { listen, record, startRun, useReport } from '../reports.ts';
 import { useLinkSearch, usePageState } from '../session.ts';
 
 type Props = {
@@ -85,12 +85,16 @@ export function StoryFrame({
   const heard = useRef<ReturnType<typeof listen>>(undefined);
   // A link is followed from where this frame is now, not from where it was when it started listening.
   const show = useEffectEvent(useShowStory(storyId));
+  // A frame that shows its story to be read: its runs are not tests, and take no fact away.
+  const readOnly = useEffectEvent(() => shownOnly === true);
 
   useEffect(() => {
     const element = frame.current!;
     const page = element.contentWindow!;
     // Joined once for the frame, with the story it was first sent to. A later one it is told (`shows`).
-    const joined = (heard.current = listen(page, sent.current.storyId, show));
+    const joined = (heard.current = listen(page, sent.current.storyId, show, {
+      shownOnly: readOnly(),
+    }));
 
     // A document that loads is owed a report. One that stays silent is not a story page that works:
     // the story navigated itself away and was reloaded there, or the server answered with something
@@ -110,12 +114,14 @@ export function StoryFrame({
       timer = setTimeout(
         () => {
           if (doc && joined.doc() === doc) return void (retried = false);
-          if (retried)
+          if (retried) {
+            startRun(sent.current.storyId);
             return record(reports.render, sent.current.storyId, {
               phase: 'failed',
               status: 'error',
               error: { message: 'The story page loaded, and reported nothing.' },
             });
+          }
           retried = true;
           page.location.replace(sent.current.url);
         },
