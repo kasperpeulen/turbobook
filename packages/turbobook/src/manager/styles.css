@@ -198,7 +198,8 @@
 
   /*
    * The tabs of the panel scroll when they do not fit. The list is a scroll-state container, so the
-   * stylesheet knows on which side there is more, and shows that side's button: sticky at its end,
+   * stylesheet knows on which side there is more, and shows that side's button from the first
+   * layout, without JavaScript: sticky at its end,
    * over the tabs, taking no room of its own. A browser that cannot ask shows a thin scrollbar.
    */
   .turbobook-tabs {
@@ -207,6 +208,8 @@
     flex: 1;
     overflow-x: auto;
     overscroll-behavior-x: contain;
+    /* A tab the keyboard reaches is scrolled clear of the button over the edge. */
+    scroll-padding-inline: 28px;
     scrollbar-width: none;
     container-type: scroll-state;
     @supports not (container-type: scroll-state) {
@@ -282,11 +285,11 @@
   .turbobook-fact:empty[data-status]::before {
     @apply size-2 rounded-full bg-current content-[''];
   }
-  /* Light enough for the text on it: 11 px type needs a contrast of 4.5. */
   /* A count without a status takes the colour of its tab, as in Storybook: blue on the open one. */
   .turbobook-tab[aria-current='page'] .turbobook-fact:not([data-status]) {
     @apply bg-primary/10 text-primary;
   }
+  /* Light enough for the text on it: 11 px type needs a contrast of 4.5. */
   .turbobook-fact[data-status='success'] {
     @apply bg-positive/10 text-positive-foreground;
   }

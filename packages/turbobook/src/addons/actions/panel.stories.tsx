@@ -103,7 +103,7 @@ export const RepeatedAndOpened = meta.story({
   play: async ({ canvas, userEvent, expect }) => {
     const [clicks, subscribe] = canvas.getAllByTestId('action');
     expect(canvas.getAllByTestId('action')).toHaveLength(2);
-    expect(canvas.getByLabelText('3 times')).toBeVisible();
+    expect(canvas.getByTestId('times')).toHaveTextContent('3 times');
     // The time is of the last of them.
     expect(clicks).toHaveTextContent('09:30:03');
     await userEvent.click(subscribe.querySelector('summary')!);

@@ -17,9 +17,6 @@ import {
 
 import { handlersOf } from './handlers.ts';
 
-/** A value on one line, as its row shows it closed. */
-const show = (value: Json) => (typeof value === 'string' ? value : JSON.stringify(value));
-
 /** How a value starts, as a closed row shows it: `{event: "click", …}`, `["ada@example.com", {…}]`. */
 function preview(value: Json): string {
   if (value === null || typeof value !== 'object') return JSON.stringify(value);
@@ -41,10 +38,14 @@ function preview(value: Json): string {
  * opening, so it works before the page has come to life and with the keyboard.
  */
 function Inspect({ name, value }: { name: ReactNode; value: Json }): ReactNode {
-  if (value === null || typeof value !== 'object')
+  // Nothing inside: nothing to open.
+  if (value === null || typeof value !== 'object' || Object.keys(value).length === 0)
     return (
       <div className="turbobook-inspect-leaf">
-        {name}: <span className="text-positive-foreground">{JSON.stringify(value)}</span>
+        {name}:{' '}
+        <span className="text-positive-foreground">
+          {Array.isArray(value) ? '[]' : JSON.stringify(value)}
+        </span>
       </div>
     );
   const entries = Array.isArray(value)
@@ -68,22 +69,28 @@ function Inspect({ name, value }: { name: ReactNode; value: Json }): ReactNode {
   );
 }
 
-type Call = ActionCall & { times: number };
+/** A line of the log: the last of the calls in a row that are the same, how many there were, and when the first was (which names the line). */
+type Call = ActionCall & { times: number; first: number };
 /** Calls in a row that are the same (the same action, with the same values) are one line with how often, as in Storybook. */
 const repeated = (calls: ActionCall[]) =>
   calls.reduce<Call[]>((lines, call) => {
     const last = lines.at(-1);
-    if (last && last.name === call.name && show(last.args) === show(call.args))
-      lines[lines.length - 1] = { ...call, times: last.times + 1 };
-    else lines.push({ ...call, times: 1 });
+    if (last && last.name === call.name && JSON.stringify(last.args) === JSON.stringify(call.args))
+      lines[lines.length - 1] = { ...call, times: last.times + 1, first: last.first };
+    else lines.push({ ...call, times: 1, first: call.at });
     return lines;
   }, []);
 
-/** The tab says how many calls this tab heard, as Storybook's does. Nothing is heard before the page has come to life. */
+/** The tab says how many calls the story's newest run in this tab made, as the log below lists them. Nothing is heard before the page has come to life. */
 export function ActionsBadge() {
   const { storyId } = useParams();
   const count = useStream(actionCalls, storyId).length;
-  return <TabBadge count={count || undefined} label={count ? `${count} calls` : undefined} />;
+  return (
+    <TabBadge
+      count={count || undefined}
+      label={count ? `${count} ${count === 1 ? 'call' : 'calls'}` : undefined}
+    />
+  );
 }
 
 /**
@@ -137,22 +144,24 @@ export default function ActionsPanel() {
             story rendered <span className="flex-1">{renderedMs} ms after its run started</span>
           </li>
         )}
+        {/* A line is known by when its first call was: an open line of one run is not open on another call of the next. */}
         {repeated(actions).map((action, i) => (
           <li
-            key={i}
+            key={`${action.first}-${i}`}
             className="border-border flex items-start gap-3 border-b px-5 py-2"
             data-testid="action"
           >
-            <span className="min-w-0 flex-1">
+            <div className="min-w-0 flex-1">
               <Inspect
                 name={<span className="text-primary font-bold">{action.name}</span>}
                 // One value is shown as itself, more as the list they are.
                 value={action.args.length === 1 ? action.args[0] : action.args}
               />
-            </span>
+            </div>
             {action.times > 1 && (
-              <span className="turbobook-fact" aria-label={`${action.times} times`}>
+              <span className="turbobook-fact" data-testid="times">
                 {action.times}
+                <span className="sr-only"> times</span>
               </span>
             )}
             <time className="text-muted-foreground">
