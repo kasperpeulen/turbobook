@@ -2,84 +2,117 @@
 import { describe, expect, test } from 'vitest';
 
 import { defineReport, reports } from '../shared/contracts.ts';
-import { factOf, GONE, heard, NOTHING, started, type Kept } from './facts.ts';
+import { factOf, heard, NOTHING, started, type Kept } from './facts.ts';
 
 const a11y = defineReport<{ count: number }>('a11y/result');
 const steps = defineReport<number>('core/steps', { mode: 'stream' });
-const say = (
-  kept: Kept,
-  ...said: [def: { kind: string; mode: 'fact' | 'stream' }, value: unknown][]
-) => said.reduce((kept, [def, value]) => heard(kept, def, value as never), kept);
-const played: [typeof reports.render, unknown] = [reports.render, { phase: 'played' }];
+type Said = [def: { kind: string; mode: 'fact' | 'stream' }, value: unknown];
+const say = (kept: Kept, ...said: Said[]) =>
+  said.reduce((kept, [def, value]) => heard(kept, def, value as never), kept);
+const loading: Said = [reports.render, { phase: 'loading' }];
+const played: Said = [reports.render, { phase: 'played' }];
+const failed: Said = [reports.render, { phase: 'failed', status: 'error' }];
+const composed: Said = [reports.prepared, { name: 'Primary' }];
+/** What a reader of each kind gets, with this from the server, on a page of the story as written. */
+const read = (
+  kept: Kept | undefined,
+  server: { a11y?: unknown; prepared?: unknown } = {},
+  written = true,
+) => ({
+  a11y: factOf(kept, a11y, server.a11y as never, { written }),
+  prepared: factOf(kept, reports.prepared, server.prepared as never, { written }),
+});
 
-describe('what a tab keeps of the runs of a story', () => {
-  test('a run replaces a fact when it says it', () => {
-    const one = say(NOTHING, [a11y, { count: 1 }], played);
-    const two = say(started(one), [a11y, { count: 2 }]);
-    expect(two.facts[a11y.kind]).toEqual({ count: 2 });
+describe('a finding: the server’s last run, until a run of the tab has ended', () => {
+  test('before any run of the tab: the server’s', () => {
+    expect(read(undefined, { a11y: 'server' }).a11y).toBe('server');
   });
 
-  test('a new run does not empty what the run before said: until it says a fact, the fact is the one before', () => {
-    const one = say(NOTHING, [a11y, { count: 1 }], played);
-    const two = say(started(one), [reports.render, { phase: 'loading' }]);
-    expect(two.facts[a11y.kind]).toEqual({ count: 1 });
+  test('while the tab’s first run is under way, even when it has said the finding: still the server’s', () => {
+    const kept = say(NOTHING, loading, [a11y, { count: 2 }]);
+    expect(read(kept, { a11y: 'server' }).a11y).toBe('server');
   });
 
-  test('at its end, what a run did not say is gone', () => {
-    const one = say(NOTHING, [a11y, { count: 1 }], played);
-    const two = say(started(one), played);
-    expect(two.facts[a11y.kind]).toBe(GONE);
-    expect(two.facts[reports.render.kind]).toEqual({ phase: 'played' });
+  test('once that run has ended: its findings, all of them at once', () => {
+    const kept = say(NOTHING, loading, [a11y, { count: 2 }], played);
+    expect(read(kept, { a11y: 'server' }).a11y).toEqual({ count: 2 });
   });
 
-  test('a run that fails ends too', () => {
-    const one = say(NOTHING, [a11y, { count: 1 }], played);
-    const two = say(started(one), [reports.render, { phase: 'failed', status: 'error' }]);
-    expect(two.facts[a11y.kind]).toBe(GONE);
+  test('a finding the run that ended did not say is not there, also when only the server had it', () => {
+    expect(read(say(NOTHING, loading, played), { a11y: 'server' }).a11y).toBeUndefined();
+    expect(read(say(NOTHING, loading, failed), { a11y: 'server' }).a11y).toBeUndefined();
   });
 
-  test('a run that a docs page shows to be read ends without taking anything away', () => {
-    const one = say(NOTHING, [a11y, { count: 1 }], played);
-    const two = heard(started(one), reports.render, { phase: 'played' }, { shownOnly: true });
-    expect(two.facts[a11y.kind]).toEqual({ count: 1 });
+  test('while the next run is under way: the findings of the run before, none of the new one', () => {
+    const one = say(NOTHING, loading, [a11y, { count: 1 }], played);
+    const two = say(started(one), loading, [a11y, { count: 2 }]);
+    expect(read(two).a11y).toEqual({ count: 1 });
+    expect(read(say(two, played)).a11y).toEqual({ count: 2 });
   });
 
-  test('what a run says after its end is kept (a check that says the story changed since)', () => {
-    const one = say(NOTHING, [a11y, { count: 1 }], played, [a11y, { count: 1, changed: true }]);
-    expect(one.facts[a11y.kind]).toEqual({ count: 1, changed: true });
+  test('what a run says after its end counts for it (a check, of a page that changed since)', () => {
+    const kept = say(NOTHING, loading, [a11y, { count: 1 }], played, [
+      a11y,
+      { count: 1, changed: true },
+    ]);
+    expect(read(kept).a11y).toEqual({ count: 1, changed: true });
   });
 
-  test('the run under way is its own: its facts so far, and its streams', () => {
-    const one = say(NOTHING, [a11y, { count: 1 }], [steps, 1], played);
-    const two = say(started(one), [steps, 2]);
-    expect(two.run).toEqual({ facts: {}, streams: { [steps.kind]: [2] } });
-    expect(two.facts[steps.kind]).toBeUndefined();
+  test('a run a docs page shows to be read is no run of its own: it adds what it said, and takes nothing away', () => {
+    const one = say(NOTHING, loading, [a11y, { count: 1 }], played);
+    const shown = heard(started(one), reports.render, { phase: 'played' }, { shownOnly: true });
+    expect(read(shown).a11y).toEqual({ count: 1 });
+    // Before any run that ended, a shown run leaves the server's.
+    const first = heard(started(NOTHING), reports.render, { phase: 'played' }, { shownOnly: true });
+    expect(read(first, { a11y: 'server' }).a11y).toBe('server');
+    expect(read(heard(first, a11y, { count: 3 }), { a11y: 'server' }).a11y).toBe('server');
+  });
+
+  test('the server’s only for the story as written: a page with args of its own has nothing until a run of it ends', () => {
+    expect(read(undefined, { a11y: 'server' }, false).a11y).toBeUndefined();
+    expect(
+      read(say(NOTHING, loading, [a11y, { count: 2 }], played), { a11y: 'server' }, false).a11y,
+    ).toEqual({ count: 2 });
   });
 });
 
-describe('what a reader gets', () => {
-  const run = { of: 'run' as const, written: true };
-
-  test('the server’s, while no frame of this tab has said the fact', () => {
-    expect(factOf(undefined, 'server', run)).toBe('server');
+describe('a fact of the story itself: the newest a run said, else the server’s, on every page', () => {
+  test('from the moment a run says it, before the run ends', () => {
+    expect(read(say(NOTHING, loading, composed), { prepared: 'server' }).prepared).toEqual({
+      name: 'Primary',
+    });
   });
 
-  test('the tab’s, once a frame has said it', () => {
-    expect(factOf('tab', 'server', run)).toBe('tab');
+  test('a run that did not say it (it failed before it composed the story) leaves it as it was', () => {
+    expect(read(say(NOTHING, loading, failed), { prepared: 'server' }).prepared).toBe('server');
+    const one = say(NOTHING, loading, composed, played);
+    expect(read(say(started(one), loading, failed), { prepared: 'server' }).prepared).toEqual({
+      name: 'Primary',
+    });
   });
 
-  test('nothing, when the frame’s last run ended without it: not the server’s', () => {
-    expect(factOf(GONE, 'server', run)).toBeUndefined();
-  });
-
-  test('the server’s only for the story as written: a page with args of its own has nothing until its run says it', () => {
-    expect(factOf(undefined, 'server', { of: 'run', written: false })).toBeUndefined();
-    expect(factOf('tab', 'server', { of: 'run', written: false })).toBe('tab');
-  });
-
-  test('a fact of the story itself is the server’s on every page of it', () => {
-    expect(factOf(undefined, 'server', { of: 'story', written: false })).toBe('server');
+  test('the server’s holds on a page with args of its own', () => {
+    expect(read(undefined, { prepared: 'server' }, false).prepared).toBe('server');
     expect(reports.prepared.of).toBe('story');
     expect(reports.render.of).toBe('run');
+  });
+});
+
+describe('the run under way', () => {
+  test('has its own facts and streams, and a new run starts with none', () => {
+    const one = say(NOTHING, loading, [a11y, { count: 1 }], [steps, 1], played);
+    const two = say(started(one), loading, [steps, 2]);
+    expect(two.run).toEqual({
+      facts: { [reports.render.kind]: { phase: 'loading' } },
+      streams: { [steps.kind]: [2] },
+      over: false,
+    });
+  });
+
+  test('a page that loaded and said nothing is a run of its own: its failure ends it, and the findings before go', () => {
+    // What `record` does: a new run, and the failure the frame made up for it.
+    const one = say(NOTHING, loading, [a11y, { count: 3 }], played);
+    const silent = heard(started(one), reports.render, { phase: 'failed', status: 'error' });
+    expect(read(silent).a11y).toBeUndefined();
   });
 });

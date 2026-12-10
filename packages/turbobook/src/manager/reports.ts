@@ -1,7 +1,7 @@
 // What the story pages in this tab have reported. One store: the frame component feeds it. A view
-// reads a fact with `useFact`, which goes by the rule of `facts.ts` (the server's first, then the
-// tab's, fact by fact), and the run under way with `useReport` and `useStream`. It holds what a frame
-// that is open says about its story; for a story no frame shows, the server's answer counts.
+// reads what a run found with `useFact`, by the rule of `facts.ts` (the server's last run first, then
+// the last run of this tab that ended), and the run under way with `useReport` and `useStream`. It
+// holds what a frame that is open says about its story; for a story no frame shows, the server's counts.
 import { useSyncExternalStore } from 'react';
 
 import { isUp, type Json, type ReportDef, type StoryId } from '../shared/contracts.ts';
@@ -123,9 +123,9 @@ export function listen(
   };
 }
 
-/** What this tab knows without a message, as a report of the run under way: a page that loaded and never said anything. */
+/** What this tab knows without a message: a page that loaded and never said anything. That page is a run of its own. */
 export function record<T>(def: ReportDef<T>, storyId: StoryId, value: T) {
-  stories.set(storyId, heard(stories.get(storyId) ?? NOTHING, def, value as Json));
+  stories.set(storyId, heard(started(stories.get(storyId) ?? NOTHING), def, value as Json));
   changed();
 }
 
@@ -139,28 +139,32 @@ export function clearStream(def: ReportDef<unknown>, storyId: StoryId) {
 }
 
 /**
- * What the run of a story found: `server` is what the server's last run said of it (the panel's own
- * answer), and a frame of this tab that shows the story replaces it, fact by fact (`facts.ts`). This
- * is what a panel or a tab shows.
+ * What the run of a story found, by the rule of `facts.ts`: `server` is what the server's last run
+ * said of it (the panel's own answer), until a run of a frame of this tab that shows the story has
+ * ended. This is what a panel or a tab shows.
  */
 export function useFact<T>(
   def: ReportDef<T>,
   storyId: StoryId,
   server: T | undefined,
 ): T | undefined {
-  const tab = useSyncExternalStore(
+  const kept = useSyncExternalStore(
     subscribe,
-    () => stories.get(storyId)?.facts[def.kind],
+    () => stories.get(storyId),
     () => undefined,
   );
+  return factOf(kept, def, server, { written: useWritten(storyId) });
+}
+
+/** Whether a page of this story shows it as it is written: with no args or globals of its own. The story the server ran. */
+export function useWritten(storyId: StoryId): boolean {
   const { args, globals } = usePageState(storyId);
-  const written = Object.keys(args).length + Object.keys(globals).length === 0;
-  return factOf(tab, server, { of: def.of, written });
+  return Object.keys(args).length + Object.keys(globals).length === 0;
 }
 
 /**
  * What the run under way in this tab's frame has said of a fact so far, and nothing before it says
- * it. For what a frame does while its story runs (a debugger, the frame's focus and height); what a
+ * it. For a view that follows a run as it happens (a debugger, the frame's focus and height); what a
  * run found is `useFact`.
  */
 export function useReport<T>(def: ReportDef<T>, storyId: StoryId): T | undefined {

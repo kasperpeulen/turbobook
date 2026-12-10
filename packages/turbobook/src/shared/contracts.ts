@@ -491,9 +491,9 @@ export type ReportDef<T> = {
   mode: ReportMode;
   /**
    * What the fact is of. `run` (the default): a finding of a run, which depends on the args and
-   * globals it ran with, so the server's run, which is of the story as written, holds only for a page
-   * of the story as written. `story`: the story itself, its composition, which no page changes, so
-   * the server's holds for every page of the story.
+   * globals it ran with. A tab shows the server's for a page of the story as written, and the findings
+   * of its own last run that ended once it has one. `story`: the story itself, its composition, which
+   * no page and no run changes: a tab shows the newest a run said, else the server's, on every page.
    */
   of: 'run' | 'story';
   readonly value?: T;
@@ -679,7 +679,7 @@ export type ServerReport<T = Json> = {
 // In a static build every report is of the run of that build, so all are valid.
 
 // What a tab shows of a fact is the rule of `manager/facts.ts`: the server's last run first, for the
-// story as written; then a frame of the tab that shows the story, fact by fact as its runs say them.
+// story as written; then the last run of a frame of the tab that shows the story that has ended.
 // The sidebar and the test widget are the project, and show the server's alone.
 
 // ───────────────────────────── 5. Source data ─────────────────────────────

@@ -14,7 +14,6 @@ import {
   PAUSE_AFTER,
   reports,
   type ErrorInfo,
-  type RenderFact,
   type SourceLocation,
   type Step,
 } from 'turbobook/contracts';
@@ -77,18 +76,9 @@ export default function InteractionsPanel() {
   };
   const live = run !== undefined && !run.over;
 
-  // The last run that finished, as `useFact` has it: the server's, then this tab's. The server's
-  // answer says how its run ended by what it failed with, if anything.
+  // The last run that ended, as `useFact` has it: the server's, then this tab's.
   const test = useFact(reports.test, storyId, data.test ?? undefined);
-  const ran = useFact<RenderFact>(
-    reports.render,
-    storyId,
-    data.error
-      ? { phase: 'failed', status: 'error', error: data.error }
-      : data.test
-        ? { phase: 'played' }
-        : undefined,
-  );
+  const ran = useFact(reports.render, storyId, entry.render);
   const ended = ran?.phase === 'played' || ran?.phase === 'failed' ? ran : undefined;
   const last: Result | undefined =
     test || ended

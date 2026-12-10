@@ -45,7 +45,7 @@ export { useOpenInEditor } from './editor.ts';
 export { rerun } from './rerun.ts';
 export { StoryFrame } from './components/story-frame.tsx';
 export { Tool } from './components/tool.tsx';
-export { clearStream, useFact, useReport, useStream } from './reports.ts';
+export { clearStream, useFact, useReport, useStream, useWritten } from './reports.ts';
 export { actionCalls } from '../shared/actions.ts';
 export type { ActionCall } from '../shared/actions.ts';
 export type { Prop, StoryEntry } from '../shared/server-api.ts';
