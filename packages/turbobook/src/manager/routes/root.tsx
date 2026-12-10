@@ -38,9 +38,10 @@ import { onKeyDown, useShortcuts } from '../shortcuts.ts';
  * What every page shows: the sidebar and the toolbar. The toolbar's tools are in the manager's
  * entries, and the project's own are read from its preview file, so the server has all of them.
  *
- * The sidebar is drawn from two answers that a page does not carry (`fetchedByTheBrowser`): every
- * row, and every status. The server draws the page from them. The browser fetches them next to its
- * scripts, and the page comes to life from them, by the same rules: so it is the same page.
+ * The sidebar is drawn from two answers that a page of a static build does not carry
+ * (`fetchedByTheBrowser`): every row, and every status. The server draws the page from them. The
+ * browser fetches them next to its scripts, and the page comes to life from them, by the same
+ * rules: so it is the same page.
  */
 export async function loader({ context: { queryClient }, location }: LoaderArgs): Promise<void> {
   // On a docs page the toolbar offers what its component's first story has: that story's answer.
@@ -99,7 +100,7 @@ export function Document({ children }: { children: ReactNode }) {
           <link key={href} rel="preload" as="font" type="font/woff2" crossOrigin="" href={href} />
         ))}
         {/* What the page does not carry, asked for next to the scripts and not after them. */}
-        {fetchedByTheBrowser.map(({ queryKey }) => (
+        {fetchedByTheBrowser(page).map(({ queryKey }) => (
           <link
             key={pathOf(queryKey)}
             rel="preload"
@@ -132,10 +133,9 @@ export function Document({ children }: { children: ReactNode }) {
  * is the same.
  */
 export default function Root() {
-  // Every row and every status. A page from the server comes to life once both are here: it was
-  // drawn from them. On a dev server they can change between the page and the browser's request
-  // for them (a run ends): then React draws the page again, from the newer ones. They are also
-  // what hears that either changed.
+  // Every row and every status: the page was drawn from them. A page of a static build comes to
+  // life once the browser has fetched them (`fetchedByTheBrowser`); a page of a dev server carries
+  // them. They are also what hears that either changed.
   const { data: rows } = useSuspenseQuery(sidebarRows);
   const { data: all } = useSuspenseQuery(statuses);
   const params = useParams();

@@ -2,7 +2,7 @@
 // a wrong address or a wrong field of an answer does not compile. A read is that client's call as
 // TanStack Query options, so a route's loader and a component ask for the same thing in the same
 // words, and the answer is fetched once.
-import { queryOptions } from '@tanstack/react-query';
+import { queryOptions, type QueryFunction } from '@tanstack/react-query';
 import { notFound } from '@tanstack/react-router';
 import type { Hono } from 'hono';
 import type { InferResponseType } from 'hono/client';
@@ -11,6 +11,7 @@ import type { JSONValue } from 'hono/utils/types';
 import type { Core } from '../server/api.ts';
 import { client, type Send } from '../shared/client.ts';
 import type { Json } from '../shared/contracts.ts';
+import type { Page } from './context.tsx';
 
 /** The browser fetches from where the manager is served. The address is the same in dev and as a file of a static build. */
 let send: Send = (path, init) => fetch(window.__turbobook.basename + path, init);
@@ -76,12 +77,16 @@ const core = api();
 export const sidebarRows = read(core.sidebar);
 export const statuses = read(core.statuses);
 /**
- * The two answers a page does not carry: every row of the sidebar, and every status. They grow
- * with the number of stories, and each is a file of a static build already, so a page has them
- * once: drawn in its HTML. The browser fetches them next to its scripts, and draws the same rows
- * from them when the page comes to life.
+ * The two answers a page of a static build does not carry: every row of the sidebar, and every
+ * status. They grow with the number of stories, and each is a file of the build already, so a page
+ * has them once: drawn in its HTML. The browser fetches them next to its scripts, and draws the same
+ * rows from them when the page comes to life. A page of a dev server carries them all the same:
+ * there they can change between the page and a request for them (a run ends), and a page comes to
+ * life from what it was drawn from.
  */
-export const fetchedByTheBrowser = [sidebarRows, statuses];
+export const fetchedByTheBrowser = ({ live }: Pick<Page, 'live'>): Fetched[] =>
+  live ? [] : [sidebarRows, statuses];
+type Fetched = { queryKey: string[]; queryFn?: QueryFunction<unknown, string[], never> };
 export const found = read(core.found);
 export const tests = read(core.tests);
 export const projectTools = read(core.tools);

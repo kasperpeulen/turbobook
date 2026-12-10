@@ -7,7 +7,7 @@ import { hydrateRoot } from 'react-dom/client';
 
 import { eventsUrl, type ChangeSignal } from '../shared/contracts.ts';
 import type { Page } from './context.tsx';
-import { pathOf, sidebarRows, statuses } from './read.ts';
+import { fetchedByTheBrowser, pathOf } from './read.ts';
 import { createAppRouter, type Routes } from './router.tsx';
 
 declare global {
@@ -34,11 +34,11 @@ export function start(routes: Routes) {
     history.replaceState(history.state, '', url + location.hash);
 
   const { router, queryClient, arrived } = createAppRouter(routes, window.__turbobook);
-  // The two answers the page does not carry (`fetchedByTheBrowser`) are asked for now, from what
-  // the page preloaded, so they are here when React comes to the sidebar, and it comes to life
-  // with the rest of the shell. A failure is the shell's to show, when it asks for them itself.
-  void queryClient.query(sidebarRows).catch(() => {});
-  void queryClient.query(statuses).catch(() => {});
+  // What the page does not carry is asked for now, from what the page preloaded, so it is here
+  // when React comes to the sidebar, and the sidebar comes to life with the rest of the shell. A
+  // failure is the shell's to show, when it asks for them itself.
+  for (const { queryKey, queryFn } of fetchedByTheBrowser(window.__turbobook))
+    void queryClient.query({ queryKey, queryFn }).catch(() => {});
 
   function Hydrated() {
     useEffect(() => {

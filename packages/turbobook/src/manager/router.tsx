@@ -187,8 +187,8 @@ export function createAppRouter({ components, project, ...linked }: Routes, page
     notFoundMode: 'root',
   });
   // The answers of a page render travel inside the page, and the browser's cache starts with them:
-  // all but the two a page draws in its HTML and does not carry (`fetchedByTheBrowser`).
-  const fetched = new Set(fetchedByTheBrowser.map(({ queryKey }) => pathOf(queryKey)));
+  // all but the two a static page draws in its HTML and does not carry (`fetchedByTheBrowser`).
+  const fetched = new Set(fetchedByTheBrowser(page).map(({ queryKey }) => pathOf(queryKey)));
   setupRouterSsrQueryIntegration({
     router,
     queryClient,
