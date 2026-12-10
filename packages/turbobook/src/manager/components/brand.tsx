@@ -63,7 +63,8 @@ function ProjectBrand({ brand }: { brand?: Brand }) {
   ) : (
     <Logo />
   );
-  if (!brand?.url)
+  // Storybook's `'./'` is the manager's home, as no `url` is.
+  if (!brand?.url || brand.url === './')
     return (
       <Link to="/" className={LINK}>
         {mark}

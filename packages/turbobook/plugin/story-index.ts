@@ -60,6 +60,8 @@ type DocsFile = {
   of?: string;
 };
 type Parsed = StoryEntry[] | DocsFile;
+/** The files the index read, by path, kept while they do not change. */
+export type IndexCache = Map<string, Promise<Parsed>>;
 
 type Resolve = (source: string, importer: string) => Promise<string | undefined>;
 
@@ -366,13 +368,13 @@ export async function buildIndex(
   patterns: string[],
   resolve: Resolve,
   {
-    cache = new Map<string, Promise<Parsed>>(),
+    cache = new Map() as IndexCache,
     modules = docsModules(root),
     tags: projectTags = [],
     storySorts = [],
   }: {
     /** The files read before, kept while they do not change. */
-    cache?: Map<string, Promise<Parsed>>;
+    cache?: IndexCache;
     modules?: Modules;
     /** Tags every story starts with after Storybook's own, before its preview file's. */
     tags?: string[];

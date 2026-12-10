@@ -35,7 +35,7 @@ import { readProjectTools } from './project-tools.ts';
 import type { ProjectRenderer } from './renderer.ts';
 import { createReports } from './reports.ts';
 import type { Signal } from './signal.ts';
-import { buildIndex, type StoryEntry, type StoryIndex } from './story-index.ts';
+import { buildIndex, type IndexCache, type StoryEntry, type StoryIndex } from './story-index.ts';
 import { createTests, type Fact, type Runner } from './tests.ts';
 
 type Options = {
@@ -111,7 +111,7 @@ export function createServerApi({
   /** The project's tools, kept for the text of the preview file they were read from. */
   let tools: { code: string; read: ProjectTools } | undefined;
   const store = createReports(reportsFile);
-  const parsed: NonNullable<NonNullable<Parameters<typeof buildIndex>[3]>['cache']> = new Map();
+  const parsed: IndexCache = new Map();
   const meta = new Map<string, Promise<ComponentMeta | undefined>>();
   /** The files an answer read as text (`text`). */
   const read = new Set<string>();

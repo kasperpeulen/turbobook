@@ -373,15 +373,18 @@ function DocsComponent({
   at: string;
 }) {
   const modules = useDocsComponents();
-  const found = part.name
-    .split('.')
-    .reduce<unknown>(
-      (value, key) =>
-        value != null && Object.hasOwn(value as object, key)
-          ? (value as Record<string, unknown>)[key]
-          : undefined,
-      modules[part.module],
-    );
+  // A manager file's default export is what it gives the manager (`defineManager`), not a docs component.
+  const path = part.name.split('.');
+  const found =
+    path[0] === 'default'
+      ? undefined
+      : path.reduce<unknown>(
+          (value, key) =>
+            value != null && Object.hasOwn(value as object, key)
+              ? (value as Record<string, unknown>)[key]
+              : undefined,
+          modules[part.module],
+        );
   if (typeof found !== 'function' && (typeof found !== 'object' || found === null)) {
     return (
       <Problem>
