@@ -30,8 +30,6 @@ const said = (
     : { facts, streams: { ...streams, [kind]: [...(streams[kind] ?? NONE), value] } };
 const frames = new Map<MessageEventSource, Frame>();
 const stories = new Map<StoryId, Story>();
-/** Facts about the project. They are the same whichever story reported them. */
-const project: Record<string, Json> = {};
 const listeners = new Set<() => void>();
 /** What arrived before this tab's own script ran, from pages whose frames have not joined yet. */
 let early: MessageEvent[] = [];
@@ -45,9 +43,11 @@ const subscribe = (listener: () => void) => {
 
 function receive(event: MessageEvent) {
   const message: unknown = event.data;
-  if (!isUp(message) || !event.source) return;
-  // A key pressed in a story goes to the manager's shortcuts. It needs no frame: the page that is
-  // on its way out when a key is pressed still had the focus.
+  // Only a frame this tab holds is heard: a message from any other window is nobody's.
+  const frame = event.source && frames.get(event.source);
+  if (!isUp(message) || !frame) return;
+  // A key pressed in a story goes to the manager's shortcuts. Any run of the frame may send it: the
+  // page that is on its way out when a key is pressed still had the focus.
   if (message.type === 'key') {
     const { key, code, alt, ctrl, meta, shift } = message.key;
     return onKeyDown(
@@ -61,24 +61,19 @@ function receive(event: MessageEvent) {
       }),
     );
   }
-  const frame = frames.get(event.source);
-  if (!frame) return;
   // A frame's newest run is the only one that counts. What an earlier story still had to say is late.
   if (message.doc === frame.doc && message.run < frame.run) return;
   const newRun = message.doc !== frame.doc || message.run > frame.run;
   frame.doc = message.doc;
   frame.run = message.run;
   if (message.type === 'report') {
-    if (message.scope === 'project') project[message.kind] = message.value;
     // The frame was sent on to another story, and this is the last of the one before.
-    else if (message.storyId !== frame.storyId) return;
-    else {
-      // What a run reports replaces what the run before it reported, all of it.
-      stories.set(
-        message.storyId,
-        said((!newRun && stories.get(message.storyId)) || NOTHING, message, message.value),
-      );
-    }
+    if (message.storyId !== frame.storyId) return;
+    // What a run reports replaces what the run before it reported, all of it.
+    stories.set(
+      message.storyId,
+      said((!newRun && stories.get(message.storyId)) || NOTHING, message, message.value),
+    );
     changed();
   }
   frame.onMessage(message);
@@ -140,14 +135,11 @@ export function clearStream(def: ReportDef<unknown>, storyId: StoryId) {
   changed();
 }
 
-/** A fact: its latest value, as the story page sent it. A fact about the project needs no story. */
-export function useReport<T>(def: ReportDef<T>, storyId?: StoryId): T | undefined {
+/** A fact: its latest value, as the story page sent it. */
+export function useReport<T>(def: ReportDef<T>, storyId: StoryId): T | undefined {
   return useSyncExternalStore(
     subscribe,
-    () =>
-      (def.scope === 'project'
-        ? project[def.kind]
-        : stories.get(storyId ?? '')?.facts[def.kind]) as T | undefined,
+    () => stories.get(storyId)?.facts[def.kind] as T | undefined,
     () => undefined,
   );
 }

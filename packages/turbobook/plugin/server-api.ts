@@ -174,7 +174,7 @@ export function createServerApi({
   };
 
   /** What one run of a story reported, in place of what was kept of the story. */
-  function keep(storyId: StoryId, storyRev: string, projectRev: string, facts: Fact[]) {
+  function keep(storyId: StoryId, storyRev: string, facts: Fact[]) {
     const at = Date.now();
     /** What every fact of the story says its status is: the sidebar and the test widget show nothing else of it. */
     const said = () =>
@@ -184,14 +184,14 @@ export function createServerApi({
           .sort(([a], [b]) => (a < b ? -1 : 1)),
       );
     const before = said();
-    const own = facts
-      .filter((fact) => fact.scope === 'story')
-      .map(({ kind, value }): ServerReport => ({ kind, storyId, value, at, rev: storyRev }));
+    const own = facts.map(({ kind, value }): ServerReport => ({
+      kind,
+      storyId,
+      value,
+      at,
+      rev: storyRev,
+    }));
     if (store.replace(storyId, own)) signal.bump(`story:${storyId}`);
-    // Every run reports the project's facts. They are news once per revision of the preview file.
-    for (const { kind, scope, value } of facts)
-      if (scope === 'project' && store.put({ kind, storyId: null, value, at, rev: projectRev }))
-        signal.bump('project');
     if (said() !== before) statusesChanged();
   }
 
@@ -209,7 +209,7 @@ export function createServerApi({
       const story = await storyOf(storyId);
       return story && rev(story);
     },
-    keep: async (storyId, storyRev, facts) => keep(storyId, storyRev, await rev(null), facts),
+    keep,
     changed() {
       // A run that is over and a tree that does not show it yet would be two answers to one question.
       if (!tests.state().running) tellStatuses();

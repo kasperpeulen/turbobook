@@ -135,11 +135,9 @@ A static build is the server frozen as files. It is not a fourth runtime.
   "doc": "k3f9",
   "run": 1,
   "storyId": "button--primary",
-  "url": "/__turbobook/…",
   "type": "report",
   "kind": "core/render",
   "mode": "fact",
-  "scope": "story",
   "value": {
     "phase": "rendered"
   }
@@ -149,7 +147,7 @@ A static build is the server frozen as files. It is not a fourth runtime.
 - `turbobook: 2` marks the message as Turbobook's.
 - `doc` and `run` say which page load and which run it is from, so a host keeps only the newest.
 - `mode` says what kind of report it is. A **fact** replaces the one before it. A **stream** is added to.
-- `scope` says whether it is about this story or about the whole project.
+- A host hears only the frames it holds: a message from any other window is nobody's, a key press too.
 
 One thing is not counted as a wire, because it carries code and no state: a story page loads its own HTML and modules from the same dev server, compiled by the app's own Vite, and in dev it gets Vite's hot updates.
 

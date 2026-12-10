@@ -1,6 +1,5 @@
 // The facts the server keeps: what the runs someone asked for reported (`tests.ts`).
-// A fact is kept per story and kind, or per kind for the project, together with the revision the
-// run saw. It is handed out only for that same revision, so a value of older code is never shown.
+// A fact is kept per story and kind, together with the revision the run saw. It is handed out only for that same revision, so a value of older code is never shown.
 import { mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 
@@ -10,12 +9,12 @@ export type Reports = ReturnType<typeof createReports>;
 
 /** `file` is where the facts outlive the server. A static build keeps them in memory only. */
 export function createReports(file?: string) {
-  /** By story id (`''` for the project), then by kind. */
-  const facts = new Map<string, Map<string, ServerReport>>();
-  const of = (storyId: StoryId | null) => facts.getOrInsertComputed(storyId ?? '', () => new Map());
+  /** By story id, then by kind. */
+  const facts = new Map<StoryId, Map<string, ServerReport>>();
+  const of = (storyId: StoryId) => facts.getOrInsertComputed(storyId, () => new Map());
   let pending: NodeJS.Timeout | undefined;
-  /** The stories (`''`: the project) whose facts this process changed since it last wrote them. */
-  const changed = new Set<string>();
+  /** The stories whose facts this process changed since it last wrote them. */
+  const changed = new Set<StoryId>();
 
   const read = (): ServerReport[] => {
     try {
@@ -35,7 +34,7 @@ export function createReports(file?: string) {
     clearTimeout(pending);
     pending = undefined;
     if (!file) return;
-    const mine = (report: ServerReport) => changed.has(report.storyId ?? '');
+    const mine = (report: ServerReport) => changed.has(report.storyId);
     const kept = read().filter((report) => !mine(report));
     const ours = [...changed].flatMap((key) => [...(facts.get(key)?.values() ?? [])]);
     changed.clear();
@@ -43,33 +42,22 @@ export function createReports(file?: string) {
     writeFileSync(`${file}.${process.pid}`, JSON.stringify([...kept, ...ours]));
     renameSync(`${file}.${process.pid}`, file);
   };
-  const later = (storyId: StoryId | null) => {
-    changed.add(storyId ?? '');
+  const later = (storyId: StoryId) => {
+    changed.add(storyId);
     // Written at most once a second, not once per run.
     if (file) pending ??= setTimeout(save, 1000).unref();
   };
 
   return {
-    /** The facts of a story (`null`: of the project) that a run at this revision reported. */
-    valid(storyId: StoryId | null, rev: string): Record<string, ServerReport> {
+    /** The facts of a story that a run at this revision reported. */
+    valid(storyId: StoryId, rev: string): Record<string, ServerReport> {
       return Object.fromEntries(
-        [...(facts.get(storyId ?? '') ?? [])].filter(([, report]) => report.rev === rev),
+        [...(facts.get(storyId) ?? [])].filter(([, report]) => report.rev === rev),
       );
     },
 
     /** Every fact kept for a story, whatever revision its run saw. */
     kept: (storyId: StoryId): ServerReport[] => [...(facts.get(storyId)?.values() ?? [])],
-
-    /** Keeps a fact in place of the one of the same story and kind. Returns whether that changed what is known. */
-    put(report: ServerReport): boolean {
-      const kinds = of(report.storyId);
-      const before = kinds.get(report.kind);
-      kinds.set(report.kind, report);
-      later(report.storyId);
-      return (
-        before?.rev !== report.rev || JSON.stringify(before.value) !== JSON.stringify(report.value)
-      );
-    },
 
     /**
      * Keeps what one run of a story reported, in place of everything kept of that story: a fact
@@ -93,7 +81,7 @@ export function createReports(file?: string) {
     /** Forgets the facts of stories that no longer exist. */
     prune(exists: (storyId: StoryId) => boolean) {
       for (const storyId of facts.keys())
-        if (storyId !== '' && !exists(storyId)) {
+        if (!exists(storyId)) {
           facts.delete(storyId);
           later(storyId);
         }

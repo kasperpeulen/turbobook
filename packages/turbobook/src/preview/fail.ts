@@ -39,10 +39,8 @@ export function reportEarlyFailures() {
       doc: page.doc,
       run: 1,
       storyId: storyId,
-      url: location.pathname + location.search,
       type: 'report',
       kind: 'core/render',
-      scope: 'story',
       mode: 'fact',
       value: value as never,
     };

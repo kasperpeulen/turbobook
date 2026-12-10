@@ -121,7 +121,7 @@ test('the page state of a story is its args, and the session globals with its ow
 
 // ───────────── The faults of the two reviews, one check each ─────────────
 
-const envelope = { turbobook: 2, doc: 'd', run: 1, storyId: 'a--b', url: '/preview/a--b/' };
+const envelope = { turbobook: 2, doc: 'd', run: 1, storyId: 'a--b' };
 
 test('a message up has this version, a whole envelope and a known type', () => {
   assert.ok(
@@ -129,7 +129,6 @@ test('a message up has this version, a whole envelope and a known type', () => {
       ...envelope,
       type: 'report',
       kind: 'core/render',
-      scope: 'story',
       mode: 'fact',
       value: { phase: 'loading' },
     }),
@@ -144,7 +143,7 @@ test('a message up has this version, a whole envelope and a known type', () => {
   );
   assert.ok(!c.isUp({ ...envelope, turbobook: 1, type: 'report' }));
   assert.ok(!c.isUp({ turbobook: 2, type: 'report' }), 'no envelope');
-  for (const field of ['doc', 'run', 'storyId', 'url'])
+  for (const field of ['doc', 'run', 'storyId'])
     assert.ok(!c.isUp({ ...envelope, [field]: undefined, type: 'report' }), `no ${field}`);
   assert.ok(!c.isUp({ ...envelope, run: NaN, type: 'report' }), 'a run that is not a count');
   assert.ok(!c.isUp({ ...envelope, type: 'later' }), 'a type this file does not know');

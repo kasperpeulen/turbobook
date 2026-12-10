@@ -24,11 +24,13 @@ declare global {
 
 /** Where Turbobook is served: the page's own path without `/preview/<story id>/`. */
 export const base = location.pathname.replace(/\/preview\/[^/]+\/?$/, '');
-const here = () => location.pathname + location.search;
-
 const doc = window.__turbobookPage?.doc ?? Math.random().toString(36).slice(2);
 let run = 0;
-let state: PageState = parseStoryPageUrl(base, here()) ?? { storyId: '', args: {}, globals: {} };
+let state: PageState = parseStoryPageUrl(base, location.pathname + location.search) ?? {
+  storyId: '',
+  args: {},
+  globals: {},
+};
 const listeners = new Set<(state: PageState) => void>();
 
 type Body = Up extends infer Message
@@ -40,9 +42,8 @@ type Body = Up extends infer Message
 let hear = (message: Up) => window.parent.postMessage(message, '*');
 /** A document that is its own host (a test's page) hears the page here, once for the document. */
 export const hearAs = (listener: (message: Up) => void) => void (hear = listener);
-// The URL is the page's own at this moment, so a host notices a story that rewrote it.
 const post = (body: Body) =>
-  hear({ turbobook: 2, doc, run, storyId: state.storyId, url: here(), ...body } as Up);
+  hear({ turbobook: 2, doc, run, storyId: state.storyId, ...body } as Up);
 
 /** A new run starts: every message from here on belongs to it. Returns its number, which every message carries. */
 export function startRun(next: PageState) {
@@ -63,7 +64,7 @@ export function setState(next: PageState) {
  * parameter, an argument of a call) is encoded with `encodeValue` by whoever builds the report.
  */
 export function report<T>(def: ReportDef<T>, value: T) {
-  post({ type: 'report', kind: def.kind, scope: def.scope, mode: def.mode, value: value as never });
+  post({ type: 'report', kind: def.kind, mode: def.mode, value: value as never });
 }
 
 export const encodeEach = (values: Record<string, unknown>) =>

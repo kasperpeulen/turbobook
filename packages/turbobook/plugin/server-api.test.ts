@@ -35,7 +35,6 @@ function start() {
   const facts = (id: string): Fact[] => [
     {
       kind: 'core/prepared',
-      scope: 'story',
       value: {
         name: id,
         args: { label: now.label },
@@ -48,7 +47,6 @@ function start() {
     },
     {
       kind: 'core/render',
-      scope: 'story',
       value: now.fails.includes(id)
         ? { phase: 'failed', status: 'error', error: { message: 'It broke.' } }
         : { phase: 'played' },
@@ -244,10 +242,9 @@ test('what the runs found is told per kind of fact: the worst status, how many s
   assert.deepEqual(await state.api.found(), {});
   now.fails.push('thing--two');
   now.extra = (id): Fact[] => [
-    { kind: 'core/test', scope: 'story', value: { status: 'success', count: 3, steps: [] } },
+    { kind: 'core/test', value: { status: 'success', count: 3, steps: [] } },
     {
       kind: 'a11y/result',
-      scope: 'story',
       value: {
         status: id === 'thing--one' ? 'warning' : 'success',
         count: id === 'thing--one' ? 2 : 0,
@@ -264,9 +261,7 @@ test('what the runs found is told per kind of fact: the worst status, how many s
 
 test('a run replaces everything kept of a story: a fact the run before reported and this one did not is gone', async () => {
   const { state, now, bumped } = start();
-  now.extra = () => [
-    { kind: 'a11y/result', scope: 'story', value: { status: 'warning', count: 1 } },
-  ];
+  now.extra = () => [{ kind: 'a11y/result', value: { status: 'warning', count: 1 } }];
   await runAll(state);
   assert.deepEqual(Object.keys((await state.api.story('thing--one'))!.reports).sort(), [
     'a11y/result',
@@ -301,14 +296,10 @@ test('a run is told of with its own key, and when it is over the statuses are to
 test('the status of a fact that changes is told, also when the worst status of its story stays what it was', async () => {
   const { state, now, bumped } = start();
   now.fails.push('thing--one');
-  now.extra = () => [
-    { kind: 'a11y/result', scope: 'story', value: { status: 'success', count: 0 } },
-  ];
+  now.extra = () => [{ kind: 'a11y/result', value: { status: 'success', count: 0 } }];
   await runAll(state);
   bumped.length = 0;
-  now.extra = () => [
-    { kind: 'a11y/result', scope: 'story', value: { status: 'warning', count: 1 } },
-  ];
+  now.extra = () => [{ kind: 'a11y/result', value: { status: 'warning', count: 1 } }];
   await runAll(state);
   assert.ok(bumped.includes('statuses'));
   assert.equal((await state.api.found())['a11y/result'].status, 'warning');

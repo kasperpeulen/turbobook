@@ -17,36 +17,33 @@ const fact = (overrides: Partial<ServerReport>): ServerReport => ({
   ...overrides,
 });
 
+/** What one run of the story reported, kept in place of what was kept of it. */
+const ran = (reports: ReturnType<typeof createReports>, ...said: ServerReport[]) =>
+  reports.replace(said[0].storyId, said);
+
 test('a fact is handed out for the revision its run saw, and for no other', () => {
   const reports = createReports();
-  reports.put(fact({}));
+  ran(reports, fact({}));
   assert.deepEqual(Object.keys(reports.valid('a--b', 'one')), ['core/height']);
   assert.deepEqual(reports.valid('a--b', 'two'), {});
   assert.deepEqual(reports.valid('other--story', 'one'), {});
 });
 
-test('the next fact of a kind takes the place of the one before', () => {
+test('what a run reports takes the place of everything the run before it reported', () => {
   const reports = createReports();
-  reports.put(fact({}));
-  reports.put(fact({ rev: 'two', value: { height: 20, width: 958 } }));
+  ran(reports, fact({}), fact({ kind: 'core/render', value: { phase: 'played' } }));
+  ran(reports, fact({ rev: 'two', value: { height: 20, width: 958 } }));
   assert.deepEqual(reports.valid('a--b', 'one'), {});
+  assert.deepEqual(Object.keys(reports.valid('a--b', 'two')), ['core/height']);
   assert.deepEqual(reports.valid('a--b', 'two')['core/height'].value, { height: 20, width: 958 });
 });
 
-test('`put` says whether what is known changed', () => {
+test('`replace` says whether what is known changed', () => {
   const reports = createReports();
-  assert.equal(reports.put(fact({})), true);
-  assert.equal(reports.put(fact({ at: 2 })), false);
-  assert.equal(reports.put(fact({ value: { height: 11, width: 958 } })), true);
-  assert.equal(reports.put(fact({ value: { height: 11, width: 958 }, rev: 'two' })), true);
-});
-
-test('the facts of the project are kept apart from those of any story', () => {
-  const reports = createReports();
-  reports.put(fact({ kind: 'core/project', storyId: null, value: { parameters: {} } }));
-  assert.deepEqual(Object.keys(reports.valid(null, 'one')), ['core/project']);
-  reports.prune(() => false);
-  assert.deepEqual(Object.keys(reports.valid(null, 'one')), ['core/project']);
+  assert.equal(ran(reports, fact({})), true);
+  assert.equal(ran(reports, fact({ at: 2 })), false);
+  assert.equal(ran(reports, fact({ value: { height: 11, width: 958 } })), true);
+  assert.equal(ran(reports, fact({ value: { height: 11, width: 958 }, rev: 'two' })), true);
 });
 
 test('facts outlive the server, and those of a story that is gone are forgotten', () => {
@@ -55,8 +52,8 @@ test('facts outlive the server, and those of a story that is gone are forgotten'
     'nested/reports.json',
   );
   const first = createReports(file);
-  first.put(fact({}));
-  first.put(fact({ storyId: 'gone--story' }));
+  ran(first, fact({}));
+  ran(first, fact({ storyId: 'gone--story' }));
   first.prune((id) => id === 'a--b');
   first.flush();
   const second = createReports(file);
@@ -66,14 +63,12 @@ test('facts outlive the server, and those of a story that is gone are forgotten'
 
 test('everything kept for a story can be asked for, whatever its revision', () => {
   const reports = createReports();
-  reports.put(fact({}));
-  reports.put(
-    fact({ kind: 'core/render', rev: 'two', value: { phase: 'failed', status: 'error' } }),
-  );
+  ran(reports, fact({}));
   assert.deepEqual(
     reports.kept('a--b').map((report) => report.kind),
-    ['core/height', 'core/render'],
+    ['core/height'],
   );
+  assert.deepEqual(reports.valid('a--b', 'two'), {});
   assert.deepEqual(reports.kept('other--story'), []);
 });
 
@@ -81,9 +76,9 @@ test('two processes that keep one file each keep the stories they ran: a dev ser
   const file = path.join(mkdtempSync(path.join(tmpdir(), 'turbobook-reports-')), 'reports.json');
   const server = createReports(file);
   const commandLine = createReports(file);
-  server.put(fact({ storyId: 'a--one' }));
+  ran(server, fact({ storyId: 'a--one' }));
   server.flush();
-  commandLine.put(fact({ storyId: 'a--two' }));
+  ran(commandLine, fact({ storyId: 'a--two' }));
   commandLine.flush();
   const read = createReports(file);
   assert.deepEqual(Object.keys(read.valid('a--one', 'one')), ['core/height']);

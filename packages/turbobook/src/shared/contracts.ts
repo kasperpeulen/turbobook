@@ -408,11 +408,6 @@ export type Run = {
   /** Counts the runs inside this document, from 1. A switch to another story or a rerun adds one. A render in place does not. */
   run: number;
   storyId: StoryId;
-  /**
-   * The page's own URL, path and query, at the moment the message is sent. So it says which args
-   * and globals the page had then, and a host sees a story that rewrote its own URL.
-   */
-  url: string;
 };
 
 export type KeyInfo = {
@@ -426,22 +421,16 @@ export type KeyInfo = {
 
 export type Up = { turbobook: 2 } & Run &
   (
-    | { type: 'report'; kind: string; scope: ReportScope; mode: ReportMode; value: Json }
+    | { type: 'report'; kind: string; mode: ReportMode; value: Json }
     /**
      * A link to another story (`showStory`): the one thing a page asks of its host, which answers
      * by navigating it, with an entry in its history. Its args and globals are the session's. A
      * page never asks for args or globals: the manager owns them, and is their one writer.
      */
     | { type: 'show'; to: StoryId }
-    /** A key press outside an input, for the host's shortcuts. */
+    /** A key press outside an input, for the host's shortcuts. A host hears it only from a frame it holds. */
     | { type: 'key'; key: KeyInfo }
   );
-
-/**
- * No message goes down today. If one is ever needed it is posted to the frame's window in this
- * shape, and a story page ignores a `type` it does not know.
- */
-export type Down = { turbobook: 2; type: string };
 
 /**
  * Tells a message of a story page from anyone else's `postMessage`: this version, a whole envelope
@@ -449,7 +438,7 @@ export type Down = { turbobook: 2; type: string };
  * carries: a page of this version sends that right, or has a bug that a check here would hide.
  */
 export const isUp = (data: unknown): data is Up => {
-  const { turbobook, doc, run, storyId, url, type } = (
+  const { turbobook, doc, run, storyId, type } = (
     typeof data === 'object' && data !== null ? data : {}
   ) as Record<string, unknown>;
   return (
@@ -457,7 +446,6 @@ export const isUp = (data: unknown): data is Up => {
     typeof doc === 'string' &&
     Number.isInteger(run) &&
     typeof storyId === 'string' &&
-    typeof url === 'string' &&
     (type === 'report' || type === 'show' || type === 'key')
   );
 };
@@ -493,26 +481,23 @@ export const isUp = (data: unknown): data is Up => {
 
 /** A fact is replaced by the next one. A stream is appended to, and lives only in the tab. */
 export type ReportMode = 'fact' | 'stream';
-/** About one story, or about the project (the same whichever story ran). */
-export type ReportScope = 'story' | 'project';
 
 /** `<addon>/<name>`: a report starts with the name of the addon that makes it, and `core/` is the core's own. */
 export type ReportKind = `${string}/${string}`;
+/** Every report is about the story whose run made it. */
 export type ReportDef<T> = {
   kind: string;
   mode: ReportMode;
-  scope: ReportScope;
   readonly value?: T;
 };
 
 /** `kind` is `<addon id>/<name>`. An addon's manager and preview halves share the definition. */
 export const defineReport = <T>(
   kind: string,
-  options: { mode?: ReportMode; scope?: ReportScope } = {},
+  options: { mode?: ReportMode } = {},
 ): ReportDef<T> => ({
   kind,
   mode: options.mode ?? 'fact',
-  scope: options.scope ?? 'story',
 });
 
 export type Status = 'pending' | 'success' | 'warning' | 'error';
@@ -665,8 +650,7 @@ export const reports = {
  */
 export type ServerReport<T = Json> = {
   kind: string;
-  /** `null` for a project fact. */
-  storyId: StoryId | null;
+  storyId: StoryId;
   value: T;
   at: number;
   /** The source revision the run saw. See `Story.rev`. */
@@ -1178,8 +1162,6 @@ export type Turbobook = {
   stop(): Promise<void>;
   /** Switches watch mode (`TestRun.watching`). */
   watch(watching: boolean): void;
-  /** For a run the server started itself (a test run). `storyId` null for a project fact. */
-  report<T>(def: ReportDef<T>, storyId: StoryId | null, value: T): void;
 };
 
 // ─────────────────────── 8. What an addon is ───────────────────────
