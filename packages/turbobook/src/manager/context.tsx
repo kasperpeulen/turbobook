@@ -1,7 +1,7 @@
 import type { QueryClient } from '@tanstack/react-query';
 import { useRouter } from '@tanstack/react-router';
 
-import type { ManagerTool, Panel } from './addon.ts';
+import type { Brand, ManagerTool, Panel } from './addon.ts';
 
 export type { Panel };
 
@@ -50,6 +50,8 @@ export type Context = {
   tools: ManagerTool[];
   page: Page;
   components: DocsComponents;
+  /** The project's brand, from its manager file (`defineManager`). */
+  brand?: Brand;
 };
 
 /** The router knows its routes only when it runs, so its own types do not say what its context is. This is the one place that does. */
@@ -57,6 +59,12 @@ const useContext = () => useRouter().options.context as Context;
 
 /** What the page that is open was made with. */
 export const usePage = (): Page => useContext().page;
+
+/** The project's brand, if its manager file gives one. */
+export const useBrand = (): Brand | undefined => useContext().brand;
+
+/** The name a page's title ends with: the brand's, or Turbobook's. */
+export const useBrandName = (): string => useContext().brand?.title ?? 'Turbobook';
 
 /** The docs components the manager links (`DocsComponents`). */
 export const useDocsComponents = (): DocsComponents => useContext().components;

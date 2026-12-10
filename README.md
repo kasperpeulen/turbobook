@@ -240,6 +240,10 @@ export default defineConfig({
 });
 ```
 
+The order of the sidebar is the order of the `stories` patterns, and within one pattern by name. That is not Storybook's: without sorters Storybook keeps the order of the files. A project that wants another order says so as Storybook's `main.ts` now does, and the sorters are Storybook's, so one moves over as it is: `turbobook({ storySorts: [{ order: ['Introduction', 'Example', ['Button', '*']] }] })`, a sort object, an order, or a comparator, each breaking the ties of those before it. It runs in Node, where the index is built.
+
+A project's brand is in its manager file, where Storybook's `manager.ts` has it, and the logo is a real import: `export default defineManager({ brand: { title: 'Acme UI', url: 'https://acme.dev', image: logo } })`. That file is in the manager's graph and in the server's render, so the brand is in the first HTML. Without one, the brand is Turbobook's.
+
 The renderer is not named here: the project's preview file imports `definePreview` from it, and the plugin follows that import to the renderer's half for Node, which reads a component's props. A Vue project writes:
 
 ```ts
