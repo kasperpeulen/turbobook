@@ -15,6 +15,7 @@
   "devDependencies": {
     "@tailwindcss/vite": "^4.3.5",
     "@turbobook/addon-a11y": "workspace:*",
+    "@turbobook/addon-measure": "workspace:*",
     "@turbobook/addon-outline": "workspace:*",
     "@turbobook/react": "workspace:*",
     "@types/react": "^19.3.3",

@@ -1,0 +1,47 @@
+/* Storybook's measure: four boxes in its colours, and labels on the bands. */
+.turbobook-measure {
+  position: fixed;
+  inset: 0;
+  z-index: 2147483647;
+  pointer-events: none;
+  font:
+    600 11px/1 system-ui,
+    sans-serif;
+}
+.turbobook-measure > div {
+  position: fixed;
+  box-sizing: border-box;
+  border-style: solid;
+}
+.turbobook-measure-margin {
+  border-color: #f6b26ba8;
+}
+.turbobook-measure-border {
+  border-color: #ffe599a8;
+}
+.turbobook-measure-padding {
+  border-color: #93c47d8c;
+}
+.turbobook-measure-content {
+  background: #6fa8dca8;
+}
+.turbobook-measure-label {
+  position: absolute;
+  padding: 2px 4px;
+  border-radius: 3px;
+  color: #fff;
+  white-space: nowrap;
+}
+.turbobook-measure-margin > .turbobook-measure-label:not(.turbobook-measure-border-label) {
+  background: #e69138;
+}
+.turbobook-measure-padding > .turbobook-measure-label {
+  background: #6aa84f;
+}
+.turbobook-measure-size {
+  background: #3d85c6;
+}
+.turbobook-measure-label.turbobook-measure-border-label {
+  background: #ffe599;
+  color: #333;
+}

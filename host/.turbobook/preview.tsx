@@ -1,4 +1,5 @@
 import a11y from '@turbobook/addon-a11y/preview';
+import measure from '@turbobook/addon-measure/preview';
 import outline from '@turbobook/addon-outline/preview';
 import { definePreview } from '@turbobook/react';
 
@@ -9,7 +10,7 @@ import '../src/theme.css';
 // The real Storybook that `pnpm compare` builds has its own copy of this file, real/.storybook/preview.tsx: keep the two in step.
 export default definePreview({
   // The preview entries of the addons, each as its function gives it. The addons themselves are listed in vite.config.ts.
-  addons: [outline(), a11y(), file()],
+  addons: [measure(), outline(), a11y(), file()],
   parameters: {
     layout: 'padded',
   },

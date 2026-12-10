@@ -1032,17 +1032,14 @@ export type Tool<TIcon = IconName> = {
   items?: { value: Json; title: string; icon?: TIcon }[];
   /** Show the chosen item's title in the toolbar. */
   dynamicTitle?: boolean;
-} &
   /**
-   * A global, which a story reads. What it is while the session does not hold it is the preview
-   * file's `initialGlobals`, which the story page starts with and the server reads from the same
-   * file: so the toolbar and the story start from one value, and the tool has no default of its own.
+   * Who reads it. What a global is while the session does not hold it is the preview file's
+   * `initialGlobals`, which the story page starts with and the server reads from the same file: so
+   * the toolbar and the story start from one value, and a tool has no default of its own. A value
+   * only the manager reads is undefined until it is set, and the manager knows what that means.
    */
-  (
-    | { reader: 'story' }
-    /** A value only the manager reads, and what it is while the session does not hold it. The session and both URLs hold only what differs from it, as they do for args. */
-    | { reader: 'manager'; default?: Json }
-  );
+  reader: 'story' | 'manager';
+};
 
 /**
  * The core's two tools that a project, a component and a story set through `parameters`, in

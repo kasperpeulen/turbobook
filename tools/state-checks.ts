@@ -82,7 +82,11 @@ let alone: { renders: string; title: string; frames: number; problems: string[] 
     await page.getByRole('menuitemradio', { name: item }).click();
   };
   await choose('Background', 'dark');
-  await choose('Zoom', '125%');
+  // Zoom is Storybook's: a field behind the percentage.
+  await page.getByRole('toolbar').getByRole('button', { name: /^Zoom/ }).click();
+  await page.getByRole('textbox', { name: 'Zoom percentage' }).fill('125');
+  await page.keyboard.press('Enter');
+  await page.keyboard.press('Escape');
   await page.getByRole('switch', { name: 'Grid' }).click();
   await page.getByRole('radio', { name: 'large' }).check();
   await frame(page).locator('.storybook-button--large').waitFor();

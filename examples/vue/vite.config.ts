@@ -1,4 +1,5 @@
 import a11y from '@turbobook/addon-a11y';
+import measure from '@turbobook/addon-measure';
 import outline from '@turbobook/addon-outline';
 import vue from '@vitejs/plugin-vue';
 import { turbobook } from 'turbobook/vite';
@@ -17,7 +18,7 @@ export default defineConfig({
     turbobook({
       stories: ['src/**/*.stories.ts', 'src/**/*.mdx'],
       // Each addon is an imported function, and each is listed once more in .turbobook/preview.ts.
-      addons: [outline(), a11y(), file()],
+      addons: [measure(), outline(), a11y(), file()],
     }),
   ],
 });

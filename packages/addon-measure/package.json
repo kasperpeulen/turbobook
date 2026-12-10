@@ -1,0 +1,22 @@
+{
+  "name": "@turbobook/addon-measure",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./addon.ts",
+    "./preview": "./src/preview.ts",
+    "./manager": "./src/manager.tsx",
+    "./package.json": "./package.json"
+  },
+  "dependencies": {
+    "@storybook/icons": "^2.2.0"
+  },
+  "devDependencies": {
+    "@types/react": "^19.3.3",
+    "turbobook": "workspace:*"
+  },
+  "peerDependencies": {
+    "turbobook": "workspace:*"
+  }
+}

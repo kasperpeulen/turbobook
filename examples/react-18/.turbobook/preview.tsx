@@ -1,4 +1,5 @@
 import a11y from '@turbobook/addon-a11y/preview';
+import measure from '@turbobook/addon-measure/preview';
 import outline from '@turbobook/addon-outline/preview';
 import { definePreview } from '@turbobook/react';
 
@@ -10,7 +11,7 @@ import '../../../host/src/theme.css';
 // are made with the host's own preview file, which says the same; this one is what Turbobook reads
 // for the project (its renderer, its tools).
 export default definePreview({
-  addons: [outline(), a11y(), file()],
+  addons: [measure(), outline(), a11y(), file()],
   parameters: { layout: 'padded' },
   decorators: [
     (Story, { globals }) => (

@@ -1,5 +1,6 @@
 import tailwindcss from '@tailwindcss/vite';
 import a11y from '@turbobook/addon-a11y';
+import measure from '@turbobook/addon-measure';
 import outline from '@turbobook/addon-outline';
 import react from '@vitejs/plugin-react';
 import { turbobook } from 'turbobook/vite';
@@ -26,7 +27,7 @@ export default defineConfig({
       ],
       // Each addon is an imported function, and each is listed once more in .turbobook/preview.tsx.
       // Controls, Actions, Interactions and Docs are core: nothing is listed for them.
-      addons: [outline(), a11y(), file()],
+      addons: [measure(), outline(), a11y(), file()],
       // `vitest` compares every story with the picture of it that is kept next to its file, made on
       // CI's Linux. A story tagged `!screenshot` has none.
       screenshots: true,

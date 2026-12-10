@@ -254,9 +254,8 @@ const withoutKeys = (record: Globals, keys: string[]): Globals =>
  * then the project's own, read from its preview file. A tool of the project takes the place of the
  * one it names, where that stood: that is how a project gives `background` its own colours.
  * With them what each value is while the session does not hold it (`defaults`: the preview file's
- * `initialGlobals`, which a story page starts with too, and the defaults of what only the manager
- * reads), which of them only the manager reads (`mine`), and what of the preview file could not be
- * read (`problems`). The
+ * `initialGlobals`, which a story page starts with too), which of them only the manager reads
+ * (`mine`), and what of the preview file could not be read (`problems`). The
  * root's loader has asked for the project's, and everything that reads a value is drawn under the root.
  */
 export function useTools() {
@@ -275,16 +274,7 @@ function toolsOf(list: ManagerTool[], initialGlobals: Globals) {
   const all = [...byName.values()];
   return {
     tools: all,
-    defaults: {
-      ...initialGlobals,
-      ...Object.fromEntries(
-        all.flatMap((tool) =>
-          tool.reader === 'manager' && 'default' in tool && tool.default !== undefined
-            ? [[tool.name, tool.default]]
-            : [],
-        ),
-      ),
-    } as Globals,
+    defaults: initialGlobals,
     mine: all.filter((tool) => tool.reader === 'manager').map((tool) => tool.name),
   };
 }
@@ -314,8 +304,8 @@ export function useGlobals(): Globals {
 
 /**
  * One value of the session, by its name: a global, or the value of a tool only the manager reads,
- * as the canvas reads `zoom`. It is its tool's default while the session does not hold it, and
- * there is a way to set it. (A link can name a value that is the default. It is held until one is set.)
+ * as the canvas reads `zoom`. It is the preview file's `initialGlobals` while the session does not
+ * hold it, and there is a way to set it. (A link can name a value that is the default. It is held until one is set.)
  */
 export function useGlobal<T>(
   key: string,

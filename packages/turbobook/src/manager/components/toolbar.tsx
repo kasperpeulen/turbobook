@@ -1,15 +1,19 @@
 import {
   AlertIcon,
   BottomBarIcon,
+  CheckIcon,
   CloseIcon,
+  EditorIcon,
   ExpandIcon,
+  LinkIcon,
   MenuIcon,
   RefreshIcon,
   ShareAltIcon,
   SidebarAltIcon,
   SyncIcon,
 } from '@storybook/icons';
-import type { ReactNode } from 'react';
+import { useQuery } from '@tanstack/react-query';
+import { useState, type ReactNode } from 'react';
 
 import { sameArg } from '../../shared/conditions.ts';
 import {
@@ -21,10 +25,13 @@ import {
 } from '../../shared/contracts.ts';
 import type { ToolIcon } from '../addon.ts';
 import { useManager } from '../context.tsx';
+import { useOpenInEditor } from '../editor.ts';
 import { toggle, toggleFullScreen } from '../layout.ts';
 import { cn } from '../lib/utils.ts';
+import { story as storyOf } from '../read.ts';
 import { rerun } from '../rerun.ts';
 import { useGlobal, usePageState, useToolbarParameters, useTools } from '../session.ts';
+import { useShortcuts } from '../shortcuts.ts';
 import { iconOf } from './icons.ts';
 import { Tool } from './tool.tsx';
 import { Button } from './ui/button.tsx';
@@ -234,18 +241,56 @@ function Menu({ tool, own, locked }: Props) {
   );
 }
 
-/** The two buttons about a story's frame are for a page that has a canvas. A story that does not exist has a URL, and none. */
+/** The buttons about the story in the canvas are for a page that has one. A story that does not exist has a URL, and none. */
 const ON_CANVAS = 'on-canvas:inline-flex hidden';
 
-/** The story's own page, with the args and globals it has here. */
-function OpenAlone({ storyId }: { storyId: StoryId }) {
+/**
+ * The buttons about the story in the canvas, as Storybook has them: open it alone, copy a link to
+ * it, and open its file in the editor where a server can do that. Each has its key too, which the
+ * shortcuts page lists.
+ */
+function StoryButtons({ storyId }: { storyId: StoryId }) {
   const { basename } = useManager();
+  const alone = storyPageUrl(basename, usePageState(storyId));
+  const { data: story } = useQuery(storyOf(storyId));
+  const open = useOpenInEditor();
+  const edit = open && story && (() => open({ file: story.importPath }));
+  const [copied, setCopied] = useState<'Copied' | 'Could not copy'>();
+  // The manager's URL is the whole state of the page: the story, its args, its globals, the panel.
+  // There is no clipboard where the page is not a secure context: a dev server on another machine's address.
+  const copy = async () => {
+    const said = await navigator.clipboard
+      ?.writeText(window.location.href)
+      .then(() => 'Copied' as const)
+      .catch(() => undefined);
+    setCopied(said ?? 'Could not copy');
+    setTimeout(() => setCopied(undefined), 2000);
+  };
+  useShortcuts({
+    copyStoryLink: () => void copy(),
+    openInIsolation: () => window.open(alone, '_blank', 'noopener,noreferrer'),
+    ...(edit && { openInEditor: edit }),
+  });
   return (
-    <Tool label="Open the story page in a new tab" className={ON_CANVAS}>
-      <a href={storyPageUrl(basename, usePageState(storyId))} target="_blank" rel="noreferrer">
-        <ShareAltIcon />
-      </a>
-    </Tool>
+    <>
+      <Tool label="Open the story page in a new tab" className={ON_CANVAS}>
+        <a href={alone} target="_blank" rel="noreferrer">
+          <ShareAltIcon />
+        </a>
+      </Tool>
+      <Tool label={copied ?? 'Copy story link'} className={ON_CANVAS}>
+        <button type="button" onClick={() => void copy()}>
+          {copied === 'Copied' ? <CheckIcon /> : <LinkIcon />}
+        </button>
+      </Tool>
+      {edit && (
+        <Tool label="Open in editor" className={ON_CANVAS}>
+          <button type="button" onClick={edit}>
+            <EditorIcon />
+          </button>
+        </Tool>
+      )}
+    </>
   );
 }
 
@@ -269,6 +314,7 @@ export function Toolbar({
   optionsOf?: StoryId;
 }) {
   const { tools, defaults, problems: project } = useTools();
+  useShortcuts({ remount: rerun });
   // The globals the open story sets itself: their tools show the story's value, and are locked.
   const set = useToolbarParameters(storyId).globals;
   // What of that story's parameters the server could not read for the toolbar, with the preview file's.
@@ -294,12 +340,12 @@ export function Toolbar({
       })}
       {problems.length > 0 && <Unread problems={problems} />}
       <div className="ml-auto flex items-center gap-1 pl-2">
-        <Tool label="Reload story" className={ON_CANVAS}>
+        <Tool label={'Reload story'} className={ON_CANVAS}>
           <button type="button" onClick={rerun}>
             <SyncIcon />
           </button>
         </Tool>
-        {storyId && <OpenAlone storyId={storyId} />}
+        {storyId && <StoryButtons storyId={storyId} />}
         <Tool label="Show addon panel" className="panel-away:wide:inline-flex hidden">
           <button type="button" onClick={() => toggle('panel')}>
             <BottomBarIcon className="panel-right:hidden" />
