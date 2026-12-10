@@ -17,7 +17,7 @@ import {
   type ParsedLocation,
 } from '@tanstack/react-router';
 import { setupRouterSsrQueryIntegration } from '@tanstack/react-router-ssr-query';
-import { useEffect, useState } from 'react';
+import { useEffect } from 'react';
 
 import { isLeaf, type Row } from '../shared/tree.ts';
 import {
@@ -53,14 +53,12 @@ export const useParams = (): Record<string, string> => useRouteParams({ strict: 
  * arrives (the Accessibility panel's `?a11y=`, from its "Copy link"). The dev server renders the
  * page with it; a static page, which a file server cannot give its query, gets it once it has come
  * to life. Then it is taken out of the URL, so it does not travel on with the links to other
- * pages, as in Storybook. What it said last is kept: the part follows it when it changes.
+ * pages, as in Storybook. It is what the URL says now: the part keeps what it made of it.
  */
 export function useLinkParameter(name: string): string | undefined {
   const raw = useLocation({ select: (location) => (location.search as Search)[name] });
   // The router reads a value that looks like a number as one: text is what a link said.
   const value = typeof raw === 'string' || typeof raw === 'number' ? String(raw) : undefined;
-  const [arrived, setArrived] = useState(value);
-  if (value !== undefined && value !== arrived) setArrived(value);
   const navigate = useNavigate();
   useEffect(() => {
     if (value !== undefined)
@@ -72,7 +70,7 @@ export function useLinkParameter(name: string): string | undefined {
         resetScroll: false,
       });
   }, [value, name, navigate]);
-  return arrived;
+  return value;
 }
 
 /** What a loader is handed: the parameters in its path, where the router is going, and the cache its answers go into. */

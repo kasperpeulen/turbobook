@@ -176,10 +176,13 @@ function show() {
       )
       .join('\n'),
   );
-  // One element that was chosen is scrolled into view, once each time it is chosen.
+  // One element that was chosen is scrolled into view when it is chosen, and again when a new run
+  // has found it. A selector the page cannot read scrolls nowhere: the style sheet skips it too.
   const chosen = element === undefined ? undefined : selectors[0];
   if (chosen !== undefined && chosen !== jumped)
-    document.querySelector(chosen)?.scrollIntoView({ block: 'center', behavior: 'smooth' });
+    try {
+      document.querySelector(chosen)?.scrollIntoView({ block: 'center', behavior: 'smooth' });
+    } catch {}
   jumped = chosen;
 }
 channel.onState(show);

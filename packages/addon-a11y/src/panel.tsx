@@ -7,7 +7,7 @@ import {
   LocationIcon,
   ShareAltIcon,
 } from '@storybook/icons';
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { reports } from 'turbobook/contracts';
 import {
   api,
@@ -99,11 +99,19 @@ export default function A11yPanel() {
       setOpen((open) => ({ ...open, [`${linked.list}/${linked.rule}`]: true }));
     }
   }
-  // The element is chosen in the story once the page has come to life: the story's own globals are the tab's.
+  // The element is chosen in the story once the page has come to life (the story's own globals are
+  // the tab's), and its rule is scrolled into view, as in Storybook. Then the link leaves the URL.
+  const rules = useRef<HTMLDivElement>(null);
   useEffect(() => {
     const element = readLink(link);
-    if (element) setHighlight(element);
+    if (!element) return;
+    setHighlight(element);
+    rules.current
+      ?.querySelector(`[data-rule="${CSS.escape(element.rule)}"]`)
+      ?.scrollIntoView({ block: 'center' });
   }, [link, setHighlight]);
+  // Until then the element of the link is the chosen one: the first paint shows it so.
+  const chosen = highlight ?? linked;
 
   // A run that starts takes the facts of the one before away, so the panel keeps what the tab's last
   // check found while the next run is under way. A run that is over without a check has none: it
@@ -168,6 +176,7 @@ export default function A11yPanel() {
 
   return (
     <Tabs
+      ref={rules}
       value={list}
       onValueChange={choose}
       className="gap-0"
@@ -256,9 +265,7 @@ export default function A11yPanel() {
                     lit={lit(rule.id)}
                     onLight={drawn ? () => light(rule.id) : undefined}
                     chosen={
-                      highlight?.list === each && highlight.rule === rule.id
-                        ? highlight.element
-                        : undefined
+                      chosen?.list === each && chosen.rule === rule.id ? chosen.element : undefined
                     }
                     onChoose={(element) =>
                       setHighlight(
@@ -401,7 +408,9 @@ function Rule({
                 node={node}
                 chosen={chosen === index}
                 // An element that is in a shadow tree or a frame gets no line, and is not scrolled to.
-                onChoose={onLight && node.target.length === 1 ? () => onChoose(index) : undefined}
+                onChoose={node.target.length === 1 ? onLight && (() => onChoose(index)) : undefined}
+                // Inside a shadow tree or a frame: no line, so nothing to jump to.
+                jumps={node.target.length === 1}
                 link={linkTo(index)}
               />
             ))}
@@ -424,20 +433,28 @@ function Element({
   node,
   chosen,
   onChoose,
+  jumps,
   link,
 }: {
   node: A11yNode;
   chosen: boolean;
+  /** Absent while there is nothing to draw from (a run is under way). */
   onChoose?: () => void;
+  jumps: boolean;
   link: string;
 }) {
-  const [copied, setCopied] = useState(false);
+  const where = useId();
+  const [copied, setCopied] = useState<'Copied' | 'Copy failed'>();
   const copy = async () => {
     const url = new URL(window.location.href);
     url.searchParams.set('a11y', link);
-    await navigator.clipboard.writeText(url.href);
-    setCopied(true);
-    setTimeout(() => setCopied(false), 2000);
+    // There is no clipboard where the page is not a secure context: a dev server on another machine's address.
+    const said = await navigator.clipboard
+      ?.writeText(url.href)
+      .then(() => 'Copied' as const)
+      .catch(() => undefined);
+    setCopied(said ?? 'Copy failed');
+    setTimeout(() => setCopied(undefined), 2000);
   };
   return (
     <li
@@ -449,20 +466,30 @@ function Element({
       data-chosen={chosen || undefined}
     >
       <div className="flex items-start gap-2">
-        <code className="min-w-0 flex-1 font-mono text-[12px] break-words">
+        <code id={where} className="min-w-0 flex-1 font-mono text-[12px] break-words">
           {node.target.join(' » ')}
         </code>
+        {/* Each button says which element it is about: there is one pair per element. */}
+        {jumps && (
+          <button
+            type="button"
+            className={ACTION}
+            aria-pressed={chosen}
+            aria-describedby={where}
+            disabled={!onChoose}
+            onClick={onChoose}
+          >
+            <LocationIcon /> Jump to element
+          </button>
+        )}
         <button
           type="button"
           className={ACTION}
-          aria-pressed={chosen}
-          disabled={!onChoose}
-          onClick={onChoose}
+          aria-describedby={where}
+          onClick={() => void copy()}
         >
-          <LocationIcon /> Jump to element
-        </button>
-        <button type="button" className={ACTION} onClick={() => void copy()}>
-          {copied ? <CheckIcon /> : <CopyIcon />} {copied ? 'Copied' : 'Copy link'}
+          {copied === 'Copied' ? <CheckIcon /> : <CopyIcon />}
+          <span aria-live="polite">{copied ?? 'Copy link'}</span>
         </button>
       </div>
       {node.html && (
