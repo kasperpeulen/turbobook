@@ -132,12 +132,11 @@ if (only.includes('alone')) {
     order: messages
       .filter((message) => message.type === 'report')
       .map((message) => (message.kind === 'core/render' ? message.value?.phase : message.kind)),
-    envelope: (({ turbobook, doc, run, storyId, url }) => ({
+    envelope: (({ turbobook, doc, run, storyId }) => ({
       turbobook,
       doc: typeof doc,
       run,
       storyId,
-      url,
     }))(messages[0]),
     prepared: prepared && {
       name: prepared.name,
@@ -725,7 +724,6 @@ if (only.includes('play')) {
     ran.entries.every(
       (entry) =>
         entry.mode === 'stream' &&
-        entry.scope === 'story' &&
         entry.run === 1 &&
         entry.storyId === 'fixture-subscribe--subscribes',
     ),

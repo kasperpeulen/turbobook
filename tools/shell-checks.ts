@@ -1,10 +1,13 @@
 // Checks on the shell. Usage: node tools/shell-checks.ts <base> [--static]
 //  1. The layout a browser remembers is there before the manager's JavaScript runs, and nothing moves when it does.
-//  2. Shortcuts hide and show the sidebar, the panel and the toolbar, and move the panel.
+//  2. Shortcuts hide and show the sidebar, the panel and the toolbar, and move the panel. A key
+//     pressed in the story frame reaches them, and the same message from another window does not.
 //  3. A drag changes a size, and a reload keeps it.
 //  4. A narrow screen has the bar, and the sidebar and the panel as drawers.
 //  5. A story that does not exist shows its error next to a sidebar that still works (dev only).
 import { chromium, type Page } from 'playwright-core';
+
+import type { Up } from '../packages/turbobook/src/shared/contracts.ts';
 
 /** A layout shift, as Chrome reports it. Not in TypeScript's own types of the DOM. */
 type LayoutShift = PerformanceEntry & { value: number; hadRecentInput: boolean };
@@ -119,6 +122,34 @@ const layouts: [string, Record<string, string> | undefined, Record<string, strin
     { sidebar: null, toolbar: null, canvas: '0 0 1440 900', panel: null },
   ],
 ];
+// Tabs that do not fit, in a narrow panel at the right: the button that scrolls them on is there before the JavaScript.
+{
+  const scrollButtons = (page: Page) =>
+    page.evaluate(() =>
+      [...document.querySelectorAll('.turbobook-tabs-scroll')].map(
+        (button) => getComputedStyle(button).display,
+      ),
+    );
+  const bare = await open({
+    remembered: { 'panel-position': 'right', '--panel-width': '300px' },
+    scripts: false,
+  });
+  await bare.goto(story, { waitUntil: 'domcontentloaded' });
+  // A scroll state is known after a layout of the page.
+  await bare
+    .waitForFunction(
+      () =>
+        getComputedStyle(document.querySelectorAll('.turbobook-tabs-scroll')[1]).display === 'flex',
+      null,
+      { timeout: 3000 },
+    )
+    .catch(() => {});
+  expect('tabs that do not fit, before the JavaScript', await scrollButtons(bare), [
+    'none',
+    'flex',
+  ]);
+  await bare.context().close();
+}
 for (const [name, remembered, expected] of layouts) {
   const bare = await open({ remembered, scripts: false });
   await bare.goto(story, { waitUntil: 'domcontentloaded' });
@@ -166,6 +197,32 @@ for (const [name, remembered, expected] of layouts) {
     panel: null,
   });
   await page.keyboard.press('Alt+KeyF');
+
+  // A key pressed in the story goes up to the shortcuts, from the frame the manager holds. The same
+  // message from a window the manager does not hold (here the manager's own) is nobody's.
+  const shown = { sidebar: '0 0 299 900', panel: '300 600 1140 300' };
+  const parts = async () => {
+    const { sidebar, panel } = await boxes(page);
+    return { sidebar, panel };
+  };
+  await page.frameLocator('iframe[data-story-frame]').locator('body').press('Alt+KeyF');
+  await page.waitForTimeout(100);
+  expect('a key in the story frame reaches the shortcuts', await parts(), {
+    sidebar: null,
+    panel: null,
+  });
+  await page.frameLocator('iframe[data-story-frame]').locator('body').press('Alt+KeyF');
+  await page.waitForTimeout(100);
+  expect('and back', await parts(), shown);
+  await page.evaluate(() => {
+    const key = { key: 'ƒ', code: 'KeyF', alt: true, ctrl: false, meta: false, shift: false };
+    window.postMessage(
+      { turbobook: 2, doc: 'stranger', run: 1, storyId: 'x', type: 'key', key } satisfies Up,
+      '*',
+    );
+  });
+  await page.waitForTimeout(100);
+  expect('a key from a window the manager holds no frame of does nothing', await parts(), shown);
 
   // The keys 1, 2 and 3 move the focus to the sidebar, the canvas and the panel, and show a part that is hidden.
   const focused = () =>

@@ -7,6 +7,8 @@ import {
   type Manager,
 } from '../../../.turbobook/in-manager.tsx';
 import preview from '../../../.turbobook/preview.tsx';
+import { ActionsBadge } from '../../addons/actions/panel.tsx';
+import { actionCalls } from '../../shared/actions.ts';
 import StoryRoute from './story.tsx';
 
 const url = `/story/${SHOWN}`;
@@ -119,3 +121,54 @@ export const PanelAtTheRight = meta.story({
 
 /** A project without an addon that has a panel: the canvas has the page. */
 export const WithoutPanels = meta.story({ parameters: page({ panels: [] }) });
+
+/** A panel without a fact draws what its tab says itself: Actions counts the calls this tab heard. */
+export const ATabThatCounts = meta.story({
+  parameters: page({
+    panels: [
+      { name: 'controls', title: 'Controls' },
+      { name: 'actions', title: 'Actions', badge: ActionsBadge },
+      { name: 'interactions', title: 'Interactions', fact: 'core/test' },
+    ],
+    reports: [1, 2, 3].map((second) => ({
+      def: actionCalls,
+      storyId: SHOWN,
+      value: { name: 'onClick', args: [], at: Date.UTC(2026, 0, 15, 9, 30, second) },
+    })),
+  }),
+  play: ({ canvas, expect }) => {
+    if (!isWide()) return;
+    expect(canvas.getByLabelText('3 calls')).toHaveTextContent('3');
+  },
+});
+
+/**
+ * Tabs that do not fit scroll, and a button at the side that has more scrolls them on, as in
+ * Storybook. The stylesheet knows which side has more, so the button is there from the first paint.
+ */
+export const TabsThatDoNotFit = meta.story({
+  parameters: page({
+    panels: [
+      ...PANELS,
+      ...['Accessibility', 'Visual tests', 'Design', 'Performance', 'Coverage'].map((title) => ({
+        name: title.toLowerCase().replace(' ', '-'),
+        title,
+      })),
+    ],
+  }),
+  decorators: [(Story) => <div className="w-[520px]">{Story()}</div>],
+  play: async ({ canvas, userEvent, expect, waitFor }) => {
+    if (!isWide()) return;
+    const back = canvas.getByLabelText('Scroll backward');
+    const on = canvas.getByLabelText('Scroll forward');
+    // A scroll state is known after a layout.
+    await waitFor(() =>
+      expect([back, on].map((button) => getComputedStyle(button).display)).toEqual([
+        'none',
+        'flex',
+      ]),
+    );
+    await userEvent.click(on);
+    await waitFor(() => expect(getComputedStyle(back).display).toBe('flex'));
+  },
+});

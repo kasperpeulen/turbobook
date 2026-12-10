@@ -197,7 +197,12 @@ export function createAppRouter({ components, project, ...linked }: Routes, page
     basepath: page.basename,
     context: {
       queryClient,
-      panels: panels.map(({ name, title, fact }) => ({ name, title, fact: fact?.kind })),
+      panels: panels.map(({ name, title, fact, badge }) => ({
+        name,
+        title,
+        fact: fact?.kind,
+        badge,
+      })),
       tools,
       page,
       components,
