@@ -332,26 +332,33 @@ const of = (result: A11yResult, list: A11yList) =>
       () => new URL(copied).searchParams.get('a11y'),
       'violations.color-contrast.1',
     );
-    // That link, without the page's scripts: the server has the rule open.
-    blocked = true;
-    await page.route(scripts, (route) => route.abort());
-    await page.goto(copied, { waitUntil: 'load' });
-    await expect(
-      'a link to an element: the server renders its rule open',
-      async () => (await rules()).find(([id]) => id === 'color-contrast')?.[3],
-      true,
-    );
-    await page.unroute(scripts);
-    blocked = false;
+    // That link, without the page's scripts: the dev server has the rule open. A file server cannot read a query.
+    if (live) {
+      blocked = true;
+      await page.route(scripts, (route) => route.abort());
+      await page.goto(copied, { waitUntil: 'load' });
+      await expect(
+        'a link to an element: the server renders its rule open',
+        async () => (await rules()).find(([id]) => id === 'color-contrast')?.[3],
+        true,
+      );
+      await page.unroute(scripts);
+      blocked = false;
+    }
     await page.goto(copied, { waitUntil: 'load' });
     await page.waitForFunction(
       (id) => window.__turbobookHydrated && window.__ended.includes(id),
       HARD,
     );
     await expect(
-      'alive: the element is chosen in the story, and the parameter leaves the URL',
-      async () => [await highlight(), await lined(), new URL(page.url()).searchParams.has('a11y')],
-      [{ list: 'violations', rule: 'color-contrast', element: 0 }, 1, false],
+      'alive: the rule is open, the element is chosen in the story, and the parameter leaves the URL',
+      async () => [
+        (await rules()).find(([id]) => id === 'color-contrast')?.[3],
+        await highlight(),
+        await lined(),
+        new URL(page.url()).searchParams.has('a11y'),
+      ],
+      [true, { list: 'violations', rule: 'color-contrast', element: 0 }, 1, false],
     );
     await rule('color-contrast').getByRole('button', { name: 'Jump to element' }).first().click();
   }

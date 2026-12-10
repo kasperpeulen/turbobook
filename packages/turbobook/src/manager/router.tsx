@@ -50,19 +50,20 @@ export const useParams = (): Record<string, string> => useRouteParams({ strict: 
 
 /**
  * A parameter of the manager's query that a link brings for one part, which reads it as the page
- * arrives (the Accessibility panel's `?a11y=`, from its "Copy link"). The server renders the page
- * with it; once the page has come to life it is taken out of the URL, so it does not travel on
- * with the links to other pages, as in Storybook.
+ * arrives (the Accessibility panel's `?a11y=`, from its "Copy link"). The dev server renders the
+ * page with it; a static page, which a file server cannot give its query, gets it once it has come
+ * to life. Then it is taken out of the URL, so it does not travel on with the links to other
+ * pages, as in Storybook. What it said last is kept: the part follows it when it changes.
  */
 export function useLinkParameter(name: string): string | undefined {
-  const value = useLocation({ select: (location) => (location.search as Search)[name] });
+  const raw = useLocation({ select: (location) => (location.search as Search)[name] });
   // The router reads a value that looks like a number as one: text is what a link said.
-  const [arrived] = useState(() =>
-    typeof value === 'string' || typeof value === 'number' ? String(value) : undefined,
-  );
+  const value = typeof raw === 'string' || typeof raw === 'number' ? String(raw) : undefined;
+  const [arrived, setArrived] = useState(value);
+  if (value !== undefined && value !== arrived) setArrived(value);
   const navigate = useNavigate();
   useEffect(() => {
-    if (arrived !== undefined)
+    if (value !== undefined)
       void navigate({
         to: '.',
         search: (search: Search) =>
@@ -70,7 +71,7 @@ export function useLinkParameter(name: string): string | undefined {
         replace: true,
         resetScroll: false,
       });
-  }, [arrived, name, navigate]);
+  }, [value, name, navigate]);
   return arrived;
 }
 

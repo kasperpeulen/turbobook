@@ -90,7 +90,16 @@ export default function A11yPanel() {
     linked ? { [`${linked.list}/${linked.rule}`]: true } : {},
   );
   const [highlight, setHighlight] = useStoryGlobal<A11yHighlight>(storyId, HIGHLIGHT);
-  // The element of a link is chosen in the story once the page has come to life: the story's own globals are the tab's.
+  // A static page hears of a link only once it has come to life: its list and rule open then.
+  const [followed, follow] = useState(link);
+  if (link !== followed) {
+    follow(link);
+    if (linked) {
+      setList(linked.list);
+      setOpen((open) => ({ ...open, [`${linked.list}/${linked.rule}`]: true }));
+    }
+  }
+  // The element is chosen in the story once the page has come to life: the story's own globals are the tab's.
   useEffect(() => {
     const element = readLink(link);
     if (element) setHighlight(element);
