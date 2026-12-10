@@ -123,9 +123,15 @@ export function listen(
   };
 }
 
-/** What this tab knows without a message: a page that loaded and never said anything. That page is a run of its own. */
+/** What this tab knows without a message, as a report of the run under way. A story of the manager's own parts says its runs this way. */
 export function record<T>(def: ReportDef<T>, storyId: StoryId, value: T) {
-  stories.set(storyId, heard(started(stories.get(storyId) ?? NOTHING), def, value as Json));
+  stories.set(storyId, heard(stories.get(storyId) ?? NOTHING, def, value as Json));
+  changed();
+}
+
+/** A run of the story starts that no message says: a page that loaded and never said anything is a run of its own. */
+export function startRun(storyId: StoryId) {
+  stories.set(storyId, started(stories.get(storyId) ?? NOTHING));
   changed();
 }
 

@@ -706,7 +706,7 @@ const of = (result: A11yResult, list: A11yList) =>
   page = await open();
   await page.route('**/api/a11y/*.json', (route) => route.fulfill({ json: { result: null } }));
   await page.route(`**/api/story/${HARD}.json`, async (route) => {
-    const { prepared, status, ...story }: Record<string, unknown> = await (
+    const { prepared, status, render, ...story }: Record<string, unknown> = await (
       await route.fetch()
     ).json();
     await route.fulfill({ json: { ...story, facts: {} } });

@@ -755,7 +755,7 @@ await page.route('**/api/interactions/*.json', (route) =>
   route.fulfill({ json: { test: null, error: null } }),
 );
 await page.route(`**/api/story/${SUBSCRIBES}.json`, async (route) => {
-  const { prepared, status, ...story } = await (await route.fetch()).json();
+  const { prepared, status, render, ...story } = await (await route.fetch()).json();
   await route.fulfill({ json: { ...story, facts: {} } });
 });
 await go('example-button--primary');

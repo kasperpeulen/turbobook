@@ -10,7 +10,7 @@ import {
 } from '../../shared/contracts.ts';
 import { rerunPage, showPage } from '../../shared/navigate.ts';
 import { useManager } from '../context.tsx';
-import { listen, record, useReport } from '../reports.ts';
+import { listen, record, startRun, useReport } from '../reports.ts';
 import { useLinkSearch, usePageState } from '../session.ts';
 
 type Props = {
@@ -114,12 +114,14 @@ export function StoryFrame({
       timer = setTimeout(
         () => {
           if (doc && joined.doc() === doc) return void (retried = false);
-          if (retried)
+          if (retried) {
+            startRun(sent.current.storyId);
             return record(reports.render, sent.current.storyId, {
               phase: 'failed',
               status: 'error',
               error: { message: 'The story page loaded, and reported nothing.' },
             });
+          }
           retried = true;
           page.location.replace(sent.current.url);
         },

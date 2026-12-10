@@ -97,12 +97,24 @@ const FAILED: Step[] = [
   },
 ].map((step) => (step.id === 6 ? { ...step, status: 'failed', error } : step)) as Step[];
 
-const panel = (answer: unknown, more: Manager = {}) =>
+/** The server's answers: the test its run kept, and in the story's own answer how that run ended. */
+const panel = (answer: { test: unknown; error: unknown }, more: Manager = {}) =>
   inManager({
     path: 'story/$storyId',
     url: `/story/${ID}?panel=interactions`,
     ...more,
-    answers: { [`story/${ID}`]: entry(), [`interactions/${ID}`]: answer, ...more.answers },
+    answers: {
+      [`story/${ID}`]: {
+        ...entry(),
+        ...(answer.error
+          ? { render: { phase: 'failed', status: 'error', error: answer.error } }
+          : answer.test
+            ? { render: { phase: 'played' } }
+            : {}),
+      },
+      [`interactions/${ID}`]: answer,
+      ...more.answers,
+    },
   });
 const passed = { test: { status: 'success', count: STEPS.length, steps: STEPS }, error: null };
 
