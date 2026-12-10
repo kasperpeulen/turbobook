@@ -1,25 +1,9 @@
 import { BottomBarToggleIcon, MenuIcon } from '@storybook/icons';
-import { useQuery } from '@tanstack/react-query';
-import {
-  Outlet,
-  rootRouteId,
-  Scripts,
-  useLoaderData,
-  useLocation,
-  useMatch,
-} from '@tanstack/react-router';
+import { useSuspenseQuery } from '@tanstack/react-query';
+import { Outlet, Scripts, useLocation } from '@tanstack/react-router';
 import { useEffect, type ReactNode } from 'react';
 
-import {
-  ancestors,
-  countStatuses,
-  filterRows,
-  firstStoryOf,
-  readFilter,
-  shownOf,
-  type Row,
-  type Sidebar as SidebarData,
-} from '../../shared/tree.ts';
+import { ancestors, firstStoryOf, type Row } from '../../shared/tree.ts';
 import { MARK_SVG } from '../components/brand.tsx';
 import { Resizer } from '../components/resizer.tsx';
 import { Sidebar } from '../components/sidebar.tsx';
@@ -37,7 +21,16 @@ import {
   toggleFullScreen,
   WIDE,
 } from '../layout.ts';
-import { api, ask, found, projectTools, sidebarRows, statuses, story, tests } from '../read.ts';
+import {
+  fetchedByTheBrowser,
+  found,
+  pathOf,
+  projectTools,
+  sidebarRows,
+  statuses,
+  story,
+  tests,
+} from '../read.ts';
 import { useParams, type LoaderArgs } from '../router.tsx';
 import { onKeyDown, useShortcuts } from '../shortcuts.ts';
 
@@ -45,22 +38,12 @@ import { onKeyDown, useShortcuts } from '../shortcuts.ts';
  * What every page shows: the sidebar and the toolbar. The toolbar's tools are in the manager's
  * entries, and the project's own are read from its preview file, so the server has all of them.
  *
- * The sidebar's rows and their statuses are the two answers a page does not carry whole: both grow
- * with the number of stories. A page from the server has the rows it shows (what its filter
- * leaves, and of that what is open) and the status each of those rows shows. The browser asks for
- * every row and every status, once: the page tells it to before its scripts run, and the two
- * lists replace what the page came with without a visible change.
+ * The sidebar is drawn from two answers that a page of a static build does not carry
+ * (`fetchedByTheBrowser`): every row, and every status. The server draws the page from them. The
+ * browser fetches them next to its scripts, and the page comes to life from them, by the same
+ * rules: so it is the same page.
  */
-export async function loader({
-  context: { queryClient },
-  location,
-}: LoaderArgs): Promise<SidebarData> {
-  // The toolbar, and the test widget: the run someone asked for, and what the runs found.
-  const rest = Promise.all([
-    queryClient.query(projectTools),
-    queryClient.query(tests),
-    queryClient.query(found),
-  ]);
+export async function loader({ context: { queryClient }, location }: LoaderArgs): Promise<void> {
   // On a docs page the toolbar offers what its component's first story has: that story's answer.
   const [, kind, id] = location.pathname.split('/');
   const optionsOf = (rows: Row[]) => {
@@ -72,29 +55,15 @@ export async function loader({
           () => undefined,
         );
   };
-  // The browser has the two lists, or waits for them here: the sidebar is made from those.
-  if (!import.meta.env.SSR)
-    return Promise.all([
-      queryClient.query(sidebarRows).then(optionsOf),
-      queryClient.query(statuses),
-      rest,
-    ]).then(() => IN_THE_LISTS);
-  // Asked without the cache: what is in the cache is in the page.
-  const [rows, all] = await Promise.all([ask(api().sidebar), ask(api().statuses), rest]);
-  await optionsOf(rows);
-  // A page is named by the second part of its path: `/story/<id>`, `/docs/<id>`.
-  return {
-    ...shownOf(
-      filterRows(rows, readFilter(location.search), all),
-      all,
-      location.pathname.split('/')[2],
-    ),
-    counts: countStatuses(rows, all),
-    partial: true,
-  };
+  await Promise.all([
+    queryClient.query(sidebarRows).then(optionsOf),
+    queryClient.query(statuses),
+    // The toolbar, and the test widget: the run someone asked for, and what the runs found.
+    queryClient.query(projectTools),
+    queryClient.query(tests),
+    queryClient.query(found),
+  ]);
 }
-/** What a navigation in the browser answers: nothing of its own. The same object every time, so nothing renders for it. */
-const IN_THE_LISTS: SidebarData = { rows: [], statuses: {}, counts: {}, partial: false };
 
 const FAVICON = `data:image/svg+xml,${encodeURIComponent(MARK_SVG)}`;
 /** A story page in a frame can report before this page's own script runs. Nothing it says is lost (`reports.ts`). */
@@ -108,11 +77,6 @@ const inline = (code: string) => ({ dangerouslySetInnerHTML: { __html: code } })
 export function Document({ children }: { children: ReactNode }) {
   const page = usePage();
   const { entry, modules, styles, fonts } = page.assets;
-  // Nothing, when the root had nothing to show.
-  const partial = useMatch({
-    from: rootRouteId,
-    select: (match): boolean => match.loaderData?.partial === true,
-  });
   return (
     // The layout a browser remembers is put on this element before React is there, and React leaves it alone.
     <html lang="en" suppressHydrationWarning>
@@ -135,23 +99,16 @@ export function Document({ children }: { children: ReactNode }) {
         {fonts.map((href) => (
           <link key={href} rel="preload" as="font" type="font/woff2" crossOrigin="" href={href} />
         ))}
-        {/* Every row of the sidebar and every status are not in this page. They are fetched next to the scripts, not after them. */}
-        {partial && (
+        {/* What the page does not carry, asked for next to the scripts and not after them. */}
+        {fetchedByTheBrowser(page).map(({ queryKey }) => (
           <link
+            key={pathOf(queryKey)}
             rel="preload"
             as="fetch"
             crossOrigin=""
-            href={`${page.basename}/api/sidebar.json`}
+            href={`${page.basename}/api/${pathOf(queryKey)}.json`}
           />
-        )}
-        {partial && (
-          <link
-            rel="preload"
-            as="fetch"
-            crossOrigin=""
-            href={`${page.basename}/api/statuses.json`}
-          />
-        )}
+        ))}
         {modules.map((href) => (
           <link key={href} rel="modulepreload" href={href} />
         ))}
@@ -176,18 +133,18 @@ export function Document({ children }: { children: ReactNode }) {
  * is the same.
  */
 export default function Root() {
-  const rendered: SidebarData = useLoaderData({ from: rootRouteId });
-  // Every row and every status, once each is there. They are also what hears that either changed.
-  const { data: rows } = useQuery(sidebarRows);
-  const { data: all } = useQuery(statuses);
+  // Every row and every status: the page was drawn from them. A page of a static build comes to
+  // life once the browser has fetched them (`fetchedByTheBrowser`); a page of a dev server carries
+  // them. They are also what hears that either changed.
+  const { data: rows } = useSuspenseQuery(sidebarRows);
+  const { data: all } = useSuspenseQuery(statuses);
   const params = useParams();
   const pathname = useLocation({ select: (location) => location.pathname });
   const current: string | undefined = params.storyId ?? params.docsId;
-  const known = rows ?? rendered.rows;
-  const names = new Map(known.map((row) => [row[0], row[1]]));
+  const names = new Map(rows.map((row) => [row[0], row[1]]));
   const trail =
     current && names.has(current)
-      ? [...ancestors(known, current).reverse(), current].map((id) => names.get(id))
+      ? [...ancestors(rows, current).reverse(), current].map((id) => names.get(id))
       : [];
 
   useShortcuts({
@@ -222,13 +179,13 @@ export default function Root() {
     <TooltipProvider delay={400}>
       <div className="turbobook-shell">
         <div className="turbobook-nav">
-          <Sidebar rendered={rendered} rows={rows} statuses={all} current={current} />
+          <Sidebar rows={rows} statuses={all} current={current} />
           <Resizer size="--nav-width" edge="right" min={240} label="Resize the sidebar" />
         </div>
         <main className="turbobook-main" id="turbobook-main" tabIndex={-1}>
           <Toolbar
             storyId={params.storyId}
-            optionsOf={params.docsId ? firstStoryOf(known, params.docsId) : undefined}
+            optionsOf={params.docsId ? firstStoryOf(rows, params.docsId) : undefined}
           />
           <div className="turbobook-page">
             <Outlet />

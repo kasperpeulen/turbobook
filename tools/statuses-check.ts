@@ -261,15 +261,21 @@ await expect(
     (entry) =>
       entry[2] === 's' && !shown(WARNS).some(([name]) => name === entry[1]) && statuses[entry[0]],
   )!;
+  // A static build's statuses do not change, so its page leaves them to the browser. A dev
+  // server's can, between the page and a request: its page carries what it was drawn from.
   await expect(
-    'the page does not carry the status of a story it does not show',
+    live
+      ? 'a page of the dev server carries every status, also of a story it does not show'
+      : 'the page does not carry the status of a story it does not show',
     () => html.includes(`"${closed[0]}"`),
-    false,
+    live,
   );
   await expect(
-    'and tells the browser to fetch every status next to its scripts',
+    live
+      ? 'and so does not tell the browser to fetch them'
+      : 'and tells the browser to fetch every status next to its scripts',
     () => /<link rel="preload" as="fetch"[^>]*api\/statuses\.json/.test(html),
-    true,
+    !live,
   );
   await go(WARNS);
   await expect('alive, the tree says the same', tree, first.tree);
@@ -533,18 +539,36 @@ const items = () =>
 
 // ───────────── Statuses that arrive after the first paint ─────────────
 // A server that has run nothing yet, or a machine without Chrome: the tree has no mark, and gets
-// them when the runs are in. Nothing that is on the page may move for it.
+// them when the runs are in. Nothing that is on the page may move for it. A page comes to life from
+// the statuses it was drawn from, so the server knowing nothing is played after that: the statuses
+// are taken away, and then come back.
 {
   await page.context().close();
   page = await open();
-  let known = false;
+  let known = true;
   await page.route('**/api/statuses.json', (route) =>
     known ? route.continue() : route.fulfill({ json: {} }),
   );
+  const asked: string[] = [];
+  page.on('request', (request) => {
+    const list = /\/api\/(sidebar|statuses)\.json$/.exec(new URL(request.url()).pathname)?.[1];
+    if (list) asked.push(list);
+  });
   const QUIET = 'fixture-notice--not-checked';
   await go(QUIET);
   await expect(
-    'nothing known of any story, also not of the one that is open: the sidebar says what the server knows',
+    live
+      ? 'a page of the dev server carries every row and every status, which can change under it: it asks for neither'
+      : 'a page of a static build carries neither list, and asks for each once: its preload is the request',
+    async () => [...asked].sort(),
+    live ? [] : ['sidebar', 'statuses'],
+  );
+  known = false;
+  await page.evaluate(() =>
+    window.__turbobookQueries.invalidateQueries({ queryKey: ['statuses'] }),
+  );
+  await expect(
+    'nothing known of any story, also not of the one that is open: the sidebar says what the browser was told',
     async () => (await tree()).filter(([, status]) => status),
     [],
   );

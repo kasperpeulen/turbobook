@@ -11,20 +11,6 @@ export type RowType = 'r' | 'g' | 'c' | 'd' | 's';
  */
 export type Row = [id: string, name: string, type: RowType, depth: number, tags?: string[] | null];
 
-/**
- * What a page shows of the sidebar: the rows its filter leaves, and of those what is open, each
- * with the status it shows (`rowStatuses`). It is what the server renders. Every row and every
- * status are two lists of their own, which the browser fetches.
- */
-export type Sidebar = {
-  rows: Row[];
-  statuses: Statuses;
-  /** How many stories have each status, over every row: the page shows the counts before it has the lists. */
-  counts: Partial<Record<Status, number>>;
-  /** The server made this for a page: the browser is told to fetch the two lists next to its scripts. */
-  partial: boolean;
-};
-
 export const isLeaf = (row: Row) => row[2] === 'd' || row[2] === 's';
 
 /** The row above `index` that it hangs under, or -1. */
@@ -134,23 +120,6 @@ export function filterRows(
       kept.push(...pending.splice(0), row);
   }
   return kept;
-}
-
-/**
- * What `rows` shows of a page: the rows that are on screen when the branches that lead to `current`
- * are open, and the status each of them shows. The server makes a page from this.
- */
-export function shownOf(
-  rows: Row[],
-  statuses: Statuses,
-  current: string | undefined,
-): Pick<Sidebar, 'rows' | 'statuses'> {
-  const shown = visibleRows(rows, isOpenIn(leadingTo(rows, current)));
-  const marks = rowStatuses(rows, statuses);
-  return {
-    rows: shown,
-    statuses: Object.fromEntries(shown.flatMap(([id]) => (marks[id] ? [[id, marks[id]]] : []))),
-  };
 }
 
 /**

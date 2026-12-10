@@ -1,0 +1,272 @@
+{
+  "measured": "2026-12-10",
+  "main": "fdd30ce",
+  "machine": "Apple M5 Pro, Chrome, other agents running browsers at the same time",
+  "what": "A page of a static build carries the sidebar's rows once: as its HTML, and no longer also in the data it comes to life with (sidebar.json and statuses.json are fetched by the browser). A page of a dev server carries them as before.",
+  "method": "Sizes: tools/build-size.ts on the folder of vite build --mode turbobook, for host/ and for tools/generate.ts 2000, on fdd30ce (before) and this branch (after). Times: a Playwright script on the static builds served by tools/serve.ts, 7 loads per round and its median, three rounds with before and after taking turns; the list holds the median of each round, in ms from the start of the navigation. firstPaint is first-contentful-paint; sidebar is when React has hydrated the sidebar's nav (its props are on the DOM node), the moment it answers a click; story is the frame after the story's root has children.",
+  "sizes": {
+    "generated2000": {
+      "page": "story/actions-widget001--default",
+      "before": {
+        "siteBytes": 328054269,
+        "siteFiles": 25235,
+        "storyPagesBytes": 267185800,
+        "pageBytes": 133507,
+        "pageGzip": 16389,
+        "dataScriptBytes": 25391,
+        "loaderDataBytes": 18275,
+        "sidebarRowsMarkupBytes": 45892
+      },
+      "after": {
+        "siteBytes": 289094387,
+        "siteFiles": 25235,
+        "storyPagesBytes": 231817200,
+        "pageBytes": 115850,
+        "pageGzip": 13340,
+        "dataScriptBytes": 7734,
+        "loaderDataBytes": 728,
+        "sidebarRowsMarkupBytes": 45892
+      }
+    },
+    "host": {
+      "page": "story/example-button--primary",
+      "before": {
+        "pageBytes": 84195,
+        "pageGzip": 13251,
+        "dataScriptBytes": 11230,
+        "loaderDataBytes": 4528
+      },
+      "after": {
+        "pageBytes": 80353,
+        "pageGzip": 12260,
+        "dataScriptBytes": 7388,
+        "loaderDataBytes": 722
+      }
+    }
+  },
+  "times": {
+    "host": {
+      "url": "story/example-button--primary",
+      "local": {
+        "before": {
+          "firstPaint": [
+            48,
+            52,
+            44
+          ],
+          "sidebar": [
+            73,
+            83,
+            74
+          ],
+          "story": [
+            101,
+            115,
+            102
+          ]
+        },
+        "after": {
+          "firstPaint": [
+            44,
+            48,
+            40
+          ],
+          "sidebar": [
+            76,
+            87,
+            76
+          ],
+          "story": [
+            97,
+            116,
+            106
+          ]
+        }
+      },
+      "cpu4": {
+        "before": {
+          "firstPaint": [
+            108,
+            112,
+            120
+          ],
+          "sidebar": [
+            271,
+            295,
+            324
+          ],
+          "story": [
+            403,
+            427,
+            451
+          ]
+        },
+        "after": {
+          "firstPaint": [
+            112,
+            116,
+            120
+          ],
+          "sidebar": [
+            313,
+            300,
+            310
+          ],
+          "story": [
+            421,
+            404,
+            425
+          ]
+        }
+      },
+      "fast4g": {
+        "before": {
+          "firstPaint": [
+            328,
+            332,
+            328
+          ],
+          "sidebar": [
+            586,
+            591,
+            583
+          ],
+          "story": [
+            616,
+            621,
+            613
+          ]
+        },
+        "after": {
+          "firstPaint": [
+            336,
+            332,
+            328
+          ],
+          "sidebar": [
+            600,
+            596,
+            583
+          ],
+          "story": [
+            626,
+            621,
+            612
+          ]
+        }
+      }
+    },
+    "generated2000": {
+      "url": "story/actions-widget001--default",
+      "local": {
+        "before": {
+          "firstPaint": [
+            44,
+            44,
+            44
+          ],
+          "sidebar": [
+            79,
+            75,
+            80
+          ],
+          "story": [
+            109,
+            102,
+            104
+          ]
+        },
+        "after": {
+          "firstPaint": [
+            40,
+            44,
+            40
+          ],
+          "sidebar": [
+            82,
+            92,
+            79
+          ],
+          "story": [
+            104,
+            70,
+            104
+          ]
+        }
+      },
+      "cpu4": {
+        "before": {
+          "firstPaint": [
+            120,
+            120,
+            120
+          ],
+          "sidebar": [
+            317,
+            313,
+            313
+          ],
+          "story": [
+            421,
+            413,
+            424
+          ]
+        },
+        "after": {
+          "firstPaint": [
+            120,
+            120,
+            116
+          ],
+          "sidebar": [
+            328,
+            319,
+            314
+          ],
+          "story": [
+            434,
+            426,
+            423
+          ]
+        }
+      },
+      "fast4g": {
+        "before": {
+          "firstPaint": [
+            336,
+            340,
+            336
+          ],
+          "sidebar": [
+            624,
+            634,
+            633
+          ],
+          "story": [
+            569,
+            577,
+            575
+          ]
+        },
+        "after": {
+          "firstPaint": [
+            332,
+            340,
+            332
+          ],
+          "sidebar": [
+            628,
+            632,
+            630
+          ],
+          "story": [
+            571,
+            574,
+            570
+          ]
+        }
+      }
+    }
+  },
+  "withoutTheEarlyRequest": "A first version asked for the two answers only when React came to the shell, not before hydrateRoot. In rounds that took turns with fdd30ce, the sidebar then hydrated later: at 2,000 stories 92 ms instead of 74 locally (two rounds: 92, 94 against 74, 75), and 385 instead of 295 on a CPU 4 times slower (386, 383 against 288, 303), because the story's page ran first. The rounds of the table were measured later, on another load of the machine."
+}
