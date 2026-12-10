@@ -402,8 +402,7 @@ function project() {
       ['src/**/*.stories.tsx', 'src/**/*.mdx'],
       async (source, importer) =>
         source === 'docs/blocks' ? BLOCKS : `${path.resolve(path.dirname(importer), source)}.tsx`,
-      new Map(),
-      MODULES,
+      { modules: MODULES },
     );
   return { root, write, index };
 }
@@ -531,7 +530,9 @@ test('<Meta of> that names no story file says so on the page, also when the file
           ? `${path.resolve(path.dirname(importer), source)}.tsx`
           : undefined;
     const page = (
-      await buildIndex(root, ['src/**/*.stories.tsx', 'src/**/*.mdx'], resolve, new Map(), MODULES)
+      await buildIndex(root, ['src/**/*.stories.tsx', 'src/**/*.mdx'], resolve, {
+        modules: MODULES,
+      })
     ).entries.get('lost--docs');
     assert.equal(
       page?.type === 'docs' && page.parts?.[0].type === 'problem' && page.parts[0].message,

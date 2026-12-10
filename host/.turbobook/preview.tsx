@@ -2,7 +2,7 @@ import a11y from '@turbobook/addon-a11y/preview';
 import outline from '@turbobook/addon-outline/preview';
 import { definePreview } from '@turbobook/react';
 
-import file from '../../outside-addon/src/preview.ts';
+import file from '../addons/file/src/preview.ts';
 
 import '../src/theme.css';
 

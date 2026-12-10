@@ -17,9 +17,9 @@ import {
   type RenderFact,
   type ServerReport,
   type Status,
+  type StorySort,
 } from '../src/shared/contracts.ts';
 import type { Addons } from './addons.ts';
-import { loadApis } from './apis.ts';
 import type { Link } from './link.ts';
 import type { ProjectRenderer } from './renderer.ts';
 import { createServerApi } from './server-api.ts';
@@ -46,6 +46,8 @@ type Options = {
   run: false | { concurrency?: number };
   /** Tags every story starts with, after Storybook's own (`createServerApi`). */
   tags: string[];
+  /** The project's sorters of the sidebar. */
+  storySorts: StorySort[];
 };
 
 /**
@@ -95,6 +97,7 @@ export async function buildTurbobook(
     preview: previewName,
     run,
     tags,
+    storySorts,
   }: Options,
 ) {
   const started = performance.now();
@@ -142,6 +145,7 @@ export async function buildTurbobook(
       ),
     resolve: (source, importer) => resolve(builder.environments[previewName], source, importer),
     tags,
+    storySorts,
     // Every report of a build is of the run of that build, so there is one revision.
     rev: async () => 'build',
     signal: createSignal(),
@@ -153,11 +157,8 @@ export async function buildTurbobook(
   // server in production, so the server it links answers everything now (steps 4 and 5).
   /** The addresses the API was asked for. After the answers are written, those are what the pages ask while they are rendered. */
   const asked = new Set<string>();
-  // The API runs in this process: the core's endpoints, and those the addons name, loaded as the modules they are.
-  const app = createApp(
-    await time('load endpoints', () => loadApis(addons.apis, config.root)),
-    (address) => (asked.add(address), api),
-  );
+  // The API runs in this process: the core's endpoints, and those of the addons, which `vite.config.ts` imported.
+  const app = createApp(addons.apis, (address) => (asked.add(address), api));
   const manager = await time('link manager', () => link(out, app.request));
   const server = await manager.server();
   const { pages } = server;

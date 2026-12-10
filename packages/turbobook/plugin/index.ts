@@ -6,7 +6,6 @@ import { existsSync } from 'node:fs';
 import { glob, mkdir, readFile, rename, rm, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
-import { inspect } from 'node:util';
 
 import { normalizePath, type Plugin, type ResolvedConfig } from 'vite';
 
@@ -14,20 +13,12 @@ import type { Host, Server } from '../src/manager/server.tsx';
 import { createApp, type App } from '../src/server/app.ts';
 import { isTest, type TurbobookOptions } from '../src/shared/contracts.ts';
 import type { ServerApi } from '../src/shared/server-api.ts';
-import {
-  clientEntryModule,
-  collectAddons,
-  serverEntryModule,
-  type Addons,
-  type Half,
-} from './addons.ts';
-import { loadApi, loadApis } from './apis.ts';
+import { clientEntryModule, collectAddons, serverEntryModule, type Addons } from './addons.ts';
 import { buildTurbobook } from './build.ts';
 import { BUILT_IN } from './builtin.ts';
 import { createDevMiddleware } from './dev.ts';
 import { link, type Link } from './link.ts';
 import { docsModules, managerFileOf, mdxStories } from './mdx.ts';
-import { missingHalves } from './preview-halves.ts';
 import { findRenderer, type ProjectRenderer } from './renderer.ts';
 import { createRevisions, projectSeed, type Change } from './revisions.ts';
 import { createServerApi } from './server-api.ts';
@@ -62,6 +53,7 @@ export function turbobook({
   outDir = 'turbobook-static',
   run = true,
   screenshots = false,
+  storySorts = [],
 }: TurbobookOptions = {}): Plugin[] {
   let config: ResolvedConfig;
   /** `vitest` on a command line, or an editor's: this plugin is then in one of Vitest's own servers. */
@@ -77,6 +69,8 @@ export function turbobook({
   let api: ServerApi | undefined;
   /** The API of the dev server, in this process: for a program that started the server itself (`turbobook/node`). */
   let app: App | undefined;
+  /** The folder the dev server links its manager into, its own. */
+  let devDir: string | undefined;
   /**
    * Under Vitest: reads a story file again. Nothing watches the files there (the runner says which
    * changed, and Vitest compiles those again), so the list of stories is read again with the file:
@@ -139,7 +133,11 @@ export function turbobook({
     request,
     live,
     ...options
-  }: Pick<Host, 'request' | 'live'> & { outDir: string; onRelink?: () => void }) => {
+  }: Pick<Host, 'request' | 'live'> & {
+    workDir: string;
+    outDir: string;
+    onRelink?: () => void;
+  }) => {
     const found = getAddons();
     const managerFile = managerFileOf(config.root);
     const manager = managerFile
@@ -147,8 +145,6 @@ export function turbobook({
       : undefined;
     const linked: Link<Server> = await link({
       pkgDir,
-      // Dev and the static build each have their own, so one can run while the other does.
-      workDir: path.join(config.root, 'node_modules/.cache/turbobook', building ? 'build' : 'dev'),
       client: clientEntryModule(found, manager),
       server: serverEntryModule(found, basename(), manager),
       // The project's own folder too: its docs components use the manager's Tailwind classes.
@@ -159,6 +155,23 @@ export function turbobook({
       ...options,
     });
     return linked;
+  };
+
+  /** Ends what the dev server started: the manager's link and its folder, the reports, the runner. */
+  const endServer = async () => {
+    const closing = manager;
+    const dir = devDir;
+    manager = devDir = undefined;
+    await Promise.all([
+      closeReports?.(),
+      closing?.then(
+        (linked) => linked.close(),
+        () => undefined,
+      ),
+    ]);
+    // What this server linked is nobody's now.
+    if (dir) await rm(dir, { recursive: true, force: true });
+    onChange = closeReports = undefined;
   };
 
   const core: Plugin = {
@@ -184,10 +197,6 @@ export function turbobook({
       const active = command === 'serve' || building;
       if (active) getAddons();
       return {
-        // An addon's preview entry imports `turbobook/preview` and `turbobook/contracts`, and an
-        // addon can be a folder outside the project with nothing installed next to it. Its story
-        // page then has the project's Turbobook, as every other part of the page does.
-        ...(active && { resolve: { dedupe: ['turbobook'] } }),
         // The story pages are the user's code and get the user's plugins: this is their client build under another name.
         ...(building && {
           environments: {
@@ -250,7 +259,14 @@ export function turbobook({
             buildApp: (builder) =>
               buildTurbobook(builder, {
                 config,
-                link: (outDir, request) => linkManager({ outDir, request, live: false }),
+                // Dev and the static build each have their own folder, so one can run while the other does.
+                link: (outDir, request) =>
+                  linkManager({
+                    workDir: path.join(config.root, 'node_modules/.cache/turbobook/build'),
+                    outDir,
+                    request,
+                    live: false,
+                  }),
                 addons: getAddons(),
                 previewFile: previewFile(root),
                 renderer: getRenderer,
@@ -260,6 +276,7 @@ export function turbobook({
                 preview: PREVIEW,
                 run: run ? { concurrency } : false,
                 tags: projectTags,
+                storySorts,
               }),
           },
         }),
@@ -283,25 +300,6 @@ export function turbobook({
         return loadEntry(api, id, (importPath) =>
           underVitest ? `${importPath}?story` : importPath,
         );
-    },
-
-    // An addon's half for the story page is the preview file's to import. One that it leaves out is said, every time the file is compiled.
-    transform: {
-      filter: { id: /\/\.turbobook\/preview\.[jt]sx?$/ },
-      async handler(code, id) {
-        if (path.dirname(path.dirname(id)) !== config.root) return;
-        const missing = await missingHalves(
-          id,
-          code,
-          getAddons().previews,
-          async (source) => (await this.resolve(source, id))?.id,
-        );
-        for (const { addon, file } of missing) {
-          this.warn(
-            `The addon "${addon}" has a preview entry, ${path.relative(config.root, file)}, and ${path.relative(config.root, id)} does not import it. Until that file imports it and lists it in \`addons\`, the addon does nothing in a story.`,
-          );
-        }
-      },
     },
 
     async configureServer(server) {
@@ -343,6 +341,7 @@ export function turbobook({
       let working: Promise<unknown> = Promise.resolve();
       const state = createServerApi({
         tags: projectTags,
+        storySorts,
         root: config.root,
         base: basename(),
         stories,
@@ -387,51 +386,31 @@ export function turbobook({
         });
         return;
       }
-      // The API runs here, in this process: the core's endpoints and those the addons name, loaded
-      // as the modules they are. When a file one of them was made from changes, that one is loaded
-      // again, and the open pages load again too, as for a change to the manager.
-      // By the addon's name, in the order of the list, one load after the other: two saves in a row
-      // load twice, and the later one wins. A load that fails, or an app that breaks a rule of the
-      // API, changes nothing: the endpoints before stay.
-      const loaded = new Map(
-        (await loadApis(getAddons().apis, config.root)).map((api) => [api.name, api]),
-      );
-      app = createApp([...loaded.values()], state.answering);
-      let reloading = Promise.resolve();
-      const reload = (half: Half) =>
-        (reloading = reloading.then(async () => {
-          try {
-            const next = await loadApi(half, config.root);
-            const apis = new Map(loaded).set(half.addon, next);
-            app = createApp([...apis.values()], state.answering);
-            loaded.set(half.addon, next);
-            server.watcher.add(next.files);
-            signal.bump('link');
-          } catch (error) {
-            server.config.logger.error(
-              `Turbobook: the endpoints of the addon "${half.addon}" could not be loaded again. The ones before stay.\n${inspect(error)}`,
-            );
-          }
-        }));
-      server.watcher.add([...loaded.values()].flatMap((api) => api.files));
-      server.watcher.on('change', (file) => {
-        const half = getAddons().apis.find((half) => loaded.get(half.addon)?.files.includes(file));
-        if (half) void reload(half);
-      });
+      // The API runs here, in this process: the core's endpoints and those of the addons, which
+      // `vite.config.ts` imported. A change to one is a change to the config, and Vite starts again.
+      const endpoints = (app = createApp(getAddons().apis, state.answering));
       // Linked when it is first needed, and again whenever a file of the manager's graph changes. The
       // manager has no hot module replacement, so a browser loads the new files by loading the page again.
-      const managerDir = path.join(config.root, 'node_modules/.cache/turbobook/dev/client');
+      // Each server links into a folder of its own: Vite starts a server again by making the new one
+      // before it closes the old one, and keeps the old one when the new one cannot start.
+      const workDir = (devDir = path.join(
+        config.root,
+        'node_modules/.cache/turbobook/dev',
+        signal.epoch,
+      ));
+      const managerDir = path.join(workDir, 'client');
       const linking = () =>
         (manager ??= linkManager({
+          workDir,
           outDir: managerDir,
-          request: (path, init) => app!.request(path, init),
+          request: (path, init) => endpoints.request(path, init),
           live: { epoch: signal.epoch, at: signal.at },
           onRelink: () => signal.bump('link'),
         }));
       const middleware = createDevMiddleware(server, {
         base: basename(),
         api: state.api,
-        app: () => app!,
+        app: endpoints,
         signal,
         manager: linking,
         managerDir,
@@ -526,7 +505,16 @@ export function turbobook({
       // does one whose addons want the same panel, page or tool, which is checked when its server is
       // loaded. A later link that fails keeps the one before. A server that neither listens nor
       // watches is a program that asks its API (`turbobook/node`): it links one only if a page is asked for.
-      if (http || server.config.server.watch !== null) await (await linking()).server();
+      if (http || server.config.server.watch !== null) {
+        // A server that does not start leaves nothing behind: Vite keeps the one before, which has a
+        // link and a folder of its own.
+        await linking()
+          .then((linked) => linked.server())
+          .catch(async (error) => {
+            await endServer();
+            throw error;
+          });
+      }
     },
 
     /** For a program that started this server itself: the API, in this process, without a request over the network. */
@@ -562,16 +550,7 @@ export function turbobook({
         config.logger.info(`Turbobook: the dev server stopped at ${new Date().toISOString()}.`, {
           timestamp: true,
         });
-      const closing = manager;
-      manager = undefined;
-      await Promise.all([
-        closeReports?.(),
-        closing?.then(
-          (linked) => linked.close(),
-          () => undefined,
-        ),
-      ]);
-      onChange = closeReports = undefined;
+      await endServer();
     },
   };
   /**
