@@ -17,13 +17,13 @@ export const LEVELS = [0.25, 0.5, 0.75, 0.9, 1, 1.1, 1.25, 1.5, 2, 3, 4, 8];
 const [MIN, MAX] = [LEVELS[0], LEVELS.at(-1)!];
 const percent = (zoom: number) => `${Math.round(zoom * 100)}%`;
 
-/** The zoom a link or a key asks for, kept between the first and the last step. */
+/** A zoom kept between the first and the last step, in whole percents. */
 const clamp = (zoom: number) => Math.min(MAX, Math.max(MIN, Math.round(zoom * 100) / 100));
 
 export function Zoom() {
   const [held, setGlobal] = useGlobal<number>('zoom');
-  // A link can say anything: a zoom is a number.
-  const zoom = typeof held === 'number' && held > 0 ? held : 1;
+  // A link can say anything: the button says a number between the first and the last step.
+  const zoom = typeof held === 'number' && held > 0 ? clamp(held) : 1;
   const set = (next: number) => setGlobal(clamp(next) === 1 ? undefined : clamp(next));
   const zoomIn = () => set(LEVELS.find((level) => level > zoom) ?? MAX);
   const zoomOut = () => set(LEVELS.findLast((level) => level < zoom) ?? MIN);
@@ -56,6 +56,7 @@ export function Zoom() {
                   variant="ghost"
                   size="icon-sm"
                   aria-label={`Zoom: ${percent(zoom)}`}
+                  aria-pressed={zoom !== 1}
                   onKeyDown={onKeyDown}
                   className={cn(
                     'w-auto min-w-12 px-2 text-[12px] font-bold tabular-nums',
@@ -105,24 +106,31 @@ export function Zoom() {
 /** The field: the zoom in percent, and a button back to 100% while it is not. */
 function Field({ zoom, onZoom }: { zoom: number; onZoom: (zoom: number) => void }) {
   const [typed, setTyped] = useState(String(Math.round(zoom * 100)));
+  // What was typed, as the zoom it comes to: a number out of range says the step it is kept at.
   const commit = () => {
     const value = parseInt(typed, 10);
-    if (Number.isNaN(value)) setTyped(String(Math.round(zoom * 100)));
-    else onZoom(value / 100);
+    const next = Number.isNaN(value) ? zoom : clamp(value / 100);
+    setTyped(String(Math.round(next * 100)));
+    onZoom(next);
   };
   return (
     <div className="flex h-8 items-center gap-1.5 px-1.5">
       <ZoomIcon className="text-muted-foreground size-3.5 shrink-0" />
-      <input
-        aria-label="Zoom percentage"
-        inputMode="numeric"
-        className="min-w-0 flex-1 bg-transparent text-sm tabular-nums outline-none"
-        value={`${typed}%`}
-        onFocus={(event) => event.currentTarget.select()}
-        onChange={(event) => setTyped(event.currentTarget.value.replace(/[^\d]/g, ''))}
-        onBlur={commit}
-        onKeyDown={(event) => event.key === 'Enter' && commit()}
-      />
+      <label className="flex min-w-0 flex-1 items-center text-sm tabular-nums">
+        <input
+          aria-label="Zoom percentage"
+          inputMode="numeric"
+          className="w-0 min-w-0 flex-1 bg-transparent outline-none"
+          value={typed}
+          onFocus={(event) => event.currentTarget.select()}
+          onChange={(event) => setTyped(event.currentTarget.value.replace(/[^\d]/g, ''))}
+          onBlur={commit}
+          onKeyDown={(event) => event.key === 'Enter' && commit()}
+        />
+        <span className="text-muted-foreground" aria-hidden="true">
+          %
+        </span>
+      </label>
       <button
         type="button"
         aria-label="Reset zoom"

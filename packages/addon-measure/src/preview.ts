@@ -12,20 +12,23 @@ type Sides = { top: number; right: number; bottom: number; left: number };
  */
 let layer: HTMLElement | undefined;
 function draw(element: Element | null) {
+  layer?.replaceChildren();
+  // The page itself is not measured: what a story shows is in it, also what it puts on the body.
+  if (!element || element === document.documentElement || element === document.body) return;
   layer ??= document.body.appendChild(
     Object.assign(document.createElement('div'), { className: 'turbobook-measure' }),
   );
-  layer.replaceChildren();
-  if (!element || !document.getElementById('turbobook-root')?.contains(element)) return;
   const style = getComputedStyle(element);
-  const sides = (name: string): Sides => ({
-    top: parseFloat(style.getPropertyValue(`${name}-top${name === 'border' ? '-width' : ''}`)),
-    right: parseFloat(style.getPropertyValue(`${name}-right${name === 'border' ? '-width' : ''}`)),
-    bottom: parseFloat(
-      style.getPropertyValue(`${name}-bottom${name === 'border' ? '-width' : ''}`),
-    ),
-    left: parseFloat(style.getPropertyValue(`${name}-left${name === 'border' ? '-width' : ''}`)),
-  });
+  // A negative margin draws no band: a box is never smaller than the one inside it.
+  const sides = (name: string): Sides => {
+    const of = (side: string) =>
+      Math.max(
+        0,
+        parseFloat(style.getPropertyValue(`${name}-${side}${name === 'border' ? '-width' : ''}`)) ||
+          0,
+      );
+    return { top: of('top'), right: of('right'), bottom: of('bottom'), left: of('left') };
+  };
   const margin = sides('margin');
   const border = sides('border');
   const padding = sides('padding');
@@ -112,17 +115,42 @@ function label(parent: HTMLElement, text: string, className: string) {
   return element;
 }
 
-const move = (event: PointerEvent) => draw(document.elementFromPoint(event.clientX, event.clientY));
-const leave = () => draw(null);
+/** The element under a point, also inside a shadow tree, as Storybook finds it. */
+function under(x: number, y: number) {
+  let element = document.elementFromPoint(x, y);
+  while (element?.shadowRoot) {
+    const inside = element.shadowRoot.elementFromPoint(x, y);
+    if (!inside || inside === element) break;
+    element = inside;
+  }
+  return element;
+}
+/** Where the pointer is: the page draws again there when it scrolls or changes size. */
+let at: [number, number] | undefined;
+const move = (event: PointerEvent) => {
+  at = [event.clientX, event.clientY];
+  draw(under(...at));
+};
+const again = () => at && draw(under(...at));
+const leave = () => {
+  at = undefined;
+  draw(null);
+};
 
 /** On, the page measures what the pointer is on; off, it measures nothing and draws nothing. */
 function measure(on: unknown) {
   document.removeEventListener('pointermove', move);
   document.documentElement.removeEventListener('pointerleave', leave);
+  removeEventListener('scroll', again, true);
+  removeEventListener('resize', again);
   draw(null);
   if (!on) return;
   document.addEventListener('pointermove', move);
   document.documentElement.addEventListener('pointerleave', leave);
+  addEventListener('scroll', again, true);
+  addEventListener('resize', again);
+  // Where the pointer already is, as Storybook measures as soon as it is switched on.
+  again();
 }
 
 // The global changes while a story is shown, without a new run: the page's state says so.

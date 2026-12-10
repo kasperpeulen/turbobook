@@ -241,7 +241,7 @@ function Menu({ tool, own, locked }: Props) {
   );
 }
 
-/** The two buttons about a story's frame are for a page that has a canvas. A story that does not exist has a URL, and none. */
+/** The buttons about the story in the canvas are for a page that has one. A story that does not exist has a URL, and none. */
 const ON_CANVAS = 'on-canvas:inline-flex hidden';
 
 /**
@@ -255,32 +255,36 @@ function StoryButtons({ storyId }: { storyId: StoryId }) {
   const { data: story } = useQuery(storyOf(storyId));
   const open = useOpenInEditor();
   const edit = open && story && (() => open({ file: story.importPath }));
-  const [copied, setCopied] = useState(false);
+  const [copied, setCopied] = useState<'Copied' | 'Could not copy'>();
   // The manager's URL is the whole state of the page: the story, its args, its globals, the panel.
-  const copy = () =>
-    void navigator.clipboard?.writeText(window.location.href).then(() => {
-      setCopied(true);
-      setTimeout(() => setCopied(false), 2000);
-    });
+  // There is no clipboard where the page is not a secure context: a dev server on another machine's address.
+  const copy = async () => {
+    const said = await navigator.clipboard
+      ?.writeText(window.location.href)
+      .then(() => 'Copied' as const)
+      .catch(() => undefined);
+    setCopied(said ?? 'Could not copy');
+    setTimeout(() => setCopied(undefined), 2000);
+  };
   useShortcuts({
-    copyStoryLink: copy,
+    copyStoryLink: () => void copy(),
     openInIsolation: () => window.open(alone, '_blank', 'noopener,noreferrer'),
     ...(edit && { openInEditor: edit }),
   });
   return (
     <>
-      <Tool label={'Open the story page in a new tab'} className={ON_CANVAS}>
+      <Tool label="Open the story page in a new tab" className={ON_CANVAS}>
         <a href={alone} target="_blank" rel="noreferrer">
           <ShareAltIcon />
         </a>
       </Tool>
-      <Tool label={copied ? 'Copied' : 'Copy story link'} className={ON_CANVAS}>
-        <button type="button" onClick={copy}>
-          {copied ? <CheckIcon /> : <LinkIcon />}
+      <Tool label={copied ?? 'Copy story link'} className={ON_CANVAS}>
+        <button type="button" onClick={() => void copy()}>
+          {copied === 'Copied' ? <CheckIcon /> : <LinkIcon />}
         </button>
       </Tool>
       {edit && (
-        <Tool label={'Open in editor'} className={ON_CANVAS}>
+        <Tool label="Open in editor" className={ON_CANVAS}>
           <button type="button" onClick={edit}>
             <EditorIcon />
           </button>
