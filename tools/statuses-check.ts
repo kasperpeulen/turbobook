@@ -533,16 +533,22 @@ const items = () =>
 
 // ───────────── Statuses that arrive after the first paint ─────────────
 // A server that has run nothing yet, or a machine without Chrome: the tree has no mark, and gets
-// them when the runs are in. Nothing that is on the page may move for it.
+// them when the runs are in. Nothing that is on the page may move for it. A page is drawn from the
+// same statuses it comes to life with, so the server knowing nothing is played after it has: the
+// statuses are taken away, and then come back.
 {
   await page.context().close();
   page = await open();
-  let known = false;
+  let known = true;
   await page.route('**/api/statuses.json', (route) =>
     known ? route.continue() : route.fulfill({ json: {} }),
   );
   const QUIET = 'fixture-notice--not-checked';
   await go(QUIET);
+  known = false;
+  await page.evaluate(() =>
+    window.__turbobookQueries.invalidateQueries({ queryKey: ['statuses'] }),
+  );
   await expect(
     'nothing known of any story, also not of the one that is open: the sidebar says what the server knows',
     async () => (await tree()).filter(([, status]) => status),

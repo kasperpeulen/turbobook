@@ -27,7 +27,7 @@ import {
 } from './addon.ts';
 import { Failed, Missing } from './components/error-page.tsx';
 import type { Context, DocsComponents, Page } from './context.tsx';
-import { sidebarRows } from './read.ts';
+import { fetchedByTheBrowser, pathOf, sidebarRows } from './read.ts';
 import * as root from './routes/root.tsx';
 import * as story from './routes/story.tsx';
 import type { Search } from './session.ts';
@@ -186,8 +186,14 @@ export function createAppRouter({ components, project, ...linked }: Routes, page
     // shows it. Not a route that matches the start of it (`/story/<id>/controls`, an old address).
     notFoundMode: 'root',
   });
-  // The answers of a page render travel inside the page, and the browser's cache starts with them.
-  setupRouterSsrQueryIntegration({ router, queryClient });
+  // The answers of a page render travel inside the page, and the browser's cache starts with them:
+  // all but the two a page draws in its HTML and does not carry (`fetchedByTheBrowser`).
+  const fetched = new Set(fetchedByTheBrowser.map(({ queryKey }) => pathOf(queryKey)));
+  setupRouterSsrQueryIntegration({
+    router,
+    queryClient,
+    dehydrateOptions: { shouldDehydrateQuery: (query) => !fetched.has(pathOf(query.queryKey)) },
+  });
   /**
    * The page the server made has come to life: the shell, and the page under the root when there
    * is one. An address no route has shows its problem in the shell, which comes to life first.

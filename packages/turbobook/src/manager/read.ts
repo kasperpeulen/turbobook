@@ -75,6 +75,13 @@ export const pathOf = (queryKey: readonly unknown[]) => queryKey.join('/');
 const core = api();
 export const sidebarRows = read(core.sidebar);
 export const statuses = read(core.statuses);
+/**
+ * The two answers a page does not carry: every row of the sidebar, and every status. They grow
+ * with the number of stories, and each is a file of a static build already, so a page has them
+ * once: drawn in its HTML. The browser fetches them next to its scripts, and draws the same rows
+ * from them when the page comes to life.
+ */
+export const fetchedByTheBrowser = [sidebarRows, statuses];
 export const found = read(core.found);
 export const tests = read(core.tests);
 export const projectTools = read(core.tools);

@@ -13,9 +13,7 @@ import {
   readFilter,
   rowStatuses,
   visibleRows,
-  type Filter as RowFilter,
   type Row,
-  type Sidebar as SidebarData,
 } from '../../shared/tree.ts';
 import { pathTo } from '../router.tsx';
 import { useLinkSearch, type Search as Query } from '../session.ts';
@@ -28,11 +26,9 @@ import { TestWidget } from './sidebar/test-widget.tsx';
 import { Tree } from './sidebar/tree.tsx';
 
 type Props = {
-  /** What the page came with: the rows it shows, each with the status it shows. */
-  rendered: SidebarData;
-  /** Every row, and the status of every story that has one, once the browser has fetched them. */
-  rows?: Row[];
-  statuses?: Statuses;
+  /** Every row, and the status of every story that has one. */
+  rows: Row[];
+  statuses: Statuses;
   current?: string;
 };
 
@@ -40,39 +36,25 @@ type Props = {
 export type To = { to: string; search: Query };
 
 /**
- * The rows the tree shows, each with the status it shows. What the page came with is filtered
- * already; the two full lists take its place once both are here, by the same rules.
+ * The search field, the filter, the tree and the settings menu. Of every row, the tree shows what
+ * the filter leaves, and of that what is open, each with the status it shows: by the same rules on
+ * the server and in the browser, from the same two lists.
  */
-function shownLists(
-  rendered: SidebarData,
-  all: Row[] | undefined,
-  known: Statuses | undefined,
-  filter: RowFilter,
-): [rows: Row[], statuses: Statuses] {
-  if (!all || !known) return [rendered.rows, rendered.statuses];
-  const rows = filterRows(all, filter, known);
-  return [rows, rowStatuses(rows, known)];
-}
-
-/**
- * The search field, the filter, the tree and the settings menu. The server renders the rows that
- * are open for the current page, each with the status it shows; the full lists arrive next to the
- * scripts and replace them without a visible change.
- */
-export function Sidebar({ rendered, rows: all, statuses: known, current }: Props) {
+export function Sidebar({ rows: all, statuses: known, current }: Props) {
   const pathname = useLocation({ select: (location) => location.pathname });
   const href = useLocation({ select: (location) => location.href });
   const cameFrom = useLocation({ select: (location) => location.state.from });
   const navigate = useNavigate();
   const tags = useLocation({ select: (location) => String(location.search.tags ?? '') });
   const status = useLocation({ select: (location) => String(location.search.status ?? '') });
-  const [rows, statuses] = shownLists(rendered, all, known, readFilter({ tags, status }));
+  const rows = filterRows(all, readFilter({ tags, status }), known);
+  const statuses = rowStatuses(rows, known);
 
-  // What the test widget counts is every story, whatever the filter leaves. Until both lists are here it is what the page came with.
-  const counts = all && known ? countStatuses(all, known) : rendered.counts;
+  // What the test widget counts is every story, whatever the filter leaves.
+  const counts = countStatuses(all, known);
 
   // A run of a component is of every story below it, whatever the filter leaves and whatever is open.
-  const below = (id: string) => storiesBelow(all ?? rendered.rows, id);
+  const below = (id: string) => storiesBelow(all, id);
 
   // What is open is derived from the page, by the same rule as on the server, so the two agree
   // without storing it: the branches that lead to the page. On top of that, what was opened or
