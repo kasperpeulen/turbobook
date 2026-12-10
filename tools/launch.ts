@@ -2,12 +2,16 @@
 // mark, prints its id and exits at once.
 // Usage (by tools/detached.ts): node tools/launch.ts <log> <cwd> <command> [args…]
 //
-// T3 Code ends, with SIGKILL, what an agent's task leaves behind when the task ends: every
-// descendant it saw while polling once a second, and every process started since whose
-// environment carries the task's mark, `T3CODE_CLAUDE_CLI=<id>`, wherever it hangs in the tree
-// (read with `ps -E`, on Linux from /proc/<pid>/environ). A server started here is meant to outlive
-// that task, so it is started without the mark, and its parent exits at once: a dev server that
-// took seconds to come up as the task's own child was seen by that poll.
+// On macOS, T3 Code ends, with SIGKILL, what an agent's task leaves behind when the task ends: every
+// descendant it saw while polling (once a second, while the task works), and every process started
+// since whose environment carries the task's mark, `T3CODE_CLAUDE_CLI=<id>`, read with `ps -E`,
+// wherever it hangs in the tree. A server started here is meant to outlive that task, so it is
+// started without the mark, and its parent exits at once: a dev server that took seconds to come
+// up as the task's own child was seen by that poll.
+//
+// Not on Linux: there T3 Code runs the agent in a systemd scope of its own and stops that scope,
+// with every process in it, when the task ends; a server leaves it only when it is started in a
+// scope of its own (`systemd-run --user --scope`), which this does not do.
 import { spawn } from 'node:child_process';
 import { openSync, writeSync } from 'node:fs';
 

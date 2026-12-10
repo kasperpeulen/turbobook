@@ -88,8 +88,8 @@ export async function startDetached({
   }
 
   const log = `/tmp/turbobook-${name}-${port}.log`;
-  // The server is started by `launch.ts`, which exits at once, so it is never this script's child.
-  // A task that ran this script ends the processes it saw as its own when it ends, without a word.
+  // The server is started by `launch.ts`, so it is not the agent's task's that ran this script, which
+  // would end it, without a word, when the task ends (`launch.ts` says how).
   // The repository's own Node, which pnpm installs from devEngines.runtime in package.json: not the shell's.
   const node = path.join(root, 'node_modules/.bin/node');
   const pid = Number(
