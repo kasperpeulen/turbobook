@@ -91,7 +91,8 @@ export type DocsModule = { file: string; name: string };
 const docsComponents = (manager?: DocsModule) => ({
   imports: manager ? `import * as docs0 from ${js(manager.file)};` : '',
   // Its default export, when it has one, is what the project gives the manager (`defineManager`).
-  table: `components: { ${manager ? `${js(manager.name)}: docs0` : ''} }, project: ${manager ? 'docs0.default' : 'undefined'}`,
+  // Read by name, not as `docs0.default`: a file with no default export is not a mistake, and the bundler would warn.
+  table: `components: { ${manager ? `${js(manager.name)}: docs0` : ''} }, project: ${manager ? "Reflect.get(docs0, 'default')" : 'undefined'}`,
 });
 
 /** The browser's entry: the core, the manager entries, and the project's manager file. */
