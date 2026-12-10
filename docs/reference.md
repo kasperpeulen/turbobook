@@ -776,7 +776,9 @@ The manager's half of `packages/addon-a11y`: what the check found in a story, an
 - Which list is open, and which rules, is kept while the panel is on screen, also from story to story. It is not in the URL.
 - The panel is linked with the manager like every panel, so every story URL carries its code: 5.5 KB of JavaScript and 1.2 KB of CSS, gzip, together with the sidebar's part and the core's tabs (see the pull request of SB-2677). The findings of a story are in a page only when this panel is the one that is open.
 
-Not there: choosing one element of a rule and highlighting only that, a button that copies a link to a finding, and expanding or collapsing every rule at once.
+**One element.** Every element of an open rule has "Jump to element", as in Storybook: the highlight is then that element alone (`{ list, rule, element }`, its place in the rule's `nodes`), and the story page scrolls it into view. An element inside a shadow tree or a frame gets no line, so it has no jump. "Copy link" copies this page's URL with `?a11y=violations.color-contrast.1` (a list, a rule, and the element counted from 1, as Storybook's links count). That parameter has one reader, this panel: the server renders the page with that list and that rule open, and once the page has come to life the panel chooses the element in the story and takes the parameter out of the URL (`useLinkParameter`), so a link to another page does not carry it on.
+
+Not there: expanding or collapsing every rule at once, and Storybook's layout of an open rule (its elements as a list on the left, the one that is chosen on the right): here they are under each other, each with its buttons.
 
 `tools/a11y-panel-check.ts` checks it against `host/src/stories/Notice.stories.tsx` and `EventCard.stories.tsx`, in dev and with `--static`, in Chrome and with `--browser webkit`.
 

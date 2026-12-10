@@ -5,7 +5,7 @@
 export { useSuspenseQuery } from '@tanstack/react-query';
 
 export { api, read } from './read.ts';
-export { useParams } from './router.tsx';
+export { useLinkParameter, useParams } from './router.tsx';
 export type { LoaderArgs } from './router.tsx';
 export { defineManager, defineManagerAddon } from './addon.ts';
 export { TabBadge } from './components/tab-badge.tsx';

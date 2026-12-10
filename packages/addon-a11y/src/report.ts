@@ -75,7 +75,8 @@ export type A11yParameters = {
 /**
  * Highlighting is state, not a message: this global, set for one story. The page draws a line
  * around the elements that the rule has in that list (`nodes`), in what its own last check found.
- * Without a rule: around the elements of every rule of the list. Without the global nothing is
+ * Without a rule: around the elements of every rule of the list. With an element of the rule: around
+ * that one, which the page scrolls into view ("Jump to element"). Without the global nothing is
  * highlighted, and nothing is while that check is of another state of the story (`changed`). An
  * element inside a shadow tree or a frame gets no line.
  */
@@ -83,4 +84,5 @@ export const HIGHLIGHT = 'a11yHighlight';
 
 /** What the addon adds to the types of a project whose preview file lists it. */
 export type A11yTypes = { parameters: { a11y?: A11yParameters } };
-export type A11yHighlight = { list: A11yList; rule?: string };
+/** `element`: one element of the rule, by its place in `nodes`. The page draws that one only, and scrolls it into view. */
+export type A11yHighlight = { list: A11yList; rule?: string; element?: number };

@@ -10,6 +10,8 @@ import {
   Outlet,
   redirect,
   stripSearchParams,
+  useNavigate,
+  useLocation,
   useParams as useRouteParams,
   type AnyRoute,
   type ParsedLocation,
@@ -45,6 +47,31 @@ declare module '@tanstack/react-router' {
  * of the addons only when it runs, so it cannot type them. Here they are what they are: text.
  */
 export const useParams = (): Record<string, string> => useRouteParams({ strict: false });
+
+/**
+ * A parameter of the manager's query that a link brings for one part, which reads it as the page
+ * arrives (the Accessibility panel's `?a11y=`, from its "Copy link"). The dev server renders the
+ * page with it; a static page, which a file server cannot give its query, gets it once it has come
+ * to life. Then it is taken out of the URL, so it does not travel on with the links to other
+ * pages, as in Storybook. It is what the URL says now: the part keeps what it made of it.
+ */
+export function useLinkParameter(name: string): string | undefined {
+  const raw = useLocation({ select: (location) => (location.search as Search)[name] });
+  // The router reads a value that looks like a number as one: text is what a link said.
+  const value = typeof raw === 'string' || typeof raw === 'number' ? String(raw) : undefined;
+  const navigate = useNavigate();
+  useEffect(() => {
+    if (value !== undefined)
+      void navigate({
+        to: '.',
+        search: (search: Search) =>
+          Object.fromEntries(Object.entries(search).filter(([key]) => key !== name)),
+        replace: true,
+        resetScroll: false,
+      });
+  }, [value, name, navigate]);
+  return value;
+}
 
 /** What a loader is handed: the parameters in its path, where the router is going, and the cache its answers go into. */
 export type LoaderArgs = {
