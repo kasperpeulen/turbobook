@@ -1,4 +1,11 @@
-import { api, read, useParams, useSuspenseQuery, type LoaderArgs } from 'turbobook/manager';
+import {
+  api,
+  read,
+  TabBadge,
+  useParams,
+  useSuspenseQuery,
+  type LoaderArgs,
+} from 'turbobook/manager';
 
 import type server from './api.ts';
 import { StoryControls } from './story.tsx';
@@ -16,4 +23,12 @@ export default function ControlsPanel() {
   const { data } = useSuspenseQuery(controls(storyId));
   // Another story starts with every section open again.
   return <StoryControls key={storyId} storyId={storyId} data={data} />;
+}
+
+/** The tab says how many controls the story has, as Storybook's does: the rows that can be changed. */
+export function ControlsBadge() {
+  const { storyId } = useParams();
+  const { data } = useSuspenseQuery(controls(storyId));
+  const count = data.rows.filter((row) => row.control).length;
+  return <TabBadge count={count || undefined} label={count ? `${count} controls` : undefined} />;
 }

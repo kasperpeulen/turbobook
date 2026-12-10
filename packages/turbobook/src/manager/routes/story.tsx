@@ -3,7 +3,7 @@ import { useSuspenseQuery } from '@tanstack/react-query';
 import { Link, Outlet, useRouter } from '@tanstack/react-router';
 import { useEffect, type CSSProperties } from 'react';
 
-import { defineReport, reports, type FactFields } from '../../shared/contracts.ts';
+import { reports } from '../../shared/contracts.ts';
 import { resolveViewport } from '../../shared/toolbar.ts';
 import { Resizer } from '../components/resizer.tsx';
 import { StoryFrame } from '../components/story-frame.tsx';
@@ -92,9 +92,7 @@ export default function StoryRoute() {
                   resetScroll={false}
                 >
                   {panel.title}
-                  {panel.fact && (
-                    <Fact kind={panel.fact} storyId={storyId} known={story.facts[panel.fact]} />
-                  )}
+                  {panel.badge && <panel.badge />}
                 </Link>
               ))}
             </nav>
@@ -135,30 +133,5 @@ export default function StoryRoute() {
         </section>
       )}
     </div>
-  );
-}
-
-/**
- * What a tab says about its panel's fact without the panel being open: how many, and how it went.
- * The story page of this tab says it when its run has; until then it is what the server's run said.
- * Its place is there from the start, also while nothing is known: a result that arrives after the
- * first paint moves no tab.
- */
-function Fact({ kind, storyId, known }: { kind: string; storyId: string; known?: FactFields }) {
-  const { status, count } = useReport(defineReport<FactFields>(kind), storyId) ?? known ?? {};
-  const said = status !== undefined || count !== undefined;
-  const words = [count, status === 'success' ? 'passed' : status === 'error' ? 'failed' : status]
-    .filter((part) => part !== undefined)
-    .join(' ');
-  return (
-    <span
-      className="turbobook-fact"
-      data-status={status}
-      data-testid={said ? 'tab-fact' : undefined}
-      aria-label={said ? words : undefined}
-      aria-hidden={!said || undefined}
-    >
-      {count ?? ''}
-    </span>
   );
 }

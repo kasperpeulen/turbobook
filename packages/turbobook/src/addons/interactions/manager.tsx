@@ -1,5 +1,5 @@
 import { reports } from 'turbobook/contracts';
-import { defineManagerAddon } from 'turbobook/manager';
+import { defineManagerAddon, factBadge } from 'turbobook/manager';
 
 import InteractionsPanel, { loader } from './panel.tsx';
 
@@ -11,7 +11,7 @@ export default defineManagerAddon({
       title: 'Interactions',
       component: InteractionsPanel,
       loader,
-      fact: reports.test,
+      badge: factBadge(reports.test),
     },
   ],
 });

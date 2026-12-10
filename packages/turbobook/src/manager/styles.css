@@ -206,6 +206,25 @@
     @apply border-primary text-primary;
   }
   /* A fact in a tab: a count in a pill, in the colour of its status. Its place is kept while there is nothing to say. */
+  /* A value that opens: Storybook's inspector, on the platform's `<details>`. Leaves line up with the names of what opens. */
+  .turbobook-inspect > summary {
+    cursor: default;
+    list-style: none;
+    &::-webkit-details-marker {
+      display: none;
+    }
+    &::before {
+      @apply text-muted-foreground inline-block w-3 text-[9px];
+      content: '▶';
+      transition: rotate 0.1s;
+    }
+  }
+  .turbobook-inspect[open] > summary::before {
+    rotate: 90deg;
+  }
+  .turbobook-inspect-leaf {
+    padding-left: --spacing(3);
+  }
   .turbobook-fact {
     @apply bg-secondary text-muted-foreground inline-flex h-4 min-w-[26px] items-center justify-center rounded-full px-1.5 text-[11px] leading-none font-bold;
   }

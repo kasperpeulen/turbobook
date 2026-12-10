@@ -8,7 +8,9 @@ export { api, read } from './read.ts';
 export { useParams } from './router.tsx';
 export type { LoaderArgs } from './router.tsx';
 export { defineManagerAddon } from './addon.ts';
+export { factBadge, TabBadge } from './components/tab-badge.tsx';
 export type {
+  Badge,
   Loader,
   ManagerAddon,
   ManagerPage,
@@ -44,6 +46,7 @@ export { StoryFrame } from './components/story-frame.tsx';
 export { Tool } from './components/tool.tsx';
 export { clearStream, useReport, useStream } from './reports.ts';
 export { actionCalls } from '../shared/actions.ts';
+export type { ActionCall } from '../shared/actions.ts';
 export type { Prop, StoryEntry } from '../shared/server-api.ts';
 
 export { cn } from './lib/utils.ts';

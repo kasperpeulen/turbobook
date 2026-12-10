@@ -3,6 +3,7 @@ import { describe, expect, test } from 'vitest';
 
 import { defineReport } from '../shared/contracts.ts';
 import { linkAddons, type ManagerAddon } from './addon.ts';
+import { factBadge } from './components/tab-badge.tsx';
 import core from './core.tsx';
 
 const Panel = () => null;
@@ -70,7 +71,7 @@ describe('the manager entries of a project', () => {
               name: 'accessibility',
               title: 'Accessibility',
               component: Panel,
-              fact: defineReport('ally/result'),
+              badge: factBadge(defineReport('ally/result')),
             },
           ],
         },
@@ -87,11 +88,11 @@ describe('the manager entries of a project', () => {
               name: 'accessibility',
               title: 'Accessibility',
               component: Panel,
-              fact: defineReport('core/test'),
+              badge: factBadge(defineReport('core/test')),
             },
           ],
         },
-      ]).panels[0].fact?.kind,
+      ]).panels[0].badge?.fact?.kind,
     ).toBe('core/test');
   });
 });

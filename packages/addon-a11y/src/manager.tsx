@@ -1,4 +1,4 @@
-import { defineManagerAddon } from 'turbobook/manager';
+import { defineManagerAddon, factBadge } from 'turbobook/manager';
 
 import AccessibilityPanel, { loader } from './panel.tsx';
 import { a11yResult } from './report.ts';
@@ -11,7 +11,7 @@ export default defineManagerAddon({
       title: 'Accessibility',
       component: AccessibilityPanel,
       loader,
-      fact: a11yResult,
+      badge: factBadge(a11yResult),
     },
   ],
 });
