@@ -122,6 +122,34 @@ const layouts: [string, Record<string, string> | undefined, Record<string, strin
     { sidebar: null, toolbar: null, canvas: '0 0 1440 900', panel: null },
   ],
 ];
+// Tabs that do not fit, in a narrow panel at the right: the button that scrolls them on is there before the JavaScript.
+{
+  const scrollButtons = (page: Page) =>
+    page.evaluate(() =>
+      [...document.querySelectorAll('.turbobook-tabs-scroll')].map(
+        (button) => getComputedStyle(button).display,
+      ),
+    );
+  const bare = await open({
+    remembered: { 'panel-position': 'right', '--panel-width': '300px' },
+    scripts: false,
+  });
+  await bare.goto(story, { waitUntil: 'domcontentloaded' });
+  // A scroll state is known after a layout of the page.
+  await bare
+    .waitForFunction(
+      () =>
+        getComputedStyle(document.querySelectorAll('.turbobook-tabs-scroll')[1]).display === 'flex',
+      null,
+      { timeout: 3000 },
+    )
+    .catch(() => {});
+  expect('tabs that do not fit, before the JavaScript', await scrollButtons(bare), [
+    'none',
+    'flex',
+  ]);
+  await bare.context().close();
+}
 for (const [name, remembered, expected] of layouts) {
   const bare = await open({ remembered, scripts: false });
   await bare.goto(story, { waitUntil: 'domcontentloaded' });

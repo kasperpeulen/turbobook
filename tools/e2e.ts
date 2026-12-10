@@ -139,7 +139,8 @@ out.previewChange = {
 };
 await frame().getByRole('button', { name: 'Button' }).click();
 await frame().getByRole('button', { name: 'Button' }).click();
-await page.getByTestId('action').nth(1).waitFor();
+// The same call twice in a row is one line that says how often, as in Storybook.
+await page.getByTestId('action').getByTestId('times').getByText('2', { exact: false }).waitFor();
 const afterTwoClicks = (await page.getByTestId('action').allInnerTexts()).map((text) =>
   text.replace(/\s+/g, ' '),
 );
@@ -207,7 +208,8 @@ verdict(out, {
   'a reset puts the control back': afterReset.label === 'Button',
   'a URL with args fills the control': argsFromUrl.control === 'From the URL',
   'and hydrates without an error': argsFromUrl.hydrationErrors.length === 0,
-  'two clicks in the story are two actions': afterTwoClicks.length === 2,
+  'two clicks in the story are one line of two actions':
+    afterTwoClicks.length === 1 && afterTwoClicks[0].includes('2 times'),
   ...(!isStatic && {
     'a renamed story leaves no row of its old name': serverChange?.oldNameGone === true,
     'a story file that changes reloads no document': serverChange?.documentReloaded === false,

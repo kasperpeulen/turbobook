@@ -18,16 +18,20 @@ export type ToolIcon = IconName | ComponentType<{ className?: string }>;
 
 /**
  * A panel under a story's canvas. `name` says which panel is open in the manager's URL, `title` is
- * its tab. `fact`: the tab shows that fact's `status` and `count` next to its title, for every
- * story that has it, whichever panel is open.
+ * its tab.
+ *
+ * What its tab says after the title, whichever panel is open, comes from one of two places.
+ * `fact`: the panel is about that fact of the story's run. Its tab shows the fact's `status` and
+ * `count`, and the test widget and the menu of a story list the panel by it. `badge`: a panel that
+ * has no fact draws what its tab says itself, from what the page already has (a `TabBadge`). It has
+ * no loader: a tab costs no request.
  */
 export type ManagerPanel = {
   name: string;
   title: string;
   component: Component;
   loader?: Loader;
-  fact?: ReportDef<FactFields>;
-};
+} & ({ fact?: ReportDef<FactFields>; badge?: never } | { fact?: never; badge?: Component });
 /** A page of its own, next to a story's. `path` is from the base, in the router's words: `docs/$docsId`. */
 export type ManagerPage = { path: string; component: Component; loader?: Loader };
 /**
@@ -90,8 +94,8 @@ export const defineManager = (config: ManagerConfig): ManagerConfig => config;
 /** The manager entries of a project, as the link writes them: each with the name of its addon, the core's first. `names`: every addon, also those without a manager entry. */
 export type Linked = { names: string[]; addons: { name: string; manager: ManagerAddon }[] };
 
-/** A panel with the kind of its fact: what the router's context and a tab need of it. */
-export type Panel = { name: string; title: string; fact?: string };
+/** A panel as the router's context has it: the kind of its fact, and what its tab draws after its title. */
+export type Panel = { name: string; title: string; fact?: string; badge?: Component };
 
 /**
  * Every entry as one: the panels in the order of their tabs, the pages, and the tools. Two addons
@@ -117,10 +121,11 @@ export function linkAddons({ names, addons }: Linked) {
   for (const { name, manager } of addons) {
     for (const panel of manager.panels ?? []) {
       claim(name, 'panel', `named "${panel.name}"`);
-      const owner = panel.fact?.kind.split('/')[0];
+      const fact = panel.fact?.kind;
+      const owner = fact?.split('/')[0];
       if (owner !== undefined && !names.includes(owner))
         throw new Error(
-          `The panel "${panel.name}" of the addon "${name}" shows the fact "${panel.fact!.kind}", and no addon is named "${owner}". A report starts with the name of the addon that makes it.`,
+          `The panel "${panel.name}" of the addon "${name}" shows the fact "${fact}", and no addon is named "${owner}". A report starts with the name of the addon that makes it.`,
         );
       panels.push({ ...panel, addon: name });
     }
