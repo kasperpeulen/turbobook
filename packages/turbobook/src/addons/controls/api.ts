@@ -10,6 +10,7 @@ export default createApi().get('/controls/:storyId', everyStory, async (c) => {
   if (!story) return c.json(missing(`There is no story "${c.req.param('storyId')}".`), 404);
   const component = story.component && (await c.var.turbobook.component(story.component));
   const props = component?.props ?? [];
-  // The props go along: the story page of the tab reports the story too, and what it says is newer.
-  return c.json({ ...controlsOf(props, story.prepared), props });
+  // The rows are for whoever reads this answer. The panel works them out itself from the props and
+  // the story's composition, which go along: a frame of the tab reports the composition too (`useFact`).
+  return c.json({ ...controlsOf(props, story.prepared), props, prepared: story.prepared });
 });

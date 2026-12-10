@@ -19,7 +19,7 @@ import {
 // becomes what it shows, and a docs component of the manager gets what is inside it the same way.
 // Nothing the author wrote is executed for it, and no story runs: a story's height is what the
 // run through Vitest measured, when it has.
-import { controlsOf } from '../controls/rows.ts';
+import type { StoryControlsData } from '../controls/story.tsx';
 
 /** A story in a frame. `height` is how tall it is, if a run through Vitest has run it. */
 export type DocsStory = { id: string; name: string; height?: number };
@@ -49,7 +49,7 @@ export type ArticlePart =
   | {
       type: 'controls';
       storyId: string;
-      controls: ReturnType<typeof controlsOf> & { props: Prop[] };
+      controls: StoryControlsData;
     }
   | { type: 'props'; props: Prop[] }
   /** A docs component of the manager: an export of a module it links, drawn with its props and what is inside it. */
@@ -276,7 +276,7 @@ const BLOCKS = {
       {
         type: 'controls',
         storyId: story.id,
-        controls: { ...controlsOf(found, story.prepared), props: found },
+        controls: { props: found, prepared: story.prepared },
       },
     ];
   },
