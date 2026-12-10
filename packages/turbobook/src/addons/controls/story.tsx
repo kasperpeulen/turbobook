@@ -8,15 +8,17 @@ import { sameArg, useArgs, useFact, useGlobals, type Prop } from 'turbobook/mana
 import { controlsOf } from './rows.ts';
 import { ControlsTable } from './table.tsx';
 
-/** What the server says of a story's controls: the component's props, and the story's composition as its last run reported it. */
-export type StoryControlsData = { props: Prop[]; prepared?: Prepared };
+/** What the server says of a story's controls: the rows it worked out, from the component's props and the story's composition as its last run reported it, which go along. */
+export type StoryControlsData = ReturnType<typeof controlsOf> & {
+  props: Prop[];
+  prepared?: Prepared;
+};
 
 export function StoryControls({ storyId, data }: { storyId: string; data: StoryControlsData }) {
-  // A frame of this tab that has run the story says the newest: an edit nobody asked a run of yet.
-  const { rows, args: own } = controlsOf(
-    data.props,
-    useFact(reports.prepared, storyId, data.prepared),
-  );
+  // A frame of this tab that has run the story says the newest composition: an edit nobody asked a
+  // run of yet. Its rows are worked out here; those of the server's came with its answer.
+  const prepared = useFact(reports.prepared, storyId, data.prepared);
+  const { rows, args: own } = prepared === data.prepared ? data : controlsOf(data.props, prepared);
   const [args, setArgs, resetArgs] = useArgs(storyId);
   // As the story sees them: a row with `if: { global }` is there when the story gets the arg.
   const globals = useGlobals();

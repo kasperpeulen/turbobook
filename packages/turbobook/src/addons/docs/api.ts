@@ -19,6 +19,7 @@ import {
 // becomes what it shows, and a docs component of the manager gets what is inside it the same way.
 // Nothing the author wrote is executed for it, and no story runs: a story's height is what the
 // run through Vitest measured, when it has.
+import { controlsOf } from '../controls/rows.ts';
 import type { StoryControlsData } from '../controls/story.tsx';
 
 /** A story in a frame. `height` is how tall it is, if a run through Vitest has run it. */
@@ -276,7 +277,7 @@ const BLOCKS = {
       {
         type: 'controls',
         storyId: story.id,
-        controls: { props: found, prepared: story.prepared },
+        controls: { ...controlsOf(found, story.prepared), props: found, prepared: story.prepared },
       },
     ];
   },
