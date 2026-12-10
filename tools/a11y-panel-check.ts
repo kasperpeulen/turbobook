@@ -299,10 +299,62 @@ const of = (result: A11yResult, list: A11yList) =>
       rule('color-contrast')
         .getByTestId('a11y-element')
         .evaluateAll((elements) =>
-          elements.map((element) => [...element.children].map((part) => part.textContent)),
+          elements.map((element) =>
+            ['code', 'pre', 'p'].map((part) => element.querySelector(part)?.textContent),
+          ),
         ),
     contrast.nodes.map((node) => [node.target.join(' » '), node.html, node.summary]),
   );
+
+  // ───────────── One element: jump to it, and a link to it ─────────────
+  await rule('color-contrast').getByRole('button', { name: 'Jump to element' }).first().click();
+  await expect(
+    'jump to an element: the story page is given that element of the rule, and draws a line around it alone',
+    async () => [await highlight(), await lined()],
+    [{ list: 'violations', rule: 'color-contrast', element: 0 }, 1],
+  );
+  await expect(
+    'the rule as a whole is not highlighted',
+    () => pressed(rule('color-contrast')),
+    'false',
+  );
+  await rule('color-contrast').getByRole('button', { name: 'Jump to element' }).first().click();
+  await expect('again: off', async () => [await highlight(), await lined()], [null, 0]);
+  await page
+    .context()
+    .grantPermissions(['clipboard-read', 'clipboard-write'])
+    .catch(() => {});
+  if (browserName === 'chrome') {
+    await rule('color-contrast').getByRole('button', { name: 'Copy link' }).first().click();
+    const copied = await page.evaluate(() => navigator.clipboard.readText());
+    await expect(
+      'copy link: this page, with the element as `?a11y=`',
+      () => new URL(copied).searchParams.get('a11y'),
+      'violations.color-contrast.1',
+    );
+    // That link, without the page's scripts: the server has the rule open.
+    blocked = true;
+    await page.route(scripts, (route) => route.abort());
+    await page.goto(copied, { waitUntil: 'load' });
+    await expect(
+      'a link to an element: the server renders its rule open',
+      async () => (await rules()).find(([id]) => id === 'color-contrast')?.[3],
+      true,
+    );
+    await page.unroute(scripts);
+    blocked = false;
+    await page.goto(copied, { waitUntil: 'load' });
+    await page.waitForFunction(
+      (id) => window.__turbobookHydrated && window.__ended.includes(id),
+      HARD,
+    );
+    await expect(
+      'alive: the element is chosen in the story, and the parameter leaves the URL',
+      async () => [await highlight(), await lined(), new URL(page.url()).searchParams.has('a11y')],
+      [{ list: 'violations', rule: 'color-contrast', element: 0 }, 1, false],
+    );
+    await rule('color-contrast').getByRole('button', { name: 'Jump to element' }).first().click();
+  }
 
   // ───────────── The highlight ─────────────
   await expect(

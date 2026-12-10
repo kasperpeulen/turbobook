@@ -139,6 +139,9 @@ const COLOURS: Record<A11yList, string> = {
 const sheet = new CSSStyleSheet();
 document.adoptedStyleSheets.push(sheet);
 
+/** The element the page last scrolled to: a state that says it again scrolls nowhere. */
+let jumped: string | undefined;
+
 /**
  * Says what the last check found, and draws the highlight the page's state asks for from it. Other
  * args or globals are shown and not checked again: what was found is then of what the story was
@@ -154,12 +157,14 @@ function show() {
     last.changed = changed;
     channel.report(a11yResult, changed ? { ...last.result, changed } : last.result);
   }
-  const { list, rule } = (state.globals[HIGHLIGHT] ?? {}) as Partial<A11yHighlight>;
+  const { list, rule, element } = (state.globals[HIGHLIGHT] ?? {}) as Partial<A11yHighlight>;
   const rules = (list && last && !changed && last.result[list]) || [];
-  // Without a rule: every rule of the list.
+  // Without a rule: every rule of the list. With an element: that one of the rule.
   const nodes = rules
     .filter(({ id }) => rule === undefined || id === rule)
-    .flatMap(({ nodes }) => nodes);
+    .flatMap(({ nodes }) =>
+      element === undefined ? nodes : nodes[element] === undefined ? [] : [nodes[element]],
+    );
   // An element inside a shadow tree or a frame has a selector per tree, and a style sheet of the page reaches the first tree only.
   const selectors = nodes.flatMap(({ target }) => (target.length === 1 ? target : []));
   // A rule per element: a selector the page cannot read then leaves the others their line.
@@ -171,6 +176,11 @@ function show() {
       )
       .join('\n'),
   );
+  // One element that was chosen is scrolled into view, once each time it is chosen.
+  const chosen = element === undefined ? undefined : selectors[0];
+  if (chosen !== undefined && chosen !== jumped)
+    document.querySelector(chosen)?.scrollIntoView({ block: 'center', behavior: 'smooth' });
+  jumped = chosen;
 }
 channel.onState(show);
 

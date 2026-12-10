@@ -1,5 +1,13 @@
-import { ChevronSmallDownIcon, EyeCloseIcon, EyeIcon, ShareAltIcon } from '@storybook/icons';
-import { useState, type ReactNode } from 'react';
+import {
+  CheckIcon,
+  ChevronSmallDownIcon,
+  CopyIcon,
+  EyeCloseIcon,
+  EyeIcon,
+  LocationIcon,
+  ShareAltIcon,
+} from '@storybook/icons';
+import { useEffect, useState, type ReactNode } from 'react';
 import { reports } from 'turbobook/contracts';
 import {
   api,
@@ -11,6 +19,7 @@ import {
   TabsList,
   TabsTrigger,
   Tool,
+  useLinkParameter,
   usePageState,
   useParams,
   useReport,
@@ -43,6 +52,17 @@ export const loader = ({ params, context }: LoaderArgs) =>
     context.queryClient.query(story(params.storyId)),
   ]);
 
+/**
+ * A finding as a link says it, `?a11y=violations.color-contrast.1`: a list, a rule, and an element
+ * of it counted from 1, as in Storybook's links.
+ */
+const linkOf = (list: A11yList, rule: string, element: number) => `${list}.${rule}.${element + 1}`;
+function readLink(link: string | undefined): Required<A11yHighlight> | undefined {
+  const [, list, rule, element] =
+    /^(violations|passes|incomplete)\.([\w-]+)\.(\d+)$/.exec(link ?? '') ?? [];
+  return list ? { list: list as A11yList, rule, element: Number(element) - 1 } : undefined;
+}
+
 const LISTS: [list: A11yList, title: string, none: string][] = [
   ['violations', 'Violations', 'No rule failed.'],
   ['passes', 'Passes', 'No rule passed.'],
@@ -62,9 +82,19 @@ export default function A11yPanel() {
   const { storyId } = useParams();
   const { data } = useSuspenseQuery(a11y(storyId));
   const { data: entry } = useSuspenseQuery(story(storyId));
-  const [list, setList] = useState<A11yList>('violations');
-  const [open, setOpen] = useState<Record<string, boolean>>({});
+  // A link to a finding opens its list and its rule, on the server too, and chooses its element.
+  const link = useLinkParameter('a11y');
+  const linked = readLink(link);
+  const [list, setList] = useState<A11yList>(linked?.list ?? 'violations');
+  const [open, setOpen] = useState<Record<string, boolean>>(
+    linked ? { [`${linked.list}/${linked.rule}`]: true } : {},
+  );
   const [highlight, setHighlight] = useStoryGlobal<A11yHighlight>(storyId, HIGHLIGHT);
+  // The element of a link is chosen in the story once the page has come to life: the story's own globals are the tab's.
+  useEffect(() => {
+    const element = readLink(link);
+    if (element) setHighlight(element);
+  }, [link, setHighlight]);
 
   // A run that starts takes the facts of the one before away, so the panel keeps what the tab's last
   // check found while the next run is under way. A run that is over without a check has none: it
@@ -88,7 +118,8 @@ export default function A11yPanel() {
   const parameters = (useReport(reports.prepared, storyId) ?? entry.prepared)?.parameters.a11y as
     | A11yParameters
     | undefined;
-  const lit = (rule?: string) => drawn && highlight?.list === list && highlight.rule === rule;
+  const lit = (rule?: string) =>
+    drawn && highlight?.list === list && highlight.rule === rule && highlight.element === undefined;
   const light = (rule?: string) =>
     setHighlight(lit(rule) ? undefined : { list, ...(rule !== undefined && { rule }) });
   const choose = (next: A11yList) => {
@@ -215,6 +246,21 @@ export default function A11yPanel() {
                     }
                     lit={lit(rule.id)}
                     onLight={drawn ? () => light(rule.id) : undefined}
+                    chosen={
+                      highlight?.list === each && highlight.rule === rule.id
+                        ? highlight.element
+                        : undefined
+                    }
+                    onChoose={(element) =>
+                      setHighlight(
+                        highlight?.list === each &&
+                          highlight.rule === rule.id &&
+                          highlight.element === element
+                          ? undefined
+                          : { list: each, rule: rule.id, element },
+                      )
+                    }
+                    linkTo={(element) => linkOf(each, rule.id, element)}
                   />
                 ))}
               </ul>
@@ -267,12 +313,20 @@ function Rule({
   onToggle,
   lit,
   onLight,
+  chosen,
+  onChoose,
+  linkTo,
 }: {
   rule: A11yRule;
   open: boolean;
   onToggle: () => void;
   lit: boolean;
   onLight?: () => void;
+  /** The element that is chosen in the story, by its place. */
+  chosen?: number;
+  onChoose: (element: number) => void;
+  /** An element as a link says it (`?a11y=`). */
+  linkTo: (element: number) => string;
 }) {
   return (
     <li className="border-border border-b" data-testid="a11y-rule" data-rule={rule.id}>
@@ -333,7 +387,14 @@ function Rule({
           </p>
           <ol className="mt-2 flex flex-col gap-2">
             {rule.nodes.map((node, index) => (
-              <Element key={index} node={node} />
+              <Element
+                key={index}
+                node={node}
+                chosen={chosen === index}
+                // An element that is in a shadow tree or a frame gets no line, and is not scrolled to.
+                onChoose={onLight && node.target.length === 1 ? () => onChoose(index) : undefined}
+                link={linkTo(index)}
+              />
             ))}
           </ol>
           {rule.total > rule.nodes.length && (
@@ -345,14 +406,56 @@ function Rule({
   );
 }
 
-/** An element: where it is, and for a finding the element as it is written and what is wrong with it, in axe's words. */
-function Element({ node }: { node: A11yNode }) {
+/**
+ * An element: where it is, and for a finding the element as it is written and what is wrong with
+ * it, in axe's words. "Jump to element" chooses it in the story: a line around it alone, scrolled
+ * into view. "Copy link" copies a link to this page with this element chosen.
+ */
+function Element({
+  node,
+  chosen,
+  onChoose,
+  link,
+}: {
+  node: A11yNode;
+  chosen: boolean;
+  onChoose?: () => void;
+  link: string;
+}) {
+  const [copied, setCopied] = useState(false);
+  const copy = async () => {
+    const url = new URL(window.location.href);
+    url.searchParams.set('a11y', link);
+    await navigator.clipboard.writeText(url.href);
+    setCopied(true);
+    setTimeout(() => setCopied(false), 2000);
+  };
   return (
     <li
-      className="border-border bg-muted/50 rounded-md border px-2.5 py-2"
+      className={cn(
+        'border-border bg-muted/50 rounded-md border px-2.5 py-2',
+        chosen && 'border-primary bg-primary/5',
+      )}
       data-testid="a11y-element"
+      data-chosen={chosen || undefined}
     >
-      <code className="font-mono text-[12px] break-words">{node.target.join(' » ')}</code>
+      <div className="flex items-start gap-2">
+        <code className="min-w-0 flex-1 font-mono text-[12px] break-words">
+          {node.target.join(' » ')}
+        </code>
+        <button
+          type="button"
+          className={ACTION}
+          aria-pressed={chosen}
+          disabled={!onChoose}
+          onClick={onChoose}
+        >
+          <LocationIcon /> Jump to element
+        </button>
+        <button type="button" className={ACTION} onClick={() => void copy()}>
+          {copied ? <CheckIcon /> : <CopyIcon />} {copied ? 'Copied' : 'Copy link'}
+        </button>
+      </div>
       {node.html && (
         <pre className="text-muted-foreground mt-1 font-mono text-[12px] leading-5 break-words whitespace-pre-wrap">
           {node.html}
@@ -362,3 +465,7 @@ function Element({ node }: { node: A11yNode }) {
     </li>
   );
 }
+
+/** A small button with an icon and a word, as Storybook's under an element. */
+const ACTION =
+  'border-border bg-background hover:bg-hover/50 aria-pressed:border-primary aria-pressed:text-primary inline-flex h-7 shrink-0 cursor-pointer items-center gap-1.5 rounded-md border px-2 text-[12px] font-bold disabled:cursor-default disabled:opacity-50 [&_svg]:size-3';

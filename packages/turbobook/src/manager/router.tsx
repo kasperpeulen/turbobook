@@ -10,12 +10,14 @@ import {
   Outlet,
   redirect,
   stripSearchParams,
+  useNavigate,
+  useLocation,
   useParams as useRouteParams,
   type AnyRoute,
   type ParsedLocation,
 } from '@tanstack/react-router';
 import { setupRouterSsrQueryIntegration } from '@tanstack/react-router-ssr-query';
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 
 import { isLeaf, type Row } from '../shared/tree.ts';
 import {
@@ -45,6 +47,32 @@ declare module '@tanstack/react-router' {
  * of the addons only when it runs, so it cannot type them. Here they are what they are: text.
  */
 export const useParams = (): Record<string, string> => useRouteParams({ strict: false });
+
+/**
+ * A parameter of the manager's query that a link brings for one part, which reads it as the page
+ * arrives (the Accessibility panel's `?a11y=`, from its "Copy link"). The server renders the page
+ * with it; once the page has come to life it is taken out of the URL, so it does not travel on
+ * with the links to other pages, as in Storybook.
+ */
+export function useLinkParameter(name: string): string | undefined {
+  const value = useLocation({ select: (location) => (location.search as Search)[name] });
+  // The router reads a value that looks like a number as one: text is what a link said.
+  const [arrived] = useState(() =>
+    typeof value === 'string' || typeof value === 'number' ? String(value) : undefined,
+  );
+  const navigate = useNavigate();
+  useEffect(() => {
+    if (arrived !== undefined)
+      void navigate({
+        to: '.',
+        search: (search: Search) =>
+          Object.fromEntries(Object.entries(search).filter(([key]) => key !== name)),
+        replace: true,
+        resetScroll: false,
+      });
+  }, [arrived, name, navigate]);
+  return arrived;
+}
 
 /** What a loader is handed: the parameters in its path, where the router is going, and the cache its answers go into. */
 export type LoaderArgs = {
