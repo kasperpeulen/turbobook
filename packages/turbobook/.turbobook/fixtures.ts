@@ -1,4 +1,5 @@
 // A small project, as the server would describe it: what the stories of the manager's parts are given.
+import measure from '../../addon-measure/src/manager.tsx';
 import outline from '../../addon-outline/src/manager.tsx';
 import type { ManagerTool } from '../src/manager/addon.ts';
 import core from '../src/manager/core.tsx';
@@ -34,7 +35,11 @@ export const STATUSES: Statuses = {
 };
 
 /** The toolbar as a project has it: the core's tools, an addon's switch, and a theme menu of the project's own, read from its preview file. */
-export const TOOLS: ManagerTool[] = [...(core.tools ?? []), ...(outline.tools ?? [])];
+export const TOOLS: ManagerTool[] = [
+  ...(core.tools ?? []),
+  ...(measure.tools ?? []),
+  ...(outline.tools ?? []),
+];
 export const PROJECT_TOOLS: ProjectTools = {
   tools: [
     {

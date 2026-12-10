@@ -108,8 +108,28 @@ const names = async (target = page) => (await drawn(target)).map(([name]) => nam
 // ───────────── One list, from three places, on every page, and final in the first paint ─────────────
 
 // A menu that shows what is chosen has it in its name too.
-const TOOLS = ['Zoom: 100%', 'Grid', 'Background', 'Viewport', 'Outline', 'Theme: Light'];
-const FRAME = ['Reload story', 'Open the story page in a new tab'];
+const TOOLS = [
+  'Zoom: 100%',
+  'Grid',
+  'Background',
+  'Viewport',
+  'Measure',
+  'Outline',
+  'Theme: Light',
+];
+// The buttons about the story in the canvas. Its file opens in the editor where a server can do that.
+const FRAME = [
+  'Reload story',
+  'Open the story page in a new tab',
+  'Copy story link',
+  ...(live ? ['Open in editor'] : []),
+];
+/** Zoom is Storybook's: a field and levels behind the percentage. */
+const zoomTo = async (level: string) => {
+  await tool('Zoom').click();
+  await page.getByRole('button', { name: new RegExp(`^${level}`) }).click();
+  await page.keyboard.press('Escape');
+};
 await page.goto(at(`/story/${button}`));
 await story().getByRole('button').waitFor();
 await expect(
@@ -139,6 +159,7 @@ const everyKindOfPage: [string, string, string[]][] = [
             'Grid',
             'Background',
             'Viewport',
+            'Measure',
             'Outline',
             'Theme: Dark',
             ...FRAME,
@@ -352,7 +373,7 @@ await expect(
   [322, 570],
 );
 await expect('viewport: the toolbar names it', () => tool('Viewport').innerText(), 'Small mobile');
-await choose('Zoom', '200%');
+await zoomTo('200%');
 await expect(
   'zoom: the frame is zoomed',
   () => frame().evaluate((element) => getComputedStyle(element).zoom),
@@ -366,13 +387,12 @@ await expect(
     zoom: 2,
   },
 );
-await tool('Zoom').click();
-await expect(
-  'a menu with an item for the project’s own value has no "Reset"',
-  () => page.getByRole('menuitem').count(),
-  0,
-);
-await page.getByRole('menuitemradio', { name: '100%', exact: true }).click();
+// Storybook's keys: ⌥ - zooms out a step, ⌥ 0 goes back to 100%, which no URL holds.
+await toolbar().click({ position: { x: 600, y: 20 } });
+await page.keyboard.press('Alt+Minus');
+await expect('zoom: ⌥ - goes a step out', () => held()?.zoom, 1.5);
+await page.keyboard.press('Alt+Digit0');
+await expect('zoom: ⌥ 0 goes back to 100%, which no URL holds', () => held()?.zoom, undefined);
 await choose('Viewport', 'Desktop');
 await expect(
   'a viewport wider than the canvas starts at its left edge, where scrolling reaches all of it',
@@ -391,6 +411,39 @@ await expect(
   'and out again',
   async () => [held(), await frame().evaluate((element) => getComputedStyle(element).zoom)],
   [{}, '1'],
+);
+
+// ───────────── An addon's tool: measure ─────────────
+
+await flip('Measure').click();
+await expect('measure: the switch sets Storybook’s global', () => held()?.measureEnabled, true);
+// The pointer on the story's button: its boxes, and the size of its content.
+// A box of an element in the frame is where it is on the page.
+const target = await story().getByRole('button').first().boundingBox();
+await page.mouse.move(target!.x + 4, target!.y + 4, { steps: 3 });
+await expect(
+  'measure: the story page draws the element’s boxes, and its size',
+  () =>
+    story()
+      .locator('.turbobook-measure > div')
+      .evaluateAll((boxes) => [boxes.length, /\d+ x \d+/.test(boxes.at(-1)?.textContent ?? '')]),
+  [4, true],
+);
+await flip('Measure').click();
+await expect(
+  'measure: off, nothing is drawn',
+  () => story().locator('.turbobook-measure > div').count(),
+  0,
+);
+
+// ───────────── Copy story link ─────────────
+
+await page.context().grantPermissions(['clipboard-read', 'clipboard-write']);
+await toolbar().getByRole('button', { name: 'Copy story link' }).click();
+await expect(
+  'copy story link: the manager’s URL, which is the whole state of the page',
+  () => page.evaluate(() => navigator.clipboard.readText()),
+  page.url(),
 );
 
 // ───────────── An addon's tool: outline ─────────────
@@ -418,7 +471,7 @@ const count = story().getByRole('button');
 await count.click();
 await count.click();
 await expect('a story that counts its clicks', () => count.innerText(), 'Count: 2');
-await choose('Zoom', '150%');
+await zoomTo('200%');
 await flip('Grid').click();
 await choose('Theme', 'Dark');
 await expect(
@@ -432,7 +485,11 @@ await expect(
   async () => [await count.innerText(), (await shown()).theme],
   ['Count: 0', 'dark'],
 );
-await choose('Zoom', '100%');
+await zoomTo('100%');
+await count.click();
+// ⌥ R does the same, from the manager and from inside the story alike.
+await count.press('Alt+KeyR');
+await expect('⌥ R reloads the story too', () => count.innerText(), 'Count: 0');
 await flip('Grid').click();
 await choose('Theme', 'Light');
 

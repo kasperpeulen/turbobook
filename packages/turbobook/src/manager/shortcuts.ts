@@ -28,6 +28,13 @@ export const shortcuts = {
   collapseAll: { label: 'Collapse all', keys: ['mod', 'shift', 'ArrowUp'] },
   expandAll: { label: 'Expand all', keys: ['mod', 'shift', 'ArrowDown'] },
   storyMenu: { label: 'Open the menu of a story', keys: ['mod', 'shift', 'U'] },
+  zoomIn: { label: 'Zoom in', keys: ['alt', 'Equal'] },
+  zoomOut: { label: 'Zoom out', keys: ['alt', 'Minus'] },
+  zoomReset: { label: 'Zoom to 100%', keys: ['alt', 'Digit0'] },
+  remount: { label: 'Reload story', keys: ['alt', 'R'] },
+  copyStoryLink: { label: 'Copy story link to clipboard', keys: ['alt', 'shift', 'L'] },
+  openInIsolation: { label: 'Open in isolation mode', keys: ['alt', 'shift', 'I'] },
+  openInEditor: { label: 'Open in editor', keys: ['alt', 'shift', 'E'] },
 } as const satisfies Record<string, Definition>;
 
 export type ShortcutId = keyof typeof shortcuts;
@@ -41,6 +48,9 @@ const CAPS: Record<string, string> = {
   ArrowLeft: '←',
   ArrowRight: '→',
   Comma: ',',
+  Equal: '=',
+  Minus: '-',
+  Digit0: '0',
 };
 /** The keys of a shortcut as they are printed on the key caps. */
 export const keyCaps = (id: ShortcutId) =>

@@ -5,10 +5,9 @@
 // they offer is the open story's parameters, so they are code (`components/core-tools.tsx`).
 import { defineManagerAddon } from './addon.ts';
 import { Backgrounds, Viewport } from './components/core-tools.tsx';
+import { Zoom } from './components/zoom.tsx';
 import About from './routes/about.tsx';
 import Shortcuts from './routes/shortcuts.tsx';
-
-const percent = (zoom: number) => ({ value: zoom, title: `${zoom * 100}%` });
 
 export default defineManagerAddon({
   pages: [
@@ -16,14 +15,8 @@ export default defineManagerAddon({
     { path: 'settings/shortcuts', component: Shortcuts },
   ],
   tools: [
-    {
-      name: 'zoom',
-      reader: 'manager',
-      title: 'Zoom',
-      dynamicTitle: true,
-      default: 1,
-      items: [0.5, 0.75, 1, 1.25, 1.5, 2].map(percent),
-    },
+    // A field and keys, as Storybook's: code too (`components/zoom.tsx`).
+    { name: 'zoom', reader: 'manager', component: Zoom },
     { name: 'backgrounds', reader: 'story', component: Backgrounds },
     { name: 'viewport', reader: 'manager', component: Viewport },
   ],

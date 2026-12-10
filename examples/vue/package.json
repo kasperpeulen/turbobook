@@ -13,6 +13,7 @@
   },
   "devDependencies": {
     "@turbobook/addon-a11y": "workspace:*",
+    "@turbobook/addon-measure": "workspace:*",
     "@turbobook/addon-outline": "workspace:*",
     "@turbobook/vue": "workspace:*",
     "@vitejs/plugin-vue": "^6.1.1",

@@ -1,4 +1,5 @@
 import a11y from '@turbobook/addon-a11y/preview';
+import measure from '@turbobook/addon-measure/preview';
 import outline from '@turbobook/addon-outline/preview';
 import { definePreview } from '@turbobook/vue';
 import { h } from 'vue';
@@ -11,7 +12,7 @@ import '../src/theme.css';
 // project is on Vue. A decorator is a render function, and `Story` a component.
 export default definePreview({
   // The preview entries of the addons, each as its function gives it. The addons themselves are listed in vite.config.ts.
-  addons: [outline(), a11y(), file()],
+  addons: [measure(), outline(), a11y(), file()],
   parameters: {
     layout: 'padded',
   },

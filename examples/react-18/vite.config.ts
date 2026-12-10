@@ -1,4 +1,5 @@
 import a11y from '@turbobook/addon-a11y';
+import measure from '@turbobook/addon-measure';
 import outline from '@turbobook/addon-outline';
 import react from '@vitejs/plugin-react';
 import { turbobook } from 'turbobook/vite';
@@ -24,7 +25,7 @@ export default defineConfig({
         'src/**/*.stories.tsx',
         'src/**/*.mdx',
       ],
-      addons: [outline(), a11y(), file()],
+      addons: [measure(), outline(), a11y(), file()],
     }),
   ],
 });
