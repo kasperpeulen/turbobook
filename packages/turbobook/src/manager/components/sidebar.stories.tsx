@@ -118,3 +118,13 @@ export const NoStories = meta.story({
     current: undefined,
   },
 });
+
+/** The first stop of the Tab key is a link past the sidebar, to the page. It shows while it has the focus. */
+export const SkipToContent = meta.story({
+  play: async ({ canvas, userEvent, expect }) => {
+    await userEvent.tab();
+    const skip = canvas.getByRole('link', { name: 'Skip to content' });
+    expect(skip).toHaveFocus();
+    expect(skip).toHaveAttribute('href', '#turbobook-main');
+  },
+});
