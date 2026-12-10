@@ -2,6 +2,7 @@
 // the server before it starts, with a message that names the addon.
 import { describe, expect, test } from 'vitest';
 
+import { createApi } from '../src/server/api.ts';
 import type { Addon } from '../src/shared/contracts.ts';
 import { clientEntryModule, collectAddons } from './addons.ts';
 import { BUILT_IN } from './builtin.ts';
@@ -13,7 +14,8 @@ const collect = (...addons: Addon[]) => collectAddons([...BUILT_IN, ...addons]);
 
 describe('the addons of a project', () => {
   test('what is core comes first, and then the project’s addons, in their order', () => {
-    const found = collect({ name: 'perf', manager: THERE, api: THERE, preview: THERE });
+    const api = createApi().get('/perf/:storyId', (c) => c.json({}));
+    const found = collect({ name: 'perf', manager: THERE, api });
     expect(found.names).toEqual(['core', 'controls', 'actions', 'interactions', 'docs', 'perf']);
     expect(found.managers.map((half) => half.addon)).toEqual([
       'core',
@@ -24,13 +26,8 @@ describe('the addons of a project', () => {
       'perf',
     ]);
     // Endpoints: Controls, Interactions and Docs compute something in Node, and the addon does.
-    expect(found.apis.map((half) => half.addon)).toEqual([
-      'controls',
-      'interactions',
-      'docs',
-      'perf',
-    ]);
-    expect(found.previews).toEqual([{ addon: 'perf', file: THERE.pathname }]);
+    expect(found.apis.map((api) => api.name)).toEqual(['controls', 'interactions', 'docs', 'perf']);
+    expect(found.apis.at(-1)?.app).toBe(api);
   });
 
   test('the link imports every manager entry, with the name of its addon', () => {
@@ -57,12 +54,18 @@ describe('the addons of a project', () => {
     );
   });
 
-  test('a module an addon names is there, and is named by its full address', () => {
+  test('a manager entry is there, and is named by its full address', () => {
     expect(() => collect({ name: 'perf', manager: here('./no-such-manager.tsx') })).toThrow(
-      /The addon "perf" names its manager .*no-such-manager\.tsx, and there is no such file\./,
+      /The addon "perf" names its manager entry .*no-such-manager\.tsx, and there is no such file\./,
     );
-    expect(() => collect({ name: 'perf', api: './api.ts' as unknown as URL })).toThrow(
-      `The addon "perf" names its api as "./api.ts". Give the address the file that declares it has: \`new URL('./api.ts', import.meta.url)\`.`,
+    expect(() => collect({ name: 'perf', manager: './manager.tsx' as unknown as URL })).toThrow(
+      `The addon "perf" names its manager entry as "./manager.tsx". Give the address the file that declares it has: \`new URL('./manager.tsx', import.meta.url)\`.`,
     );
+  });
+
+  test('the endpoints are the app itself, not where it is', () => {
+    expect(() =>
+      collect({ name: 'perf', api: new URL('./api.ts', import.meta.url) as never }),
+    ).toThrow('The addon "perf" gives as its api something that is not an app.');
   });
 });

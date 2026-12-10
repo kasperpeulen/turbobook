@@ -15,7 +15,7 @@ import { Resizer } from '../components/resizer.tsx';
 import { StoryFrame } from '../components/story-frame.tsx';
 import { FactBadge } from '../components/tab-badge.tsx';
 import { Tool } from '../components/tool.tsx';
-import { useManager } from '../context.tsx';
+import { useBrandName, useManager } from '../context.tsx';
 import { closeDrawer, movePanel, toggle } from '../layout.ts';
 import { story as storyOf } from '../read.ts';
 import { useReport } from '../reports.ts';
@@ -54,9 +54,10 @@ export default function StoryRoute() {
     '--viewport-height': sized?.height,
   } as CSSProperties;
 
+  const brandName = useBrandName();
   return (
     <div className="turbobook-story">
-      <title>{`${story.title.split('/').at(-1)} - ${story.name} ⋅ Turbobook`}</title>
+      <title>{`${story.title.split('/').at(-1)} - ${story.name} ⋅ ${brandName}`}</title>
       <div
         className="turbobook-canvas"
         style={frame}

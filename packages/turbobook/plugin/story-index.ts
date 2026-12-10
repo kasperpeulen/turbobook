@@ -19,6 +19,8 @@ import {
   type DocsPart,
   type ImportRef,
   type SourceProblem,
+  type SortEntry,
+  type StorySort,
   type ToolbarParameters,
 } from '../src/shared/contracts.ts';
 import type * as contracts from '../src/shared/contracts.ts';
@@ -26,6 +28,7 @@ import { mergeParameters } from '../src/shared/toolbar.ts';
 import type { Row } from '../src/shared/tree.ts';
 import { docsModules, splitMdx, type Modules } from './mdx.ts';
 import { readGlobals, readPreview, readToolbarParameters, type Node } from './project-tools.ts';
+import { combineStorySorts } from './story-sort.ts';
 
 /** The contracts' entry, and what else the text says: the doc comment above the story, the line it is on, and the story as it is written. */
 export type StoryEntry = contracts.StoryEntry & {
@@ -57,6 +60,8 @@ type DocsFile = {
   of?: string;
 };
 type Parsed = StoryEntry[] | DocsFile;
+/** The files the index read, by path, kept while they do not change. */
+export type IndexCache = Map<string, Promise<Parsed>>;
 
 type Resolve = (source: string, importer: string) => Promise<string | undefined>;
 
@@ -362,10 +367,20 @@ export async function buildIndex(
   root: string,
   patterns: string[],
   resolve: Resolve,
-  cache = new Map<string, Promise<Parsed>>(),
-  modules: Modules = docsModules(root),
-  /** Tags every story starts with after Storybook's own, before its preview file's. */
-  projectTags: string[] = [],
+  {
+    cache = new Map() as IndexCache,
+    modules = docsModules(root),
+    tags: projectTags = [],
+    storySorts = [],
+  }: {
+    /** The files read before, kept while they do not change. */
+    cache?: IndexCache;
+    modules?: Modules;
+    /** Tags every story starts with after Storybook's own, before its preview file's. */
+    tags?: string[];
+    /** The project's sorters of the sidebar (`TurbobookOptions.storySorts`). */
+    storySorts?: StorySort[];
+  } = {},
 ): Promise<StoryIndex> {
   // Pattern by pattern, so the files of the first one come first. A file belongs to the first pattern that names it.
   const files: string[] = [];
@@ -558,10 +573,12 @@ export async function buildIndex(
     (placeOf.get(rootOf(a)) ?? Infinity) - (placeOf.get(rootOf(b)) ?? Infinity) ||
     rootOf(a).localeCompare(rootOf(b)) ||
     a.localeCompare(b);
+  const titles = [...byTitle.keys()].sort(inOrder);
+  if (storySorts.length > 0) sortTitles(titles, byTitle, combineStorySorts(storySorts));
   const entries = new Map<string, Entry>();
   const rows: Row[] = [];
   let open: string[] = [];
-  for (const title of [...byTitle.keys()].sort(inOrder)) {
+  for (const title of titles) {
     const all = byTitle.get(title)!;
     for (const page of all) entries.set(page.id, page);
     const pages = all.filter(shown);
@@ -592,4 +609,53 @@ export async function buildIndex(
   }
   const previews = [...new Set(stories.flatMap((story) => (story.preview ? [story.preview] : [])))];
   return { entries, rows, previews };
+}
+
+/** A page as a sorter sees it: Storybook's `IndexEntry`. */
+const sortEntry = (page: Entry): SortEntry => ({
+  id: page.id,
+  title: page.title,
+  name: page.name,
+  importPath: page.importPath,
+  type: page.type,
+  tags: page.tags,
+});
+
+/**
+ * The project's sorters, on top of the order without them: every page is sorted, and the order of
+ * them is the sidebar's, as in Storybook. A title stands where its first page is, and so does every
+ * branch above it, so what is under one branch stays together. Sorts `titles` and each title's
+ * pages in place.
+ */
+function sortTitles(
+  titles: string[],
+  byTitle: Map<string, Entry[]>,
+  compare: (a: SortEntry, b: SortEntry) => number,
+) {
+  // A stable sort, so a tie keeps the order without the sorters.
+  const pages = titles.flatMap((title) => byTitle.get(title)!);
+  const sorted = pages
+    .map((page) => ({ page, entry: sortEntry(page) }))
+    .sort((a, b) => compare(a.entry, b.entry))
+    .map(({ page }) => page);
+  const at = new Map(sorted.map((page, i) => [page, i]));
+  for (const title of titles) byTitle.get(title)!.sort((a, b) => at.get(a)! - at.get(b)!);
+  // Where each branch first comes: a title is ordered by its branches, from the top down.
+  const first = new Map<string, number>();
+  sorted.forEach((page, i) => {
+    const parts = page.title.split('/');
+    for (let depth = 1; depth <= parts.length; depth++)
+      first.set(parts.slice(0, depth).join('/'), first.get(parts.slice(0, depth).join('/')) ?? i);
+  });
+  const placeOf = (title: string) =>
+    title.split('/').map((_, depth, parts) => first.get(parts.slice(0, depth + 1).join('/'))!);
+  titles.sort((a, b) => {
+    const [placeA, placeB] = [placeOf(a), placeOf(b)];
+    for (let depth = 0; depth < Math.max(placeA.length, placeB.length); depth++) {
+      // A branch that ends here comes before what is under it.
+      const difference = (placeA[depth] ?? -1) - (placeB[depth] ?? -1);
+      if (difference !== 0) return difference;
+    }
+    return 0;
+  });
 }

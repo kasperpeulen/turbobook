@@ -68,6 +68,29 @@ export type ManagerAddon = {
  */
 export const defineManagerAddon = (addon: ManagerAddon): ManagerAddon => addon;
 
+/**
+ * The brand at the top of the sidebar, Storybook's `brandTitle`, `brandUrl`, `brandImage` and
+ * `brandTarget` without the prefix. With an image, the image, whose text is the title; with a title
+ * alone, the title as text; with neither, Turbobook's own. `url` is where it leads, the manager's
+ * home when it is not given; a link elsewhere opens in a new tab, unless `target` says otherwise.
+ */
+export type Brand = { title?: string; url?: string; image?: string; target?: string };
+
+/** What a project gives its manager: the default export of its manager file. */
+export type ManagerConfig = { brand?: Brand };
+
+/**
+ * A project's manager file, `.turbobook/manager.tsx`, as Storybook's `manager.ts`: its default export.
+ * Its named exports are its docs components. The file is in the manager's graph, and the server
+ * renders every page with it, so the brand is in the first HTML; it runs on the server too, so it
+ * must not touch `window` when it is imported.
+ *
+ *     import { defineManager } from 'turbobook/manager';
+ *     import logo from './logo.svg';
+ *     export default defineManager({ brand: { title: 'Acme UI', url: 'https://acme.dev', image: logo } });
+ */
+export const defineManager = (config: ManagerConfig): ManagerConfig => config;
+
 /** The manager entries of a project, as the link writes them: each with the name of its addon, the core's first. `names`: every addon, also those without a manager entry. */
 export type Linked = { names: string[]; addons: { name: string; manager: ManagerAddon }[] };
 

@@ -1,5 +1,6 @@
 // Runs in Node: where a story comes from, read from the index, and what its preview entry reported
 // in the server's last run of the story.
+import { reports, type RenderFact } from 'turbobook/contracts';
 import { createApi, describeRoute, everyStory, missing } from 'turbobook/server';
 
 import { fileElements } from './report.ts';
@@ -19,7 +20,19 @@ export default createApi().get(
         ['Story file', story.importPath],
         ['Export', story.exportName],
         ...(story.component ? [['Component', story.component.name]] : []),
-        ...(elements ? [['Elements', String(elements.count)]] : []),
+        // A run that went to its end and has no count ran without this addon's preview entry: the
+        // panel says so where the count would be. A run that failed before it is not taken for that.
+        ...(elements
+          ? [['Elements', String(elements.count)]]
+          : (story.reports[reports.render.kind]?.value as RenderFact | undefined)?.phase ===
+              'played'
+            ? [
+                [
+                  'Elements',
+                  "Not counted: this story's preview file does not list file() in its addons",
+                ],
+              ]
+            : []),
       ],
     });
   },

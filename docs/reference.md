@@ -66,7 +66,7 @@ useSuspenseQuery(controls(storyId)).data.rowz
 | `a11y/<story id>.json`          | The Accessibility addon: what the check found in the story's last run                                                                                                                | `story:<id>`, `index`                                                            |
 | `controls/<story id>.json`      | Controls: the rows of the table, the story's own args, the component's props                                                                                                         | `story:<id>`, `component:<file>`, `index`                                        |
 | `docs/<docs id>.json`           | Docs: a docs page as data, with what every block on it shows                                                                                                                         | `docs:<id>`, `index`, every story on the page, `component:<file>`, `file:<file>` |
-| `file/<story id>.json`          | The addon outside the workspace: where a story comes from                                                                                                                            | `index`                                                                          |
+| `file/<story id>.json`          | The project's own addon (`host/addons/file`): where a story comes from                                                                                                               | `index`                                                                          |
 | `components.json`               | Every component that has stories: its id, title, file and stories                                                                                                                    | `index`                                                                          |
 | `component/<component id>.json` | A component as one needs it to use it: description, props, how its story file imports it and what that file starts with, and every story with its code and how it last ran           | `index`, `component:<file>`, `statuses`, `file:<story file>`                     |
 | `openapi.json`                  | The catalog: every route that has a summary, as OpenAPI 3.1. See [The command line and the Node SDK](#the-command-line-and-the-node-sdk)                                             |                                                                                  |
@@ -93,18 +93,16 @@ A write is for a page of this server, and for a command line: `hono/csrf` refuse
 
 ### What an addon author writes
 
-An addon is a function that returns its Node half, as a Vite plugin is, and up to two more files, one per runtime: a manager entry and a preview entry. The Node half names those by address, and its endpoints if it has any:
+An addon is a function that returns its Node half, as a Vite plugin is, and up to two more files, one per runtime: a manager entry and a preview entry. The Node half names its manager entry by address, and holds its endpoints, which run in Node, as a value. Its preview entry it does not name: the preview file imports that.
 
 ```ts
-// addon.ts: Node. It imports types only, so it runs from any folder.
+// addon.ts: Node, imported by vite.config.ts.
 import type { Addon } from 'turbobook/vite';
 
+import api from './api.ts';
+
 export default function controls(): Addon {
-  return {
-    name: 'controls',
-    manager: new URL('./manager.tsx', import.meta.url),
-    api: new URL('./api.ts', import.meta.url),
-  };
+  return { name: 'controls', manager: new URL('./manager.tsx', import.meta.url), api };
 }
 ```
 
@@ -153,9 +151,10 @@ export default function ControlsPanel() {
 A project lists the addon as an imported call: `turbobook({ addons: [controls()] })`. Controls itself is core and listed nowhere.
 
 - **`name`** is the first part of what the addon calls its own: its addresses (`api/controls/…`) and its reports (`a11y/result`). Two addons of one name stop the server, and so does a name the core answers at (`story`, `tools`).
-- **A module of another runtime is named by its address**, `new URL('./manager.tsx', import.meta.url)`, because Node must not load it. A file that is not there stops the server, naming the addon and the file.
+- **The manager entry is named by its address**, `new URL('./manager.tsx', import.meta.url)`, because Node must not load it: it is the manager's code. A file that is not there stops the server, naming the addon and the file. It is the one address of an addon.
 - **The manager entry** (`defineManagerAddon`) has `panels`, `pages` and `tools`, each with plain imports of its components. The plugin links every addon's manager entry into the one manager build, so its tabs and tools are in the first HTML. Two addons with a panel, a page or a tool of one name stop the server, and the message names both. The same in dev stops nothing: the link before it stays, and the terminal says why.
-- **The endpoints run in Node**, in the dev server's process: loaded through Vite's module runner, which finds every package from the project, so an addon in a folder outside the project has them too. A save of one of their files is served on the next request. **An addon starts its paths with its own name**: one that does not stops the server.
+- **The endpoints are the app itself**, imported by the Node half (or written in it), and run in Node with the rest of `vite.config.ts`, in the process of the dev server or of the build. Something that is not an app stops the server. **An addon starts its paths with its own name**: one that does not stops the server.
+- **A change to the endpoints is a change to the config.** Vite bundles a file of the project with the config and starts the dev server again when it changes, in under a second: so for an addon in a folder of the project. A package it leaves to Node and does not follow, as for any Vite plugin from a package: after a change to an addon package's endpoints, start the dev server again by hand. Under Vite's `native` config loader, which Vite plans to make its default, Node loads it all, and Vite follows no file of it.
 - **`c.var.turbobook`** is Turbobook's own data: the index, a story with what its last run reported, a component's meta.
 - **Chain the routes** (`createApi().get(…).get(…)`): the type of the chain is what the client reads.
 - **A route with a parameter says which ids there are**, so a static build can write its answers: `everyStory` for `:storyId`, `everyDocsPage` for `:docsId`, Hono's `ssgParams` for anything else. A build stops when a page asked for an answer that no file was written for.
@@ -167,9 +166,10 @@ A project lists the addon as an imported call: `turbobook({ addons: [controls()]
 - **A loader's return value is not kept.** A component reads the same answers from the cache. An answer a component reads and no loader asked for is fetched after the page has come to life: the dev server warns about such a page, and a static build stops on it.
 - **The parameters of a path are text**: `params.storyId` in a loader, `useParams().storyId` in a component. The router learns an addon's routes when it runs, so it cannot check their names.
 - An addon needs none of this: `packages/addon-outline` is a tool in its manager entry and a hook for the story page.
-- **Code for the story page** is its preview entry: see [An addon on the story page](#an-addon-on-the-story-page).
-- **A change to an addon's Node file** (`addon.ts`) needs the dev server to start again, as for a Vite plugin.
+- **Code for the story page** is its preview entry, which the preview file imports: see [An addon on the story page](#an-addon-on-the-story-page).
+- **A change to an addon's Node file** (`addon.ts`) is a change to the config too, the same as its endpoints.
 - **A docs component** is exported by the project's manager file, `.turbobook/manager.tsx`: see [Docs pages](#docs-pages). One from an addon's manager entry is not drawn yet.
+- **The project's brand** is that file's default export, Storybook's `manager.ts` in shape: `export default defineManager({ brand: { title, url, image, target } })` of `turbobook/manager`, Storybook's `brandTitle`, `brandUrl`, `brandImage` and `brandTarget` without the prefix. The image is a real import (`import logo from './logo.svg'`), which the manager's link builds as a file of its own, named from the base. With an image the sidebar's top shows the image, whose text is the title; with a title alone, the title as text; with neither, Turbobook's logo. It leads to `url`, in a new tab unless `target` says otherwise, or to the manager's home without one (or with Storybook's `'./'`). Every page's title ends with the brand's title. A file without a default export, or no file, keeps Turbobook's. The file is in the server's render of every page, so it must not touch `window` or `document` when it is imported.
 
 ### What is still ours
 
@@ -196,6 +196,7 @@ Sidebar, toolbar, canvas and addon panel. The toolbar is above every page: a sto
 - **To a screen reader it is a tree** (`role="tree"`, rows are `treeitem`): a row has a level and a place among the rows under the same branch ("2 of 5"), a branch is open or closed, a page is selected or not. One row is a stop for the Tab key; the arrow keys, Home and End walk the rows, right and left open and close or step in and out, Enter and the space bar open a page. A check finds a row as `getByRole('treeitem', { name })`.
 - **A row says how its story's last run went**: a mark at its end. A story shows its own status, a component and a group the worst among the stories below them, and a section nothing. An error and a warning show at all times, and the name of the row has their colour, as in Storybook. A story that passed is quiet: its green check shows while the pointer or the keyboard is on the row. After a run of every story nearly every story has passed; a check on every row would say nothing, and would bury the two rows that need someone. The status is also what a screen reader is told (`aria-description`). See [Statuses in the sidebar](#statuses-in-the-sidebar).
 - **Which stories have a row is said with Storybook's own tags.** The index combines a story's tags as Storybook does (`combineTags` in the contracts): every story starts with `dev` and `test`, then come the `tags` of its preview file (`definePreview({ tags: ['autodocs'] })`, read from the file's text), of its meta and its own, and `!tag` takes one away; the last word counts. `!dev` leaves a story out of the sidebar: it keeps its address and its test. `!test`: it is not a test ([The test widget](#the-test-widget)). `screenshot` is Turbobook's: a story that has it is compared with its picture, and `turbobook({ screenshots: true })` gives it to every story first, so `!screenshot` takes it away. `autodocs` asks for a generated docs page of the component, and `!autodocs` leaves a story off it: when a story of a component has `autodocs`, a list of its stories (the generated page, `<Stories />` on a page someone wrote) shows only those that have it, as Storybook's `Stories` block does. The page's own row follows the tags of the preview file and the meta, as in Storybook. A component with no page left in the sidebar has no row. The tag filter offers the tags someone wrote and `play-fn`, not Storybook's own.
+- **The order of the rows** is the order of the `stories` patterns, and within one pattern by name; a title's pages are in the order of its file, its docs page first. (Storybook's, without sorters, is the order of the files.) A project changes it as Storybook's `main.ts` does: `turbobook({ storySorts: [...] })`, each a comparator of two entries (`SortEntry`, Storybook's `IndexEntry`), a sort object (`{ order, method, includeNames, locales }`) or an order, and each breaks the ties of those before it (`plugin/story-sort.ts`, a port of Storybook's). Every page is sorted, and a title stands where its first page is, and so does every branch above it, so what is under one branch stays together.
 - **A page arrives with its selected row in the middle of the tree**, in every browser, and nothing moves afterwards. A script at the end of the tree's HTML does it, from the first layout and before the first paint (see `PLACE` in `tree.tsx`), and a `<link rel="expect" blocking="render">` in the head keeps a page that arrives in pieces from being painted before that script is there. It does not wait for the manager's JavaScript; with JavaScript switched off the tree stays at its top. CSS has a property for this, `scroll-initial-target`, but only Chromium knows it.
 
 ## Statuses in the sidebar
@@ -636,12 +637,11 @@ export default definePreview({
 - **What it adds to the types is checked from there on**: with `a11y()` listed, `parameters.a11y` is checked in that file, in every `preview.meta()` and in every `meta.story()` made with it. The core's own parameters (`layout`, `isolate`) are checked always; any other key is the project's own. The name and the shape are Storybook's CSF4 (`definePreviewAddon`, `addons: [addonA11y()]`).
 - **Each addon is a level of annotations outside the preview file's own**, in the order they are listed. So its decorators go around the project's, its `beforeEach` runs before the project's and its `afterEach` after, its parameters are what the project's, a meta's and a story's go over. A theme is a decorator, a mock is a `beforeEach` that returns its undoing, a check is an `afterEach`.
 - **It is for the stories made with that preview file.** A project can have more than one (this repository has two: the app's, and the manager's own parts'); each lists what its stories need.
-- **Nothing is injected.** A story carries all it needs through the imports of its own file, so it is the same story in a test runner or another tool. The price is that an addon is listed twice: in `vite.config.ts` and in the preview file. The plugin reads the project's preview file (`.turbobook/preview.tsx` at the root) each time it compiles it, and says so when an addon's preview entry is not among its imports. It does not look whether what was imported is also listed in `addons`.
+- **Nothing is injected.** A story carries all it needs through the imports of its own file, so it is the same story in a test runner or another tool. The price is that an addon is listed twice: in `vite.config.ts` and in the preview file. The import in the preview file is the preview entry's one declaration: the Node half does not name it, so nothing compares the two lists. **A panel says it where it is empty**: the Accessibility panel, for a story whose run ended without its check, says the preview file does not list `a11y()`; the File panel says so in its Elements row.
 - **It needs no renderer unless it renders.** `definePreviewAddon` of `turbobook/preview` has no renderer in it; a preview entry with a decorator or a `render` uses the one of its renderer (`@turbobook/react`), which types the decorator for that framework. The outline addon marks the page with a hook and `channel.onState`, so it works with any renderer.
 - **It costs a story page what it imports**, and an addon that is not listed costs nothing. A preview entry that needs something large asks for it when it uses it, with an `import()` of its own, as the accessibility check does.
 - **What it says is a report**: `channel.report(definition, value)` from `turbobook/preview`, with a definition (`defineReport`) that the addon's halves share. A fact is kept from a run through Vitest like the core's own: an endpoint of the addon reads it as `(await c.var.turbobook.story(id)).reports['a11y/result']`, and its `status` counts towards the story's.
 - **What it is told is state.** A decorator and a hook get `globals` and `parameters` in their context. Code that is neither listens to `channel.onState`. Nothing sends it a message.
-- **From a folder outside the project** it works too: the plugin has the story pages find `turbobook` from the project (`resolve.dedupe`), for the dev server and the Turbobook build only.
 
 ## Accessibility
 
@@ -745,7 +745,7 @@ The manager's half of `packages/addon-a11y`: what the check found in a story, an
 
 | File              | What                                                                                                                                    |
 | ----------------- | --------------------------------------------------------------------------------------------------------------------------------------- |
-| `addon.ts`        | The Node half: the name, and the addresses of the manager entry, the endpoints and the preview entry.                                   |
+| `addon.ts`        | The Node half: the name, the address of the manager entry, and the endpoints, imported.                                                 |
 | `src/manager.tsx` | The manager entry: the panel, and the fact its tab shows (`a11y/result`).                                                               |
 | `src/api.ts`      | The endpoint: `a11y/<story id>.json` answers with what the check found in the last run the server kept. It passes the fact on as it is. |
 | `src/panel.tsx`   | The panel.                                                                                                                              |
@@ -769,6 +769,7 @@ The manager's half of `packages/addon-a11y`: what the check found in a story, an
 **To know.**
 
 - A story with `parameters.a11y.test: 'off'` says that it is not checked.
+- A story whose run went to its end without a check says so too, and that the check is the addon's preview entry, which the preview file imports and lists: so a preview file that leaves `a11y()` out is said where the findings would be. A run that failed before the check is not taken for that.
 - A check that itself failed (axe did not load, or was given something it cannot read) shows its message in place of the lists.
 - Which list is open, and which rules, is kept while the panel is on screen, also from story to story. It is not in the URL.
 - The panel is linked with the manager like every panel, so every story URL carries its code: 5.5 KB of JavaScript and 1.2 KB of CSS, gzip, together with the sidebar's part and the core's tabs (see the pull request of SB-2677). The findings of a story are in a page only when this panel is the one that is open.

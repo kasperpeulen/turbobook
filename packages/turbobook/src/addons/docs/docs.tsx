@@ -33,6 +33,7 @@ import {
   ZoomResetIcon,
   type LoaderArgs,
   type Prop,
+  useBrandName,
 } from 'turbobook/manager';
 
 import { StoryControls } from '../controls/story.tsx';
@@ -372,15 +373,18 @@ function DocsComponent({
   at: string;
 }) {
   const modules = useDocsComponents();
-  const found = part.name
-    .split('.')
-    .reduce<unknown>(
-      (value, key) =>
-        value != null && Object.hasOwn(value as object, key)
-          ? (value as Record<string, unknown>)[key]
-          : undefined,
-      modules[part.module],
-    );
+  // A manager file's default export is what it gives the manager (`defineManager`), not a docs component.
+  const path = part.name.split('.');
+  const found =
+    path[0] === 'default'
+      ? undefined
+      : path.reduce<unknown>(
+          (value, key) =>
+            value != null && Object.hasOwn(value as object, key)
+              ? (value as Record<string, unknown>)[key]
+              : undefined,
+          modules[part.module],
+        );
   if (typeof found !== 'function' && (typeof found !== 'object' || found === null)) {
     return (
       <Problem>
@@ -536,9 +540,10 @@ export default function DocsPage() {
   const { docsId } = useParams();
   const { title, parts, toc } = useSuspenseQuery(article(docsId)).data;
   const scroller = useRef<HTMLDivElement>(null);
+  const brandName = useBrandName();
   return (
     <>
-      <title>{`${title.split('/').at(-1)} - Docs ⋅ Turbobook`}</title>
+      <title>{`${title.split('/').at(-1)} - Docs ⋅ ${brandName}`}</title>
       {/* `relative`, as the addon panel is: what the page positions by itself scrolls with it. */}
       <div
         ref={scroller}
