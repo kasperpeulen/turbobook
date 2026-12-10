@@ -522,6 +522,8 @@ An address that is not there keeps the shell: the build writes `404.html`, the m
 - **Vite only.**
 - **Two renderers**, React and Vue: each a package of its own (`@turbobook/react`, `@turbobook/vue`) that the preview file imports `definePreview` from. The manager is React in every project, so a project's own docs components are React in a Vue project too.
 - **No compatibility** with Storybook's URLs (`?path=`), its `index.json`, its `iframe.html` or its addon API.
+- **No "Clear all statuses"** in the test widget. A status is of the story's current source or it is not there: when a file changes, the status of what it reaches goes by itself, so there is nothing stale to clear.
+- **No count on the Controls tab.** A tab says only what the page already has (a fact of a run, or what the tab heard), so no tab costs a request. The rows of Controls are in an answer only its own panel asks for, so a page opened on another panel would ask for it just for one number.
 
 ## Where it stands
 
