@@ -12,7 +12,10 @@ const origin = process.argv[2] ?? 'http://localhost:6700/__turbobook';
 const isStatic = process.argv.includes('--static');
 const url = `${origin}/story/example-button--primary?panel=file`;
 // What the panel shows of the story (how many elements it has) is what a run of it reported.
-await askRun(origin, { storyIds: ['example-button--primary'] });
+// A story that fails before its preview entry runs has no count, and is not taken for a story whose
+// preview file leaves the addon out: the panel says "Not counted" only for a run that went to its end.
+const FAILS = 'fixture-greeting--throws';
+await askRun(origin, { storyIds: ['example-button--primary', FAILS] });
 const browser = await chromium.launch({ channel: 'chrome' });
 const out: Notes = {};
 const problems: string[] = [];
@@ -54,6 +57,15 @@ expect(
   out.wide.text,
   `Story file /${projectFile('src/stories/Button.stories')} Export Primary Component Button Elements 2 Copy path`,
 );
+{
+  const answer = await fetch(`${origin}/api/file/${FAILS}.json`);
+  const rows = answer.ok ? ((await answer.json()) as { rows: string[][] }).rows : [];
+  expect(
+    'a story that failed before its count says nothing of the preview file',
+    rows.some(([label]) => label === 'Elements'),
+    false,
+  );
+}
 // Tailwind classes, two of which nothing else in the manager uses: compiled when the manager is linked.
 expect('grid columns', out.wide.columns, 2);
 expect(

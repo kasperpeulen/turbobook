@@ -68,6 +68,8 @@ export function turbobook({
   let api: ServerApi | undefined;
   /** The API of the dev server, in this process: for a program that started the server itself (`turbobook/node`). */
   let app: App | undefined;
+  /** The folder the dev server links its manager into, its own. */
+  let devDir: string | undefined;
   /**
    * Under Vitest: reads a story file again. Nothing watches the files there (the runner says which
    * changed, and Vitest compiles those again), so the list of stories is read again with the file:
@@ -130,7 +132,11 @@ export function turbobook({
     request,
     live,
     ...options
-  }: Pick<Host, 'request' | 'live'> & { outDir: string; onRelink?: () => void }) => {
+  }: Pick<Host, 'request' | 'live'> & {
+    workDir: string;
+    outDir: string;
+    onRelink?: () => void;
+  }) => {
     const found = getAddons();
     const managerFile = managerFileOf(config.root);
     const manager = managerFile
@@ -138,8 +144,6 @@ export function turbobook({
       : undefined;
     const linked: Link<Server> = await link({
       pkgDir,
-      // Dev and the static build each have their own, so one can run while the other does.
-      workDir: path.join(config.root, 'node_modules/.cache/turbobook', building ? 'build' : 'dev'),
       client: clientEntryModule(found, manager),
       server: serverEntryModule(found, basename(), manager),
       // The project's own folder too: its docs components use the manager's Tailwind classes.
@@ -150,6 +154,23 @@ export function turbobook({
       ...options,
     });
     return linked;
+  };
+
+  /** Ends what the dev server started: the manager's link and its folder, the reports, the runner. */
+  const endServer = async () => {
+    const closing = manager;
+    const dir = devDir;
+    manager = devDir = undefined;
+    await Promise.all([
+      closeReports?.(),
+      closing?.then(
+        (linked) => linked.close(),
+        () => undefined,
+      ),
+    ]);
+    // What this server linked is nobody's now.
+    if (dir) await rm(dir, { recursive: true, force: true });
+    onChange = closeReports = undefined;
   };
 
   const core: Plugin = {
@@ -237,7 +258,14 @@ export function turbobook({
             buildApp: (builder) =>
               buildTurbobook(builder, {
                 config,
-                link: (outDir, request) => linkManager({ outDir, request, live: false }),
+                // Dev and the static build each have their own folder, so one can run while the other does.
+                link: (outDir, request) =>
+                  linkManager({
+                    workDir: path.join(config.root, 'node_modules/.cache/turbobook/build'),
+                    outDir,
+                    request,
+                    live: false,
+                  }),
                 addons: getAddons(),
                 previewFile: previewFile(root),
                 renderer: getRenderer,
@@ -357,21 +385,29 @@ export function turbobook({
       }
       // The API runs here, in this process: the core's endpoints and those of the addons, which
       // `vite.config.ts` imported. A change to one is a change to the config, and Vite starts again.
-      app = createApp(getAddons().apis, state.answering);
+      const endpoints = (app = createApp(getAddons().apis, state.answering));
       // Linked when it is first needed, and again whenever a file of the manager's graph changes. The
       // manager has no hot module replacement, so a browser loads the new files by loading the page again.
-      const managerDir = path.join(config.root, 'node_modules/.cache/turbobook/dev/client');
+      // Each server links into a folder of its own: Vite starts a server again by making the new one
+      // before it closes the old one, and keeps the old one when the new one cannot start.
+      const workDir = (devDir = path.join(
+        config.root,
+        'node_modules/.cache/turbobook/dev',
+        signal.epoch,
+      ));
+      const managerDir = path.join(workDir, 'client');
       const linking = () =>
         (manager ??= linkManager({
+          workDir,
           outDir: managerDir,
-          request: (path, init) => app!.request(path, init),
+          request: (path, init) => endpoints.request(path, init),
           live: { epoch: signal.epoch, at: signal.at },
           onRelink: () => signal.bump('link'),
         }));
       const middleware = createDevMiddleware(server, {
         base: basename(),
         api: state.api,
-        app: () => app!,
+        app: endpoints,
         signal,
         manager: linking,
         managerDir,
@@ -466,7 +502,16 @@ export function turbobook({
       // does one whose addons want the same panel, page or tool, which is checked when its server is
       // loaded. A later link that fails keeps the one before. A server that neither listens nor
       // watches is a program that asks its API (`turbobook/node`): it links one only if a page is asked for.
-      if (http || server.config.server.watch !== null) await (await linking()).server();
+      if (http || server.config.server.watch !== null) {
+        // A server that does not start leaves nothing behind: Vite keeps the one before, which has a
+        // link and a folder of its own.
+        await linking()
+          .then((linked) => linked.server())
+          .catch(async (error) => {
+            await endServer();
+            throw error;
+          });
+      }
     },
 
     /** For a program that started this server itself: the API, in this process, without a request over the network. */
@@ -502,16 +547,7 @@ export function turbobook({
         config.logger.info(`Turbobook: the dev server stopped at ${new Date().toISOString()}.`, {
           timestamp: true,
         });
-      const closing = manager;
-      manager = undefined;
-      await Promise.all([
-        closeReports?.(),
-        closing?.then(
-          (linked) => linked.close(),
-          () => undefined,
-        ),
-      ]);
-      onChange = closeReports = undefined;
+      await endServer();
     },
   };
   /**

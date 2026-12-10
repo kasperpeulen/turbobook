@@ -626,6 +626,19 @@ const of = (result: A11yResult, list: A11yList) =>
       0,
     ],
   );
+  const unchecked = () => panel().getByText('This story was not checked').count();
+  await expect(
+    'a run that failed before its check is not taken for a preview file that leaves the addon out',
+    unchecked,
+    0,
+  );
+  await say(901, reports.render.kind, { phase: 'loading' });
+  await say(901, reports.render.kind, { phase: 'played' });
+  await expect(
+    'a run that went to its end without a check says the preview file does not list the addon',
+    unchecked,
+    1,
+  );
 }
 
 // ───────────── A server that knows nothing of a story's check ─────────────
