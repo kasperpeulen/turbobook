@@ -130,12 +130,7 @@ export function createAppRouter({ components, ...linked }: Routes, page: Page) {
     getParentRoute: () => pageRoute,
     path: 'story/$storyId',
     ...panelSearch(panels),
-    // The story, and what every tab says after its title: it is on screen whichever panel is open.
-    loader: async (args) =>
-      void (await Promise.all([
-        story.loader(args),
-        ...panels.map((panel) => panel.badge?.loader?.(args)),
-      ])),
+    loader: async (args) => void (await story.loader(args)),
     component: story.default,
   });
   /**
@@ -168,11 +163,11 @@ export function createAppRouter({ components, ...linked }: Routes, page: Page) {
     basepath: page.basename,
     context: {
       queryClient,
-      panels: panels.map(({ name, title, badge }) => ({
+      panels: panels.map(({ name, title, fact, badge }) => ({
         name,
         title,
-        fact: badge?.fact?.kind,
-        badge: badge?.component,
+        fact: fact?.kind,
+        badge,
       })),
       tools,
       page,

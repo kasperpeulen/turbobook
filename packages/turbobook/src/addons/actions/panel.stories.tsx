@@ -56,8 +56,9 @@ export const WithCalls = meta.story({
   }),
   play: async ({ canvas, userEvent, expect }) => {
     expect(canvas.getAllByTestId('action')).toHaveLength(3);
-    expect(canvas.getAllByTestId('action')[1]).toHaveTextContent(
-      'onSubscribe(ada@example.com, {"remember":true})09:30:04',
+    // Closed, a call is one line: what it was called with, as it starts.
+    expect(canvas.getAllByTestId('action')[1].querySelector('summary')).toHaveTextContent(
+      'onSubscribe: ["ada@example.com", {…}]',
     );
     await userEvent.click(canvas.getByRole('button', { name: 'Clear' }));
     expect(canvas.queryAllByTestId('action')).toHaveLength(0);
@@ -83,5 +84,31 @@ export const NoActionArgs = meta.story({
   }),
   play: ({ canvas, expect }) => {
     expect(canvas.getByText('This story has no action args.')).toBeVisible();
+  },
+});
+
+/**
+ * A value opens, as in Storybook's inspector: one line per item, and so on down. The same call in a
+ * row is one line, with how often.
+ */
+export const RepeatedAndOpened = meta.story({
+  parameters: panel({
+    reports: [
+      call('onClick', [{ event: 'click', target: '<button.storybook-button>' }], 1),
+      call('onClick', [{ event: 'click', target: '<button.storybook-button>' }], 2),
+      call('onClick', [{ event: 'click', target: '<button.storybook-button>' }], 3),
+      call('onSubscribe', ['ada@example.com', { remember: true, lists: ['news', 'events'] }], 4),
+    ],
+  }),
+  play: async ({ canvas, userEvent, expect }) => {
+    const [clicks, subscribe] = canvas.getAllByTestId('action');
+    expect(canvas.getAllByTestId('action')).toHaveLength(2);
+    expect(canvas.getByLabelText('3 times')).toBeVisible();
+    // The time is of the last of them.
+    expect(clicks).toHaveTextContent('09:30:03');
+    await userEvent.click(subscribe.querySelector('summary')!);
+    expect(subscribe).toHaveTextContent('remember: true');
+    await userEvent.click(canvas.getByText('lists'));
+    expect(subscribe).toHaveTextContent('1: "events"');
   },
 });

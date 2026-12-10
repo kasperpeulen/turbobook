@@ -18,24 +18,20 @@ export type ToolIcon = IconName | ComponentType<{ className?: string }>;
 
 /**
  * A panel under a story's canvas. `name` says which panel is open in the manager's URL, `title` is
- * its tab, and `badge` what the tab says after its title.
+ * its tab.
+ *
+ * What its tab says after the title, whichever panel is open, comes from one of two places.
+ * `fact`: the panel is about that fact of the story's run. Its tab shows the fact's `status` and
+ * `count`, and the test widget and the menu of a story list the panel by it. `badge`: a panel that
+ * has no fact draws what its tab says itself, from what the page already has (a `TabBadge`). It has
+ * no loader: a tab costs no request.
  */
 export type ManagerPanel = {
   name: string;
   title: string;
   component: Component;
   loader?: Loader;
-  badge?: Badge;
-};
-/**
- * What a tab says after its title, for the story that is open, whichever panel is open: a count,
- * in the colour of a status when there is one. `component` draws it (a `TabBadge`). `loader` asks
- * for what it reads, on every page of a story, so it is in the first HTML.
- *
- * `fact`: the badge says a fact of the story's run, which the core draws for it: `factBadge(reports.test)`.
- * The test widget and the menu of a story list the panel by that fact too.
- */
-export type Badge = { component: Component; loader?: Loader; fact?: ReportDef<FactFields> };
+} & ({ fact?: ReportDef<FactFields>; badge?: never } | { fact?: never; badge?: Component });
 /** A page of its own, next to a story's. `path` is from the base, in the router's words: `docs/$docsId`. */
 export type ManagerPage = { path: string; component: Component; loader?: Loader };
 /**
@@ -102,7 +98,7 @@ export function linkAddons({ names, addons }: Linked) {
   for (const { name, manager } of addons) {
     for (const panel of manager.panels ?? []) {
       claim(name, 'panel', `named "${panel.name}"`);
-      const fact = panel.badge?.fact?.kind;
+      const fact = panel.fact?.kind;
       const owner = fact?.split('/')[0];
       if (owner !== undefined && !names.includes(owner))
         throw new Error(

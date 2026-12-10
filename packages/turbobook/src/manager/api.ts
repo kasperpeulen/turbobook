@@ -8,9 +8,8 @@ export { api, read } from './read.ts';
 export { useParams } from './router.tsx';
 export type { LoaderArgs } from './router.tsx';
 export { defineManagerAddon } from './addon.ts';
-export { factBadge, TabBadge } from './components/tab-badge.tsx';
+export { TabBadge } from './components/tab-badge.tsx';
 export type {
-  Badge,
   Loader,
   ManagerAddon,
   ManagerPage,

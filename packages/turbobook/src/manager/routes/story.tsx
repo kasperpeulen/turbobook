@@ -1,4 +1,10 @@
-import { BottomBarIcon, CloseIcon, SidebarAltIcon } from '@storybook/icons';
+import {
+  BottomBarIcon,
+  ChevronSmallLeftIcon,
+  ChevronSmallRightIcon,
+  CloseIcon,
+  SidebarAltIcon,
+} from '@storybook/icons';
 import { useSuspenseQuery } from '@tanstack/react-query';
 import { Link, Outlet, useRouter } from '@tanstack/react-router';
 import { useEffect, type CSSProperties } from 'react';
@@ -7,6 +13,7 @@ import { reports } from '../../shared/contracts.ts';
 import { resolveViewport } from '../../shared/toolbar.ts';
 import { Resizer } from '../components/resizer.tsx';
 import { StoryFrame } from '../components/story-frame.tsx';
+import { FactBadge } from '../components/tab-badge.tsx';
 import { Tool } from '../components/tool.tsx';
 import { useManager } from '../context.tsx';
 import { closeDrawer, movePanel, toggle } from '../layout.ts';
@@ -79,7 +86,8 @@ export default function StoryRoute() {
           <Resizer size="--panel-height" edge="top" min={100} label="Resize the addon panel" />
           <Resizer size="--panel-width" edge="left" min={270} label="Resize the addon panel" />
           <div className="border-border flex h-10 shrink-0 border-b">
-            <nav className="flex min-w-0 flex-1 overflow-x-auto" aria-label="Addon panels">
+            <nav className="turbobook-tabs" aria-label="Addon panels">
+              <Scroll by={-1} />
               {panels.map((panel) => (
                 // The rest of the query stays. A tab is the open one when its link is the page's own URL.
                 <Link
@@ -92,9 +100,20 @@ export default function StoryRoute() {
                   resetScroll={false}
                 >
                   {panel.title}
-                  {panel.badge && <panel.badge />}
+                  {panel.badge ? (
+                    <panel.badge />
+                  ) : (
+                    panel.fact && (
+                      <FactBadge
+                        kind={panel.fact}
+                        storyId={storyId}
+                        known={story.facts[panel.fact]}
+                      />
+                    )
+                  )}
                 </Link>
               ))}
+              <Scroll by={1} />
             </nav>
             <div className="flex items-center gap-1 px-2">
               <Tool
@@ -133,5 +152,29 @@ export default function StoryRoute() {
         </section>
       )}
     </div>
+  );
+}
+
+/**
+ * Tabs that do not fit scroll, and a button at the end they go past scrolls them on, as in
+ * Storybook. The stylesheet shows a button while there is something to scroll to on its side
+ * (`.turbobook-tabs`), so it is right from the first paint without measuring anything. Not a stop
+ * for the Tab key: a tab the keyboard reaches is scrolled to by the browser.
+ */
+function Scroll({ by }: { by: 1 | -1 }) {
+  return (
+    <button
+      type="button"
+      tabIndex={-1}
+      className="turbobook-tabs-scroll"
+      data-side={by < 0 ? 'start' : 'end'}
+      aria-label={by < 0 ? 'Scroll backward' : 'Scroll forward'}
+      onClick={(event) => {
+        const tabs = event.currentTarget.parentElement!;
+        tabs.scrollBy({ left: by * tabs.clientWidth * 0.8, behavior: 'smooth' });
+      }}
+    >
+      {by < 0 ? <ChevronSmallLeftIcon /> : <ChevronSmallRightIcon />}
+    </button>
   );
 }

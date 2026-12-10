@@ -20,16 +20,19 @@ import { handlersOf } from './handlers.ts';
 /** A value on one line, as its row shows it closed. */
 const show = (value: Json) => (typeof value === 'string' ? value : JSON.stringify(value));
 
-/** How a value starts, as a closed row shows it: `{event: "click", …}`, `Array(3)`. */
+/** How a value starts, as a closed row shows it: `{event: "click", …}`, `["ada@example.com", {…}]`. */
 function preview(value: Json): string {
   if (value === null || typeof value !== 'object') return JSON.stringify(value);
-  if (Array.isArray(value)) return `Array(${value.length})`;
-  const entries = Object.entries(value);
-  const shown = entries.slice(0, 3).map(([key, item]) => {
-    const text = item !== null && typeof item === 'object' ? '{…}' : JSON.stringify(item);
-    return `${key}: ${text.length > 40 ? `${text.slice(0, 40)}…` : text}`;
-  });
-  return `{${shown.join(', ')}${entries.length > 3 ? ', …' : ''}}`;
+  const short = (item: Json) => {
+    if (item !== null && typeof item === 'object') return Array.isArray(item) ? '[…]' : '{…}';
+    const text = JSON.stringify(item);
+    return text.length > 40 ? `${text.slice(0, 40)}…` : text;
+  };
+  const entries = Array.isArray(value)
+    ? value.map((item) => short(item))
+    : Object.entries(value).map(([key, item]) => `${key}: ${short(item)}`);
+  const shown = `${entries.slice(0, 3).join(', ')}${entries.length > 3 ? ', …' : ''}`;
+  return Array.isArray(value) ? `[${shown}]` : `{${shown}}`;
 }
 
 /**

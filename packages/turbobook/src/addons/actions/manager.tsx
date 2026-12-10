@@ -10,7 +10,7 @@ export default defineManagerAddon({
       title: 'Actions',
       component: ActionsPanel,
       loader,
-      badge: { component: ActionsBadge },
+      badge: ActionsBadge,
     },
   ],
 });
