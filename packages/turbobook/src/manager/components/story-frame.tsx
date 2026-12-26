@@ -41,8 +41,8 @@ type Props = {
 /** The height of a frame, and its width when its story said so, once it did. `guessed`: the height may be another story's than the one of now. */
 type Sized = { storyId: StoryId; height?: number; width?: number; guessed?: boolean };
 
-/** Two widths of one frame, which rounds one of them. */
-const same = (a: number, b = NaN) => Math.abs(a - b) <= 1;
+/** The width a page says it has, and the one its frame has: a browser may round them another way. */
+const same = (a: number, b: number) => Math.abs(a - b) <= 1;
 
 /** What a frame gets when no browser has measured its story yet. */
 const DEFAULT_HEIGHT = 120;
@@ -221,7 +221,7 @@ export function StoryFrame({
     // following its own frame (`100vh` and a margin), which would never end. The width is this
     // frame's: another frame of the page can show the same story, zoomed.
     if (phase !== 'played' || !reported) return;
-    if (!same(reported.width, frame.current!.clientWidth) || same(reported.width, width)) return;
+    if (reported.width === width || !same(reported.width, frame.current!.clientWidth)) return;
     measured.set(storyId, reported.height);
     // What is on screen does not move for a height that was known, unless the story would be cut
     // off. A guess is put right, and so is a frame whose end is below the viewport, or that got

@@ -218,14 +218,20 @@ const still = document.head.appendChild(document.createElement('style'));
 still.textContent = 'html{overflow-y:hidden!important}';
 still.media = 'not all';
 function fit() {
-  if (!(current && SHOWN_ONLY in current.state.globals)) return void (still.media = 'not all');
+  // Not of a whole app, which has taken the root away: it is in a window (`APP_HEIGHT`), and scrolls.
+  if (!(current && SHOWN_ONLY in current.state.globals && root.isConnected))
+    return void (still.media = 'not all');
   // Measured without a scrollbar, which would make it narrower and so taller.
   still.media = 'all';
   if (document.documentElement.scrollHeight - window.innerHeight >= SLACK) still.media = 'not all';
 }
 // In the next frame: what is observed may not change in the same one.
 new ResizeObserver(() => requestAnimationFrame(fit)).observe(document.documentElement);
-window.addEventListener('resize', fit);
+window.addEventListener('resize', () => {
+  fit();
+  // Of another width, also when the root has the size it had, or is not there: a whole app.
+  current?.running?.measure();
+});
 
 /**
  * A story that is a whole app takes its page away before the next one is there. The browser

@@ -459,6 +459,18 @@ await drawn('who-calls-whom').getByText('The Worker').waitFor();
 await drawn('try-it').getByRole('heading', { level: 1, name: 'Notes' }).waitFor();
 // A frame is as tall as what is in it, and a diagram has a font to read.
 expect('the window of an app next to it', await frameHeight(`${HOW}--try-it`), APP_HEIGHT);
+// An app that is a little taller than its window scrolls: the end of it can be reached.
+const overflow = await drawn('try-it')
+  .locator('body')
+  .evaluate(async (body) => {
+    body.style.height = `${window.innerHeight - body.getBoundingClientRect().top}px`;
+    await new Promise((resolve) => setTimeout(resolve, 200));
+    const { scrollHeight, clientHeight } = document.documentElement;
+    const said = `${scrollHeight > clientHeight} ${getComputedStyle(document.documentElement).overflowY}`;
+    body.style.height = '';
+    return said;
+  });
+expect('an app a little taller than its window', overflow, 'true visible');
 const [diagram, content, font] = await page
   .locator(`iframe[data-story-frame="${HOW}--who-calls-whom"]`)
   .evaluate((frame: HTMLIFrameElement) => {
