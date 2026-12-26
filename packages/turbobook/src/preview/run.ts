@@ -32,6 +32,8 @@ export type RunOptions = {
   styled?: Promise<unknown>;
   /** Called when the story is put on the page, before it renders: the caller's own part of showing it. */
   onShow?: () => void;
+  /** Called when the story has rendered. */
+  onRendered?: () => void;
   /** Called when the run has failed, with what it says. `cover`: nothing of the story is on the page. */
   onFail?: (error: ErrorInfo, cover: boolean) => void;
 };
@@ -109,6 +111,7 @@ export function runStory(
     since = performance.now(),
     styled,
     onShow,
+    onRendered,
     onFail,
   }: RunOptions,
 ): Running {
@@ -237,6 +240,7 @@ export function runStory(
         signal.throwIfAborted();
       } while (shownWith !== current);
       mounted = true;
+      onRendered?.();
       storyShown();
       report(reports.render, { phase: 'rendered', ms: ms() });
       measure();

@@ -8,6 +8,7 @@
 import {
   parseStoryPageUrl,
   reports,
+  SHOWN_ONLY,
   storyEntryUrl,
   storyPageUrl,
   type ErrorInfo,
@@ -18,9 +19,12 @@ import { isPageState } from '../shared/navigate.ts';
 import { base, report, sendKey, setState, startRun } from './channel.ts';
 import type { Story } from './csf.ts';
 import { describe, type Running } from './run.ts';
+import { HOLD } from './style.ts';
 
-/** `<story page>/entry.js`: the story, the title and name the index gives it, and in a static build its stylesheets. */
+/** `<story page>/entry.js`: the story, and the title and name the index gives it. */
 type Entry = { default: Story; title: string; name: string; css?: string[] };
+/** The same in a static build: what the story needs (its scripts and its stylesheets), and what loads it. */
+type BuiltEntry = Omit<Entry, 'default'> & { files: string[]; load: () => Promise<Story> };
 
 /** A story this page holds: from loading its entry to the end of its run. */
 type Run = {
@@ -41,6 +45,8 @@ const done = (run?: Run) => Boolean(run?.unloaded || run?.running?.done);
 
 /** How long a run that was told to stop may take, before the next one gets a fresh document instead. */
 const STOP_MS = 100;
+/** How long the next story waits for the browser to have the page before it on screen. */
+const HOLD_MS = 100;
 /** How long a story that starts over waits for another arg. */
 const TYPING_MS = 250;
 
@@ -61,14 +67,29 @@ let compileError: ErrorInfo | undefined;
 /** Dev only: how many hot updates came. One that came while an entry loaded can fix what it failed on. */
 let updates = 0;
 
+/** The scripts this document was told to fetch. */
+const asked = new Set<string>();
+/** What a story needs is on its way: every script of it at once. */
+function preload({ files }: BuiltEntry) {
+  for (const href of files.filter((file) => !asked.has(file) && asked.add(file)))
+    document.head.append(
+      Object.assign(document.createElement('link'), { rel: 'modulepreload', href }),
+    );
+}
+
+const entryUrl = (storyId: StoryId) =>
+  storyEntryUrl(storyPageUrl(base, { storyId, args: {}, globals: {} }));
+
 async function load(storyId: StoryId): Promise<Entry> {
-  const url = storyEntryUrl(storyPageUrl(base, { storyId, args: {}, globals: {} }));
+  const url = entryUrl(storyId);
   const before = updates;
   try {
     // The browser remembers a module that failed. Another query makes it ask again.
-    const entry: Entry =
+    const found: Entry | BuiltEntry =
       updated.get(storyId) ??
       (await import(/* @vite-ignore */ broken.has(storyId) ? `${url}?t=${Date.now()}` : url));
+    if ('load' in found) preload(found);
+    const entry: Entry = 'load' in found ? { ...found, default: await found.load() } : found;
     broken.delete(storyId);
     // A document holds the stories of one preview file. What such a file brings is the page's for
     // good (a stylesheet, what an addon's half set up), and a story of another one did not ask for
@@ -167,6 +188,32 @@ function failLoading(run: Run, reason: unknown) {
 // was played. A page as tall as its window would grow with the frame, and the frame with the page.
 new ResizeObserver(() => current?.running?.measure()).observe(root);
 
+/**
+ * A story that is a whole app takes its page away before the next one is there. The browser
+ * keeps showing it until then, by a view transition that moves nothing. Resolves when the old page
+ * may go, with what lets go of it.
+ */
+async function hold(): Promise<() => void> {
+  const { promise: released, resolve: release } = Promise.withResolvers<void>();
+  const captured = Promise.withResolvers<void>();
+  const transition = document.startViewTransition?.({
+    update: () => (captured.resolve(), released),
+    types: [HOLD],
+  });
+  if (!transition) return release;
+  // It is skipped when the page is out of sight, or when the app starts one of its own.
+  for (const step of [transition.ready, transition.finished]) step.catch(() => {});
+  // The next app is there with its own `<body>`, which is its server's HTML: before it runs.
+  const observer = new MutationObserver(() => root.isConnected || release());
+  observer.observe(document.documentElement, { childList: true });
+  void released.then(() => observer.disconnect());
+  // A page that is not drawn is not captured either.
+  const late = setTimeout(captured.resolve, HOLD_MS);
+  await captured.promise;
+  clearTimeout(late);
+  return release;
+}
+
 /** A story this page holds: its entry loaded, then its run. See the order in `contracts.ts`. */
 async function execute(run: Run, previous: Run | undefined) {
   const { signal } = run.abort;
@@ -204,7 +251,9 @@ async function execute(run: Run, previous: Run | undefined) {
     ]))
   )
     return fresh();
-  if (signal.aborted) return;
+  const release = previous?.story?.startsOver ? await hold() : undefined;
+  signal.addEventListener('abort', () => release?.(), { once: true });
+  if (signal.aborted) return release?.();
 
   run.running = story.run({
     canvas: root,
@@ -220,9 +269,11 @@ async function execute(run: Run, previous: Run | undefined) {
       root.inert = false;
       shown = run;
     },
+    onRendered: release,
     onFail: showError,
   });
   await run.running.ended;
+  release?.();
 }
 
 function start(state: PageState) {
@@ -282,8 +333,12 @@ window.navigation?.addEventListener('navigate', (event) => {
     event.stopImmediatePropagation();
   if (!current || leaving || !event.canIntercept || !own) return;
   const sameStory = next.storyId === current.state.storyId;
-  // A run that left nothing on the page has nothing to show again: it gets another try with its next state.
-  const again = reload || (failed(current) && !mounted(current));
+  // A run that left nothing on the page has nothing to show again: it gets another try with its next
+  // state. And a story that was only shown has its test to run once it is opened.
+  const again =
+    reload ||
+    (failed(current) && !mounted(current)) ||
+    (SHOWN_ONLY in current.state.globals && !(SHOWN_ONLY in next.globals));
   if (current.story?.composed.parameters.isolate && (!sameStory || again)) {
     if (reload) {
       event.preventDefault();
@@ -337,7 +392,14 @@ function uncaught(reason: unknown) {
     return;
   failLoading(current, reason);
 }
-if (window.__turbobookPage) window.__turbobookPage.started = true;
+if (window.__turbobookPage) {
+  window.__turbobookPage.started = true;
+  // The host says which story may be next (the pointer is on its link). It is fetched and does not run.
+  // Not in dev, where the entry is the story: importing it would run its file.
+  if (!import.meta.hot)
+    window.__turbobookPage.preload = (storyId) =>
+      void import(/* @vite-ignore */ entryUrl(storyId)).then(preload, () => {});
+}
 window.addEventListener('error', (event) => uncaught(event.error ?? event.message));
 window.addEventListener('unhandledrejection', (event) => uncaught(event.reason));
 

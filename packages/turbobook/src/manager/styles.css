@@ -28,7 +28,7 @@
 @custom-variant panel-right (:root[data-panel-position='right'] &);
 @custom-variant full (:root[data-nav='hidden'][data-panel='hidden'] &);
 /* What the page under the toolbar has: a canvas with a story in it, and a panel that is hidden. */
-@custom-variant on-canvas (.turbobook-main:has(.turbobook-canvas) &);
+@custom-variant on-canvas (.turbobook-main:has(.turbobook-canvas:not([data-aside])) &);
 @custom-variant panel-away (:root[data-panel='hidden'] .turbobook-main:has(.turbobook-panel) &);
 
 /* `optional`: a font is used when it is there for the first paint (both are preloaded) and never swapped in after it. */
@@ -497,6 +497,14 @@
   }
   .turbobook-canvas {
     grid-area: page;
+  }
+  /* A story that is on its way takes the place of the page that is there. */
+  .turbobook-canvas:not([data-aside]) + .turbobook-page:not(:has(> .turbobook-story)) {
+    display: none;
+  }
+  /* Out of sight, and as large as it was: the story in it stays as it is laid out. */
+  .turbobook-canvas[data-aside] {
+    visibility: hidden;
   }
   .turbobook-panel {
     grid-area: panel;

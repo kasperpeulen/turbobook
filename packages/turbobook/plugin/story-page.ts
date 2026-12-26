@@ -44,11 +44,12 @@ ${head.join('\n')}
 </html>`;
 }
 
-const entryModule = (story: StoryEntry, file: string, css: string[] = []) =>
-  `export { ${story.exportName} as default } from ${JSON.stringify(file)};
-export const title = ${JSON.stringify(story.title)};
+const aboutStory = (story: StoryEntry) => `export const title = ${JSON.stringify(story.title)};
 export const name = ${JSON.stringify(story.name)};
-${css.length > 0 ? `export const css = ${JSON.stringify(css)};\n` : ''}`;
+`;
+const entryModule = (story: StoryEntry, file: string) =>
+  `export { ${story.exportName} as default } from ${JSON.stringify(file)};
+${aboutStory(story)}`;
 
 // ───────────────────────────── dev ─────────────────────────────
 
@@ -142,10 +143,16 @@ export const storyPageBundle = (root: string, storyFiles: string[]): Rolldown.Ro
 });
 
 /**
- * The files of one story's page in a static build: the same page, and an `entry.js` that names the
- * chunk of the story's file. A story that arrives in place has no page to link its stylesheets, so
- * its entry lists them.
+ * The `entry.js` of a static build. A story that arrives in place has no page that names what it
+ * needs, so its entry does: its stylesheets, and every script, which the page then asks for in one
+ * go and not one import after another. It runs none of them until the page asks for the story.
  */
+const builtEntry = (story: StoryEntry, file: string, files: string[], css: string[]) =>
+  `export const load = async () => (await import(${JSON.stringify(file)})).${story.exportName};
+export const files = ${JSON.stringify(files)};
+${aboutStory(story)}${css.length > 0 ? `export const css = ${JSON.stringify(css)};\n` : ''}`;
+
+/** The files of one story's page in a static build: the same page, and its `entry.js`. */
 export function storyPageFiles(
   story: StoryEntry,
   { root, base, chunks }: { root: string; base: string; chunks: Chunk[] },
@@ -164,9 +171,8 @@ export function storyPageFiles(
   if (!page || !file) throw new Error(`No chunk was built for ${story.importPath}.`);
 
   const url = (fileName: string) => `${base}${fileName}`;
-  const css = [...closure(file)]
-    .flatMap((chunk) => [...(chunk.viteMetadata?.importedCss ?? [])])
-    .map(url);
+  const files = [...closure(file)];
+  const css = files.flatMap((chunk) => [...(chunk.viteMetadata?.importedCss ?? [])]).map(url);
   const head = [
     ...css.map((href) => `<link rel="stylesheet" href="${escape(href)}">`),
     // By its whole address, like every other file: a host may serve this page without the slash at its end.
@@ -177,6 +183,11 @@ export function storyPageFiles(
   ];
   return {
     [`preview/${story.id}/index.html`]: storyPage(story, url(page.fileName), head),
-    [`preview/${story.id}/entry.js`]: entryModule(story, url(file.fileName), css),
+    [`preview/${story.id}/entry.js`]: builtEntry(
+      story,
+      url(file.fileName),
+      files.map((chunk) => url(chunk.fileName)),
+      css,
+    ),
   };
 }

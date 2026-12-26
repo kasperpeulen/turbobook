@@ -78,6 +78,8 @@ export type LoaderArgs = {
   params: Record<string, string>;
   location: ParsedLocation;
   context: Context;
+  /** The page is not opened yet: the pointer is on a link to it. */
+  preload?: boolean;
 };
 
 /**

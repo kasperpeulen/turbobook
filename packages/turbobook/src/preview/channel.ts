@@ -18,7 +18,7 @@ import { showPage } from '../shared/navigate.ts';
 declare global {
   interface Window {
     /** Set by the page's first script (`fail.ts`), which is there before any module. */
-    __turbobookPage?: { doc: string; started?: boolean };
+    __turbobookPage?: { doc: string; started?: boolean; preload?: (storyId: StoryId) => void };
   }
 }
 

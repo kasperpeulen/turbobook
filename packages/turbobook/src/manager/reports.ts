@@ -14,7 +14,14 @@ declare global {
 }
 
 /** A frame, the story it is meant to show, and the newest run it was heard from. */
-type Frame = { storyId: StoryId; doc?: string; run: number; onShow: (to: StoryId) => void };
+type Frame = {
+  storyId: StoryId;
+  doc?: string;
+  run: number;
+  onShow: (to: StoryId) => void;
+  /** What its story said, while the frame is out of sight: nobody reads it until it is back. */
+  aside?: Story;
+};
 type Story = { facts: Record<string, Json>; streams: Record<string, Json[]> };
 
 const NONE: Json[] = [];
@@ -79,14 +86,25 @@ function receive(event: MessageEvent) {
     // The frame was sent on to another story, and this is the last of the one before.
     if (message.storyId !== frame.storyId) return;
     // What a run reports replaces what the run before it reported.
-    const before = stories.get(message.storyId);
-    stories.set(
-      message.storyId,
-      said(newRun ? again(before) : (before ?? NOTHING), message, message.value),
-    );
+    const before = frame.aside ?? stories.get(message.storyId);
+    const now = said(newRun ? again(before) : (before ?? NOTHING), message, message.value);
+    if (frame.aside) return void (frame.aside = now);
+    stories.set(message.storyId, now);
     changed();
   }
-  if (message.type === 'show') frame.onShow(message.to);
+  if (message.type === 'show' && !frame.aside) frame.onShow(message.to);
+}
+
+/** The stories the canvas went on from while their panels are still open. */
+const left = new Set<StoryId>();
+/** Their panels are closed too: what they said is dropped. */
+export function forgetLeft() {
+  const shown = new Set(
+    [...frames.values()].flatMap((frame) => (frame.aside ? [] : frame.storyId)),
+  );
+  for (const storyId of left) if (!shown.has(storyId)) stories.delete(storyId);
+  left.clear();
+  changed();
 }
 
 /**
@@ -109,19 +127,35 @@ export function listen(page: MessageEventSource, storyId: StoryId, onShow: (to: 
   early.filter((event) => event.source === page).forEach(receive);
   // Unless another frame shows the same story: a docs page can name a story twice.
   const forget = () =>
-    [...frames.values()].every((other) => other === frame || other.storyId !== frame.storyId) &&
+    [...frames.values()].every(
+      (other) => other === frame || other.aside || other.storyId !== frame.storyId,
+    ) &&
     stories.delete(frame.storyId) &&
     changed();
   return {
     /** The document the frame was last heard from. */
     doc: () => frame.doc,
-    shows(next: StoryId) {
+    /** `later`: someone still reads what its last story said, until `forgetLeft`. */
+    shows(next: StoryId, later = false) {
       if (next === frame.storyId) return;
-      forget();
+      if (frame.aside) frame.aside = NOTHING;
+      else if (later) left.add(frame.storyId);
+      else forget();
       frame.storyId = next;
     },
+    /** The frame goes out of sight, or comes back: with what its story said, also what it said meanwhile. */
+    aside(is: boolean) {
+      if (is === Boolean(frame.aside)) return;
+      if (is) {
+        frame.aside = stories.get(frame.storyId) ?? NOTHING;
+        return void forget();
+      }
+      stories.set(frame.storyId, frame.aside!);
+      frame.aside = undefined;
+      changed();
+    },
     leave() {
-      forget();
+      if (!frame.aside) forget();
       frames.delete(page);
     },
   };
