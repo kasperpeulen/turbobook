@@ -376,21 +376,23 @@ expect(
 
 // A docs page that is a story file (`*.docs.tsx`): a diagram of React next to a page of the app, and
 // a link in a sentence, which keeps the document and the session.
-await page.goto(
-  new URL(
-    managerHref(base, {
-      kind: 'docs',
-      docsId: 'how-it-works-adding-a-note--docs',
-      globals: { viewer: 'Ada' },
-    }),
-    origin,
-  ).href,
-);
-await page.evaluate(() => void window.__ended.push('the same document'));
-const drawn = (storyId: string) =>
-  page.frameLocator(`iframe[data-story-frame="how-it-works-adding-a-note--${storyId}"]`);
+const HOW = 'how-it-works-adding-a-note';
+const drawn = (story: string) => page.frameLocator(`iframe[data-story-frame="${HOW}--${story}"]`);
+/** Both stories have run to their end. Not left before: Safari says of a file it stops loading that it failed. */
+const bothRan = () =>
+  page.waitForFunction(
+    (ids) => ids.every((id) => window.__ended.includes(`${id} played`)),
+    [`${HOW}--who-calls-whom`, `${HOW}--try-it`],
+    { timeout: 10_000 },
+  );
+await page.goto(new URL(`${base}/docs/${HOW}--docs`, origin).href);
+await bothRan();
 await drawn('who-calls-whom').getByText('The Worker').waitFor();
 await drawn('try-it').getByRole('heading', { level: 1, name: 'Notes' }).waitFor();
+await page.evaluate(() => void (window.__ended = ['the same document']));
+await page.getByRole('button', { name: 'Nobody' }).click();
+await page.getByRole('menuitemradio', { name: 'Ada' }).click();
+await bothRan();
 await page.getByRole('article').getByRole('link', { name: 'Without A Title' }).click();
 await page.waitForURL('**/story/notes--without-a-title*');
 expect('a link keeps who is logged in', page.url().includes('Ada'), true);
