@@ -127,6 +127,10 @@ Nothing reaches `main` without a pull request and a green `check`. That holds fo
 - **Every push to `main` deploys** `https://turbobook.vercel.app`, the one Turbobook of the repository.
 - `deploy` is not required for a merge. When it is red (Vercel is down, the token has expired), say so to the product owner and do not wait for it.
 
+## The packages
+
+The third job, `packages`, publishes every commit on pkg.pr.new and then installs it in a project outside the repository (`docs/development.md`, "Install it in another project"). It is not required for a merge either. When it is red, the packages of that commit do not work: that is the builder's to fix.
+
 ## A branch from before the format
 
 `main` is formatted by Oxfmt (`pnpm fix`, by `oxfmt.config.ts`), in a commit of its own that is exactly what `pnpm fix` wrote and nothing else. A branch that started before it follows with one command, from a clean working tree:

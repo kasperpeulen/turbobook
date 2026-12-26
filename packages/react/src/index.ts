@@ -1,7 +1,15 @@
 // CSF4 for React: `definePreview`, `preview.meta`, `meta.story`. A project's preview file imports
 // `definePreview` from here, and that import is how Turbobook knows the project is on React. What a
 // story is, and its run, are the core's (`turbobook/preview`); this adds how React shows one, and the types.
-import { Component, type ComponentProps, type ComponentType, type ReactNode } from 'react';
+//
+// No JSX here: Vite's optimizer, which bundles the packages a project installs, takes no `.jsx`.
+import {
+  Component,
+  createElement,
+  type ComponentProps,
+  type ComponentType,
+  type ReactNode,
+} from 'react';
 import { flushSync } from 'react-dom';
 import { createRoot, type Root } from 'react-dom/client';
 import {
@@ -94,7 +102,7 @@ export function definePreview<const TAddons extends readonly PreviewAddon<any>[]
 }
 
 class ErrorBoundary extends Component<
-  { children: ReactNode; onError: (error: Error) => void },
+  { children?: ReactNode; onError: (error: Error) => void },
   { failed: boolean }
 > {
   state = { failed: false };
@@ -117,7 +125,7 @@ const mounted = new WeakMap<StoryContext, ComponentType>();
 export const react: PreviewRenderer<ReactNode> = {
   render(args, { component }) {
     const Target = component as ComponentType<any>;
-    return <Target {...args} />;
+    return createElement(Target, args);
   },
   renderToCanvas(canvas, context, story, onError) {
     let root = roots.get(canvas);
@@ -128,17 +136,13 @@ export const react: PreviewRenderer<ReactNode> = {
       // Made once per context, so showing it again renders the same components and their state stays.
       // Another context has other components: React takes the old story away and puts this one in.
       const Decorated = story(context);
-      Mounted = () => (
-        <ErrorBoundary onError={onError}>
-          <Decorated />
-        </ErrorBoundary>
-      );
+      Mounted = () => createElement(ErrorBoundary, { onError }, createElement(Decorated));
       mounted.set(context, Mounted);
     }
     const Shown = Mounted;
     // A story that arrives is committed before this returns: the caller reports what is on the page.
     // Shown again, it is React's to schedule: that may be asked from inside an effect of the story.
-    if (first) flushSync(() => root!.render(<Shown />));
-    else root.render(<Shown />);
+    if (first) flushSync(() => root!.render(createElement(Shown)));
+    else root.render(createElement(Shown));
   },
 };

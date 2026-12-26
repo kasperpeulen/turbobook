@@ -2,7 +2,7 @@ import { useLayoutEffect } from 'react';
 
 import a11y from '../../addon-a11y/src/preview.ts';
 import outline from '../../addon-outline/src/preview.ts';
-import { definePreview } from '../../react/src/index.tsx';
+import { definePreview } from '../../react/src/index.ts';
 import * as manager from './in-manager.tsx';
 
 import './preview.css';

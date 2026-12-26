@@ -23,7 +23,7 @@
       "turbobook/server": ["./packages/turbobook/src/server/api.ts"],
       "turbobook/preview": ["./packages/turbobook/src/preview/api.ts"],
       "turbobook/vite": ["./packages/turbobook/plugin/index.ts"],
-      "@turbobook/react": ["./packages/react/src/index.tsx"],
+      "@turbobook/react": ["./packages/react/src/index.ts"],
       "react": ["./packages/turbobook/node_modules/@types/react"],
       "react/*": ["./packages/turbobook/node_modules/@types/react/*"]
     }

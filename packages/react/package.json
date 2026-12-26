@@ -5,7 +5,7 @@
   "description": "The React renderer of Turbobook: how a story is shown with the app's React, and, in Node, what a React component's props are.",
   "type": "module",
   "exports": {
-    ".": "./src/index.tsx",
+    ".": "./src/index.ts",
     "./jsx-runtime": "./src/jsx-runtime.ts",
     "./node": "./node.ts",
     "./package.json": "./package.json"

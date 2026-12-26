@@ -1,0 +1,18 @@
+{
+  // How `tools/pack.ts` compiles the packages for a project that installs them: every file by
+  // itself, in the place it has. What a type error is, is `pnpm typecheck`'s to say.
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "noEmit": false,
+    "noCheck": true,
+    "declaration": true,
+    "rewriteRelativeImportExtensions": true,
+    // React Compiler and Fast Refresh read JSX, as they do in the repository.
+    "jsx": "preserve",
+    "types": [],
+    "rootDir": "packages",
+    "outDir": "dist"
+  },
+  "include": ["packages/**/*"],
+  "exclude": ["**/node_modules", "**/*.test.*", "**/*.stories.*", "**/*.check.ts"]
+}

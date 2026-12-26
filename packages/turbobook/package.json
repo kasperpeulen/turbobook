@@ -82,5 +82,8 @@
     "vitest": {
       "optional": true
     }
+  },
+  "engines": {
+    "node": ">=26"
   }
 }

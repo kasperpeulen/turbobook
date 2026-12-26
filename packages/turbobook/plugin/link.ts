@@ -97,12 +97,15 @@ export async function link<Exported, Server>({
   // that at least two pages share: a new version of Turbobook that keeps its React does not make a
   // browser download React again. For the server it is one file, which Node imports once, so each
   // further link costs the memory of Turbobook's own code only.
-  // The generated entries are in a `node_modules` folder too, and they are not a package.
-  const generated = normalizePath(await realpath(workDir));
-  const packages = {
-    name: 'packages',
-    test: (id: string) => id.includes('/node_modules/') && !id.startsWith(generated),
-  };
+  // What is linked can be in a `node_modules` folder too, and is no package: the generated entries
+  // are, and so are Turbobook and its addons in a project that installed them.
+  const folders = await Promise.all(
+    [workDir, pkgDir, ...sources].map(async (dir) =>
+      RegExp.escape(`${normalizePath(await realpath(dir))}/`),
+    ),
+  );
+  const inPackage = new RegExp(`^(?!(?:${folders.join('|')})(?!.*node_modules/)).*/node_modules/`);
+  const packages = { name: 'packages', test: inPackage };
   const reactChunk = {
     name: 'react',
     test: /\/node_modules\/(react|react-dom|scheduler)\//,
@@ -147,10 +150,9 @@ export async function link<Exported, Server>({
       // React Compiler memoises the manager's components and hooks, so none of them does it by hand. It
       // is the Rust port (`oxc-transform-react`): `@vitejs/plugin-react` calls it experimental, and it
       // is what the product owner chose. The way back is the Babel preset, `reactCompilerPreset`.
-      // It leaves what is in a `node_modules` folder alone: the manager is compiled because this package is
-      // linked from the workspace. Installed from a registry, its folder would have to be included by name.
       plugins: [
         react({
+          exclude: inPackage,
           compiler: { reportDiagnostics: process.env.DEBUG?.includes('turbobook') ?? false },
         }),
         tailwindcss(),

@@ -276,7 +276,7 @@ A renderer adds how a story is shown (`render`, `renderToCanvas`, Storybook's na
 
 - The manager has no hot module replacement: after that build the page reloads.
 - The dev server's memory grows with every such build, to about 2 GB after 200 saves.
-- Only local addons are tried: packages of this workspace, and a folder of the project. Turbobook is not on npm, and its packages export TypeScript, which Node does not run inside `node_modules`.
+- Only addons of this repository are tried: its packages, also installed in another project, and a folder of the project. Turbobook is not on npm. [Every commit is on pkg.pr.new](docs/development.md#install-it-in-another-project).
 
 ### 3. The server renders the complete page for a URL
 
@@ -540,7 +540,7 @@ A story can also be a page of a whole app on TanStack Start and Cloudflare Worke
 **Open.**
 
 - **May a tab ever write to the server?** Nothing has needed it yet. Saving a story from Controls will.
-- **What does an addon from npm ship?** Only addons inside this repository were tried.
+- **What does an addon from npm ship?** Only addons of this repository were tried. Theirs is JavaScript, with the JSX left in for the manager's link.
 - **Is a shared store needed after all?** See [why there is no shared store](#why-there-is-no-shared-store).
 
 **Not run anywhere:** Firefox, Safari itself, Windows, an addon installed from npm, a large real project.

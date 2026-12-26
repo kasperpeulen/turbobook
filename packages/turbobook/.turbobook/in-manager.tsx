@@ -18,7 +18,7 @@ import {
 } from '@tanstack/react-router';
 import { createContext, use, type ReactNode } from 'react';
 
-import type { Decorator, StoryContext } from '../../react/src/index.tsx';
+import type { Decorator, StoryContext } from '../../react/src/index.ts';
 import type { Brand, Loader, ManagerTool } from '../src/manager/addon.ts';
 import { Failed, Missing } from '../src/manager/components/error-page.tsx';
 import { TooltipProvider } from '../src/manager/components/ui/tooltip.tsx';

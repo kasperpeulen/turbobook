@@ -3,6 +3,7 @@
 How to run the repository, what is where, how to check and measure it, and how to compare it with the real Storybook. What Turbobook is and why it is built this way is in the [README](../README.md); how each part works in detail is in [reference.md](reference.md); the rules for builders are in [AGENTS.md](../AGENTS.md).
 
 - [Run it](#run-it)
+- [Install it in another project](#install-it-in-another-project)
 - [What is where](#what-is-where)
 - [Check it](#check-it)
 - [Compare it with the real Storybook](#compare-it-with-the-real-storybook)
@@ -35,6 +36,19 @@ Things that will bite you otherwise:
 - **After a static build, restart the file server** (`pnpm node tools/static.ts`). It reads the list of files once.
 - Only one dev server per checkout: Vite refuses a second one for the same project. The two scripts keep their pid files in the checkout, so they never stop another worktree's server.
 - **Icons are `@storybook/icons`, drawn on a 14 px grid.** `shadcn add` writes Lucide imports (it has no setting for this set): swap them for Storybook's names, as in `components/ui/dropdown-menu.tsx`.
+
+## Install it in another project
+
+Every commit that passes `check`, of a pull request and of `main`, is on [pkg.pr.new](https://pkg.pr.new/~/kasperpeulen/turbobook), a package at a time. A project installs the core, its renderer and its addons, all of the same commit:
+
+```sh
+SHA=<commit>
+pnpm add -D https://pkg.pr.new/kasperpeulen/turbobook/turbobook@$SHA \
+  https://pkg.pr.new/kasperpeulen/turbobook/@turbobook/react@$SHA \
+  https://pkg.pr.new/kasperpeulen/turbobook/@turbobook/tanstack-cloudflare@$SHA
+```
+
+It needs Node 26. In the repository a package is its TypeScript source, and Node does not run TypeScript in `node_modules`. So `pnpm node tools/pack.ts` writes the packages as they are published into `dist/`: the same files in the same places, compiled one by one. `pnpm node tools/installed.ts <package>@<url> …` then installs them in a copy of `examples/tanstack-cloudflare` outside the repository, runs its stories and makes its static build. The job `packages` of CI does both. `turbobook/server`, which an addon with endpoints imports, has no types there yet: TypeScript cannot write down what Hono infers.
 
 ## What is where
 
