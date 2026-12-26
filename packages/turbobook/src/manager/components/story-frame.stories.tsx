@@ -45,9 +45,9 @@ export const WithGlobals = meta.story({
 
 /** On a docs page a frame is as tall as its story, when the server knows how tall that is. */
 export const AsTallAsItsStory = meta.story({
-  args: { height: 104, className: 'border-border block w-full border' },
+  args: { height: 108, className: 'border-border block w-full border' },
   play: ({ canvas, expect }) => {
-    expect(canvas.getByTitle('Shadcn/Button / Variants')).toHaveAttribute('height', '104');
+    expect(canvas.getByTitle('Shadcn/Button / Variants')).toHaveAttribute('height', '108');
   },
 });
 

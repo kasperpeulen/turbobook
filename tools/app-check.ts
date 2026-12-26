@@ -114,9 +114,14 @@ expect('and what the bar makes of it', await at('/notes/1?from=bar#top'), '/note
 await page.evaluate(() => history.back());
 expect('Back, in the app', await shows('Written by hand'), true);
 expect('and in the bar', await at('/'), '/');
+// From another page than the one it sends you to, so that the bar has to say something new.
+await bar.fill('/notes/1');
+await bar.press('Enter');
+await shows('Nothing is written here yet.');
 await bar.fill('/profile');
 await bar.press('Enter');
 expect('a page that sends you elsewhere', await at('/'), '/');
+expect('and the page', await shows('Add a note'), true);
 await bar.fill('/half-typed');
 await bar.press('Escape');
 expect('Escape', await bar.inputValue(), '/');
@@ -463,17 +468,23 @@ const [diagram, content, font] = await page
 expect('the height of a diagram', diagram, content);
 expect('its font', font, 'system-ui, sans-serif');
 expect('a docs page has no address bar', await bar.count(), 0);
-// In a narrower window what is in the diagram takes more lines, and the frame gets that height.
+// In a narrower window what is in the diagram takes more lines, and the frame gets that height: also
+// a page that was opened that narrow, where a static build knows the height of a wider one.
+const diagramHeights = () =>
+  page
+    .locator(`iframe[data-story-frame="${HOW}--who-calls-whom"]`)
+    .evaluate((frame: HTMLIFrameElement) =>
+      [frame.clientHeight, frame.contentDocument!.body.offsetHeight].join(),
+    );
 await page.setViewportSize({ width: 320, height: 800 });
 await page.waitForTimeout(500);
-const [narrow, lines] = await page
-  .locator(`iframe[data-story-frame="${HOW}--who-calls-whom"]`)
-  .evaluate((frame: HTMLIFrameElement) => [
-    frame.clientHeight,
-    frame.contentDocument!.body.offsetHeight,
-  ]);
-expect('the height of a narrow diagram', narrow, lines);
-expect('which is another one', narrow !== diagram, true);
+const narrow = await diagramHeights();
+expect('the height of a narrow diagram', narrow.split(',')[0], narrow.split(',')[1]);
+expect('which is another one', narrow !== `${diagram},${content}`, true);
+await page.reload();
+await drawn('who-calls-whom').getByText('The Worker').waitFor();
+await page.waitForTimeout(700);
+expect('the height of a diagram that was opened narrow', await diagramHeights(), narrow);
 await page.setViewportSize({ width: 1440, height: 900 });
 await page.evaluate(() => void (window.__ended = ['the same document']));
 await page.getByRole('button', { name: 'Nobody' }).click();
@@ -506,6 +517,33 @@ expect('and no address bar', await bar.count(), 0);
 await ended(visit('notes--empty'));
 
 if (!isStatic) {
+  // A diagram that is saved on a docs page has the height of what it is now.
+  const docs = path.join(project, 'stories/adding-a-note.docs.tsx');
+  const written = await readFile(docs, 'utf8');
+  await page.goto(new URL(`${base}/docs/${HOW}--docs`, origin).href);
+  await bothRan();
+  /** Waits until the diagram is as tall as it was, or taller, and its frame with it. */
+  const diagramIs = async (taller: boolean) => {
+    const wanted = (heights: string) => {
+      const [frame, story] = heights.split(',').map(Number);
+      return frame === story && (taller ? story > diagram : story === diagram);
+    };
+    for (let tries = 0; tries < 100 && !wanted(await diagramHeights()); tries++)
+      await page.waitForTimeout(50);
+    const heights = await diagramHeights();
+    expect(`a diagram that is saved (${heights}, before ${diagram})`, wanted(heights), true);
+    // Vite's watcher can miss a save that comes right after another.
+    await page.waitForTimeout(500);
+  };
+  try {
+    await writeFile(docs, written.replace("padding: '8px 12px'", "padding: '48px 12px'"));
+    await diagramIs(true);
+  } finally {
+    await writeFile(docs, written);
+  }
+  await diagramIs(false);
+  await ended(visit('notes--empty'));
+
   // A file of the app that is saved: the page loads again as its story, not as the address it is at.
   const file = path.join(project, 'src/routes/index.tsx');
   const source = await readFile(file, 'utf8');

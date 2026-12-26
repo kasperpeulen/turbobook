@@ -149,7 +149,8 @@ export function runStory(
             parseFloat(paddingTop) +
             parseFloat(paddingBottom),
         );
-    const width = canvas.ownerDocument.documentElement.clientWidth;
+    // Of the whole window, with a scrollbar if it has one: whoever holds the frame knows it by that width.
+    const width = canvas.ownerDocument.defaultView!.innerWidth;
     if (measured.height === height && measured.width === width) return;
     measured = { height, width };
     report(reports.height, { height, width });

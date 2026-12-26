@@ -92,7 +92,7 @@ const meta = preview.meta({
         // A story of this Turbobook itself: the frame shows its page, at the height the server knows. The first story has its toolbar.
         {
           type: 'canvas',
-          story: { id: SHOWN, name: 'Variants', height: 104 },
+          story: { id: SHOWN, name: 'Variants', height: 108 },
           toolbar: true,
           code: {
             ...code('<Button />'),
@@ -151,7 +151,7 @@ export const Zoomed = meta.story({
   play: async ({ canvas, expect, userEvent }) => {
     const box = canvas.getAllByTestId('docs-story')[0];
     const before = box.getBoundingClientRect().height;
-    // What the server said (104), or what the story page in the frame measured since, when it was quicker.
+    // What the server said (108), or what the story page in the frame measured since, when it was quicker.
     const height = Number(canvas.getByTitle('Variants').getAttribute('height'));
     await userEvent.click(canvas.getByRole('button', { name: 'Zoom in' }));
     expect(canvas.getByTitle('Variants')).toHaveAttribute(
@@ -182,7 +182,7 @@ export const WithADocsComponent = meta.story({
           type: 'prose',
           html: '<p>Use a link to go somewhere. <strong>A button does something.</strong></p>',
         },
-        { type: 'frame', story: { id: SHOWN, name: 'Variants', height: 104 } },
+        { type: 'frame', story: { id: SHOWN, name: 'Variants', height: 108 } },
       ],
     },
     {
@@ -251,7 +251,7 @@ export const Written = meta.story({
         type: 'prose',
         html: '<h1>Introduction</h1><p>A page of <strong>prose</strong> with <em>emphasis</em>, <code>code</code> and <a href="https://storybook.js.org">a link</a>.</p><h2>A second heading</h2><ul><li>One thing</li><li>Another, with <code>code</code></li><li>A third</li></ul>',
       },
-      { type: 'frame', story: { id: SHOWN, name: 'Variants', height: 104 } },
+      { type: 'frame', story: { id: SHOWN, name: 'Variants', height: 108 } },
       { type: 'prose', html: '<h3>A third heading</h3>' },
       {
         type: 'source',
