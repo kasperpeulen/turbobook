@@ -1,5 +1,5 @@
 import { slug } from 'github-slugger';
-import { inlineStoryId, isInline } from 'turbobook/contracts';
+import { inlineStoryId, isInline, managerHref } from 'turbobook/contracts';
 import type { Encoded, Json } from 'turbobook/contracts';
 import {
   createApi,
@@ -14,8 +14,8 @@ import {
   type StoryEntry,
 } from 'turbobook/server';
 
-// Runs on the server: a docs page as data, complete. A page is a tree of parts (`DocsPart`): the
-// split made them from an MDX file, and a generated page is the list below. Here every block
+// Runs on the server: a docs page as data, complete. A page is a tree of parts (`DocsPart`), read
+// from an MDX file or from the doc comment of a `*.docs.ts`; a generated page is the list below. Here every block
 // becomes what it shows, and a docs component of the manager gets what is inside it the same way.
 // Nothing the author wrote is executed for it, and no story runs: a story's height is what the
 // run through Vitest measured, when it has.
@@ -79,8 +79,10 @@ const GENERATED: DocsPart[] = [
 type Context = {
   turbobook: ServerApi;
   page: DocsEntry;
-  /** The stories a page can show: those of the sidebar. */
+  /** The stories a page can show: every one but the inline ones. */
   stories: StoryEntry[];
+  /** Every docs page, which a link in prose can lead to. */
+  pages: DocsEntry[];
 };
 type Props = Record<string, BlockProp>;
 
@@ -313,12 +315,58 @@ const BLOCKS = {
   (context: Context, props: Props) => ArticlePart[] | Promise<ArticlePart[]>
 >;
 
+const escapeHtml = (text: string) =>
+  text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;');
+/**
+ * Where a link in prose leads: to a story, or for a file imported whole to its docs page, and
+ * without one to its first story. `name` is what the link says when its author gave it no words.
+ */
+const targetOf = ({ stories, pages }: Context, of: BlockProp) => {
+  const { $story, $stories } = (of ?? {}) as { $story?: string; $stories?: string };
+  const page = $stories !== undefined && pages.find((page) => page.id === `${$stories}--docs`);
+  if (page)
+    return {
+      place: { kind: 'docs' as const, docsId: page.id },
+      name: page.title.split('/').at(-1)!,
+    };
+  const story = stories.find((story) =>
+    $story !== undefined ? story.id === $story : story.componentId === $stories,
+  );
+  return (
+    story && { place: { kind: 'story' as const, storyId: story.id, args: {} }, name: story.name }
+  );
+};
+/** Prose, with its links to what the file names. One that leads nowhere is said after it. */
+const prose = (
+  context: Context,
+  { html, links = [] }: Extract<DocsPart, { type: 'prose' }>,
+): ArticlePart[] => {
+  const problems: ArticlePart[] = [];
+  const linked = html.replace(
+    /<a data-link="(\d+)">([^<]*)<\/a>/g,
+    (_, n: string, words: string) => {
+      const { of, name, line } = links[Number(n)];
+      const target = targetOf(context, of);
+      if (target)
+        return `<a href="${escapeHtml(managerHref(context.turbobook.base, { ...target.place, globals: {} }))}">${words || escapeHtml(target.name)}</a>`;
+      problems.push(
+        ...problem(
+          `{@link ${name}} on line ${line} leads nowhere: it names no story of the project, and no file with stories or a docs page.`,
+        ),
+      );
+      return words || `<code>${escapeHtml(name)}</code>`;
+    },
+  );
+  return [{ type: 'prose', html: linked }, ...problems];
+};
+
 /** The parts of a list, each made what it shows: a block by its server half, a component with what is inside it. */
 const article = (context: Context, all: StoryEntry[], parts: DocsPart[]): Promise<ArticlePart[]> =>
   Promise.all(
     parts.map(async (part): Promise<ArticlePart[]> => {
       switch (part.type) {
         case 'prose':
+          return prose(context, part);
         case 'problem':
           return [part];
         case 'inline': {
@@ -331,9 +379,13 @@ const article = (context: Context, all: StoryEntry[], parts: DocsPart[]): Promis
           return [{ ...part, children: await article(context, all, part.children) }];
         case 'block':
           // A name is the author's: only a block's own name is one (`<Blocks.constructor />` is not).
-          return Object.hasOwn(BLOCKS, part.name)
-            ? BLOCKS[part.name as keyof typeof BLOCKS](context, part.props)
-            : problem(`<${part.name}> on line ${part.line}: there is no such block.`);
+          if (!Object.hasOwn(BLOCKS, part.name))
+            return problem(`<${part.name}> on line ${part.line}: there is no such block.`);
+          return (await BLOCKS[part.name as keyof typeof BLOCKS](context, part.props)).map((made) =>
+            made.type === 'problem'
+              ? { ...made, message: `Line ${part.line}: ${made.message}` }
+              : made,
+          );
       }
     }),
   ).then((parts) => parts.flat());
@@ -405,7 +457,12 @@ export default createApi().get('/docs/:docsId', everyDocsPage, async (c) => {
   if (!page) return c.json(missing(`There is no docs page "${c.req.param('docsId')}".`), 404);
   const { entries } = await turbobook.index();
   const all = [...entries.values()].filter((entry) => entry.type === 'story');
-  const context: Context = { turbobook, page, stories: all.filter((story) => !isInline(story)) };
+  const context: Context = {
+    turbobook,
+    page,
+    stories: all.filter((story) => !isInline(story)),
+    pages: [...entries.values()].filter((entry) => entry.type === 'docs'),
+  };
   const parts = uniqueIds(await article(context, all, page.parts ?? GENERATED));
   return c.json({ title: page.title, parts, toc: contentsOf(parts) });
 });

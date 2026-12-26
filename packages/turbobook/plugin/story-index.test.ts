@@ -1,6 +1,6 @@
 // The order of the sidebar, against story files on disk. Nothing of a story runs.
 import assert from 'node:assert/strict';
-import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 
@@ -75,9 +75,10 @@ async function read(name: string, code: string) {
   const root = realpathSync(mkdtempSync(path.join(tmpdir(), 'turbobook-index-')));
   onTestFinished(() => rmSync(root, { recursive: true, force: true }));
   writeFileSync(path.join(root, name), code);
-  return parseStoryFile(path.join(root, name), root, async (source, importer) =>
+  const parsed = await parseStoryFile(path.join(root, name), root, async (source, importer) =>
     path.resolve(path.dirname(importer), source),
   );
+  return parsed.stories;
 }
 
 test('a story file is read without running it, brackets and TypeScript around its parts too: ids, names, tags, the component and what a story extends', async () => {
@@ -177,11 +178,168 @@ export const Asks = meta.story({ tags: ['autodocs', '!dev'] });
       'kit-button--docs',
       'kit-button--shown',
       'kit-button--not-on-the-page',
-      'kit-plain',
+      // Its stories are hidden, so its page is all there is of it: one row.
       'kit-plain--docs',
     ],
   );
   assert.deepEqual(index.previews, [path.join(root, '.turbobook/preview.tsx')]);
+});
+
+test('a docs file is a story file whose doc comment above its meta is a page', async () => {
+  const root = realpathSync(mkdtempSync(path.join(tmpdir(), 'turbobook-docs-')));
+  onTestFinished(() => rmSync(root, { recursive: true, force: true }));
+  const files = {
+    'src/Thread.stories.tsx': `import preview from './preview';
+const meta = preview.meta({ title: 'Kit/Thread' });
+export const ReadOnly = meta.story();
+`,
+    'src/other.docs.ts': `import preview from './preview';
+/** Nothing but words. */
+const meta = preview.meta({});
+`,
+    'src/bare.docs.ts': `import preview from './preview';
+const meta = preview.meta({ title: 'Bare' });
+`,
+    'src/none.docs.ts': `/** # No meta */\nexport default {};\n`,
+    'src/fast.docs.tsx': `import preview from './preview';
+import * as ThreadStories from './Thread.stories';
+import type * as Other from './other.docs';
+import { ReadOnly as Reading } from './Thread.stories';
+
+/** Not the page. */
+const draft = {};
+
+/**
+ * # Fast
+ *
+ * See {@link Sending} and {@link ThreadStories.ReadOnly | a thread
+ * you can read}, or \`{@link Code}\`.
+ *
+ * @canvas {@link Sending}
+ * @controls {@link Reading}
+ *
+ * | Where | What |
+ * | --- | --- |
+ * | {@link Other} | {@link ThreadStories the thread} |
+ *
+ * Mail ada@example.com, or install
+ * @turbobook/react.
+ *
+ * @chart {@link Sending}
+ *
+ * @canvas Sending
+ *
+ * - @story {@link Sending}
+ *
+ * By {@link Nobody}.
+ *
+ * Words before
+ * @story {@link Shown}
+ * and *after*, with a break  
+ * @controls {@link Shown}
+ *
+ * > [!NOTE]
+ * > Not by {@link Somebody}.
+ */
+const meta = preview.meta({ title: 'Changes/Fast' });
+/** While it goes. */
+export const Sending = meta.story();
+export const Shown = meta.story({ tags: ['dev'] });
+`,
+  };
+  mkdirSync(path.join(root, 'src'));
+  for (const [file, code] of Object.entries(files)) writeFileSync(path.join(root, file), code);
+  const { entries, rows } = await buildIndex(
+    root,
+    ['src/*.{stories,docs}.{ts,tsx}'],
+    async (source, importer) => {
+      const file = path.resolve(path.dirname(importer), source);
+      return [`${file}.tsx`, `${file}.ts`].find(existsSync);
+    },
+    { modules: { blocks: '', components: {} } },
+  );
+
+  const page = entries.get('changes-fast--docs');
+  assert.ok(page?.type === 'docs');
+  assert.equal(page.of, 'changes-fast');
+  const parts = page.parts!;
+  assert.deepEqual(
+    parts.map((part) =>
+      part.type === 'block' ? [part.name, part.props.of, part.line] : part.type,
+    ),
+    [
+      'prose',
+      ['Canvas', { $story: 'changes-fast--sending' }, 15],
+      ['Controls', { $story: 'kit-thread--read-only' }, 16],
+      'prose',
+      'problem',
+      'problem',
+      'prose',
+      'problem',
+      'prose',
+      'problem',
+      'prose',
+      ['Story', { $story: 'changes-fast--shown' }, 34],
+      'prose',
+      ['Controls', { $story: 'changes-fast--shown' }, 36],
+      'prose',
+      'problem',
+    ],
+  );
+  const [intro, table] = parts.filter((part) => part.type === 'prose');
+  assert.match(
+    intro.html,
+    /See <a data-link="0"><\/a> and <a data-link="1">a thread\nyou can read<\/a>/,
+  );
+  assert.match(intro.html, /<code>\{@link Code\}<\/code>/);
+  assert.deepEqual(intro.links, [
+    { of: { $story: 'changes-fast--sending' }, name: 'Sending', line: 12 },
+    { of: { $story: 'kit-thread--read-only' }, name: 'ThreadStories.ReadOnly', line: 12 },
+  ]);
+  assert.match(
+    table.html,
+    /<td><a data-link="0"><\/a><\/td>\n<td><a data-link="1">the thread<\/a>/,
+  );
+  assert.deepEqual(
+    table.links!.map(({ of }) => of),
+    [{ $stories: 'other' }, { $stories: 'kit-thread' }],
+  );
+  // An address and a package are no tags.
+  assert.match(table.html, /ada@example\.com[^]*@turbobook\/react\./);
+  assert.deepEqual(
+    parts.flatMap((part) => (part.type === 'problem' ? [/line \d+/.exec(part.message)![0]] : [])),
+    ['line 25', 'line 27', 'line 29', 'line 31', 'line 39'],
+  );
+
+  // The page is a row. Its stories are tests with an address, and one has a row when it asks for it.
+  assert.deepEqual(entries.get('changes-fast--sending')?.tags, ['test']);
+  assert.deepEqual(rows, [
+    ['bare--docs', 'Bare', 'd', 0],
+    ['changes', 'Changes', 'r', 0],
+    ['changes-fast', 'Fast', 'c', 1],
+    ['changes-fast--docs', 'Docs', 'd', 2],
+    ['changes-fast--shown', 'Shown', 's', 2],
+    ['kit', 'Kit', 'r', 0],
+    ['kit-thread', 'Thread', 'c', 1],
+    ['kit-thread--read-only', 'Read Only', 's', 2],
+    ['none--docs', 'none', 'd', 0],
+    ['other--docs', 'other', 'd', 0],
+  ]);
+  const bare = entries.get('bare--docs');
+  assert.ok(bare?.type === 'docs' && bare.parts![0].type === 'problem');
+  const none = entries.get('none--docs');
+  assert.ok(none?.type === 'docs' && none.parts![0].type === 'problem');
+});
+
+test('two pages with one id are an error that names both files', async () => {
+  const index = (files: Record<string, string>) => project(files)(['src/*.{stories,docs}.tsx']);
+  await assert.rejects(
+    index({
+      'src/A.stories.tsx': story('Kit/A'),
+      'src/A.docs.tsx': `/** # A */\n${story('Kit/A')}`,
+    }),
+    /Two pages have the id "kit-a--default": "Default" of src\/A\.\w+\.tsx and "Default" of src\/A\.\w+\.tsx/,
+  );
 });
 
 test('the sorters of the project order every page; what is under one branch stays together', async () => {

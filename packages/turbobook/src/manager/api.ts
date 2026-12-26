@@ -23,6 +23,7 @@ export type {
 
 export {
   useArgs,
+  useFollowLink,
   useGlobal,
   useGlobals,
   useLinkSearch,

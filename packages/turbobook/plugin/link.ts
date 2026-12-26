@@ -74,7 +74,7 @@ export async function link<Exported, Server>({
   // A story file stands next to the component it shows, and what it is styled with is not the product's.
   // The core's own folder holds the manager and the built-in addons.
   const stories = [path.join(pkgDir, 'src'), ...sources].map(
-    (dir) => `@source not ${JSON.stringify(path.join(dir, '**/*.stories.*'))};`,
+    (dir) => `@source not ${JSON.stringify(path.join(dir, '**/*.{stories,docs}.*'))};`,
   );
   await writeIfChanged(
     path.join(workDir, 'client.css'),

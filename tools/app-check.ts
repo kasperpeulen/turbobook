@@ -374,6 +374,34 @@ expect(
   'Bread and tulips.',
 );
 
+// A docs page that is a story file (`*.docs.tsx`): a diagram of React next to a page of the app, and
+// a link in a sentence, which keeps the document and the session.
+const HOW = 'how-it-works-adding-a-note';
+const drawn = (story: string) => page.frameLocator(`iframe[data-story-frame="${HOW}--${story}"]`);
+/** Both stories have run to their end. Not left before: Safari says of a file it stops loading that it failed. */
+const bothRan = () =>
+  page.waitForFunction(
+    (ids) => ids.every((id) => window.__ended.includes(`${id} played`)),
+    [`${HOW}--who-calls-whom`, `${HOW}--try-it`],
+    { timeout: 10_000 },
+  );
+await page.goto(new URL(`${base}/docs/${HOW}--docs`, origin).href);
+await bothRan();
+await drawn('who-calls-whom').getByText('The Worker').waitFor();
+await drawn('try-it').getByRole('heading', { level: 1, name: 'Notes' }).waitFor();
+await page.evaluate(() => void (window.__ended = ['the same document']));
+await page.getByRole('button', { name: 'Nobody' }).click();
+await page.getByRole('menuitemradio', { name: 'Ada' }).click();
+await bothRan();
+await page.getByRole('article').getByRole('link', { name: 'Without A Title' }).click();
+await page.waitForURL('**/story/notes--without-a-title*');
+expect('a link keeps who is logged in', page.url().includes('Ada'), true);
+expect(
+  'and the document',
+  await page.evaluate(() => window.__ended.includes('the same document')),
+  true,
+);
+
 // Who is logged in is a menu of the toolbar. Another choice is another run: here without a redirect.
 await ended(visit('profile--profile'));
 expect('nobody is sent to the notes', await heading(), 'Notes');

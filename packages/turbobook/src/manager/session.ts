@@ -9,7 +9,7 @@
 // The router is used in two places here: `useUrl` reads where it is, and `update` writes the query.
 import { useQuery, useSuspenseQuery } from '@tanstack/react-query';
 import { useLocation, useRouter, type AnyRouter } from '@tanstack/react-router';
-import { useSyncExternalStore } from 'react';
+import { useSyncExternalStore, type MouseEvent } from 'react';
 
 import { sameArg } from '../shared/conditions.ts';
 import {
@@ -17,6 +17,7 @@ import {
   encodeValue,
   MANAGER_GAP_MS,
   pageStateFor,
+  parseManagerHref,
   type Args,
   type Encoded,
   type Globals,
@@ -394,6 +395,31 @@ export function useLinkSearch(): (storyId?: StoryId) => Search {
   useSyncExternalStore(tab.subscribe, others, others);
   const { panel: _, ...elsewhere } = url.search;
   return (storyId) => project(storyId ? url.search : elsewhere, tab.session, storyId);
+}
+
+/**
+ * For HTML the server made, whose links to the manager's own pages are plain ones: a click on one
+ * goes through the router, with the session, as a `<Link>` does. Any other click is the browser's:
+ * a link to somewhere else, one that says more than which page (a heading, a panel, args), and one
+ * that asks for another tab.
+ */
+export function useFollowLink(): (event: MouseEvent) => void {
+  const router = useRouter();
+  const { basename } = useManager();
+  return (event) => {
+    const link = (event.target as Element).closest('a');
+    if (!link || link.origin !== location.origin || link.search || link.hash) return;
+    if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey)
+      return;
+    const to = parseManagerHref(basename, link.href);
+    if (!to || to.kind === 'page') return;
+    event.preventDefault();
+    const storyId = to.kind === 'story' ? to.storyId : undefined;
+    void router.navigate({
+      to: link.pathname.slice(basename.length),
+      search: project({}, tabOf(router).session, storyId),
+    });
+  };
 }
 
 /**

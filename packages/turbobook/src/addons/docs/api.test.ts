@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 
 import {
   createApi,
+  type BlockProp,
   type DocsEntry,
   type DocsPart,
   type ServerApi,
@@ -64,6 +65,7 @@ async function answer(
   };
   const asked: string[] = [];
   const turbobook = {
+    base: '/book',
     index: async () => ({
       entries: new Map([entry, ...stories, ...more, inline].map((item) => [item.id, item])),
       rows: [],
@@ -97,6 +99,35 @@ async function answer(
 }
 const article = async (parts?: DocsPart[], page: Partial<DocsEntry> = {}, more?: StoryEntry[]) =>
   (await answer(parts, page, more)).parts;
+
+test('a link in prose leads to a story or a page, under its name when it has no words of its own', async () => {
+  const link = (of: BlockProp) => ({ of, name: 'Name', line: 3 });
+  const parts = await article(
+    [
+      {
+        type: 'prose',
+        html: '<p><a data-link="0"></a>, <a data-link="1">this page</a>, <a data-link="2"></a>, <a data-link="3"></a></p>',
+        links: [
+          link({ $story: 'example-button--primary' }),
+          link({ $stories: 'example-button' }),
+          link({ $stories: 'plain' }),
+          link({ $import: { file: '/project/src/Button.tsx', name: 'Button' } }),
+        ],
+      },
+    ],
+    {},
+    [story('Plain', { id: 'plain--one', name: 'A & B', componentId: 'plain' })],
+  );
+  assert.deepEqual(parts[0], {
+    type: 'prose',
+    html: '<p><a href="/book/story/example-button--primary">Primary</a>, <a href="/book/docs/example-button--docs">this page</a>, <a href="/book/story/plain--one">A &amp; B</a>, <code>Name</code></p>',
+  });
+  assert.match(
+    parts[1].type === 'problem' ? parts[1].message : '',
+    /Name\} on line 3 leads nowhere/,
+  );
+  assert.equal(parts.length, 2);
+});
 
 test('a generated page is the same blocks: title, subtitle, description, the first story, its controls, the other stories', async () => {
   const { parts, toc } = await answer();
@@ -241,9 +272,9 @@ test('Subtitle and Markdown: what they hold, the meta, and a file the page impor
     ])
   ).map((part) => part.type === 'problem' && part.message);
   assert.deepEqual(messages, [
-    '<Markdown> holds Markdown: a string, or a file the page imports.',
-    '<Markdown> could not read /project/src/Gone.md.',
-    "<Markdown> holds a file imported as text (`import readme from './README.md?raw'`), and `intro` of copy.ts is not one.",
+    'Line 1: <Markdown> holds Markdown: a string, or a file the page imports.',
+    'Line 1: <Markdown> could not read /project/src/Gone.md.',
+    "Line 1: <Markdown> holds a file imported as text (`import readme from './README.md?raw'`), and `intro` of copy.ts is not one.",
   ]);
 });
 
@@ -344,7 +375,7 @@ test('what cannot be shown is said in its place: a block that is not one, a stor
     '<Gallery> on line 7: there is no such block.',
   ]);
   assert.deepEqual(await messages([block('Canvas', { of: { $story: 'example-button--gone' } })]), [
-    '<Canvas of> does not name a story of the project.',
+    'Line 1: <Canvas of> does not name a story of the project.',
   ]);
   assert.match(
     (await messages([block('Primary')], { of: undefined }))[0],
@@ -360,7 +391,7 @@ test('what cannot be shown is said in its place: a block that is not one, a stor
       ['Canvas', 'Story', 'Source', 'Controls'].map((name) => block(name, { of: null })),
     ),
     ['Canvas', 'Story', 'Source', 'Controls'].map(
-      (name) => `<${name} of> does not name a story of the project.`,
+      (name) => `Line 1: <${name} of> does not name a story of the project.`,
     ),
   );
   assert.deepEqual(await messages([block('constructor', {}, 3), block('__proto__', {}, 4)]), [

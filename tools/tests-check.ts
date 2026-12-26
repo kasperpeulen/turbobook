@@ -119,9 +119,13 @@ if (live) await writeAFailingTest(base);
 const rows = await json<Row[]>('sidebar');
 const stories = rows.filter((row) => row[2] === 's');
 /** How many stories are tests, as in Storybook: a story tagged `!test` is not one. Asked once the stories have run, so asking runs nothing. */
-const testCount = async () =>
-  (await Promise.all(stories.map(([id]) => json<{ tags: string[] }>(`story/${id}`)))).filter(isTest)
-    .length;
+const testCount = async () => {
+  // Those of a docs file too, which the sidebar does not list.
+  const components = await json<{ stories: { id: string }[] }[]>('components');
+  const ids = components.flatMap(({ stories }) => stories.map(({ id }) => id));
+  const every = await Promise.all(ids.map((id) => json<{ tags: string[] }>(`story/${id}`)));
+  return every.filter(isTest).length;
+};
 const BUTTON = 'example-button--primary';
 const widget = page.getByTestId('tests');
 const said = () => widget.getByTestId('tests-said').innerText();
