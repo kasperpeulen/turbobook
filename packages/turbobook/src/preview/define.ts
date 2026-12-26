@@ -57,7 +57,7 @@ export type PreviewRenderer<TElement = unknown> = {
   ): void | Promise<void>;
 };
 
-type Level = ProjectAnnotations & RenderAnnotations<any, any>;
+type Level = ProjectAnnotations & Pick<RenderAnnotations<any, any>, 'decorators' | 'render'>;
 export type PreviewInput = Level & {
   /**
    * The story page's halves of the project's addons. Each is a level of annotations outside this

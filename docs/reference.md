@@ -559,7 +559,7 @@ export default definePreview({
 - **Stories of one component** can stand next to these, made with a second preview file whose `definePreview` is that of `@turbobook/react`. What they import is compiled as the Worker's code, as everything in a story file is: that is right for a button, and not for a component that calls a server function or navigates. That one is shown on its page.
 - **A story starts as a new visitor with an empty database**, and its `beforeEach` fills it: `env` there is the Worker's own. When the story goes, its page is left and the databases are as they were. In between, the app is the app: a click on a link opens the next page, a form writes to the database.
 - **A play function's `canvas` is the page's `<body>`**, and it can read the database: `env.DB.prepare(…)`.
-- **The Vite config is one of its own**, `turbobook.config.ts` next to the app's `vite.config.ts`, as the plugin wants it for tests: `tanstackCloudflare()` takes the place of `cloudflare()` and `tanstackStart()`, which run the Worker in workerd. `vite --config turbobook.config.ts` serves the stories, and `vitest run --config turbobook.config.ts` runs them.
+- **The Vite config is one of its own**, `turbobook.config.ts` next to the app's `vite.config.ts`, as the plugin wants it for tests: `tanstackCloudflare()` takes the place of `cloudflare()` and `tanstackStart()`, which run the Worker in workerd. `vite --config turbobook.config.ts` serves the stories, and `vitest run --config turbobook.config.ts stories` runs them: without the name of their folder Vitest takes the app's own test files too.
 
 ```ts
 // turbobook.config.ts
