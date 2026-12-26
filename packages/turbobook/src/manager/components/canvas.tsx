@@ -45,13 +45,38 @@ export function Canvas({ first }: { first?: string }) {
   }, []);
   const storyId = last ?? (ahead ? first : undefined);
   if (storyId === undefined) return null;
-  return <Story storyId={storyId} open={open !== undefined} opened={last !== undefined} />;
+  return (
+    <Story
+      storyId={storyId}
+      open={open !== undefined}
+      opened={last !== undefined}
+      arrived={here !== undefined}
+    />
+  );
 }
 
-/** `opened`: someone opened a story. Until then the canvas only shows one: its test would take the focus. */
-function Story({ storyId, open, opened }: { storyId: string; open: boolean; opened: boolean }) {
+type Props = {
+  storyId: string;
+  /** A story is open, or on its way. */
+  open: boolean;
+  /** Someone opened a story. Until then the canvas only shows one: its test would take the focus. */
+  opened: boolean;
+  /** The router is at a story. Until then another page is on screen. */
+  arrived: boolean;
+};
+
+function Story({ storyId, open, opened, arrived }: Props) {
   // Not suspended: the frame is on its way by the time this is here.
-  const { data: story, isError } = useQuery(storyOf(storyId));
+  const { data: story } = useQuery(storyOf(storyId));
+  // The page says it when there is no such story.
+  const isMissing = useRouterState({
+    select: ({ matches }) =>
+      matches.some(
+        ({ params, status }) =>
+          (params as { storyId?: string }).storyId === storyId &&
+          (status === 'notFound' || status === 'error'),
+      ),
+  });
   const reruns = useReruns();
   // A story's own globals last while it is the story that is open. By the time this runs the frame is given the next story.
   const router = useRouter();
@@ -74,15 +99,16 @@ function Story({ storyId, open, opened }: { storyId: string; open: boolean; open
     '--viewport-width': sized?.width,
     '--viewport-height': sized?.height,
   } as CSSProperties;
-  // The page says it when there is no such story.
-  const shown = open && !isError;
+  const shown = open && !isMissing;
+  // The page that is on screen makes place once the story is there.
+  const inSight = shown && (arrived || (render !== undefined && render.phase !== 'loading'));
   return (
     <div
       className="turbobook-canvas"
       style={frame}
       data-viewport={sized ? '' : undefined}
       data-testid={shown ? 'canvas' : undefined}
-      data-aside={shown ? undefined : ''}
+      data-aside={inSight ? undefined : ''}
       inert={!shown}
     >
       {/* One frame for every story: the next story is a navigation of the page inside it. */}

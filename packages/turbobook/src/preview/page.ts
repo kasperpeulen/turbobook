@@ -22,9 +22,19 @@ import { describe, type Running } from './run.ts';
 import { HOLD } from './style.ts';
 
 /** `<story page>/entry.js`: the story, and the title and name the index gives it. */
-type Entry = { default: Story; title: string; name: string; css?: string[] };
+type Entry = {
+  default: Story;
+  title: string;
+  name: string;
+  /** Its stylesheets are there. */
+  styled?: Promise<unknown>;
+};
 /** The same in a static build: what the story needs (its scripts and its stylesheets), and what loads it. */
-type BuiltEntry = Omit<Entry, 'default'> & { files: string[]; load: () => Promise<Story> };
+type BuiltEntry = Pick<Entry, 'title' | 'name'> & {
+  files: string[];
+  css?: string[];
+  load: () => Promise<Story>;
+};
 
 /** A story this page holds: from loading its entry to the end of its run. */
 type Run = {
@@ -45,8 +55,10 @@ const done = (run?: Run) => Boolean(run?.unloaded || run?.running?.done);
 
 /** How long a run that was told to stop may take, before the next one gets a fresh document instead. */
 const STOP_MS = 100;
-/** How long the next story waits for the browser to have the page before it on screen. */
-const HOLD_MS = 100;
+/** How long the next story waits for the browser to have a picture of the page before it. */
+const PICTURE_MS = 100;
+/** How long the browser shows that picture. The document draws nothing meanwhile: a story that waits for a frame would wait for ever. */
+const HOLD_MS = 500;
 /** How long a story that starts over waits for another arg. */
 const TYPING_MS = 250;
 
@@ -67,14 +79,24 @@ let compileError: ErrorInfo | undefined;
 /** Dev only: how many hot updates came. One that came while an entry loaded can fix what it failed on. */
 let updates = 0;
 
-/** The scripts this document was told to fetch. */
+/** The files this document was told to fetch. */
 const asked = new Set<string>();
-/** What a story needs is on its way: every script of it at once. */
-function preload({ files }: BuiltEntry) {
-  for (const href of files.filter((file) => !asked.has(file) && asked.add(file)))
-    document.head.append(
-      Object.assign(document.createElement('link'), { rel: 'modulepreload', href }),
-    );
+/** What a story needs is on its way: every file of it at once. */
+function preload({ files, css = [] }: BuiltEntry) {
+  const add = (hrefs: string[], link: Partial<HTMLLinkElement>) =>
+    hrefs
+      .filter((href) => !asked.has(href) && asked.add(href))
+      .forEach((href) =>
+        document.head.append(Object.assign(document.createElement('link'), link, { href })),
+      );
+  add(files, { rel: 'modulepreload' });
+  add(css, { rel: 'preload', as: 'style' });
+}
+
+async function loadBuilt(entry: BuiltEntry): Promise<Entry> {
+  preload(entry);
+  const styled = styles(entry.css);
+  return { ...entry, styled, default: await entry.load() };
 }
 
 const entryUrl = (storyId: StoryId) =>
@@ -88,8 +110,7 @@ async function load(storyId: StoryId): Promise<Entry> {
     const found: Entry | BuiltEntry =
       updated.get(storyId) ??
       (await import(/* @vite-ignore */ broken.has(storyId) ? `${url}?t=${Date.now()}` : url));
-    if ('load' in found) preload(found);
-    const entry: Entry = 'load' in found ? { ...found, default: await found.load() } : found;
+    const entry: Entry = 'load' in found ? await loadBuilt(found) : found;
     broken.delete(storyId);
     // A document holds the stories of one preview file. What such a file brings is the page's for
     // good (a stylesheet, what an addon's half set up), and a story of another one did not ask for
@@ -188,6 +209,24 @@ function failLoading(run: Run, reason: unknown) {
 // was played. A page as tall as its window would grow with the frame, and the frame with the page.
 new ResizeObserver(() => current?.running?.measure()).observe(root);
 
+/** How much taller than its frame a story may be, and still be one the frame is as tall as. */
+const SLACK = 40;
+/**
+ * A story that is shown to be read is in a frame as tall as it is (a docs page). With a few pixels
+ * too few it would have a scrollbar for those, and keep the wheel, or the finger, from the page
+ * around it. So then it does not scroll up and down. One that is really taller does.
+ */
+const still = document.head.appendChild(document.createElement('style'));
+still.textContent = 'html{overflow-y:hidden!important}';
+function fit() {
+  // Measured without a scrollbar, which would make it narrower and so taller.
+  still.media = 'all';
+  const fits = document.documentElement.scrollHeight - window.innerHeight < SLACK;
+  if (!fits || !(current && SHOWN_ONLY in current.state.globals)) still.media = 'not all';
+}
+new ResizeObserver(fit).observe(document.documentElement);
+window.addEventListener('resize', fit);
+
 /**
  * A story that is a whole app takes its page away before the next one is there. The browser
  * keeps showing it until then, by a view transition that moves nothing. Resolves when the old page
@@ -206,9 +245,10 @@ async function hold(): Promise<() => void> {
   // The next app is there with its own `<body>`, which is its server's HTML: before it runs.
   const observer = new MutationObserver(() => root.isConnected || release());
   observer.observe(document.documentElement, { childList: true });
-  void released.then(() => observer.disconnect());
+  void released.then(() => (observer.disconnect(), clearTimeout(enough)));
   // A page that is not drawn is not captured either.
-  const late = setTimeout(captured.resolve, HOLD_MS);
+  const late = setTimeout(captured.resolve, PICTURE_MS);
+  const enough = setTimeout(release, HOLD_MS);
   await captured.promise;
   clearTimeout(late);
   return release;
@@ -251,7 +291,7 @@ async function execute(run: Run, previous: Run | undefined) {
     ]))
   )
     return fresh();
-  const release = previous?.story?.startsOver ? await hold() : undefined;
+  const release = shown?.story?.startsOver ? await hold() : undefined;
   signal.addEventListener('abort', () => release?.(), { once: true });
   if (signal.aborted) return release?.();
 
@@ -260,7 +300,7 @@ async function execute(run: Run, previous: Run | undefined) {
     state: run.state,
     name: entry.name,
     since: started,
-    styled: styles(entry.css),
+    styled: entry.styled,
     onShow() {
       if (!failed(run)) {
         errorElement.hidden = true;
@@ -269,7 +309,10 @@ async function execute(run: Run, previous: Run | undefined) {
       root.inert = false;
       shown = run;
     },
-    onRendered: release,
+    onRendered() {
+      release?.();
+      fit();
+    },
     onFail: showError,
   });
   await run.running.ended;
@@ -287,6 +330,7 @@ function start(state: PageState) {
   // The same story: what it is, is known before it is loaded again.
   if (previous?.state.storyId === state.storyId) run.story = previous.story;
   startRun(state);
+  fit();
   const executed = execute(run, previous).catch((error) => {
     // What a run throws after it was told to stop is the stopping. Before the story is there, it is the page's to say.
     if (!run.abort.signal.aborted && !run.running) failLoading(run, error);

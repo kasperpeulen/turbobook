@@ -188,7 +188,12 @@ export default function Root() {
             storyId={params.storyId}
             optionsOf={params.docsId ? firstStoryOf(rows, params.docsId) : undefined}
           />
-          <Canvas first={rows.find(([, , type]) => type === 's')?.[0]} />
+          <Canvas
+            first={
+              (params.docsId && firstStoryOf(rows, params.docsId)) ||
+              rows.find(([, , type]) => type === 's')?.[0]
+            }
+          />
           <div className="turbobook-page">
             <Outlet />
           </div>

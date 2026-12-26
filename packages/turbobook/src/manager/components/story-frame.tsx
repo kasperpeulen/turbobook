@@ -142,15 +142,18 @@ export function StoryFrame({
   // thinned out, and keys typed by hand are further apart than a gap, so none of them waits.
   useEffect(() => {
     // Out of sight it shows what it shows. It hears of the rest once it is back.
-    if (aside) return void heard.current?.aside(true);
-    heard.current?.shows(storyId, own);
+    if (aside) {
+      // Nor does it keep the keys that someone presses on the page they see.
+      frame.current?.blur();
+      return void heard.current?.aside(true);
+    }
     heard.current?.aside(false);
     if (sent.current.url === url && sent.current.reruns === reruns) return;
     let timer: ReturnType<typeof setTimeout>;
     const go = () => {
       const page = frame.current?.contentWindow;
       if (!page) return;
-      heard.current?.shows(storyId);
+      heard.current?.shows(storyId, own);
       const last = sent.current;
       // A frame that has not loaded anything yet (it is lazy, and out of sight) just gets another address to load.
       if (isBlank(page)) setSrc(url);
@@ -203,8 +206,9 @@ export function StoryFrame({
     // A zoomed story is laid out at another width, so the height it reports is not its own: it is not kept.
     if (known === undefined || reported === undefined || scale !== 1) return;
     measured.set(storyId, reported);
-    // What is on screen does not move. A frame that was never seen (it is below the viewport) can still become right.
-    if (frame.current!.getBoundingClientRect().top >= window.innerHeight)
+    // What is on screen does not move. A frame whose end is below the viewport can still become right.
+    const { top, bottom } = frame.current!.getBoundingClientRect();
+    if (Math.min(bottom, top + reported) >= window.innerHeight)
       setSized({ storyId, height: reported });
   }, [storyId, reported, scale, known]);
 

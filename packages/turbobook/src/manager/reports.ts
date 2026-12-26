@@ -65,6 +65,7 @@ function receive(event: MessageEvent) {
   // A key pressed in a story goes to the manager's shortcuts. Any run of the frame may send it: the
   // page that is on its way out when a key is pressed still had the focus.
   if (message.type === 'key') {
+    if (frame.aside) return;
     const { key, code, alt, ctrl, meta, shift } = message.key;
     return onKeyDown(
       new KeyboardEvent('keydown', {
