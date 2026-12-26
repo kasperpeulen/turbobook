@@ -274,14 +274,15 @@ export function compose(levels: ProjectAnnotations[], projectLevels = 1) {
       ...composed.globals,
     }),
 
-    /** The preview's loaders, then the meta's, then the story's. Those of one level run together. */
+    /** The preview's loaders, then the meta's, then the story's. Those of one level run together, and all of them are over before one that failed is said: what is still busy can write. */
     async load(context: StoryContext) {
       for (const level of loaders) {
         if (context.abortSignal.aborted) return;
-        Object.assign(
-          context.loaded,
-          ...(await Promise.all(level.map((loader) => loader(context)))),
-        );
+        const results = await Promise.allSettled(level.map(async (loader) => loader(context)));
+        for (const result of results) {
+          if (result.status === 'rejected') throw result.reason;
+          Object.assign(context.loaded, result.value);
+        }
       }
     },
     /** One after the other, outermost first. Every cleanup is handed over as soon as it exists, so a hook that throws leaves none behind. */

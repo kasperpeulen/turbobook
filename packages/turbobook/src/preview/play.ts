@@ -2,7 +2,7 @@
 // `mount`, `waitFor` and `spyOn`. Each of them says what it was asked to do, as a step of the run
 // (`core/steps`). Nothing is patched for that: these are the objects the page hands out, and each
 // stands in front of the library that does the work. Only a story that has a test loads this.
-import { queries, waitFor, type BoundFunctions } from '@testing-library/dom';
+import { getConfig, queries, waitFor, type BoundFunctions } from '@testing-library/dom';
 import { userEvent, type UserEvent } from '@testing-library/user-event';
 import { restoreAllMocks, spyOn } from '@vitest/spy';
 import { processError } from '@vitest/utils/error';
@@ -293,16 +293,25 @@ function playContext(
   /**
    * Testing Library's queries, each a step that is named after `name`. What they look in is asked of
    * every query, and again while a `find` waits: a whole app brings a `<body>` of its own once it is
-   * shown, and another with every page it loads.
+   * shown, and another with every page it loads. So that wait watches `watched`, which stays.
    */
-  const queriesOf = (name: string, element: () => HTMLElement) => {
+  const queriesOf = (
+    name: string,
+    element: () => HTMLElement,
+    watched: () => Node = () => element().ownerDocument,
+  ) => {
     const now = (method: string, args: unknown[]) =>
       (queries as Record<string, (...args: any[]) => unknown>)[method](element(), ...args);
     const find =
       (method: string) =>
       (what: unknown, options?: unknown, wait?: Parameters<typeof waitFor>[1]) =>
         waitFor(() => now(method.replace('find', 'get'), [what, options]), {
-          container: element(),
+          container: watched() as HTMLElement,
+          // As Testing Library says it, with what it looked in and not all that was watched.
+          onTimeout: (error) =>
+            Object.assign(error, {
+              message: getConfig().getElementError(error.message, element()).message,
+            }),
           ...wait,
         });
     const all = Object.keys(queries).map((method) => [
@@ -322,7 +331,11 @@ function playContext(
       ? canvas
       : element === context.canvasElement.ownerDocument.body
         ? screen
-        : queriesOf('within', () => element);
+        : queriesOf(
+            'within',
+            () => element,
+            () => element,
+          );
   const step = (label: string, body: (context: PlayContext) => unknown) =>
     group('step', [label], callerOf(step), () => body(playing));
   const mountStory = () =>

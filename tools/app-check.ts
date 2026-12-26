@@ -145,9 +145,6 @@ expect('its background', await background(), 'rgb(51, 51, 51)');
 // Stories no app would have: one that waits, one whose loader fails, one whose page is slow to say.
 // They are there for as long as this check runs.
 const written = path.join(project, 'stories/app-check.stories.ts');
-process.on('exit', () => rmSync(written, { force: true }));
-for (const signal of ['SIGINT', 'SIGTERM', 'SIGHUP'] as const)
-  process.once(signal, () => process.exit(1));
 await writeFile(
   written,
   `// Written by tools/app-check.ts, and gone when it ends.
@@ -174,6 +171,24 @@ export const FailsToLoad = meta.story({
     throw new Error('This loader fails.');
   },
 });
+export const FailsWhileAnotherLoads = meta.story({
+  loaders: [
+    async () => {
+      throw new Error('This loader fails.');
+    },
+    async () => {
+      await told('go-on');
+      await write('Left behind by the other loader');
+    },
+  ],
+});
+export const Leaves = meta.story({
+  play: async ({ canvas }) => {
+    location.assign('/notes/404');
+    // Found because the page changed, and not because the time for another try had come.
+    await canvas.findByRole('heading', { name: 'There is no such page' }, { interval: 5000 });
+  },
+});
 export const Slow = meta.story({
   render: async ({ url }) => {
     await told('go-on');
@@ -182,7 +197,12 @@ export const Slow = meta.story({
 });
 export const Plain = meta.story({});
 `,
+  // Not over a file that someone else has there.
+  { flag: 'wx' },
 );
+process.on('exit', () => rmSync(written, { force: true }));
+for (const signal of ['SIGINT', 'SIGTERM', 'SIGHUP'] as const)
+  process.once(signal, () => process.exit(1));
 for (let tries = 0; tries < 100; tries++) {
   const rows = await fetch(`${origin}/api/sidebar.json`).then((response) => response.text());
   if (rows.includes('app-check--plain')) break;
@@ -230,6 +250,19 @@ expect(
   await app.locator('body').evaluate(() => localStorage.getItem('left')),
   null,
 );
+
+// One of two loaders fails, and the other is still busy when the next story is asked for.
+await open('Fails While Another Loads')();
+await page.waitForTimeout(300);
+await ended(open('Plain'));
+await goOn();
+await page.waitForTimeout(200);
+await app.locator('body').evaluate(() => location.assign('/'));
+await page.waitForTimeout(300);
+await none('after a loader that was still busy');
+
+// A query that waits sees the page the browser loads meanwhile.
+expect('a query over two pages', await ended(open('Leaves')), 'app-check--leaves played');
 
 // A background that is chosen while the page is on its way.
 await visit('app-check--slow')();
