@@ -7,9 +7,10 @@ import { rmSync } from 'node:fs';
 import { readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 
-import { chromium, webkit } from 'playwright-core';
+import { chromium, webkit, type Locator } from 'playwright-core';
 
 import {
+  APP_HEIGHT,
   managerHref,
   reports,
   type RenderFact,
@@ -17,7 +18,7 @@ import {
 import type { Heard } from './heard.ts';
 import { project } from './project.ts';
 
-declare const window: Window & typeof globalThis & { __ended: string[] };
+declare const window: Window & typeof globalThis & { __ended: string[]; __busy: Set<string> };
 
 const args = process.argv.slice(2);
 const isStatic = args.includes('--static');
@@ -43,12 +44,16 @@ page.on('requestfailed', (request) => {
     stopped.add(new URL(request.url()).pathname);
 });
 
-// How every run ended, as the manager hears it.
+// How every run ended, as the manager hears it, and which documents have one under way.
 await page.addInitScript((kind) => {
   window.__ended = [];
+  window.__busy = new Set();
   window.addEventListener('message', ({ data }: MessageEvent<Heard>) => {
     const { phase } = (data?.kind === kind ? data.value : {}) as Partial<RenderFact>;
-    if (phase === 'played' || phase === 'failed') window.__ended.push(`${data.storyId} ${phase}`);
+    const ended = phase === 'played' || phase === 'failed';
+    if (ended) window.__ended.push(`${data.storyId} ${phase}`);
+    if (ended) window.__busy.delete(data.doc);
+    else if (phase) window.__busy.add(data.doc);
   });
 }, reports.render.kind);
 const app = page.frameLocator('iframe');
@@ -73,11 +78,25 @@ const shows = (text: string) =>
       () => false,
     );
 
+/**
+ * Waits until no app is loading any more, also the one in the canvas that is out of sight: Safari
+ * says of a file it stops loading that it failed. A run that never ends is not waited for.
+ */
+const quiet = () =>
+  page.waitForFunction(() => !window.__busy?.size, undefined, { timeout: 2000 }).catch(() => {});
+/** Leaves for another page, or loads this one again, when that stops nothing. */
+const goto = async (href: string) => {
+  await quiet();
+  await page.goto(href);
+};
+const reload = async () => {
+  await quiet();
+  await page.reload();
+};
+
 // A page of the app, with the database it was given, and the play function that used it.
 const visit = (storyId: string) => () =>
-  page.goto(
-    new URL(managerHref(base, { kind: 'story', storyId, args: {}, globals: {} }), origin).href,
-  );
+  goto(new URL(managerHref(base, { kind: 'story', storyId, args: {}, globals: {} }), origin).href);
 expect('the first story', await ended(visit('notes--one-note')), 'notes--one-note played');
 expect('its page', await heading(), 'Groceries');
 
@@ -97,6 +116,74 @@ expect(
   `${base}/story/notes--empty`,
 );
 
+// The address bar goes along, and leads elsewhere in the same app: its database is as it was left.
+const bar = page.getByRole('textbox', { name: 'Address in the app' });
+/** Waits until the address bar says this, and gives what it says. */
+const at = async (address: string) => {
+  for (let tries = 0; tries < 100 && (await bar.inputValue()) !== address; tries++)
+    await page.waitForTimeout(50);
+  return bar.inputValue();
+};
+expect('the address after a link', await at('/'), '/');
+await bar.fill('notes/1?from=bar#top');
+await bar.press('Enter');
+expect('an address that is typed', await shows('Nothing is written here yet.'), true);
+expect('and what the bar makes of it', await at('/notes/1?from=bar#top'), '/notes/1?from=bar#top');
+await page.evaluate(() => history.back());
+expect('Back, in the app', await shows('Written by hand'), true);
+expect('and in the bar', await at('/'), '/');
+// From another page than the one it sends you to, so that the bar has to say something new.
+await bar.fill('/notes/1');
+await bar.press('Enter');
+await shows('Nothing is written here yet.');
+await bar.fill('/profile');
+await bar.press('Enter');
+expect('a page that sends you elsewhere', await at('/'), '/');
+expect('and the page', await shows('Add a note'), true);
+await bar.fill('/half-typed');
+await bar.press('Escape');
+expect('Escape', await bar.inputValue(), '/');
+
+// On a phone it has a row of its own, under the tools, which stay where they were.
+const box = async (locator: Locator) => (await locator.boundingBox())!;
+const zoom = page.getByRole('button', { name: /^Zoom/ });
+const before = await box(zoom);
+await page.setViewportSize({ width: 390, height: 800 });
+await page.waitForTimeout(200);
+const [phone, tool] = [await box(bar), await box(zoom)];
+expect('the bar on a phone is under the tools', phone.y >= tool.y + tool.height, true);
+expect('and as wide as the screen', phone.width > 300, true);
+expect('the tools stay in their row', tool.y, before.y);
+expect(
+  'the app is under the bar',
+  (await box(page.locator('iframe'))).y >= phone.y + phone.height,
+  true,
+);
+// On its side, the panel leaves room for the app under the two rows.
+await page.setViewportSize({ width: 780, height: 360 });
+await page.waitForTimeout(200);
+expect(
+  'the app on a phone on its side',
+  (await box(page.getByTestId('canvas'))).height >= 40,
+  true,
+);
+// With the panel at the right, the bar stays at its left.
+await page.setViewportSize({ width: 1000, height: 800 });
+await page.getByRole('button', { name: 'Move addon panel to the right' }).click();
+await page.waitForTimeout(200);
+const [beside, panel] = [await box(bar), await box(page.getByTestId('panel'))];
+expect('the bar next to a panel', beside.x + beside.width <= panel.x, true);
+await page.getByRole('button', { name: 'Move addon panel to the bottom' }).click();
+if (!isStatic) {
+  // What is no page leaves the app where it is, which it says as an error, and the bar says so in the end.
+  page.off('pageerror', uncaught);
+  await bar.fill('/@vite/client');
+  await bar.press('Enter');
+  expect('an address that is no page', await at('/'), '/');
+  page.on('pageerror', uncaught);
+}
+await page.setViewportSize({ width: 1440, height: 900 });
+
 // Reload runs the story again, from wherever the app is, and what was typed goes.
 await ended(() => page.getByRole('button', { name: 'Reload story' }).click());
 expect('a reload', await shows('There are no notes yet.'), true);
@@ -111,6 +198,7 @@ await page.getByRole('menuitemradio', { name: 'Dark' }).click();
 await page.waitForTimeout(300);
 expect('the text in a form', await app.getByLabel('Title').inputValue(), 'Half a title');
 expect('its address', new URL(page.frames()[1].url()).pathname, '/');
+expect('and in the bar', await bar.inputValue(), '/');
 
 // A story that is left before its page is there does not come back.
 await open('Not Found')();
@@ -156,7 +244,7 @@ expect('and the next one', new URL(page.frames()[1].url()).pathname, '/preview/4
 const background = () =>
   app.locator('body').evaluate((body) => getComputedStyle(body).backgroundColor);
 await ended(() =>
-  page.goto(
+  goto(
     new URL(
       managerHref(base, {
         kind: 'story',
@@ -311,7 +399,7 @@ export const Plain = meta.story({});
 if (!isStatic) await leavesNothing();
 
 // A docs page has several apps at once, each with a database of its own.
-await page.goto(new URL(`${base}/docs/map--docs`, origin).href);
+await goto(new URL(`${base}/docs/map--docs`, origin).href);
 const pages = {
   'notes--one-note': 'Groceries',
   'notes--empty': 'Notes',
@@ -339,32 +427,11 @@ const answered = await page.evaluate(
 );
 expect('the server next to a page full of apps', answered, true);
 
-// A page as tall as its window does not grow with the frame that is as tall as the page.
-await page.evaluate(() => window.scrollTo(0, 0));
-await page.setViewportSize({ width: 1250, height: 480 });
-await page.reload();
-const tall = page.locator('iframe[data-story-frame="profile--profile"]');
-const height = () => tall.evaluate((frame) => frame.clientHeight);
-await tall.contentFrame().getByRole('heading', { level: 1 }).waitFor({ state: 'attached' });
-await tall
-  .contentFrame()
-  .locator('body')
-  .evaluate((body) => void (body.style.cssText = 'min-height: 100vh; padding: 40px'));
-await page.waitForTimeout(300);
-const before = await height();
-await page.waitForTimeout(700);
-expect('a page as tall as its window', await height(), before);
-await page.setViewportSize({ width: 1440, height: 900 });
-
-// And the margin of the app's body is a part of its height. A static build knows that height; on a
-// dev server a frame that is on screen keeps the height it started with.
-const [frameHeight, pageHeight] = await page
-  .locator('iframe[data-story-frame="notes--one-note"]')
-  .evaluate((frame: HTMLIFrameElement) => [
-    frame.clientHeight,
-    frame.contentDocument!.documentElement.scrollHeight,
-  ]);
-if (isStatic) expect('the height of a page', frameHeight, pageHeight);
+// Every app has a window of one height, also where nobody knew that before it was shown.
+const frameHeight = (storyId: string) =>
+  page.locator(`iframe[data-story-frame="${storyId}"]`).evaluate((frame) => frame.clientHeight);
+for (const storyId of Object.keys(pages))
+  expect(`the window of ${storyId}`, await frameHeight(storyId), APP_HEIGHT);
 
 const own = page.locator('iframe[data-story-frame="map--docs-inline-1"]');
 await own.scrollIntoViewIfNeeded();
@@ -385,10 +452,82 @@ const bothRan = () =>
     [`${HOW}--who-calls-whom`, `${HOW}--try-it`],
     { timeout: 10_000 },
   );
-await page.goto(new URL(`${base}/docs/${HOW}--docs`, origin).href);
+await goto(new URL(`${base}/docs/${HOW}--docs`, origin).href);
 await bothRan();
 await drawn('who-calls-whom').getByText('The Worker').waitFor();
 await drawn('try-it').getByRole('heading', { level: 1, name: 'Notes' }).waitFor();
+// A frame is as tall as what is in it, and a diagram has a font to read.
+expect('the window of an app next to it', await frameHeight(`${HOW}--try-it`), APP_HEIGHT);
+// An app that is a little taller than its window scrolls: the end of it can be reached.
+const overflow = await drawn('try-it')
+  .locator('html')
+  .evaluate(async (html) => {
+    html.style.height = `${window.innerHeight + 20}px`;
+    await new Promise((resolve) => setTimeout(resolve, 200));
+    const said = `${html.scrollHeight - window.innerHeight} ${getComputedStyle(html).overflowY}`;
+    html.style.height = '';
+    return said;
+  });
+expect('an app a little taller than its window', overflow, '20 visible');
+const [diagram, content, font] = await page
+  .locator(`iframe[data-story-frame="${HOW}--who-calls-whom"]`)
+  .evaluate((frame: HTMLIFrameElement) => {
+    const { body } = frame.contentDocument!;
+    return [frame.clientHeight, body.offsetHeight, getComputedStyle(body).fontFamily];
+  });
+expect('the height of a diagram', diagram, content);
+expect('its font', font, 'system-ui, sans-serif');
+expect('a docs page has no address bar', await bar.count(), 0);
+// A story as tall as its window, and a bit, gets that height once: its frame does not grow with it.
+const room = (minHeight: string) =>
+  drawn('who-calls-whom')
+    .locator('#turbobook-root')
+    .evaluate((root, minHeight) => void (root.style.minHeight = minHeight), minHeight);
+const grown = () => frameHeight(`${HOW}--who-calls-whom`);
+await room('calc(100vh + 4px)');
+await page.waitForTimeout(300);
+const once = await grown();
+await page.waitForTimeout(500);
+expect('a story taller than its window is seen whole, once', once > diagram, true);
+expect('and grows no further', await grown(), once);
+await room('');
+// Nor without end when it follows its window with a delay.
+await reload();
+await bothRan();
+await drawn('who-calls-whom')
+  .locator('#turbobook-root > *')
+  .evaluate(
+    (story: HTMLElement) => void (story.style.cssText = 'height: 100vh; transition: height 0.25s'),
+  );
+await page.waitForTimeout(1500);
+const settled = await grown();
+await page.waitForTimeout(1000);
+expect('a story that follows its window slowly', await grown(), settled);
+// What is in a story a moment later than the rest is not cut off.
+await reload();
+await bothRan();
+await room('300px');
+await page.waitForTimeout(300);
+expect('a story that gets taller', await grown(), 300 + 32);
+await room('');
+// In a narrower window what is in the diagram takes more lines, and the frame gets that height: also
+// a page that was opened that narrow, where a static build knows the height of a wider one.
+const diagramHeights = () =>
+  page
+    .locator(`iframe[data-story-frame="${HOW}--who-calls-whom"]`)
+    .evaluate((frame: HTMLIFrameElement) =>
+      [frame.clientHeight, frame.contentDocument!.body.offsetHeight].join(),
+    );
+await page.setViewportSize({ width: 320, height: 800 });
+await page.waitForTimeout(500);
+const narrow = await diagramHeights();
+expect('the height of a narrow diagram', narrow.split(',')[0], narrow.split(',')[1]);
+expect('which is another one', narrow !== `${diagram},${content}`, true);
+await reload();
+await bothRan();
+await page.waitForTimeout(300);
+expect('the height of a diagram that was opened narrow', await diagramHeights(), narrow);
+await page.setViewportSize({ width: 1440, height: 900 });
 await page.evaluate(() => void (window.__ended = ['the same document']));
 await page.getByRole('button', { name: 'Nobody' }).click();
 await page.getByRole('menuitemradio', { name: 'Ada' }).click();
@@ -416,9 +555,37 @@ expect(
   'stories-note-text--written played',
 );
 expect('a component', await shows('Bread and tulips.'), true);
+expect('and no address bar', await bar.count(), 0);
 await ended(visit('notes--empty'));
 
 if (!isStatic) {
+  // A diagram that is saved on a docs page has the height of what it is now.
+  const docs = path.join(project, 'stories/adding-a-note.docs.tsx');
+  const written = await readFile(docs, 'utf8');
+  await goto(new URL(`${base}/docs/${HOW}--docs`, origin).href);
+  await bothRan();
+  /** Waits until the diagram is as tall as it was, or taller, and its frame with it. */
+  const diagramIs = async (taller: boolean) => {
+    const wanted = (heights: string) => {
+      const [frame, story] = heights.split(',').map(Number);
+      return frame === story && (taller ? story > diagram : story === diagram);
+    };
+    for (let tries = 0; tries < 100 && !wanted(await diagramHeights()); tries++)
+      await page.waitForTimeout(50);
+    const heights = await diagramHeights();
+    expect(`a diagram that is saved (${heights}, before ${diagram})`, wanted(heights), true);
+    // Vite's watcher can miss a save that comes right after another.
+    await page.waitForTimeout(500);
+  };
+  try {
+    await writeFile(docs, written.replace("padding: '8px 12px'", "padding: '48px 12px'"));
+    await diagramIs(true);
+  } finally {
+    await writeFile(docs, written);
+  }
+  await diagramIs(false);
+  await ended(visit('notes--empty'));
+
   // A file of the app that is saved: the page loads again as its story, not as the address it is at.
   const file = path.join(project, 'src/routes/index.tsx');
   const source = await readFile(file, 'utf8');

@@ -161,7 +161,7 @@ pnpm check:static                                    # the same against the stat
 PROJECT=examples/vue PORT=6710 pnpm check            # the same checks against an example app (tools/project.ts); start its servers with the same PROJECT:
 PROJECT=examples/vue PORT=6710 pnpm node tools/dev.ts && pnpm --dir examples/vue build-turbobook && PROJECT=examples/vue STATIC_PORT=6711 pnpm node tools/static.ts
 pnpm --dir examples/tanstack-cloudflare dev   # port 6730, and next to it:
-PROJECT=examples/tanstack-cloudflare pnpm node tools/app-check.ts   # stories that are pages of a whole app: a switch, the app used by hand, another url in Controls, also typed key by key, a background, a docs page of several apps, another viewer in the toolbar, a file that is saved (add http://localhost:6731 --static for its static build, and --browser webkit)
+PROJECT=examples/tanstack-cloudflare pnpm node tools/app-check.ts   # stories that are pages of a whole app: a switch, the app used by hand, the address bar, another url in Controls, also typed key by key, a background, a docs page of several apps, another viewer in the toolbar, a file that is saved (add http://localhost:6731 --static for its static build, and --browser webkit)
 pnpm node tools/reports-check.ts http://localhost:6700/__turbobook   # values in the first HTML, a save reaches exactly its stories, a dropped connection
 pnpm node tools/e2e.ts http://localhost:6701 --static    # the same without a server
 pnpm node tools/state-checks.ts http://localhost:6701 --static

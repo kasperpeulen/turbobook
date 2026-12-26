@@ -32,6 +32,7 @@ import { story as storyOf } from '../read.ts';
 import { rerun } from '../rerun.ts';
 import { useGlobal, usePageState, useToolbarParameters, useTools } from '../session.ts';
 import { useShortcuts } from '../shortcuts.ts';
+import { Address } from './address.tsx';
 import { iconOf } from './icons.ts';
 import { Tool } from './tool.tsx';
 import { Button } from './ui/button.tsx';
@@ -325,21 +326,24 @@ export function Toolbar({
   );
   return (
     <div className="turbobook-toolbar" role="toolbar" aria-label="Toolbar" data-testid="toolbar">
-      <Tool label="Show sidebar" className="nav-hidden:wide:inline-flex hidden">
-        <button type="button" onClick={() => toggle('nav')}>
-          <MenuIcon />
-        </button>
-      </Tool>
-      <span className="bg-border nav-hidden:wide:block mx-1 hidden h-5 w-px shrink-0" />
-      {tools.map((tool) => {
-        const locked = set[tool.name];
-        if ('component' in tool)
-          return <tool.component key={tool.name} storyId={optionsOf} locked={locked} />;
-        const Drawn = tool.items ? Menu : Switch;
-        return <Drawn key={tool.name} tool={tool} own={defaults[tool.name]} locked={locked} />;
-      })}
-      {problems.length > 0 && <Unread problems={problems} />}
-      <div className="ml-auto flex items-center gap-1 pl-2">
+      <div className="turbobook-tools">
+        <Tool label="Show sidebar" className="nav-hidden:wide:inline-flex hidden">
+          <button type="button" onClick={() => toggle('nav')}>
+            <MenuIcon />
+          </button>
+        </Tool>
+        <span className="bg-border nav-hidden:wide:block mx-1 hidden h-5 w-px shrink-0" />
+        {tools.map((tool) => {
+          const locked = set[tool.name];
+          if ('component' in tool)
+            return <tool.component key={tool.name} storyId={optionsOf} locked={locked} />;
+          const Drawn = tool.items ? Menu : Switch;
+          return <Drawn key={tool.name} tool={tool} own={defaults[tool.name]} locked={locked} />;
+        })}
+        {problems.length > 0 && <Unread problems={problems} />}
+      </div>
+      {storyId && <Address storyId={storyId} />}
+      <div className="turbobook-tools ml-auto pl-2">
         <Tool label={'Reload story'} className={ON_CANVAS}>
           <button type="button" onClick={rerun}>
             <SyncIcon />

@@ -476,11 +476,67 @@
     flex-direction: column;
   }
   .turbobook-toolbar {
-    @apply border-border text-muted-foreground flex h-10 shrink-0 items-center gap-1 overflow-x-auto border-b px-2.5;
+    @apply border-border text-muted-foreground flex min-h-10 shrink-0 gap-1 overflow-x-auto border-b px-2.5;
     grid-area: toolbar;
   }
-  .turbobook-toolbar > * {
-    flex-shrink: 0;
+  /* The tools at the left, the buttons at the right: the first row, and the only one but for an address without room. */
+  .turbobook-tools {
+    @apply flex h-[39px] shrink-0 items-center gap-1;
+  }
+  /*
+   * The address bar has the room the tools and the buttons leave, and is in the middle of it. Where
+   * that is too little it has a row of its own under them: its field is laid out against the
+   * toolbar's area of `.turbobook-main`, so it stays where it is while the tools scroll. Nothing in the first row
+   * moves for it: the negative margin is the gap it would add.
+   */
+  .turbobook-toolbar:has(> .turbobook-address) {
+    scrollbar-width: none;
+  }
+  .turbobook-address {
+    container: address / inline-size;
+    flex: 1 1 0;
+    min-width: 0;
+    margin-right: -4px;
+  }
+  .turbobook-address label {
+    @apply mx-auto flex h-[39px] max-w-[488px] cursor-text items-center pl-2;
+  }
+  .turbobook-address span {
+    @apply border-border bg-muted hover:border-input focus-within:border-ring focus-within:bg-background focus-within:ring-ring/25 flex h-7 w-full min-w-0 items-center gap-2 rounded-xl border px-2.5 transition-colors focus-within:ring-2;
+  }
+  .turbobook-address svg {
+    @apply text-muted-foreground size-3.5 shrink-0;
+  }
+  .turbobook-address span:focus-within svg {
+    @apply text-ring;
+  }
+  .turbobook-address input {
+    @apply text-foreground caret-ring min-w-0 flex-1 bg-transparent text-[13px] leading-5 text-ellipsis outline-none focus:text-clip;
+  }
+  @container address (width < 168px) {
+    /* The height of the two rows. */
+    .turbobook-address::before {
+      content: '';
+      display: block;
+      height: 83px;
+    }
+    .turbobook-address label {
+      position: absolute;
+      grid-area: toolbar;
+      inset: 39px 10px auto;
+      max-width: none;
+      height: 44px;
+      padding: 0 0 6px;
+    }
+    .turbobook-address span {
+      height: 34px;
+    }
+  }
+  /* Safari on a phone zooms the page in on a field with smaller text. */
+  @media (any-pointer: coarse) {
+    .turbobook-address input {
+      font-size: 16px;
+    }
   }
   :root[data-toolbar='hidden'] .turbobook-toolbar {
     display: none;
@@ -612,6 +668,10 @@
     .turbobook-panel {
       @apply border-border border-t;
       height: min(var(--panel-height), 100cqh - 80px);
+    }
+    /* The toolbar may have a second row, for the address. */
+    .turbobook-main:has(.turbobook-address) .turbobook-panel {
+      height: min(var(--panel-height), 100cqh - 124px);
     }
     :root[data-panel-position='right'] .turbobook-main {
       grid-template: 'toolbar panel' auto 'page panel' minmax(0, 1fr) / minmax(100px, 1fr) auto;
