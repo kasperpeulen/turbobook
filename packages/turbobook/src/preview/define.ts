@@ -31,6 +31,12 @@ export type RenderAnnotations<TArgs = Args, TElement = unknown> = Annotations<TA
 
 /** How a renderer shows a story. The names are Storybook's. */
 export type PreviewRenderer<TElement = unknown> = {
+  /**
+   * A story is made by its hooks as much as by its args: a whole app shows what a `beforeEach` put
+   * in its database. So other args, or another global of the project's (who is logged in), run the
+   * story again from its start, instead of showing it again as it is.
+   */
+  startsOver?: boolean;
   /** What a story shows that has no `render` of its own: its component (`context.component`), given its args. */
   render(args: Args, context: StoryContext): TElement;
   /**
@@ -105,6 +111,7 @@ function defineStory(
   const story: Story = {
     ...compose(levels, project.length),
     component,
+    startsOver: renderer.startsOver,
     input: own.at(-1)!,
     extend: (input) => defineStory(renderer, project, [...own, input], component),
     // The run is the same for every renderer (`run.ts`): what a renderer adds is how the story is shown.

@@ -10,6 +10,9 @@
     "./node": "./node.ts",
     "./package.json": "./package.json"
   },
+  "dependencies": {
+    "@turbobook/react": "workspace:*"
+  },
   "devDependencies": {
     "turbobook": "workspace:*",
     "vite": "8.4.1",

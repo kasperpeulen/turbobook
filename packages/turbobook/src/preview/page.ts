@@ -227,6 +227,15 @@ function start(state: PageState) {
   });
 }
 
+/** Whether the story on the page is another one with this state: see `startsOver`. */
+function startsOver(next: PageState) {
+  const { state, story } = current!;
+  if (!story?.startsOver) return false;
+  const made = ({ args, globals }: PageState) =>
+    JSON.stringify([args, story.projectGlobals.map((name) => globals[name])]);
+  return made(next) !== made(state);
+}
+
 /** The same story with other args or globals: it is shown again, and nothing else of the run happens again. */
 function update(state: PageState) {
   const run = current!;
@@ -257,7 +266,7 @@ window.navigation?.addEventListener('navigate', (event) => {
     scroll: 'manual',
     async handler() {
       if (reload) start(current!.state);
-      else if (!sameStory || again) start(next);
+      else if (!sameStory || again || startsOver(next)) start(next);
       else if (storyPageUrl(base, next) !== storyPageUrl(base, current!.state)) update(next);
     },
   });

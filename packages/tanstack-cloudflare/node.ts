@@ -1,5 +1,3 @@
-import type { Renderer } from 'turbobook/vite';
-
-// What a story of the whole app is given is the page it opens (`Page` in src/index.ts), and no
-// component of the app: there is nothing to read from its source.
-export default { component: async () => ({ description: '', props: [] }) } satisfies Renderer;
+// What a component's props are, for the stories of a component next to those of the app: the
+// components of a TanStack Start app are React's.
+export { default } from '@turbobook/react/node';

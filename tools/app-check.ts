@@ -38,9 +38,9 @@ await page.addInitScript((kind) => {
 }, reports.render.kind);
 const app = page.frameLocator('iframe');
 const ended = async (act: () => Promise<unknown>) => {
-  const before = await page.evaluate(() => window.__ended?.length ?? 0).catch(() => 0);
+  await page.evaluate(() => void (window.__ended = []));
   await act();
-  await page.waitForFunction((count) => window.__ended.length > count, before, { timeout: 10_000 });
+  await page.waitForFunction(() => window.__ended?.length > 0, undefined, { timeout: 10_000 });
   return page.evaluate(() => window.__ended.at(-1));
 };
 const open = (name: string) => () => page.getByRole('treeitem', { name, exact: true }).click();
@@ -56,17 +56,11 @@ const shows = (text: string) =>
     );
 
 // A page of the app, with the database it was given, and the play function that used it.
-const first = managerHref(base, {
-  kind: 'story',
-  storyId: 'notes--one-note',
-  args: {},
-  globals: {},
-});
-expect(
-  'the first story',
-  await ended(() => page.goto(new URL(first, origin).href)),
-  'notes--one-note played',
-);
+const visit = (storyId: string) => () =>
+  page.goto(
+    new URL(managerHref(base, { kind: 'story', storyId, args: {}, globals: {} }), origin).href,
+  );
+expect('the first story', await ended(visit('notes--one-note')), 'notes--one-note played');
 expect('its page', await heading(), 'Groceries');
 
 // Another story takes its place, in the same document: another page, and a database of its own.
@@ -94,6 +88,18 @@ expect('without the note', await shows('There are no notes yet.'), true);
 await ended(open('One Note'));
 await page.getByRole('textbox', { name: 'url' }).fill('/');
 expect('another url', await shows('Add a note'), true);
+
+// Who is logged in is a menu of the toolbar. Another choice is another run: here without a redirect.
+await ended(visit('profile--profile'));
+expect('nobody is sent to the notes', await heading(), 'Notes');
+await page.getByRole('button', { name: 'Nobody' }).click();
+await ended(() => page.getByRole('menuitemradio', { name: 'Ada' }).click());
+expect('Ada is not', await heading(), 'Hello, Ada');
+
+// A story of one component, which has a preview file and so a page of its own.
+await ended(visit('stories-note-text--written'));
+expect('a component', await shows('Bread and tulips.'), true);
+await ended(visit('notes--empty'));
 
 // A file of the app that is saved: the page loads again as its story, not as the address it is at.
 // The page that goes can still show the Worker's new HTML with the browser's old code, and React says so.

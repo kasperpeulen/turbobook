@@ -1,5 +1,6 @@
 import { createFileRoute } from '@tanstack/react-router';
 
+import { NoteText } from '../note-text.tsx';
 import { getNote } from '../notes.functions.ts';
 
 export const Route = createFileRoute('/notes/$id')({
@@ -12,7 +13,7 @@ function NotePage() {
   return (
     <article>
       <h1>{title}</h1>
-      <p>{body || 'Nothing is written here yet.'}</p>
+      <NoteText body={body} />
     </article>
   );
 }

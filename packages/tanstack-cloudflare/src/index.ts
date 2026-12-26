@@ -25,24 +25,23 @@ import 'virtual:turbobook/tanstack-cloudflare/setup';
 /** The page a story opens. Its args, or what its `render` makes of them. `headers`: a `cookie` is how a story is logged in. */
 export type Page = Pick<RenderServerOptions, 'url' | 'headers'>;
 
-/** The page each story has open, as it was asked for. */
-const opened = new WeakMap<StoryContext, string>();
+/** The stories whose page is open. */
+const opened = new WeakSet<StoryContext>();
 
-const app: PreviewRenderer<Page> = {
+const app: PreviewRenderer<Page | Promise<Page>> = {
+  startsOver: true,
   render: (args: Args) => args,
   async renderToCanvas(_canvas, context, story, onError) {
-    const page = story(context)();
-    const asked = JSON.stringify(page);
-    // Shown again with another global, say a background: the page that is open stays as it is.
-    if (opened.get(context) === asked) return;
-    opened.set(context, asked);
+    // Shown again with a global of a tool, say a background: the page that is open stays as it is.
+    if (opened.has(context)) return;
+    opened.add(context);
     try {
-      await renderServer({ ...page, ssr: true });
+      await renderServer({ ...(await story(context)()), ssr: true });
       // Where a play function looks: the page has a `<body>` of its own.
       context.canvasElement = document.body;
     } catch (error) {
-      // Another page was asked for before this one was there.
-      if ((error as Error).name === 'AbortError') return;
+      // Another story took its place before the page was there.
+      if (context.abortSignal.aborted) return;
       await cleanup();
       onError(error as Error);
     }

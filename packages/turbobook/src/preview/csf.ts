@@ -266,6 +266,12 @@ export function compose(levels: ProjectAnnotations[], projectLevels = 1) {
       }
       return args;
     },
+    /** The globals that are the project's own: what its toolbar sets. The others are a tool's (a background, the step debugger). */
+    projectGlobals: [
+      ...new Set(
+        project.flatMap((level) => Object.keys({ ...level.globalTypes, ...level.initialGlobals })),
+      ),
+    ],
     globals: (fromUrl: Globals): Globals => ({
       ...initialGlobals,
       ...fromUrl,
@@ -300,6 +306,8 @@ export type Story = ReturnType<typeof compose> & {
   input: { name?: string };
   /** The meta's component. */
   component?: unknown;
+  /** Other args, or another global of the project's, are another run of the story (`PreviewRenderer`). */
+  startsOver?: boolean;
   /** Shows the story in `target`, or shows it again with what `context` now holds. One context is one mounted story. A promise: the story is there once it resolves. */
   render(
     target: HTMLElement,

@@ -502,6 +502,7 @@ A renderer is a package, `@turbobook/<name>`, with a half for the story page and
 |                                                   |                                                                                                                                                                                                                                                                                                                                                                                                                                        |
 | ------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `render(args, context)`                           | What a story shows that has no `render` of its own: its component (`context.component`, the meta's) with its args.                                                                                                                                                                                                                                                                                                                     |
+| `startsOver`                                      | Not set by React and Vue. Set, other args or another global of the project's run the story again from its start: see [A story of a whole app](#a-story-of-a-whole-app-tanstack-start-on-cloudflare).                                                                                                                                                                                                                                   |
 | `renderToCanvas(canvas, context, story, onError)` | Puts the story on the page; it is there when this returns, or when the promise it returns resolves. `story(context)` is the story's render inside its decorators, as a function that both React and Vue take as a component. Called again with the same context when that holds other args or globals; another context takes the place of the one before. What fails while the story is shown goes to `onError`, and covers the story. |
 
 A decorator is `(Story, context) => element`, where `Story` is a component of the renderer (`<Story />` in React, `h(Story)` in Vue) and calling it gives what it shows. So the core composes the decorators once, for every renderer.
@@ -540,9 +541,24 @@ export const OneNote = meta.story({
 });
 ```
 
-- **A story is a page**: its args are the `url` and the `headers` it is opened with, so Controls has the url, and another url opens another page. A `render` makes them from other args or from what a loader returned: `render: (_args, { loaded }) => ({ url: '/profile', headers: { cookie: loaded.cookie } })`.
+- **A story is a page**: its args are the `url` and the `headers` it is opened with, so Controls has the url, and another url opens another page. A `render` makes them from other args and from the globals, and may be asynchronous.
+- **Who is logged in, and what is in the database, are menus of the toolbar**: `globalTypes` of the preview file, read by its `beforeEach` and its `render`, and so there for every page. A page that is not for someone does what the app does: it redirects, or says so.
+
+```ts
+export default definePreview({
+  globalTypes: { viewer: { toolbar: { title: 'Viewer', items: ['nobody', 'ada'] } } },
+  initialGlobals: { viewer: 'nobody' },
+  render: async ({ url }, { globals }) => ({
+    url,
+    headers: globals.viewer === 'nobody' ? {} : { cookie: await cookieOf(globals.viewer) },
+  }),
+});
+```
+
+- **Another arg, or another global of the project's, is another run** (`startsOver` of the renderer): the hooks fill the database again, and the page is opened again. A global of a tool, a background or the step debugger, leaves the page as it is.
+- **Stories of one component** can stand next to these, made with a second preview file whose `definePreview` is that of `@turbobook/react`. What they import is compiled as the Worker's code, as everything in a story file is: that is right for a button, and not for a component that calls a server function or navigates. That one is shown on its page.
 - **A story starts as a new visitor with an empty database**, and its `beforeEach` fills it: `env` there is the Worker's own. When the story goes, its page is left and the databases are as they were. In between, the app is the app: a click on a link opens the next page, a form writes to the database.
-- **A play function's `canvas` is the page's `<body>`**, and it can read the database: `env.DB.prepare(…)`. A story file and a preview file are the Worker's code, as a test file is for the plugin: neither can show a component of the app by itself.
+- **A play function's `canvas` is the page's `<body>`**, and it can read the database: `env.DB.prepare(…)`.
 - **The Vite config is one of its own**, `turbobook.config.ts` next to the app's `vite.config.ts`, as the plugin wants it for tests: `tanstackCloudflare()` takes the place of `cloudflare()` and `tanstackStart()`, which run the Worker in workerd. `vite --config turbobook.config.ts` serves the stories, and `vitest run --config turbobook.config.ts` runs them.
 
 ```ts
@@ -564,7 +580,7 @@ export default defineConfig({
 
 **What `storyPages()` is for** (`vite.ts`). The plugin is made for a page of Vitest, and a story page is not one. `storyPages()` tells Start's plugin that this is a run of tests, which compiles the app and does not serve it, and it runs the plugin's own setup file before the page's script, with something empty in the place of what that file imports from Vitest. Under Vitest it does nothing. When the plugin has an entry for a host that is not Vitest, this goes.
 
-**What the core does for it.** `renderToCanvas` may return a promise, and the run waits for it. The address of a story page is the app's while an app is on it: a navigation to a story page is never the app's to follow, and a page that loads again puts its own address back first (`page.ts`).
+**What the core does for it.** `renderToCanvas` may return a promise, and the run waits for it. A run measures the element the story is in, which is then the app's own `<body>`. The address of a story page is the app's while an app is on it: a navigation to a story page is never the app's to follow, and a page that loads again puts its own address back first (`page.ts`).
 
 **Not there:**
 

@@ -276,6 +276,9 @@ importers:
       '@cloudflare/workers-types':
         specifier: ^5.20261223.1
         version: 5.20261223.1
+      '@turbobook/react':
+        specifier: workspace:*
+        version: link:../../packages/react
       '@turbobook/tanstack-cloudflare':
         specifier: workspace:*
         version: link:../../packages/tanstack-cloudflare
@@ -470,6 +473,10 @@ importers:
         version: link:../turbobook
 
   packages/tanstack-cloudflare:
+    dependencies:
+      '@turbobook/react':
+        specifier: workspace:*
+        version: link:../react
     devDependencies:
       turbobook:
         specifier: workspace:*

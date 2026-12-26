@@ -15,6 +15,7 @@
   },
   "devDependencies": {
     "@cloudflare/workers-types": "^5.20261223.1",
+    "@turbobook/react": "workspace:*",
     "@turbobook/tanstack-cloudflare": "workspace:*",
     "@types/react": "^19.3.3",
     "@types/react-dom": "^19.3.0",
