@@ -18,7 +18,7 @@ import {
 import type { Heard } from './heard.ts';
 import { project } from './project.ts';
 
-declare const window: Window & typeof globalThis & { __ended: string[] };
+declare const window: Window & typeof globalThis & { __ended: string[]; __busy: Set<string> };
 
 const args = process.argv.slice(2);
 const isStatic = args.includes('--static');
@@ -44,12 +44,16 @@ page.on('requestfailed', (request) => {
     stopped.add(new URL(request.url()).pathname);
 });
 
-// How every run ended, as the manager hears it.
+// How every run ended, as the manager hears it, and which documents have one under way.
 await page.addInitScript((kind) => {
   window.__ended = [];
+  window.__busy = new Set();
   window.addEventListener('message', ({ data }: MessageEvent<Heard>) => {
     const { phase } = (data?.kind === kind ? data.value : {}) as Partial<RenderFact>;
-    if (phase === 'played' || phase === 'failed') window.__ended.push(`${data.storyId} ${phase}`);
+    const ended = phase === 'played' || phase === 'failed';
+    if (ended) window.__ended.push(`${data.storyId} ${phase}`);
+    if (ended) window.__busy.delete(data.doc);
+    else if (phase) window.__busy.add(data.doc);
   });
 }, reports.render.kind);
 const app = page.frameLocator('iframe');
@@ -74,11 +78,25 @@ const shows = (text: string) =>
       () => false,
     );
 
+/**
+ * Waits until no app is loading any more, also the one in the canvas that is out of sight: Safari
+ * says of a file it stops loading that it failed. A run that never ends is not waited for.
+ */
+const quiet = () =>
+  page.waitForFunction(() => !window.__busy?.size, undefined, { timeout: 2000 }).catch(() => {});
+/** Leaves for another page, or loads this one again, when that stops nothing. */
+const goto = async (href: string) => {
+  await quiet();
+  await page.goto(href);
+};
+const reload = async () => {
+  await quiet();
+  await page.reload();
+};
+
 // A page of the app, with the database it was given, and the play function that used it.
 const visit = (storyId: string) => () =>
-  page.goto(
-    new URL(managerHref(base, { kind: 'story', storyId, args: {}, globals: {} }), origin).href,
-  );
+  goto(new URL(managerHref(base, { kind: 'story', storyId, args: {}, globals: {} }), origin).href);
 expect('the first story', await ended(visit('notes--one-note')), 'notes--one-note played');
 expect('its page', await heading(), 'Groceries');
 
@@ -226,7 +244,7 @@ expect('and the next one', new URL(page.frames()[1].url()).pathname, '/preview/4
 const background = () =>
   app.locator('body').evaluate((body) => getComputedStyle(body).backgroundColor);
 await ended(() =>
-  page.goto(
+  goto(
     new URL(
       managerHref(base, {
         kind: 'story',
@@ -381,7 +399,7 @@ export const Plain = meta.story({});
 if (!isStatic) await leavesNothing();
 
 // A docs page has several apps at once, each with a database of its own.
-await page.goto(new URL(`${base}/docs/map--docs`, origin).href);
+await goto(new URL(`${base}/docs/map--docs`, origin).href);
 const pages = {
   'notes--one-note': 'Groceries',
   'notes--empty': 'Notes',
@@ -434,7 +452,7 @@ const bothRan = () =>
     [`${HOW}--who-calls-whom`, `${HOW}--try-it`],
     { timeout: 10_000 },
   );
-await page.goto(new URL(`${base}/docs/${HOW}--docs`, origin).href);
+await goto(new URL(`${base}/docs/${HOW}--docs`, origin).href);
 await bothRan();
 await drawn('who-calls-whom').getByText('The Worker').waitFor();
 await drawn('try-it').getByRole('heading', { level: 1, name: 'Notes' }).waitFor();
@@ -474,7 +492,7 @@ expect('a story taller than its window is seen whole, once', once > diagram, tru
 expect('and grows no further', await grown(), once);
 await room('');
 // Nor without end when it follows its window with a delay.
-await page.reload();
+await reload();
 await bothRan();
 await drawn('who-calls-whom')
   .locator('#turbobook-root > *')
@@ -486,7 +504,7 @@ const settled = await grown();
 await page.waitForTimeout(1000);
 expect('a story that follows its window slowly', await grown(), settled);
 // What is in a story a moment later than the rest is not cut off.
-await page.reload();
+await reload();
 await bothRan();
 await room('300px');
 await page.waitForTimeout(300);
@@ -505,7 +523,7 @@ await page.waitForTimeout(500);
 const narrow = await diagramHeights();
 expect('the height of a narrow diagram', narrow.split(',')[0], narrow.split(',')[1]);
 expect('which is another one', narrow !== `${diagram},${content}`, true);
-await page.reload();
+await reload();
 await bothRan();
 await page.waitForTimeout(300);
 expect('the height of a diagram that was opened narrow', await diagramHeights(), narrow);
@@ -544,7 +562,7 @@ if (!isStatic) {
   // A diagram that is saved on a docs page has the height of what it is now.
   const docs = path.join(project, 'stories/adding-a-note.docs.tsx');
   const written = await readFile(docs, 'utf8');
-  await page.goto(new URL(`${base}/docs/${HOW}--docs`, origin).href);
+  await goto(new URL(`${base}/docs/${HOW}--docs`, origin).href);
   await bothRan();
   /** Waits until the diagram is as tall as it was, or taller, and its frame with it. */
   const diagramIs = async (taller: boolean) => {
