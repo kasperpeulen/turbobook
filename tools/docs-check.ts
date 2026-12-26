@@ -330,13 +330,11 @@ check(
 // On a phone a story has all of the screen, and the text around it keeps its margin. So do the author's
 // own JSX, which can be a sentence, and a story inside a docs component, which has the room that gives it.
 await page.setViewportSize({ width: 390, height: 844 });
-/** From where to where a frame of the page goes, or what holds it. */
+/** From where to where a frame of the page goes, or what holds it: `&` is the story's box. */
 const across = async (id: string, story: string, found: string) => {
   await page.goto(`${base}/docs/${id}`, { waitUntil: 'load' });
   return docs
-    .locator(`[data-story="${story}"]`)
-    .first()
-    .locator(found)
+    .locator(found.replace('&', `[data-story="${story}"]`))
     .first()
     .evaluate((element) => {
       const { left, right } = element.getBoundingClientRect();
@@ -345,15 +343,15 @@ const across = async (id: string, story: string, found: string) => {
     });
 };
 const narrow = {
-  canvas: await across('introduction--docs', 'example-button--primary', 'iframe'),
+  canvas: await across('introduction--docs', 'example-button--primary', '& iframe'),
   story: await across(
-    'changes-comments-post-instantly--docs',
-    'changes-comments-post-instantly--flow',
-    'iframe',
+    'example-header--docs',
+    'example-header--logged-in',
+    '&[data-testid=docs-frame] iframe',
   ),
-  jsx: await across('example-header--docs', 'example-header--docs-inline-1', 'iframe'),
-  callout: await across('introduction--docs', 'example-button--secondary', ':scope'),
-  inCallout: await across('introduction--docs', 'example-button--secondary', 'iframe'),
+  jsx: await across('example-header--docs', 'example-header--docs-inline-1', '& iframe'),
+  callout: await across('introduction--docs', 'example-button--secondary', '&'),
+  inCallout: await across('introduction--docs', 'example-button--secondary', '& iframe'),
 };
 const [from, to] = narrow.callout;
 check(
