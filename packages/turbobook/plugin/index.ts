@@ -19,7 +19,7 @@ import { BUILT_IN } from './builtin.ts';
 import { createDevMiddleware } from './dev.ts';
 import { link, type Link } from './link.ts';
 import { docsModules, managerFileOf, mdxStories } from './mdx.ts';
-import { findRenderer, type ProjectRenderer } from './renderer.ts';
+import { definePreviewSource, findRenderer, type ProjectRenderer } from './renderer.ts';
 import { createRevisions, projectSeed, type Change } from './revisions.ts';
 import { createServerApi } from './server-api.ts';
 import { createSignal } from './signal.ts';
@@ -39,6 +39,9 @@ export const RECORD = 'node_modules/.cache/turbobook/server.json';
 export const PREVIEW = 'turbobook_preview';
 
 const pkgDir = path.join(import.meta.dirname, '..');
+const isOwn = (id?: string) => id?.startsWith(`${normalizePath(pkgDir)}/`);
+/** Whether a project has this package installed, and not as a link: Vite then takes it for a dependency. */
+const installed = normalizePath(pkgDir).includes('/node_modules/');
 /** The configs each Vitest was given a project of stories for. */
 const given = new WeakMap<object, Set<string>>();
 
@@ -197,6 +200,10 @@ export function turbobook({
       // Turbobook is at work: the dev server or its own build, not the app's own build.
       const active = command === 'serve' || building;
       if (active) getAddons();
+      const preview = previewFile(root);
+      // What the JSX of a docs page is compiled to import, which Vite's scanner does not see: it reads no MDX.
+      const renderer =
+        installed && preview && definePreviewSource(preview, await readFile(preview, 'utf8'));
       return {
         // The story pages are the user's code and get the user's plugins: this is their client build under another name.
         ...(building && {
@@ -229,14 +236,19 @@ export function turbobook({
             ],
           }),
           include: [
-            '@testing-library/dom',
-            '@testing-library/user-event',
-            '@testing-library/jest-dom/matchers',
-            '@vitest/expect',
-            '@vitest/spy',
-            '@vitest/utils/error',
-            '@jridgewell/trace-mapping',
-          ].map((name) => `turbobook > ${name}`),
+            ...[
+              '@testing-library/dom',
+              '@testing-library/user-event',
+              '@testing-library/jest-dom/matchers',
+              '@vitest/expect',
+              '@vitest/spy',
+              '@vitest/utils/error',
+              '@jridgewell/trace-mapping',
+            ].map((name) => `turbobook > ${name}`),
+            ...(renderer && !renderer.startsWith('.') ? [`${renderer}/jsx-runtime`] : []),
+          ],
+          // One copy of the core: the page's script loads it file by file, so a renderer that Vite bundles imports those files.
+          exclude: ['turbobook'],
         },
         ...(command === 'serve' && {
           server: {
@@ -297,8 +309,16 @@ export function turbobook({
       );
     },
 
-    resolveId(source) {
-      return entryId(basename(), source);
+    async resolveId(source, importer, options) {
+      const entry = entryId(basename(), source);
+      if (entry || !installed) return entry;
+      // Vite adds a version to the address of some imports of a file in `node_modules` and not of
+      // others, and each address is a copy: a page with its script twice runs every story twice.
+      if (!source.includes('turbobook') && !isOwn(importer)) return;
+      const resolved = await this.resolve(source, importer, { ...options, skipSelf: true });
+      return resolved && isOwn(resolved.id)
+        ? { ...resolved, id: resolved.id.replace(/\?v=\w+$/, '') }
+        : resolved;
     },
 
     async load(id) {

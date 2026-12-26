@@ -58,6 +58,24 @@ jobs:
           include-hidden-files: true
           retention-days: 1
 
+  # The packages of each commit that passes, on pkg.pr.new, and then a project that installs them from
+  # there. Not required for a merge. Needs https://github.com/apps/pkg-pr-new on the repository.
+  packages:
+    needs: check
+    runs-on: ubuntu-26.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: pnpm/setup@731dfb6463bbd11c11fd0ee11fe00ed0e36d48a1 # v3.2.0
+        with:
+          cache: true
+      - run: pnpm node tools/pack.ts
+      - id: publish
+        run: pnpm exec pkg-pr-new publish './dist/*' --no-template --commentWithSha --packageManager=pnpm
+      - run: pnpm node tools/installed.ts $PACKAGES
+        env:
+          PACKAGES: ${{ steps.publish.outputs.packages }}
+
   # The demo on Vercel. It is not required for a merge: Vercel being down, or the token having
   # expired, blocks nobody. The token is only in this job, which runs none of the repository's code.
   deploy:

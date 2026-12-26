@@ -19,9 +19,9 @@ test('the module definePreview is imported from, under whatever name the file gi
   assert.equal(
     definePreviewSource(
       'preview.ts',
-      `import { definePreview as make } from '../react/src/index.tsx';\nexport default make({});`,
+      `import { definePreview as make } from '../react/src/index.ts';\nexport default make({});`,
     ),
-    '../react/src/index.tsx',
+    '../react/src/index.ts',
   );
   assert.equal(definePreviewSource('preview.ts', `export default {};`), undefined);
 });

@@ -116,7 +116,7 @@ Nothing reaches `main` without a pull request and a green `check`. That holds fo
 - A pull request need not be up to date with `main` to merge. So `main` can break although every pull request was green, and that is why **the builder that merged stays until the run of CI on `main` that holds its merge is green**: `gh run list --branch main --workflow CI`. Runs on `main` go one after another, and when merges come fast one run can stand for several of them.
 - **A red `main` is the first job of the builder whose merge made it red**: fix it forward or revert, through a pull request like any other. `check` red on your pull request and also red on `main` is `main`'s problem: do not fix it in your branch. Wait until `main` is green, then merge `main` and push: running the old run again checks the old `main` again.
 - **A unit test** is a `*.test.ts` under `packages/` and imports `test` from `vitest`. A test that still imports it from `node:test` fails with "No test suite found": change the import (`t.after` is `onTestFinished`, `after` is `afterAll`).
-- **A story is a test**, a Vitest test that calls the story's own run, and the static build runs every one. It fails when a story fails, when one does not run to its end within ten seconds, when one reports an error (an accessibility finding in a story that says `a11y: { test: 'error' }`), or when nothing can run them, and it names the story and says why. A story that does one of those on purpose says so with Storybook's own tag: `tags: ['!test']`. The build is written whole all the same, so a failed `pnpm build` leaves a folder that can be served.
+- **A story is a test**, a Vitest test that calls the story's own run, and the static build runs every one. It fails when a story fails, when one does not run to its end within thirty seconds, when one reports an error (an accessibility finding in a story that says `a11y: { test: 'error' }`), or when nothing can run them, and it names the story and says why. A story that does one of those on purpose says so with Storybook's own tag: `tags: ['!test']`. The build is written whole all the same, so a failed `pnpm build` leaves a folder that can be served.
 - **A story has a picture**, kept next to its file in `__screenshots__` and made on CI's Linux, which `check` compares it with. A new or changed story needs a new picture, or `check` goes red: put the label `pictures` on the pull request, and CI makes them and commits them to the branch, and removes the pictures of stories that are gone. That commit starts no CI run of its own: push again after it. A story that cannot have a stable picture is tagged `!screenshot`.
 
 ## The demo
@@ -126,6 +126,10 @@ Nothing reaches `main` without a pull request and a green `check`. That holds fo
 - **Every pull request gets a preview** of its own build, linked on the pull request as its deployment. It is behind the product owner's Vercel login.
 - **Every push to `main` deploys** `https://turbobook.vercel.app`, the one Turbobook of the repository.
 - `deploy` is not required for a merge. When it is red (Vercel is down, the token has expired), say so to the product owner and do not wait for it.
+
+## The packages
+
+The third job, `packages`, publishes every commit on pkg.pr.new and then installs it in a project outside the repository (`docs/development.md`, "Install it in another project"). It is not required for a merge either. A red one is the builder's to look at: the packages of that commit do not work, or a dependency has a new version that breaks them, because that project installs without a lockfile, as a new one does.
 
 ## A branch from before the format
 

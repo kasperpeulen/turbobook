@@ -11,10 +11,8 @@
     "./node": "./node.ts",
     "./package.json": "./package.json"
   },
-  "dependencies": {
-    "@turbobook/react": "workspace:*"
-  },
   "devDependencies": {
+    "@turbobook/react": "workspace:*",
     "@types/react": "^19.3.3",
     "react": "19.3.1",
     "turbobook": "workspace:*",
@@ -22,6 +20,7 @@
     "vitest-plugin-tanstack-cloudflare": "https://pkg.pr.new/kasperpeulen/vitest-plugin-tanstack-cloudflare@a924916"
   },
   "peerDependencies": {
+    "@turbobook/react": "workspace:*",
     "react": ">=18",
     "turbobook": "workspace:*",
     "vitest-plugin-tanstack-cloudflare": "*"
