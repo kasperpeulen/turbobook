@@ -24,7 +24,7 @@ function checkerOf(root: string) {
       root,
       {
         include: ['**/*.vue', '**/*.ts', '**/*.tsx'],
-        exclude: ['node_modules', '**/*.stories.*'],
+        exclude: ['node_modules', '**/*.stories.*', '**/*.docs.*'],
         compilerOptions: {
           strict: true,
           target: 'esnext',

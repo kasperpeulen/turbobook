@@ -227,7 +227,7 @@ export default defineConfig({
       stories: [
         '../packages/turbobook/src/manager/components/ui/*.stories.tsx',
         '../packages/*/src/**/*.stories.tsx',
-        'src/**/*.stories.tsx',
+        'src/**/*.{stories,docs}.tsx',
         'src/**/*.mdx',
       ],
       // Each addon is an imported call, and its preview entry is listed in the preview file too
@@ -475,6 +475,8 @@ The step debugger is state, not a message: a global says after which step the pl
 **Storybook today.** A docs page is rendered inside the preview, with the docs blocks and the MDX runtime in the preview's bundle. By default a React story on it is rendered inline, in the same document as the page.
 
 **Turbobook.** The manager renders the article, so it is in the first HTML. Every story on the page is that story's own page in a frame, loaded when it comes near the viewport. A docs page is an MDX file, as in Storybook, split by one rule: where an element is drawn is read off its import. Markdown and Storybook's blocks go to the manager as data. A docs component that the project's manager file exports is drawn by the manager, with its props as data and what it holds as more of the page. Any other JSX is the author's app code, so it runs on a story page, in a frame. No docs code runs in a story page, and nothing of the MDX file runs in the manager. Code is coloured on the server, by Shiki.
+
+A page whose stories are its own, such as a chapter on an architecture with its diagrams, can also be [a story file](docs/reference.md#a-page-in-typescript-docstsx): in a `*.docs.tsx` the doc comment above the meta is the page, `@canvas {@link Sending}` puts a story of the file in it, and the editor follows and renames those names because they are TypeScript's.
 
 **It costs.**
 

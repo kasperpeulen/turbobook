@@ -83,7 +83,7 @@ It needs Node 26. In the repository a package is its TypeScript source, and Node
 There is one project, `host/`, and everything that has a story is in it. Its `vite.config.ts` lists the stories of the packages before its own:
 
 ```ts
-stories: ['../packages/turbobook/src/manager/components/ui/*.stories.tsx', '../packages/*/src/**/*.stories.tsx', 'src/**/*.stories.tsx', 'src/**/*.mdx'],
+stories: ['../packages/turbobook/src/manager/components/ui/*.stories.tsx', '../packages/*/src/**/*.stories.tsx', 'src/**/*.{stories,docs}.tsx', 'src/**/*.mdx'],
 ```
 
 **The order of the patterns is the order of the sidebar.** A section is placed by the first pattern that has a story of it. The sections of one pattern, and what is in a section, are sorted by name. A file belongs to the first pattern that names it, so a narrower pattern in front puts its section first.
@@ -96,6 +96,7 @@ stories: ['../packages/turbobook/src/manager/components/ui/*.stories.tsx', '../p
 | Shell                          | The whole shell, the brand, a tool, the toolbar, the resizer, the story frame, a story's page, the settings pages (About, Keyboard shortcuts), the error page | `packages/turbobook/src/manager/components/*.stories.tsx`, `src/manager/routes/*.stories.tsx` |
 | Sidebar                        | The whole sidebar, the tree, the search, the tag filter, the settings menu                                                                                    | `packages/turbobook/src/manager/components/sidebar*`                                          |
 | Example, Fixture, Introduction | The app's own: Storybook's example components, and the stories the checks in `tools/` run against                                                             | `host/src/stories`                                                                            |
+| Changes                        | The example of a docs page in TypeScript, `*.docs.tsx`, and the component it is about                                                                         | `host/src/changes`, `host/src/comments`                                                       |
 
 **Two preview files, and a document for each.** The app's stories are made with `host/.turbobook/preview.tsx`, the manager's with `packages/turbobook/.turbobook/preview.tsx`, which brings the manager's stylesheet (Tailwind, with its reset) and a manager for the story to live in. A story page holds the stories of one preview file: going to a story of the other one loads a fresh document (`src/preview/page.ts`), so an example is never shown with the manager's reset on it. In CSF4 that takes no setting: a story file imports its preview.
 

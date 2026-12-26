@@ -1,0 +1,47 @@
+.comment-thread {
+  max-width: 560px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  overflow-wrap: anywhere;
+  font: 14px/20px system-ui;
+  color: light-dark(#1f2328, #e8eaed);
+}
+.comment {
+  padding: 12px 0;
+  border-bottom: 1px solid light-dark(#e1e4e8, #3a3d41);
+}
+.comment:last-of-type {
+  border-bottom: 0;
+}
+.comment p {
+  margin: 4px 0 0;
+}
+.comment[data-state='sending'] {
+  color: light-dark(#646b73, #9aa1a8);
+}
+.comment-failed {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  color: light-dark(#b3261e, #ff9d94);
+}
+.comment > button,
+.comment-failed {
+  margin-top: 8px;
+}
+.comment button {
+  padding: 2px 10px;
+  border: 1px solid light-dark(#87919b, #76808b);
+  border-radius: 6px;
+  background: transparent;
+  color: light-dark(#1f2328, #e8eaed);
+  font: inherit;
+  cursor: pointer;
+}
+@media (width < 330px) {
+  .comment-failed span {
+    width: 100%;
+  }
+}

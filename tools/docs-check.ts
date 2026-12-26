@@ -1,4 +1,4 @@
-// Checks on docs pages written in MDX, and on the page a component gets without one.
+// Checks on docs pages written in MDX or as a `*.docs.tsx`, and on the page a component gets without one.
 // Usage: node tools/docs-check.ts [base] [--static]
 //   base   http://localhost:6700/__turbobook for the dev server, http://localhost:6701 for a static build
 //
@@ -7,7 +7,7 @@
 // manager; that a block works (the code of a canvas, controls that change the story); and, against
 // a dev server, that a saved MDX file shows without the page being loaded again.
 // It prints JSON. `problems` should be empty.
-import { readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 
 import { chromium } from 'playwright-core';
@@ -326,6 +326,80 @@ check(
   shownOnly.testFiles.length === 0,
   shownOnly,
 );
+
+// ───────────────────────────── a page that is a story file ─────────────────────────────
+
+// `*.docs.tsx`: its doc comment is the page. Only the host has one.
+const CHANGES = 'changes-comments-post-instantly';
+const docsFile = path.join(project, 'src/changes/optimistic-comments.docs.tsx');
+if (existsSync(docsFile)) {
+  await askRun(base, { files: ['src/changes/optimistic-comments.docs.tsx'] });
+  const change = await html(`${CHANGES}--docs`);
+  check(
+    'the first HTML of a docs file has its prose, a table and an alert',
+    change.includes('Comments post instantly</h1>') &&
+      change.includes('<td>The comment, dimmed</td>') &&
+      change.includes('markdown-alert-warning'),
+  );
+  check(
+    'and its stories, in the order the comment names them',
+    framesOf(change)
+      .map(({ story }) => story?.split('--')[1])
+      .join() === 'sending,flow,flow-failed,failed',
+    framesOf(change),
+  );
+  check(
+    'its page is one row of the sidebar, and its stories are none',
+    rows.filter(([id]) => id.startsWith(CHANGES)).join() ===
+      `${CHANGES}--docs,Comments post instantly,d,1`,
+    rows.filter(([id]) => id.startsWith(CHANGES)),
+  );
+
+  // Its controls change its canvas, and a link in a sentence is the router's: nothing is loaded again.
+  await page.goto(
+    `${base}/docs/${CHANGES}--docs?globals=${encodeURIComponent('{"theme":"dark"}')}`,
+    {
+      waitUntil: 'load',
+    },
+  );
+  await page.evaluate(() => void (window.__kept = true));
+  const failed = page.frameLocator(`iframe[data-story-frame="${CHANGES}--failed"]`);
+  await page.locator(`iframe[data-story-frame="${CHANGES}--failed"]`).scrollIntoViewIfNeeded();
+  await failed.getByText('You are offline').waitFor();
+  if (!isStatic) {
+    const source = readFileSync(docsFile, 'utf8');
+    try {
+      await failed.locator('body').evaluate(() => void (window.__kept = true));
+      writeFileSync(docsFile, source.replace(' * ## When it fails', ' * ## When it is saved'));
+      await docs.getByRole('heading', { name: 'When it is saved' }).waitFor({ timeout: 5000 });
+      check(
+        'a saved change to the comment shows, and neither the page nor a frame is loaded again',
+        (await page.evaluate(() => window.__kept === true)) &&
+          (await failed.locator('body').evaluate(() => window.__kept === true)),
+      );
+      writeFileSync(docsFile, source.replace('@canvas {@link Failed}', '@canvas {@link Gone}'));
+      const alert = docs.getByRole('alert');
+      await alert.waitFor({ timeout: 5000 });
+      check(
+        'a name the file does not have is said on the page, with its line',
+        /\{@link Gone\} on line 36:/.test((await alert.textContent()) ?? ''),
+        await alert.textContent(),
+      );
+    } catch (error) {
+      check('a save of a docs file', false, String(error));
+    } finally {
+      writeFileSync(docsFile, source);
+    }
+    await docs.getByRole('heading', { name: 'When it fails' }).waitFor({ timeout: 5000 });
+  }
+  await docs.getByRole('link', { name: 'Read Only' }).click();
+  await page.waitForURL('**/story/example-commentthread--read-only*');
+  check(
+    'a link in a sentence keeps the document and the session',
+    (await page.evaluate(() => window.__kept === true)) && page.url().includes('dark'),
+    page.url(),
+  );
+}
 check('nothing threw in the manager', errors.length === 0, errors);
 
 // ───────────────────────────── a save, in dev ─────────────────────────────

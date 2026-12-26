@@ -716,11 +716,12 @@ export type DocsEntry = {
   name: string;
   importPath: string;
   tags: string[];
-  /** A page of a component (generated, or an MDX file with `<Meta of>`): the `componentId` of the stories it documents. */ of?: string;
+  /** A page of a component (generated, or an MDX file with `<Meta of>`) or of a file's own stories (`*.docs.ts`): the `componentId` of the stories it documents. */ of?: string;
 };
 
 /**
- * A docs page is MDX. Markdown and docs blocks are rendered by the manager, as data. Every other
+ * A docs page is MDX, or the doc comment above the meta of a story file that is called
+ * `*.docs.ts(x)`. In MDX, Markdown and docs blocks are rendered by the manager, as data. Every other
  * piece of JSX is the author's own code, so it is an inline story: an unnamed story made from that
  * piece, shown in a story frame like any other. Neighbouring pieces are one inline story.
  * An inline story is a `StoryEntry` with this tag. It is in the index, so a run measures
@@ -772,8 +773,9 @@ export const isTest = (entry: { tags: string[] }): boolean =>
   !isInline(entry) && entry.tags.includes('test');
 
 /**
- * What the split makes of an MDX file for the manager: its parts from top to bottom, as a tree of
- * data. Where an element is drawn is read off its import, in the MDX file itself:
+ * What the split makes of an MDX file for the manager, and what the doc comment of a `*.docs.ts` is
+ * read as: the parts of a page from top to bottom, as a tree of data. Where an element is drawn is
+ * read off its import, in the MDX file itself:
  *   prose      Markdown, as the HTML it stands for
  *   block      an element imported from `turbobook/blocks`, with its props. The server makes of it
  *              what it shows; the blocks module itself is never run.
@@ -787,7 +789,7 @@ export const isTest = (entry: { tags: string[] }): boolean =>
  * it: what the author's own docs components draw is part of the manager's page, first HTML included.
  */
 export type DocsPart =
-  | { type: 'prose'; html: string }
+  | { type: 'prose'; html: string; links?: ProseLink[] }
   | { type: 'block'; name: string; props: Record<string, BlockProp>; line: number }
   | {
       type: 'component';
@@ -799,6 +801,8 @@ export type DocsPart =
     }
   | { type: 'inline'; n: number }
   | { type: 'problem'; message: string };
+/** A link in prose to something the file names (`{@link Sending}` in a `*.docs.ts`): `<a data-link="0">` in the HTML is the first of these. */
+export type ProseLink = { of: BlockProp; name: string; line: number };
 /** A block's props are data: what the file writes as a literal, and a reference to something it imports. */
 export type BlockProp = Json | BlockRef | BlockProp[] | { [key: string]: BlockProp };
 /**
@@ -1224,7 +1228,7 @@ export type Addon = {
 
 /** `turbobook(options)` in the user's `vite.config.ts`. */
 export type TurbobookOptions = {
-  /** Globs of story files and docs pages (MDX), from the project root. */
+  /** Globs of story files and docs pages (`*.docs.ts(x)` and MDX), from the project root. */
   stories?: string[];
   /** The addons, each as its function gives it: `addons: [a11y(), perf({ top: 10 })]`. */
   addons?: Addon[];

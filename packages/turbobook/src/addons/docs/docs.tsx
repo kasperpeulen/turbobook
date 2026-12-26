@@ -24,6 +24,7 @@ import {
   SyncIcon,
   useArgs,
   useDocsComponents,
+  useFollowLink,
   useManager,
   usePageState,
   useParams,
@@ -417,13 +418,19 @@ function Heading({ level, id, children }: { level: 1 | 2 | 3; id?: string; child
   );
 }
 
+/** What Markdown stands for, made on the server from the author's own file, and of that only what Markdown can say. */
+const Prose = ({ html }: { html: string }) => (
+  <div
+    className="turbobook-prose-part"
+    onClick={useFollowLink()}
+    dangerouslySetInnerHTML={{ __html: html }}
+  />
+);
+
 function Part({ part, at }: { part: ArticlePart; at: string }) {
   switch (part.type) {
     case 'prose':
-      // What Markdown stands for, made on the server from the author's own file, and of that only what Markdown can say.
-      return (
-        <div className="turbobook-prose-part" dangerouslySetInnerHTML={{ __html: part.html }} />
-      );
+      return <Prose html={part.html} />;
     case 'heading':
       return (
         <Heading level={part.level} id={part.id}>
