@@ -20,6 +20,8 @@ type Props = {
   reruns?: number;
   /** The frame shows the story that is open, so it gets that story's own globals too (the canvas). */
   own?: boolean;
+  /** The frame is out of sight. Its story stays as it is, and is not the one that anyone reads about. */
+  aside?: boolean;
   /** The story is there to be read: it is shown, and its test does not run (a docs page). */
   shownOnly?: boolean;
   /**
@@ -67,6 +69,7 @@ export function StoryFrame({
   title,
   reruns = 0,
   own,
+  aside = false,
   shownOnly,
   height: known,
   scale = 1,
@@ -103,7 +106,7 @@ export function StoryFrame({
       // and need not be waited for. A page on another origin cannot be asked.
       let doc: string | undefined;
       try {
-        doc = (page as Window & { __turbobookPage?: { doc: string } }).__turbobookPage?.doc;
+        doc = page.__turbobookPage?.doc;
       } catch {
         return;
       }
@@ -136,12 +139,19 @@ export function StoryFrame({
   // navigated at most once per gap, and the last state always goes: a slider that is dragged is
   // thinned out, and keys typed by hand are further apart than a gap, so none of them waits.
   useEffect(() => {
+    // Out of sight it shows what it shows. It hears of the rest once it is back.
+    if (aside) {
+      // Nor does it keep the keys that someone presses on the page they see.
+      frame.current?.blur();
+      return void heard.current?.aside(true);
+    }
+    heard.current?.aside(false);
     if (sent.current.url === url && sent.current.reruns === reruns) return;
     let timer: ReturnType<typeof setTimeout>;
     const go = () => {
       const page = frame.current?.contentWindow;
       if (!page) return;
-      heard.current?.shows(storyId);
+      heard.current?.shows(storyId, own);
       const last = sent.current;
       // A frame that has not loaded anything yet (it is lazy, and out of sight) just gets another address to load.
       if (isBlank(page)) setSrc(url);
@@ -158,7 +168,7 @@ export function StoryFrame({
     // Another state before this fires takes its place.
     else timer = setTimeout(go, wait);
     return () => clearTimeout(timer);
-  }, [url, reruns, storyId]);
+  }, [url, reruns, storyId, aside, own]);
 
   // A story that is running keeps the focus it has. A play function types into whatever has the
   // focus in its page, and a browser has one focus: when the manager's document takes it, the page
@@ -194,8 +204,9 @@ export function StoryFrame({
     // A zoomed story is laid out at another width, so the height it reports is not its own: it is not kept.
     if (known === undefined || reported === undefined || scale !== 1) return;
     measured.set(storyId, reported);
-    // What is on screen does not move. A frame that was never seen (it is below the viewport) can still become right.
-    if (frame.current!.getBoundingClientRect().top >= window.innerHeight)
+    // What is on screen does not move. A frame whose end is below the viewport can still become right.
+    const { top, bottom } = frame.current!.getBoundingClientRect();
+    if (Math.min(bottom, top + reported) >= window.innerHeight)
       setSized({ storyId, height: reported });
   }, [storyId, reported, scale, known]);
 
@@ -218,10 +229,20 @@ export function StoryFrame({
       src={src}
       className={className}
       style={zoomed}
-      data-story-frame={storyId}
+      data-story-frame={aside ? undefined : storyId}
       {...(height !== undefined && { loading: 'lazy' as const, height: inner })}
     />
   );
+}
+
+/** Has the page in the canvas fetch a story that may be next. It does not run. */
+export function preloadStory(storyId: StoryId) {
+  const canvas = document.querySelector<HTMLIFrameElement>('.turbobook-canvas iframe');
+  try {
+    canvas?.contentWindow?.__turbobookPage?.preload?.(storyId);
+  } catch {
+    // A story that left for another origin.
+  }
 }
 
 /**

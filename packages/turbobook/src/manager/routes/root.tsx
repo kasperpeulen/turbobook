@@ -5,6 +5,7 @@ import { useEffect, type ReactNode } from 'react';
 
 import { ancestors, firstStoryOf, type Row } from '../../shared/tree.ts';
 import { MARK_SVG } from '../components/brand.tsx';
+import { Canvas } from '../components/canvas.tsx';
 import { Resizer } from '../components/resizer.tsx';
 import { Sidebar } from '../components/sidebar.tsx';
 import { PLACED } from '../components/sidebar/tree.tsx';
@@ -186,6 +187,12 @@ export default function Root() {
           <Toolbar
             storyId={params.storyId}
             optionsOf={params.docsId ? firstStoryOf(rows, params.docsId) : undefined}
+          />
+          <Canvas
+            first={
+              (params.docsId && firstStoryOf(rows, params.docsId)) ||
+              rows.find(([, , type]) => type === 's')?.[0]
+            }
           />
           <div className="turbobook-page">
             <Outlet />

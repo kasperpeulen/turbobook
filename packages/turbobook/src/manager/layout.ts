@@ -102,7 +102,7 @@ export const movePanel = () =>
  */
 const FOCUS = {
   nav: ['.turbobook-nav [role="treeitem"][tabindex="0"]', '.turbobook-nav input'],
-  canvas: ['.turbobook-canvas iframe', '#turbobook-main'],
+  canvas: ['.turbobook-canvas:not([data-aside]) iframe', '#turbobook-main'],
   panel: ['.turbobook-panel [aria-current="page"]'],
 } as const;
 
