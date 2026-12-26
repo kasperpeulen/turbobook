@@ -36,6 +36,12 @@ const expect = (name: string, actual: unknown, expected: unknown) =>
   problems.push(`${name}: ${JSON.stringify(actual)}, expected ${JSON.stringify(expected)}`);
 const uncaught = (error: Error) => problems.push(`an error nobody caught: ${error.message}`);
 page.on('pageerror', uncaught);
+/** Files that the browser itself stopped loading, as the page that asked for them was left. */
+const stopped = new Set<string>();
+page.on('requestfailed', (request) => {
+  if (/cancel|abort/i.test(request.failure()?.errorText ?? ''))
+    stopped.add(new URL(request.url()).pathname);
+});
 
 // How every run ended, as the manager hears it.
 await page.addInitScript((kind) => {
@@ -398,5 +404,13 @@ if (!isStatic) {
 }
 
 await browser.close();
-console.log(JSON.stringify({ problems }, null, 2));
-process.exitCode = problems.length > 0 ? 1 : 0;
+// WebKit can say of such a file that it may not load it, "due to access control checks".
+const left = problems.filter(
+  (problem) =>
+    !(
+      problem.endsWith('due to access control checks.') &&
+      [...stopped].some((file) => problem.includes(file))
+    ),
+);
+console.log(JSON.stringify({ problems: left, stopped: [...stopped] }, null, 2));
+process.exitCode = left.length > 0 ? 1 : 0;
