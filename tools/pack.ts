@@ -17,7 +17,11 @@ const files = (pattern: string, cwd: string) =>
   );
 
 await rm(dist, { recursive: true, force: true });
-const { stdout } = spawnSync('tsrs', ['-p', 'tsconfig.pack.json'], { cwd: root, encoding: 'utf8' });
+const { error, signal, stdout } = spawnSync('tsrs', ['-p', 'tsconfig.pack.json'], {
+  cwd: root,
+  encoding: 'utf8',
+});
+if (error || signal) throw error ?? new Error(`The compiler was stopped: ${signal}.`);
 // A type that TypeScript cannot write down gets no `.d.ts`: those inferred from the routes of an API
 // (Hono's), which only an addon with a panel or an endpoint of its own imports.
 const errors = stdout.split('\n').filter((line) => /error TS(?!2883|5088)/.test(line));
@@ -64,9 +68,10 @@ for (const file of await files('*/package.json', path.join(root, 'packages'))) {
     };
   }
   for (const name in manifest.bin) manifest.bin[name] = nameOf(manifest.bin[name]);
-  // A package never brings another one of these: it is a peer, which the project installs at the same commit.
+  // A package never brings another one of these: it is a peer, which the project installs at the same
+  // commit. By this version, which npm does not have: its `turbobook` is another package.
   for (const name in manifest.peerDependencies)
     if (manifest.peerDependencies[name].startsWith('workspace:'))
-      manifest.peerDependencies[name] = '*';
+      manifest.peerDependencies[name] = manifest.version;
   await writeFile(at('package.json'), `${JSON.stringify(manifest, null, 2)}\n`);
 }

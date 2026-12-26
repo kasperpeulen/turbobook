@@ -39,7 +39,7 @@ Things that will bite you otherwise:
 
 ## Install it in another project
 
-Every commit that passes `check`, of a pull request and of `main`, is on [pkg.pr.new](https://pkg.pr.new/~/kasperpeulen/turbobook), a package at a time. A project installs the core, its renderer and its addons, all of the same commit:
+A commit that passes `check`, of a pull request or of `main`, is on [pkg.pr.new](https://pkg.pr.new/~/kasperpeulen/turbobook), a package at a time. A project installs the core, its renderer and its addons, all of the same commit:
 
 ```sh
 SHA=<commit>
@@ -48,7 +48,7 @@ pnpm add -D https://pkg.pr.new/kasperpeulen/turbobook/turbobook@$SHA \
   https://pkg.pr.new/kasperpeulen/turbobook/@turbobook/tanstack-cloudflare@$SHA
 ```
 
-It needs Node 26. In the repository a package is its TypeScript source, and Node does not run TypeScript in `node_modules`. So `pnpm node tools/pack.ts` writes the packages as they are published into `dist/`: the same files in the same places, compiled one by one. `pnpm node tools/installed.ts <package>@<url> …` then installs them in a copy of `examples/tanstack-cloudflare` outside the repository, runs its stories and makes its static build. The job `packages` of CI does both. `turbobook/server`, which an addon with endpoints imports, has no types there yet: TypeScript cannot write down what Hono infers.
+It needs Node 26. In the repository a package is its TypeScript source, and Node does not run TypeScript in `node_modules`. So `pnpm node tools/pack.ts` writes the packages as they are published into `dist/`: the same files in the same places, compiled one by one. `pnpm node tools/installed.ts <package>@<url> …` then installs them in a copy of `examples/tanstack-cloudflare` outside the repository, runs its stories, makes its static build, and runs `tools/app-check.ts` on its dev server. The job `packages` of CI does both. What TypeScript infers from the routes of the API (Hono's) it cannot write down, so those types are missing there: all of `turbobook/server`, and in `turbobook/manager` and `turbobook/node` the typed client, which is then `any`. A project's config, preview file and stories use none of them.
 
 ## What is where
 

@@ -39,6 +39,7 @@ export const RECORD = 'node_modules/.cache/turbobook/server.json';
 export const PREVIEW = 'turbobook_preview';
 
 const pkgDir = path.join(import.meta.dirname, '..');
+const isOwn = (id?: string) => id?.startsWith(`${normalizePath(pkgDir)}/`);
 /** Whether a project has this package installed, and not as a link: Vite then takes it for a dependency. */
 const installed = normalizePath(pkgDir).includes('/node_modules/');
 /** The configs each Vitest was given a project of stories for. */
@@ -313,9 +314,9 @@ export function turbobook({
       if (entry || !installed) return entry;
       // Vite adds a version to the address of some imports of a file in `node_modules` and not of
       // others, and each address is a copy: a page with its script twice runs every story twice.
-      if (!source.includes('turbobook') && !importer?.startsWith(pkgDir)) return;
+      if (!source.includes('turbobook') && !isOwn(importer)) return;
       const resolved = await this.resolve(source, importer, { ...options, skipSelf: true });
-      return resolved?.id.startsWith(pkgDir)
+      return resolved && isOwn(resolved.id)
         ? { ...resolved, id: resolved.id.replace(/\?v=\w+$/, '') }
         : resolved;
     },
