@@ -75,14 +75,20 @@ const themeOf = (element: Element | null) =>
 const shown = () =>
   story()
     .locator('body')
-    .evaluate((body) => ({
-      theme: [...(body.querySelector('.theme')?.classList ?? [])]
-        .find((name) => name.startsWith('theme-'))
-        ?.slice(6),
-      background: body.style.backgroundColor,
-      grid: body.style.backgroundImage !== '',
-      outline: document.documentElement.hasAttribute('data-turbobook-outline'),
-    }));
+    .evaluate((body) => {
+      // The tool's own rule: the theme of a story can give the body a background too.
+      const painted = document.adoptedStyleSheets
+        .flatMap(({ cssRules }) => [...cssRules] as CSSStyleRule[])
+        .find(({ selectorText }) => selectorText === 'body')?.style;
+      return {
+        theme: [...(body.querySelector('.theme')?.classList ?? [])]
+          .find((name) => name.startsWith('theme-'))
+          ?.slice(6),
+        background: painted?.backgroundColor,
+        grid: painted?.backgroundImage !== '',
+        outline: document.documentElement.hasAttribute('data-turbobook-outline'),
+      };
+    });
 const plain = { theme: 'light', background: '', grid: false, outline: false };
 /** Every button and link of the toolbar that is on screen: its name, what it shows, where it is, and whether it is on or lit. */
 const drawn = (target = page) =>
@@ -581,7 +587,7 @@ await expect(
       .locator('.theme')
       .evaluate((element) => [
         [...element.classList].find((name) => name.startsWith('theme-'))!.slice(6),
-        document.body.style.backgroundImage !== '',
+        getComputedStyle(document.body).backgroundImage !== 'none',
       ]),
   ['dark', true],
 );

@@ -592,7 +592,7 @@ export default defineConfig({
 - **A refresh of a story that is open in a tab of its own.** The tab is at an address of the app by then, which the dev server does not have. In the manager a refresh is the manager's.
 - What the plugin itself [does not do](https://github.com/kasperpeulen/vitest-plugin-tanstack-cloudflare#limits): bindings such as Queues, KV and Images, and any browser but Chromium.
 
-`examples/tanstack-cloudflare` is a small app with these stories. CI runs them, and `tools/app-check.ts` checks the same stories on the dev server's own story pages.
+`examples/tanstack-cloudflare` is a small app with these stories. CI runs them, and then `tools/app-check.ts`, which checks the same stories on the dev server's own story pages.
 
 ## A play function is a test
 

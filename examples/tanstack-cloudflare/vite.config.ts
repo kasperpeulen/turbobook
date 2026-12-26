@@ -13,6 +13,6 @@ export default defineConfig({
   plugins: [
     storyPages(tanstackCloudflare({ d1: { DB: { migrations: 'migrations' } } })),
     react(),
-    turbobook({ stories: ['stories/*.stories.ts'] }),
+    turbobook({ stories: ['stories/*.mdx', 'stories/*.stories.ts'] }),
   ],
 });

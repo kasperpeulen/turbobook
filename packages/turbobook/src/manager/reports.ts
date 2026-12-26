@@ -3,7 +3,7 @@
 // about its story, newest run only. For every other story a view has what the server answered.
 import { useSyncExternalStore } from 'react';
 
-import { isUp, type Json, type ReportDef, type StoryId } from '../shared/contracts.ts';
+import { isUp, reports, type Json, type ReportDef, type StoryId } from '../shared/contracts.ts';
 import { onKeyDown } from './shortcuts.ts';
 
 declare global {
@@ -28,6 +28,15 @@ const said = (
   mode === 'fact'
     ? { facts: { ...facts, [kind]: value }, streams }
     : { facts, streams: { ...streams, [kind]: [...(streams[kind] ?? NONE), value] } };
+/**
+ * What stays of a story when its next run starts: how it is composed, until that run says it again.
+ * Without it the controls would be gone in between, and the field someone types in with them.
+ */
+const again = (story: Story | undefined): Story => {
+  const { kind } = reports.prepared;
+  const prepared = story?.facts[kind];
+  return prepared === undefined ? NOTHING : { facts: { [kind]: prepared }, streams: {} };
+};
 const frames = new Map<MessageEventSource, Frame>();
 const stories = new Map<StoryId, Story>();
 const listeners = new Set<() => void>();
@@ -69,10 +78,11 @@ function receive(event: MessageEvent) {
   if (message.type === 'report') {
     // The frame was sent on to another story, and this is the last of the one before.
     if (message.storyId !== frame.storyId) return;
-    // What a run reports replaces what the run before it reported, all of it.
+    // What a run reports replaces what the run before it reported.
+    const before = stories.get(message.storyId);
     stories.set(
       message.storyId,
-      said((!newRun && stories.get(message.storyId)) || NOTHING, message, message.value),
+      said(newRun ? again(before) : (before ?? NOTHING), message, message.value),
     );
     changed();
   }

@@ -37,7 +37,8 @@ const app: PreviewRenderer<Page | Promise<Page>> = {
     opened.add(context);
     const { abortSignal: signal } = context;
     // Another story takes its place while the page is still on its way: leaving it ends that.
-    const leave = () => void newBrowserContext();
+    // That story leaves the page too, before it starts, and says what goes wrong then.
+    const leave = () => void newBrowserContext().catch(() => {});
     try {
       const page = await story(context)();
       if (signal.aborted) return;
@@ -46,8 +47,8 @@ const app: PreviewRenderer<Page | Promise<Page>> = {
       // The app shows a page of its own then, which would pass for the story.
       if (response && response.status >= 500)
         throw new Error(`The app answered ${response.url} with status ${response.status}.`);
-      // Where a play function looks: the page has a `<body>` of its own.
-      context.canvasElement = document.body;
+      // Where a play function looks: every page the app loads has a `<body>` of its own.
+      Object.defineProperty(context, 'canvasElement', { get: () => document.body });
     } catch (error) {
       if (signal.aborted) return;
       await newBrowserContext();

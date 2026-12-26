@@ -1,0 +1,16 @@
+import { Meta, Story } from 'turbobook/blocks';
+
+import * as Notes from './notes.stories.ts';
+import * as Profile from './profile.stories.ts';
+
+<Meta title="Map" />
+
+# The app, page by page
+
+Every page is the whole app, with a database of its own.
+
+<Story of={Notes.OneNote} />
+
+<Story of={Notes.Empty} />
+
+<Story of={Profile.Profile} />

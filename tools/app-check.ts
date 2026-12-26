@@ -109,6 +109,59 @@ await ended(open('One Note'));
 await page.getByRole('textbox', { name: 'url' }).fill('/');
 expect('another url', await shows('Add a note'), true);
 
+// Typed key by key, every key opens a page, and the field keeps the focus through all of them.
+await ended(visit('notes--one-note'));
+await page.getByRole('textbox', { name: 'url' }).fill('/');
+await page.keyboard.type('nowhere', { delay: 50 });
+expect(
+  'a url that is typed',
+  await page.getByRole('textbox', { name: 'url' }).inputValue(),
+  '/nowhere',
+);
+expect('and its page', await shows('There is no such page'), true);
+
+// A background that was chosen before is painted on the app's own body, also on its next page.
+const background = () =>
+  app.locator('body').evaluate((body) => getComputedStyle(body).backgroundColor);
+await ended(() =>
+  page.goto(
+    new URL(
+      managerHref(base, {
+        kind: 'story',
+        storyId: 'notes--one-note',
+        args: {},
+        globals: { backgrounds: { value: 'dark' } },
+      }),
+      origin,
+    ).href,
+  ),
+);
+expect('a background', await background(), 'rgb(51, 51, 51)');
+await app.locator('body').evaluate(() => location.assign('/'));
+expect('a page the browser loads', await shows('Add a note'), true);
+expect('its background', await background(), 'rgb(51, 51, 51)');
+
+// A docs page has several apps at once, each with a database of its own.
+await page.goto(new URL(`${base}/docs/map--docs`, origin).href);
+const pages = {
+  'notes--one-note': 'Groceries',
+  'notes--empty': 'Notes',
+  'profile--profile': 'Notes',
+};
+for (const [storyId, title] of Object.entries(pages)) {
+  const frame = page.locator(`iframe[data-story-frame="${storyId}"]`);
+  await frame.scrollIntoViewIfNeeded();
+  const found = await frame
+    .contentFrame()
+    .getByRole('heading', { level: 1, name: title })
+    .waitFor({ timeout: 10_000 })
+    .then(
+      () => true,
+      () => false,
+    );
+  expect(`${storyId} on a docs page`, found, true);
+}
+
 // Who is logged in is a menu of the toolbar. Another choice is another run: here without a redirect.
 await ended(visit('profile--profile'));
 expect('nobody is sent to the notes', await heading(), 'Notes');

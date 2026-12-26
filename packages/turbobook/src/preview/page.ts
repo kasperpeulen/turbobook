@@ -281,10 +281,10 @@ window.navigation?.addEventListener('navigate', (event) => {
     async handler() {
       if (reload) start(current!.state);
       else if (!sameStory || again || startsOver(next)) start(next);
-      else if (storyPageUrl(base, next) !== storyPageUrl(base, current!.state)) {
+      else {
         if (!parseStoryPageUrl(base, href))
           History.prototype.replaceState.call(history, state, '', href);
-        update(next);
+        if (storyPageUrl(base, next) !== storyPageUrl(base, current!.state)) update(next);
       }
     },
   });

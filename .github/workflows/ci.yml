@@ -35,6 +35,11 @@ jobs:
       - run: pnpm build:examples
       # The stories that are pages of a whole app on TanStack Start, its Worker and its database in the tab.
       - run: pnpm test:app
+      # And on the story pages of a dev server, which run the app without Vitest around it.
+      - run: |
+          pnpm --dir examples/tanstack-cloudflare dev &
+          curl --retry 30 --retry-delay 1 --retry-connrefused -sfo /dev/null http://localhost:6730/__turbobook/
+          PROJECT=examples/tanstack-cloudflare pnpm node tools/app-check.ts
       # What was just checked is what the demo serves: the deploy job uploads these files and builds nothing.
       - run: cp .github/vercel.json host/turbobook-static/vercel.json
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

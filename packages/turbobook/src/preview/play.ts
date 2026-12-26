@@ -295,13 +295,19 @@ function playContext(
   /** Testing Library's queries on an element, each a step that is named after `name`. A `find` query waits. */
   const queries = (name: string, element: HTMLElement) =>
     recorded(name, within(element), (method) => method.startsWith('find'));
-  /** The same, on what is the element when a query is made: a whole app brings a `<body>` of its own once it is shown. */
-  const queriesNow = (name: string, element: () => HTMLElement) =>
-    recorded(
-      name,
-      new Proxy({} as Queries, { get: (_, method) => Reflect.get(within(element()), method) }),
-      (method) => method.startsWith('find'),
-    );
+  /**
+   * The same, on what is the element at that moment, also while a `find` waits: a whole app brings a
+   * `<body>` of its own once it is shown, and another with every page it loads.
+   */
+  const queriesNow = (name: string, element: () => HTMLElement) => {
+    const now = (method: string | symbol) => Reflect.get(within(element()), method);
+    const get = (_: Queries, method: string | symbol) =>
+      typeof method === 'string' && method.startsWith('find')
+        ? (what: unknown, options?: unknown, wait?: Parameters<typeof waitFor>[1]) =>
+            waitFor(() => now(method.replace('find', 'get'))(what, options), wait)
+        : now(method);
+    return recorded(name, new Proxy({} as Queries, { get }), (method) => method.startsWith('find'));
+  };
   const canvas = queriesNow('canvas', () => context.canvasElement);
   // A menu, a tooltip or a dialog is drawn outside the story's element, on the page.
   const screen = queriesNow('screen', () => context.canvasElement.ownerDocument.body);

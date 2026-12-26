@@ -60,6 +60,16 @@ export const WithoutATitle = meta.story({
   },
 });
 
+export const LeavesWithoutTheRouter = meta.story({
+  args: { url: '/notes/1' },
+  beforeEach: () => write(['Groceries', 'Bread and tulips.']),
+  play: async ({ canvas, expect }) => {
+    // The browser loads the next page, which has a `<body>` of its own.
+    location.assign('/');
+    expect(await canvas.findByRole('link', { name: 'Groceries' })).toBeVisible();
+  },
+});
+
 export const NotFound = meta.story({
   args: { url: '/notes/404' },
   play: ({ canvas, expect }) => {
