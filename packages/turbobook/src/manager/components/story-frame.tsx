@@ -36,6 +36,9 @@ type Props = {
   className?: string;
 };
 
+/** The height of a frame, and the width its story was measured at, once it was. `guessed`: nobody had measured it. */
+type Sized = { storyId: StoryId; height?: number; width?: number; guessed?: boolean };
+
 /** What a frame gets when no browser has measured its story yet. */
 const DEFAULT_HEIGHT = 120;
 /** Heights measured in this session. They are newer than what the server said when it rendered the page. */
@@ -181,29 +184,32 @@ export function StoryFrame({
   }, [running]);
 
   // Docs: the frame is as tall as its story.
-  const reported = useReport(reports.height, storyId)?.height;
-  const start = () => {
+  const reported = useReport(reports.height, storyId);
+  const start = (): Sized => {
     const height = measured.get(storyId) ?? (known === 'unknown' ? undefined : known);
     return known === undefined
       ? { storyId }
       : { storyId, height: height ?? DEFAULT_HEIGHT, guessed: height === undefined };
   };
-  let [sized, setSized] = useState<{ storyId: StoryId; height?: number; guessed?: boolean }>(start);
+  let [sized, setSized] = useState(start);
   // The frame was given another story: it starts at that story's height.
   if (sized.storyId !== storyId) setSized((sized = start()));
-  const { height, guessed } = sized;
+  const { height, guessed, width } = sized;
   useEffect(() => {
+    // One height for every width, once the story is all there: one that says more after that can be
+    // following its own frame (`100vh` and a margin), which would never end.
     // A zoomed story is laid out at another width, so the height it reports is not its own: it is not kept.
-    if (known === undefined || reported === undefined || scale !== 1) return;
-    measured.set(storyId, reported);
-    // What is on screen does not move. A frame that was never seen (it is below the viewport) can
-    // still become right, and so can one whose height was a guess, once: when its story is all there.
-    if (
-      (guessed && phase === 'played') ||
-      frame.current!.getBoundingClientRect().top >= window.innerHeight
-    )
-      setSized({ storyId, height: reported, guessed: guessed && phase !== 'played' });
-  }, [storyId, reported, scale, known, guessed, phase]);
+    if (known === undefined || !reported || phase !== 'played' || scale !== 1) return;
+    if (reported.width === width) return;
+    measured.set(storyId, reported.height);
+    // What is on screen does not move for a height that was known. One that was a guess is put right,
+    // and so is a frame that was never seen (it is below the viewport), or got another width.
+    const moves =
+      guessed ||
+      width !== undefined ||
+      frame.current!.getBoundingClientRect().top >= window.innerHeight;
+    setSized({ storyId, height: moves ? reported.height : height, width: reported.width });
+  }, [storyId, reported, phase, scale, known, height, guessed, width]);
 
   // Zoomed: the page inside is `scale` times the frame's size, drawn at `1 / scale`. A margin gives back the height the scaling took, or takes what it added.
   // In whole pixels, as a frame's height is: the margin is then exactly what the frame is short of, or over.

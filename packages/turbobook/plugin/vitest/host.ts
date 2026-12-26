@@ -45,7 +45,8 @@ let root: HTMLElement | undefined;
 
 function document_() {
   if (root) return root;
-  document.head.append(Object.assign(document.createElement('style'), { textContent: STYLE }));
+  // First, as on a story page: what the project has goes over it.
+  document.head.prepend(Object.assign(document.createElement('style'), { textContent: STYLE }));
   root = Object.assign(document.createElement('div'), { id: 'turbobook-root' });
   // The story page's own two elements, so what looks at the page (the accessibility check) finds the same document.
   document.body.append(

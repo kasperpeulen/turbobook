@@ -136,6 +136,29 @@ expect(
   (await box(page.locator('iframe'))).y >= phone.y + phone.height,
   true,
 );
+// On its side, the panel leaves room for the app under the two rows.
+await page.setViewportSize({ width: 780, height: 360 });
+await page.waitForTimeout(200);
+expect(
+  'the app on a phone on its side',
+  (await box(page.getByTestId('canvas'))).height >= 40,
+  true,
+);
+// With the panel at the right, the bar stays at its left.
+await page.setViewportSize({ width: 1000, height: 800 });
+await page.getByRole('button', { name: 'Move addon panel to the right' }).click();
+await page.waitForTimeout(200);
+const [beside, panel] = [await box(bar), await box(page.getByTestId('panel'))];
+expect('the bar next to a panel', beside.x + beside.width <= panel.x, true);
+await page.getByRole('button', { name: 'Move addon panel to the bottom' }).click();
+if (!isStatic) {
+  // What is no page leaves the app where it is, which it says as an error, and the bar says so in the end.
+  page.off('pageerror', uncaught);
+  await bar.fill('/@vite/client');
+  await bar.press('Enter');
+  expect('an address that is no page', await at('/'), '/');
+  page.on('pageerror', uncaught);
+}
 await page.setViewportSize({ width: 1440, height: 900 });
 
 // Reload runs the story again, from wherever the app is, and what was typed goes.
@@ -387,6 +410,8 @@ await page.setViewportSize({ width: 1250, height: 480 });
 await page.reload();
 const tall = page.locator('iframe[data-story-frame="profile--profile"]');
 const height = () => tall.evaluate((frame) => frame.clientHeight);
+// Safari loads a frame when it is almost in sight.
+await tall.scrollIntoViewIfNeeded();
 await tall.contentFrame().getByRole('heading', { level: 1 }).waitFor({ state: 'attached' });
 await tall
   .contentFrame()
@@ -438,6 +463,18 @@ const [diagram, content, font] = await page
 expect('the height of a diagram', diagram, content);
 expect('its font', font, 'system-ui, sans-serif');
 expect('a docs page has no address bar', await bar.count(), 0);
+// In a narrower window what is in the diagram takes more lines, and the frame gets that height.
+await page.setViewportSize({ width: 320, height: 800 });
+await page.waitForTimeout(500);
+const [narrow, lines] = await page
+  .locator(`iframe[data-story-frame="${HOW}--who-calls-whom"]`)
+  .evaluate((frame: HTMLIFrameElement) => [
+    frame.clientHeight,
+    frame.contentDocument!.body.offsetHeight,
+  ]);
+expect('the height of a narrow diagram', narrow, lines);
+expect('which is another one', narrow !== diagram, true);
+await page.setViewportSize({ width: 1440, height: 900 });
 await page.evaluate(() => void (window.__ended = ['the same document']));
 await page.getByRole('button', { name: 'Nobody' }).click();
 await page.getByRole('menuitemradio', { name: 'Ada' }).click();

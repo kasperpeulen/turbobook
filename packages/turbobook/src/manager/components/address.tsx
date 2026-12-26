@@ -16,10 +16,14 @@ import { useReport } from '../reports.ts';
 /** What was typed, as an address in the app: `growers` is `/growers`, and of a whole URL it is what comes after the host. */
 export const addressOf = (typed: string): string => {
   const text = typed.trim();
-  const url = /^https?:\/\//i.test(text) ? URL.parse(text) : null;
+  // Read as the browser reads it, so nothing in it can mean something else to `location` later on.
+  const url = URL.parse(/^https?:\/\//i.test(text) ? text : `http://app/${text}`);
   // Two slashes at the start would be another host.
-  return `/${(url ? `${url.pathname}${url.search}${url.hash}` : text).replace(/^[/\\]+/, '')}`;
+  return url ? `/${`${url.pathname}${url.search}${url.hash}`.replace(/^\/+/, '')}` : '/';
 };
+
+/** How long an address that was asked for stays in the bar without a word of the app, which can also stay where it is. */
+const ASKED_MS = 3000;
 
 export function Address({ storyId }: { storyId: StoryId }) {
   const { data: story } = useQuery(storyOf(storyId));
@@ -36,7 +40,9 @@ export function Address({ storyId }: { storyId: StoryId }) {
     <AddressView
       address={asked && asked.from === said ? asked.url : address}
       onGo={(url) => {
-        setAsked({ url, from: said });
+        const asking = { url, from: said };
+        setAsked(asking);
+        setTimeout(() => setAsked((now) => (now === asking ? undefined : now)), ASKED_MS);
         document
           .querySelector<HTMLIFrameElement>('.turbobook-canvas iframe')
           ?.contentWindow?.location.assign(url);

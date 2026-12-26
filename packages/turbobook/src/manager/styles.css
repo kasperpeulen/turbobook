@@ -485,8 +485,8 @@
   }
   /*
    * The address bar has the room the tools and the buttons leave, and is in the middle of it. Where
-   * that is too little it has a row of its own under them: its field is laid out against
-   * `.turbobook-main`, so it stays where it is while the tools scroll. Nothing in the first row
+   * that is too little it has a row of its own under them: its field is laid out against the
+   * toolbar's area of `.turbobook-main`, so it stays where it is while the tools scroll. Nothing in the first row
    * moves for it: the negative margin is the gap it would add.
    */
   .turbobook-toolbar:has(> .turbobook-address) {
@@ -522,6 +522,7 @@
     }
     .turbobook-address label {
       position: absolute;
+      grid-area: toolbar;
       inset: 39px 10px auto;
       max-width: none;
       height: 44px;
@@ -663,6 +664,10 @@
     .turbobook-panel {
       @apply border-border border-t;
       height: min(var(--panel-height), 100cqh - 80px);
+    }
+    /* The toolbar may have a second row, for the address. */
+    .turbobook-main:has(.turbobook-address) .turbobook-panel {
+      height: min(var(--panel-height), 100cqh - 124px);
     }
     :root[data-panel-position='right'] .turbobook-main {
       grid-template: 'toolbar panel' auto 'page panel' minmax(0, 1fr) / minmax(100px, 1fr) auto;
