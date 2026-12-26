@@ -272,9 +272,9 @@ test('Subtitle and Markdown: what they hold, the meta, and a file the page impor
     ])
   ).map((part) => part.type === 'problem' && part.message);
   assert.deepEqual(messages, [
-    '<Markdown> holds Markdown: a string, or a file the page imports.',
-    '<Markdown> could not read /project/src/Gone.md.',
-    "<Markdown> holds a file imported as text (`import readme from './README.md?raw'`), and `intro` of copy.ts is not one.",
+    'Line 1: <Markdown> holds Markdown: a string, or a file the page imports.',
+    'Line 1: <Markdown> could not read /project/src/Gone.md.',
+    "Line 1: <Markdown> holds a file imported as text (`import readme from './README.md?raw'`), and `intro` of copy.ts is not one.",
   ]);
 });
 
@@ -375,7 +375,7 @@ test('what cannot be shown is said in its place: a block that is not one, a stor
     '<Gallery> on line 7: there is no such block.',
   ]);
   assert.deepEqual(await messages([block('Canvas', { of: { $story: 'example-button--gone' } })]), [
-    '<Canvas of> does not name a story of the project.',
+    'Line 1: <Canvas of> does not name a story of the project.',
   ]);
   assert.match(
     (await messages([block('Primary')], { of: undefined }))[0],
@@ -391,7 +391,7 @@ test('what cannot be shown is said in its place: a block that is not one, a stor
       ['Canvas', 'Story', 'Source', 'Controls'].map((name) => block(name, { of: null })),
     ),
     ['Canvas', 'Story', 'Source', 'Controls'].map(
-      (name) => `<${name} of> does not name a story of the project.`,
+      (name) => `Line 1: <${name} of> does not name a story of the project.`,
     ),
   );
   assert.deepEqual(await messages([block('constructor', {}, 3), block('__proto__', {}, 4)]), [

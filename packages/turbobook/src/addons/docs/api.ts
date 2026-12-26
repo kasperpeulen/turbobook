@@ -315,20 +315,23 @@ const BLOCKS = {
   (context: Context, props: Props) => ArticlePart[] | Promise<ArticlePart[]>
 >;
 
-const escapeHtml = (text: string) => text.replace(/&/g, '&amp;').replace(/</g, '&lt;');
+const escapeHtml = (text: string) =>
+  text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;');
 /**
  * Where a link in prose leads: to a story, or for a file imported whole to its docs page, and
  * without one to its first story. `name` is what the link says when its author gave it no words.
  */
 const targetOf = ({ stories, pages }: Context, of: BlockProp) => {
   const { $story, $stories } = (of ?? {}) as { $story?: string; $stories?: string };
-  const page = pages.find((page) => page.id === `${$stories}--docs`);
+  const page = $stories !== undefined && pages.find((page) => page.id === `${$stories}--docs`);
   if (page)
     return {
       place: { kind: 'docs' as const, docsId: page.id },
       name: page.title.split('/').at(-1)!,
     };
-  const story = stories.find((story) => story.id === $story || story.componentId === $stories);
+  const story = stories.find((story) =>
+    $story !== undefined ? story.id === $story : story.componentId === $stories,
+  );
   return (
     story && { place: { kind: 'story' as const, storyId: story.id, args: {} }, name: story.name }
   );
@@ -376,9 +379,13 @@ const article = (context: Context, all: StoryEntry[], parts: DocsPart[]): Promis
           return [{ ...part, children: await article(context, all, part.children) }];
         case 'block':
           // A name is the author's: only a block's own name is one (`<Blocks.constructor />` is not).
-          return Object.hasOwn(BLOCKS, part.name)
-            ? BLOCKS[part.name as keyof typeof BLOCKS](context, part.props)
-            : problem(`<${part.name}> on line ${part.line}: there is no such block.`);
+          if (!Object.hasOwn(BLOCKS, part.name))
+            return problem(`<${part.name}> on line ${part.line}: there is no such block.`);
+          return (await BLOCKS[part.name as keyof typeof BLOCKS](context, part.props)).map((made) =>
+            made.type === 'problem'
+              ? { ...made, message: `Line ${part.line}: ${made.message}` }
+              : made,
+          );
       }
     }),
   ).then((parts) => parts.flat());

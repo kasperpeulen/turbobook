@@ -1,5 +1,6 @@
 import {
   definePreview as define,
+  NOTHING_TO_SHOW,
   type AddonTypes,
   type Annotations as BaseAnnotations,
   type Args,
@@ -125,8 +126,10 @@ const inHandler = (info: string) => /event handler$|#runtime-[56]$/.test(info);
 const shown = new WeakMap<HTMLElement, { app: App; context: StoryContext; live: StoryContext }>();
 
 const vue: PreviewRenderer<VNodeChild> = {
-  render: (args, { component }) =>
-    h(component as Component, args, slotsOf(args, component as Component)),
+  render(args, { component }) {
+    if (!component) throw new Error(NOTHING_TO_SHOW);
+    return h(component as Component, args, slotsOf(args, component as Component));
+  },
   renderToCanvas(canvas, context, story, onError) {
     const before = shown.get(canvas);
     if (before?.context === context) {

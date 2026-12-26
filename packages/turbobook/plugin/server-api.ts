@@ -413,6 +413,8 @@ export function createServerApi({
         // A list nobody asked for yet is in no answer.
         // `null`: it was asked for and could not be read. That is in the answers too, as their failure.
         const before = index && (await list().catch(() => null));
+        // A file that is new can be what another one imports, and what was not there to be found.
+        if (files.some((file) => !parsed.has(file))) parsed.clear();
         for (const file of files) parsed.delete(file);
         index = undefined;
         known = undefined;

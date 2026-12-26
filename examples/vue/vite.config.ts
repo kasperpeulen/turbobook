@@ -16,7 +16,7 @@ export default defineConfig({
   plugins: [
     vue(),
     turbobook({
-      stories: ['src/**/*.stories.ts', 'src/**/*.mdx'],
+      stories: ['src/**/*.{stories,docs}.ts', 'src/**/*.mdx'],
       // Each addon is an imported function, and each is listed once more in .turbobook/preview.ts.
       addons: [measure(), outline(), a11y(), file()],
     }),

@@ -200,6 +200,7 @@ const meta = preview.meta({});
     'src/bare.docs.ts': `import preview from './preview';
 const meta = preview.meta({ title: 'Bare' });
 `,
+    'src/none.docs.ts': `/** # No meta */\nexport default {};\n`,
     'src/fast.docs.tsx': `import preview from './preview';
 import * as ThreadStories from './Thread.stories';
 import type * as Other from './other.docs';
@@ -231,6 +232,14 @@ const draft = {};
  * - @story {@link Sending}
  *
  * By {@link Nobody}.
+ *
+ * Words before
+ * @story {@link Shown}
+ * and *after*, with a break  
+ * @controls {@link Shown}
+ *
+ * > [!NOTE]
+ * > Not by {@link Somebody}.
  */
 const meta = preview.meta({ title: 'Changes/Fast' });
 /** While it goes. */
@@ -269,6 +278,12 @@ export const Shown = meta.story({ tags: ['dev'] });
       'problem',
       'prose',
       'problem',
+      'prose',
+      ['Story', { $story: 'changes-fast--shown' }, 34],
+      'prose',
+      ['Controls', { $story: 'changes-fast--shown' }, 36],
+      'prose',
+      'problem',
     ],
   );
   const [intro, table] = parts.filter((part) => part.type === 'prose');
@@ -293,7 +308,7 @@ export const Shown = meta.story({ tags: ['dev'] });
   assert.match(table.html, /ada@example\.com[^]*@turbobook\/react\./);
   assert.deepEqual(
     parts.flatMap((part) => (part.type === 'problem' ? [/line \d+/.exec(part.message)![0]] : [])),
-    ['line 25', 'line 27', 'line 29', 'line 31'],
+    ['line 25', 'line 27', 'line 29', 'line 31', 'line 39'],
   );
 
   // The page is a row. Its stories are tests with an address, and one has a row when it asks for it.
@@ -307,10 +322,24 @@ export const Shown = meta.story({ tags: ['dev'] });
     ['kit', 'Kit', 'r', 0],
     ['kit-thread', 'Thread', 'c', 1],
     ['kit-thread--read-only', 'Read Only', 's', 2],
+    ['none--docs', 'none', 'd', 0],
     ['other--docs', 'other', 'd', 0],
   ]);
   const bare = entries.get('bare--docs');
   assert.ok(bare?.type === 'docs' && bare.parts![0].type === 'problem');
+  const none = entries.get('none--docs');
+  assert.ok(none?.type === 'docs' && none.parts![0].type === 'problem');
+});
+
+test('two pages with one id are an error that names both files', async () => {
+  const index = (files: Record<string, string>) => project(files)(['src/*.{stories,docs}.tsx']);
+  await assert.rejects(
+    index({
+      'src/A.stories.tsx': story('Kit/A'),
+      'src/A.docs.tsx': `/** # A */\n${story('Kit/A')}`,
+    }),
+    /Two pages have the id "kit-a--default": "Default" of src\/A\.\w+\.tsx and "Default" of src\/A\.\w+\.tsx/,
+  );
 });
 
 test('the sorters of the project order every page; what is under one branch stays together', async () => {

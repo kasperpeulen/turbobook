@@ -162,7 +162,7 @@ function commentAbove(code: string, position: number) {
 }
 
 /** A story file that is a docs page too, by its name. */
-const isDocs = (file: string) => /\.docs\.[cm]?[jt]sx?$/.test(file);
+const isDocsFile = (file: string) => /\.docs\.[cm]?[jt]sx?$/.test(file);
 
 export async function parseStoryFile(
   file: string,
@@ -233,9 +233,25 @@ export async function parseStoryFile(
       }
     }
   }
-  if (!metaName) return { stories: [] };
 
   const importPath = `/${path.relative(root, file).split(path.sep).join('/')}`;
+  /** A docs file without a page says so on the page it would have had. */
+  const noPage = (message: string): DocsPart[] => [
+    { type: 'problem', message: `${importPath.slice(1)} has no page: ${message}` },
+  ];
+  if (!metaName)
+    return isDocsFile(file)
+      ? {
+          stories: [],
+          docs: {
+            importPath,
+            parts: noPage(
+              'it has no `const meta = preview.meta({ … })`, with the page in the doc comment right above it.',
+            ),
+            inline: [],
+          },
+        }
+      : { stories: [] };
   const previewImport = previewName ? imports.get(previewName) : undefined;
   const preview = previewImport && (await resolve(previewImport.source, file));
   const title = (value(metaInput, 'title') as string | undefined) ?? autoTitle(importPath);
@@ -324,7 +340,7 @@ export async function parseStoryFile(
     });
   }
   const read = { stories: [...byExport.values()] };
-  if (!isDocs(file)) return read;
+  if (!isDocsFile(file)) return read;
 
   const files = new Map<string, string | undefined>();
   for (const { source } of imports.values())
@@ -346,12 +362,7 @@ export async function parseStoryFile(
       title,
       parts: comment
         ? await splitComment(comment.text, { line: comment.line, find })
-        : [
-            {
-              type: 'problem',
-              message: `${importPath.slice(1)} has no page: the doc comment right above its meta, \`/** … */\`, is the page.`,
-            },
-          ],
+        : noPage('the doc comment right above its meta, `/** … */`, is the page.'),
       inline: [],
     },
   };
@@ -466,7 +477,7 @@ export async function buildIndex(
     ...DEFAULT_TAGS,
     ...projectTags,
     ...(story.preview ? (await previewOf(story.preview)).tags : []),
-    ...(isDocs(story.importPath) ? ['!dev'] : []),
+    ...(isDocsFile(story.importPath) ? ['!dev'] : []),
   ];
   const stories = await Promise.all(
     perFile
@@ -628,7 +639,14 @@ export async function buildIndex(
   let open: string[] = [];
   for (const title of titles) {
     const all = byTitle.get(title)!;
-    for (const page of all) entries.set(page.id, page);
+    for (const page of all) {
+      const other = entries.get(page.id);
+      if (other)
+        throw new Error(
+          `Two pages have the id "${page.id}": "${other.name}" of ${other.importPath.slice(1)} and "${page.name}" of ${page.importPath.slice(1)}. Give one another title or export name.`,
+        );
+      entries.set(page.id, page);
+    }
     const pages = all.filter(shown);
     if (pages.length === 0) continue;
     const parts = title.split('/');

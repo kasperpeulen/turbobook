@@ -400,15 +400,15 @@ export function useLinkSearch(): (storyId?: StoryId) => Search {
 /**
  * For HTML the server made, whose links to the manager's own pages are plain ones: a click on one
  * goes through the router, with the session, as a `<Link>` does. Any other click is the browser's:
- * a link to somewhere else or to a heading, and one that asks for another tab.
+ * a link to somewhere else, one that says more than which page (a heading, a panel, args), and one
+ * that asks for another tab.
  */
 export function useFollowLink(): (event: MouseEvent) => void {
   const router = useRouter();
   const { basename } = useManager();
   return (event) => {
     const link = (event.target as Element).closest('a');
-    if (!link || link.getAttribute('href')?.startsWith('#') || link.origin !== location.origin)
-      return;
+    if (!link || link.origin !== location.origin || link.search || link.hash) return;
     if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey)
       return;
     const to = parseManagerHref(basename, link.href);

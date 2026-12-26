@@ -35,7 +35,7 @@ import { INLINE_TAG, type BlockProp, type DocsPart, type Json } from '../src/sha
 /** A node of MDX's tree: Markdown as HTML elements (hast), and MDX's own nodes among them. */
 export type Node = {
   type: string;
-  position?: { start: { line: number } };
+  position?: { start: { line: number }; end?: { line: number } };
   children?: Node[];
   [key: string]: any;
 };
@@ -167,8 +167,9 @@ const html = (node: Node, shiki: Highlighter, finish?: (tree: Node) => void): st
   };
   const tree = { type: 'root', children: [coloured(clean)] };
   anchors(tree as never);
-  alerts(tree as never);
+  // Before the alerts, which are new nodes that do not know their line.
   finish?.(tree);
+  alerts(tree as never);
   return toHtml(tree as never);
 };
 

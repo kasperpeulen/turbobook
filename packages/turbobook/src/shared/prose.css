@@ -154,6 +154,9 @@
   fill: currentColor;
   font-weight: 700;
 }
+.turbobook-prose .markdown-alert-title svg {
+  margin-right: 8px;
+}
 .turbobook-prose .markdown-alert > :nth-child(2) {
   margin-top: 4px;
 }

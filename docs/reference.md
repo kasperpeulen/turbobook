@@ -573,7 +573,7 @@ export default defineConfig({
   plugins: [
     storyPages(tanstackCloudflare, { d1: { DB: { migrations: 'drizzle' } } }),
     react(),
-    turbobook({ stories: ['stories/**/*.stories.ts'] }),
+    turbobook({ stories: ['stories/**/*.docs.tsx', 'stories/**/*.stories.ts'] }),
   ],
 });
 ```
@@ -1009,11 +1009,13 @@ import * as ThreadStories from '../comments/CommentThread.stories';
  */
 const meta = preview.meta({ title: 'Changes/Comments post instantly', component: CommentThread });
 
-export const Sending = meta.story({ args: { comments: [{ text: 'Ship it', state: 'sending' }] } });
-export const Flow = meta.story({ render: () => <Diagram /> });
+export const Sending = meta.story({
+  args: { comments: [{ author: 'Ada', text: 'Ship it', state: 'sending' }] },
+});
+export const Flow = meta.story({ render: () => <p>draft → sending → sent</p> });
 ```
 
-- **Three blocks**: `@canvas`, `@story` and `@controls`, each with one story, on a line of its own. They are the `Canvas`, `Story` and `Controls` of MDX. A page that needs another block, a prop of one, or a docs component of the project is an MDX file.
+- **Three blocks**: `@canvas`, `@story` and `@controls`, each with one story, on a line of its own, not in a list or a quote. They are the `Canvas`, `Story` and `Controls` of MDX. Any other tag with a link, `@see {@link Sending}`, is said to be no block: a page says that in a sentence. A page that needs another block, a prop of one, or a docs component of the project is an MDX file.
 - **`{@link Name}` in a sentence is a link**, under the story's name. `{@link Name other words}` says something else. A file that is imported whole leads to its docs page, or without one to its first story. A link to a web page is Markdown's own. In code, a link and a block are text.
 - **A name is what TypeScript takes it for**: a story the file exports, one it imports, or `Stories.Name` of a file it imports whole. So the editor goes to it and a rename changes the comment too. TypeScript does not say that a name is wrong; the page does, with the line.
 - **It is one row in the sidebar.** The stories of a docs file start with the tag `!dev`: they are tests with an address, a picture and a height like any story, and have no row. `tags: ['dev']` on the meta or on a story gives a row back. (Any title whose docs page is all the sidebar shows of it is one row, whichever way the page is made.)
@@ -1021,7 +1023,7 @@ export const Flow = meta.story({ render: () => <Diagram /> });
 - **It works with every renderer**, because nothing about it is a renderer's: `*.docs.ts` in a Vue project, and with `@turbobook/tanstack-cloudflare` a page of the app next to a diagram in React.
 - **How**: `plugin/docs-comment.ts` reads the comment into the same `DocsPart`s an MDX file is split into, so the endpoint, the page and the static build know of one kind of page. The file needs no transform: a story page loads it like any story file.
 
-**To know.** The text cannot hold `*/`, which ends the comment (a glob such as `src/**/*.ts` does). HTML in it is left out. An import that only the comment names is still loaded by the story pages where the project has `verbatimModuleSyntax`; `import type * as ThreadStories` is not, and the link is the same. Oxlint's `no-unused-vars` does not count a name in a comment as a use: `oxlint.config.ts` switches it off for these files. A file `Button.docs.tsx` with the title of `Button.stories.tsx` is that component's page, and their stories share that title, so their names must differ.
+**To know.** Every line of the comment starts with a `*`, as an editor writes it: without, its indentation is lost, and a nested list with it. The text cannot hold `*/`, which ends the comment (a glob such as `src/**/*.ts` does). HTML in it is left out. An import that only the comment names is still loaded by the story pages where the project has `verbatimModuleSyntax`; `import type * as ThreadStories` is not, and the link is the same. Oxlint's `no-unused-vars` does not count a name in a comment as a use: `oxlint.config.ts` switches it off for these files. A file `Button.docs.tsx` with the title of `Button.stories.tsx` is that component's page. Two stories with one title and one export name are an error that names both files, and so is a story called `Docs` next to a docs page.
 
 ### More on every page
 

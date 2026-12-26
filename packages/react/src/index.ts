@@ -14,6 +14,7 @@ import { flushSync } from 'react-dom';
 import { createRoot, type Root } from 'react-dom/client';
 import {
   definePreview as define,
+  NOTHING_TO_SHOW,
   type AddonTypes,
   type Annotations as BaseAnnotations,
   type Args,
@@ -125,6 +126,7 @@ const mounted = new WeakMap<StoryContext, ComponentType>();
 /** How React shows a story: also for a renderer whose stories are something else, and that has React on its docs pages. */
 export const react: PreviewRenderer<ReactNode> = {
   render(args, { component }) {
+    if (!component) throw new Error(NOTHING_TO_SHOW);
     const Target = component as ComponentType<any>;
     return createElement(Target, args);
   },

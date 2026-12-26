@@ -35,23 +35,34 @@ export async function splitComment(
       `{@link ${name}} on line ${line}: this file neither exports a story ${name} nor imports it.`,
     );
 
-  /** The lines of a paragraph that are blocks, or were meant to be. `undefined`: it is prose. */
+  /** A line that is a block, or was meant to be one. A paragraph can have both blocks and words. */
+  const blockOf = (nodes: Node[]) => {
+    const [only, ...more] = nodes.filter((node) => node.tagName !== 'br');
+    if (only?.type !== 'text') return;
+    const text = more.length === 0 ? only.value.trim() : `${only.value.trim()} …`;
+    return BLOCK.test(text) || MEANT.test(text) ? { text, line: lineOf(only) } : undefined;
+  };
+  /** What is in a paragraph, line by line, as it is in the file. */
   const linesOf = (node: Node) => {
-    // The items of a list without blank lines have no paragraphs.
-    if (node.tagName !== 'p' && node.tagName !== 'li') return;
-    const text = node
-      .children!.map((child) => (child.type === 'text' ? child.value : '`'))
-      .join('');
-    const lines = text.split('\n').map((line: string) => line.trim());
-    return lines.every((line) => BLOCK.test(line)) || lines.some((line) => MEANT.test(line))
-      ? lines
-      : undefined;
+    const lines: Node[][] = [[]];
+    for (const child of node.children ?? []) {
+      if (child.type !== 'text') {
+        lines.at(-1)!.push(child);
+        continue;
+      }
+      child.value.split('\n').forEach((value: string, i: number) => {
+        if (i > 0) lines.push([]);
+        const point = { line: (child.position?.start.line ?? 1) + i, column: 1 };
+        if (value) lines.at(-1)!.push({ ...child, value, position: { start: point, end: point } });
+      });
+    }
+    return lines;
   };
   const block = (text: string, line: number) => {
     const [, tag, name] = BLOCK.exec(text) ?? [];
     if (!tag)
       return problem(
-        `"${text}" on line ${line}: a block is a paragraph of its own, and names one story: \`@canvas {@link Sending}\`.`,
+        `"${text}" on line ${line}: a block is a line of its own, and names one story: \`@canvas {@link Sending}\`.`,
       );
     if (!Object.hasOwn(BLOCKS, tag))
       return problem(
@@ -104,7 +115,7 @@ export async function splitComment(
         if (rest.includes('{@link'))
           wrong.push(() =>
             problem(
-              `The {@link} on line ${line + rest.slice(0, rest.indexOf('{@link')).split('\n').length - 1} names nothing of this file. A link to a web page is Markdown's: \`[its text](https://…)\`.`,
+              `The {@link} on line ${line + rest.slice(0, rest.indexOf('{@link')).split('\n').length - 1} is not one that can be read. It is \`{@link Name}\` or \`{@link Name plain words}\`, with a name of this file. A link to a web page is Markdown's: \`[its text](https://…)\`.`,
             ),
           );
         return [...made, { type: 'text', value: rest }];
@@ -124,18 +135,42 @@ export async function splitComment(
         if (before?.type === 'prose') before.html += node.value;
         continue;
       }
-      const lines = linesOf(node);
-      if (lines) {
-        lines.forEach((text, i) => block(text, lineOf(node) + i));
+      if (node.tagName !== 'p') {
+        prose(node, htmlOf);
+        each(node, (child) => {
+          // The items of a list without blank lines have no paragraphs, and a cell never has.
+          if (!['p', 'li', 'td'].includes(child.tagName)) return;
+          for (const line of linesOf(child)) {
+            const inside = blockOf(line);
+            if (inside)
+              problem(
+                `"${inside.text}" on line ${inside.line} is inside something else. A block stands on its own: not inside a list, a quote or a table.`,
+              );
+          }
+        });
         continue;
       }
-      prose(node, htmlOf);
-      each(node, (child) => {
-        if (linesOf(child))
-          problem(
-            `The block on line ${lineOf(child)} is inside something else. A block stands on its own: not inside a list or a quote.`,
-          );
-      });
+      // The words of a paragraph up to a block, and those after it, are each a paragraph.
+      let words: Node[] = [];
+      const flush = () => {
+        if (words.length > 0) prose({ ...node, children: words }, htmlOf);
+        words = [];
+      };
+      for (const line of linesOf(node)) {
+        const found = blockOf(line);
+        if (found) {
+          flush();
+          block(found.text, found.line);
+          continue;
+        }
+        // One text again where the line ends in it, because a link can go on over the end of a line.
+        const last = words.at(-1);
+        const [first, ...rest] = line;
+        if (last?.type === 'text' && first?.type === 'text')
+          words.splice(-1, 1, { ...last, value: `${last.value}\n${first.value}` }, ...rest);
+        else words.push(...(last ? [{ type: 'text', value: '\n' }] : []), ...line);
+      }
+      flush();
     }
   });
   return parts.map((part) => (part.type === 'prose' ? { ...part, html: part.html.trim() } : part));

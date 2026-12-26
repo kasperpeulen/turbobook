@@ -29,6 +29,10 @@ export type RenderAnnotations<TArgs = Args, TElement = unknown> = Annotations<TA
   render?: (args: TArgs, context: StoryContext<TArgs>) => TElement;
 };
 
+/** What a renderer says of a story it has nothing for. */
+export const NOTHING_TO_SHOW =
+  'This story has nothing to show. Give its meta a `component`, or give the story a `render`.';
+
 /** How a renderer shows a story. The names are Storybook's. */
 export type PreviewRenderer<TElement = unknown> = {
   /**
