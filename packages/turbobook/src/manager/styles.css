@@ -184,10 +184,10 @@
   }
   /* The `viewport` global: the frame has that size, and stands on a surface of its own. */
   .turbobook-canvas[data-viewport] {
-    @apply bg-muted p-4;
+    @apply bg-muted wide:p-4;
   }
   .turbobook-canvas[data-viewport] iframe {
-    @apply bg-canvas border-border shrink-0 rounded-md border shadow-sm;
+    @apply bg-canvas border-border shrink-0 wide:rounded-md wide:border wide:shadow-sm;
     /* In the middle while it fits. A frame that is wider than the canvas starts at its left, where scrolling can reach all of it. */
     margin-inline: auto;
     /* The size is the story's, so the border goes around it. */
@@ -419,6 +419,26 @@
   .turbobook-toc li[data-active] > a {
     font-weight: 600;
     color: var(--primary);
+  }
+}
+
+/*
+ * On a narrow screen a story has all of its width: a frame of the article reaches over the article's
+ * own padding (`px-5`), and what stands around the story lines up with the text. A frame inside a
+ * docs component has the room that component gives it. These are utilities, because what they
+ * replace is.
+ */
+@layer utilities {
+  @variant max-wide {
+    .turbobook-prose > .turbobook-docs-frame,
+    .turbobook-prose > [data-story] > .turbobook-docs-frame {
+      @apply -mx-5 rounded-none border-x-0 shadow-none;
+
+      & > [role='group'],
+      & > .turbobook-source-dark pre.shiki {
+        @apply px-5;
+      }
+    }
   }
 }
 

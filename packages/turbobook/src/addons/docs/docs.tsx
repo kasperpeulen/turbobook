@@ -225,7 +225,7 @@ function Canvas({
   const set = (patch: Partial<typeof state>) => setState({ ...current, ...patch });
   return (
     <section className="my-6" data-testid="docs-story" data-story={story.id}>
-      <div className="border-border bg-canvas overflow-hidden rounded-md border shadow-sm">
+      <div className="turbobook-docs-frame border-border bg-canvas overflow-hidden rounded-md border shadow-sm">
         {toolbar && (
           <div
             className="border-border flex h-10 items-center justify-between border-b px-1.5"
@@ -441,7 +441,11 @@ function Part({ part, at }: { part: ArticlePart; at: string }) {
       return <p className="turbobook-subtitle">{part.text}</p>;
     case 'frame':
       return (
-        <div className="my-4" data-testid="docs-frame" data-story={part.story.id}>
+        <div
+          className="turbobook-docs-frame my-4"
+          data-testid="docs-frame"
+          data-story={part.story.id}
+        >
           <Frame story={part.story} />
         </div>
       );

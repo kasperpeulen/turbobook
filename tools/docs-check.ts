@@ -327,6 +327,32 @@ check(
   shownOnly,
 );
 
+// On a phone a story has all of the screen, and what is written around it keeps its margin. A frame
+// inside a docs component (the last one here) has the room that component gives it.
+await page.setViewportSize({ width: 390, height: 844 });
+await page.goto(`${base}/docs/introduction--docs`, { waitUntil: 'load' });
+const narrow = await docs.evaluate((element) => {
+  const across = (found: Element) => {
+    const { left, right } = found.getBoundingClientRect();
+    return [left, right];
+  };
+  return {
+    frames: [...element.querySelectorAll('iframe')].map(across),
+    text: across(element.querySelector('p')!),
+    scrolls: element.scrollWidth > element.clientWidth,
+  };
+});
+check(
+  'on a narrow screen a frame is as wide as the screen, and the text is not',
+  String(narrow.frames.slice(0, 2)) === '0,390,0,390' &&
+    narrow.frames.length === 3 &&
+    narrow.frames[2][0] > 20 &&
+    String(narrow.text) === '20,370' &&
+    !narrow.scrolls,
+  narrow,
+);
+await page.setViewportSize({ width: 1440, height: 900 });
+
 // ───────────────────────────── a page that is a story file ─────────────────────────────
 
 // `*.docs.tsx`: its doc comment is the page. Only the host has one.
