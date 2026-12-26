@@ -65,8 +65,10 @@ export const LeavesWithoutTheRouter = meta.story({
   beforeEach: () => write(['Groceries', 'Bread and tulips.']),
   play: async ({ canvas, expect }) => {
     // The browser loads the next page, which has a `<body>` of its own.
+    const { findByRole, getByRole } = canvas;
     location.assign('/');
-    expect(await canvas.findByRole('link', { name: 'Groceries' })).toBeVisible();
+    expect(await findByRole('link', { name: 'Groceries' })).toBeVisible();
+    expect(getByRole('heading', { name: 'Notes' })).toBeVisible();
   },
 });
 

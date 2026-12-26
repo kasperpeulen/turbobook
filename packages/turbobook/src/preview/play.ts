@@ -2,7 +2,7 @@
 // `mount`, `waitFor` and `spyOn`. Each of them says what it was asked to do, as a step of the run
 // (`core/steps`). Nothing is patched for that: these are the objects the page hands out, and each
 // stands in front of the library that does the work. Only a story that has a test loads this.
-import { waitFor, within } from '@testing-library/dom';
+import { queries, waitFor, type BoundFunctions } from '@testing-library/dom';
 import { userEvent, type UserEvent } from '@testing-library/user-event';
 import { restoreAllMocks, spyOn } from '@vitest/spy';
 import { processError } from '@vitest/utils/error';
@@ -27,8 +27,6 @@ type Options = {
   /** What an error says, as a report carries it. */
   describe: (error: unknown) => ErrorInfo;
 };
-
-type Queries = ReturnType<typeof within>;
 
 const isThenable = (value: unknown): value is PromiseLike<unknown> =>
   typeof (value as PromiseLike<unknown> | null)?.then === 'function';
@@ -292,32 +290,39 @@ function playContext(
       },
       { site, waits: true },
     );
-  /** Testing Library's queries on an element, each a step that is named after `name`. A `find` query waits. */
-  const queries = (name: string, element: HTMLElement) =>
-    recorded(name, within(element), (method) => method.startsWith('find'));
   /**
-   * The same, on what is the element at that moment, also while a `find` waits: a whole app brings a
-   * `<body>` of its own once it is shown, and another with every page it loads.
+   * Testing Library's queries, each a step that is named after `name`. What they look in is asked of
+   * every query, and again while a `find` waits: a whole app brings a `<body>` of its own once it is
+   * shown, and another with every page it loads.
    */
-  const queriesNow = (name: string, element: () => HTMLElement) => {
-    const now = (method: string | symbol) => Reflect.get(within(element()), method);
-    const get = (_: Queries, method: string | symbol) =>
-      typeof method === 'string' && method.startsWith('find')
-        ? (what: unknown, options?: unknown, wait?: Parameters<typeof waitFor>[1]) =>
-            waitFor(() => now(method.replace('find', 'get'))(what, options), wait)
-        : now(method);
-    return recorded(name, new Proxy({} as Queries, { get }), (method) => method.startsWith('find'));
+  const queriesOf = (name: string, element: () => HTMLElement) => {
+    const now = (method: string, args: unknown[]) =>
+      (queries as Record<string, (...args: any[]) => unknown>)[method](element(), ...args);
+    const find =
+      (method: string) =>
+      (what: unknown, options?: unknown, wait?: Parameters<typeof waitFor>[1]) =>
+        waitFor(() => now(method.replace('find', 'get'), [what, options]), {
+          container: element(),
+          ...wait,
+        });
+    const all = Object.keys(queries).map((method) => [
+      method,
+      method.startsWith('find') ? find(method) : (...args: unknown[]) => now(method, args),
+    ]);
+    return recorded(name, Object.fromEntries(all) as BoundFunctions<typeof queries>, (method) =>
+      method.startsWith('find'),
+    );
   };
-  const canvas = queriesNow('canvas', () => context.canvasElement);
+  const canvas = queriesOf('canvas', () => context.canvasElement);
   // A menu, a tooltip or a dialog is drawn outside the story's element, on the page.
-  const screen = queriesNow('screen', () => context.canvasElement.ownerDocument.body);
+  const screen = queriesOf('screen', () => context.canvasElement.ownerDocument.body);
   /** `within` of `turbobook/test`: the story's element is the `canvas`, as in the play function's context. */
   const withinIt = (element: HTMLElement) =>
     element === context.canvasElement
       ? canvas
       : element === context.canvasElement.ownerDocument.body
         ? screen
-        : queries('within', element);
+        : queriesOf('within', () => element);
   const step = (label: string, body: (context: PlayContext) => unknown) =>
     group('step', [label], callerOf(step), () => body(playing));
   const mountStory = () =>

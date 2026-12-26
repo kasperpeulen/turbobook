@@ -14,3 +14,5 @@ shots/film-*
 .vitest
 # Written by tools/failing-test.ts for as long as a check runs.
 **/src/stories/FailsItsTest.stories.*
+# Written by tools/app-check.ts, for as long as it runs.
+examples/tanstack-cloudflare/stories/app-check.stories.ts

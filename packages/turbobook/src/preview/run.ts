@@ -225,8 +225,13 @@ export function runStory(
       // The story before this one stayed on the page until now. The renderer swaps the two.
       // One that takes a while is waited for, also by a run that takes this one's place: until then
       // it can still put something on the page.
-      await show();
-      signal.throwIfAborted();
+      // Told other args or globals meanwhile, it shows those.
+      let shownWith;
+      do {
+        shownWith = current;
+        await show();
+        signal.throwIfAborted();
+      } while (shownWith !== current);
       mounted = true;
       storyShown();
       report(reports.render, { phase: 'rendered', ms: ms() });

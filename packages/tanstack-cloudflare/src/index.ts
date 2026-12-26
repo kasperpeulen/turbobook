@@ -62,14 +62,16 @@ const app: PreviewRenderer<Page | Promise<Page>> = {
 export const definePreview = (input: PreviewInput = {}): Preview =>
   define(app, {
     ...input,
-    // Outside every other `beforeEach`: a story starts as a new visitor, and with the databases
-    // empty. It ends with the page left and the databases as they were.
+    // Before every other loader and `beforeEach`: a story starts as a new visitor, and with the
+    // databases as they were, also after one whose loader failed. It ends the same way.
     addons: [
       {
-        beforeEach: async () => {
+        loaders: async () => {
+          await cleanup();
           await newBrowserContext();
-          return cleanup;
+          return {};
         },
+        beforeEach: () => cleanup,
       },
       ...(input.addons ?? []),
     ],

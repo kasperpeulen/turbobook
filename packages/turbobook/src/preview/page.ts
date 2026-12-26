@@ -225,10 +225,12 @@ function start(state: PageState) {
   if (shown) root.inert = true;
   const run: Run = (current = { state, abort: new AbortController(), ended: Promise.resolve() });
   startRun(state);
-  run.ended = execute(run, previous).catch((error) => {
+  const executed = execute(run, previous).catch((error) => {
     // What a run throws after it was told to stop is the stopping. Before the story is there, it is the page's to say.
     if (!run.abort.signal.aborted && !run.running) failLoading(run, error);
   });
+  // One that is told to stop while its story loads is over before the run it waits for is: the next one waits for both.
+  run.ended = Promise.all([executed, previous?.ended]).then(() => {});
 }
 
 /** Whether the story on the page is another one with this state: see `startsOver`. */
@@ -258,8 +260,8 @@ window.navigation?.addEventListener('navigate', (event) => {
   // A story that is a whole app is at an address of its own, and a reload is of that one.
   const next = reload && own ? current?.state : parseStoryPageUrl(base, event.destination.url);
   if (!next) return;
-  // An address of this page is never the story's to follow, which can be an app with a router.
-  event.stopImmediatePropagation();
+  // A document at an address of this page is never the story's to load, which can be an app with a router.
+  if (own || !event.destination.sameDocument) event.stopImmediatePropagation();
   if (!current || leaving || !event.canIntercept || !own) return;
   const sameStory = next.storyId === current.state.storyId;
   // A run that left nothing on the page has nothing to show again: it gets another try with its next state.

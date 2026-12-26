@@ -2,6 +2,7 @@
 // story pages: the example app's own tests see them in Vitest's page only.
 // Usage: PROJECT=examples/tanstack-cloudflare PORT=6730 pnpm node tools/dev.ts
 //        PROJECT=examples/tanstack-cloudflare pnpm node tools/app-check.ts [origin]
+import { rmSync } from 'node:fs';
 import { readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 
@@ -140,6 +141,106 @@ expect('a background', await background(), 'rgb(51, 51, 51)');
 await app.locator('body').evaluate(() => location.assign('/'));
 expect('a page the browser loads', await shows('Add a note'), true);
 expect('its background', await background(), 'rgb(51, 51, 51)');
+
+// Stories no app would have: one that waits, one whose loader fails, one whose page is slow to say.
+// They are there for as long as this check runs.
+const written = path.join(project, 'stories/app-check.stories.ts');
+process.on('exit', () => rmSync(written, { force: true }));
+for (const signal of ['SIGINT', 'SIGTERM', 'SIGHUP'] as const)
+  process.once(signal, () => process.exit(1));
+await writeFile(
+  written,
+  `// Written by tools/app-check.ts, and gone when it ends.
+import { env } from 'cloudflare:workers';
+
+import preview from '../.turbobook/preview.ts';
+
+const meta = preview.meta({ title: 'App Check', args: { url: '/' } });
+const write = (title: string) =>
+  env.DB.prepare("insert into notes (title, body) values (?, '')").bind(title).run();
+const told = (name: string) =>
+  new Promise((resolve) => window.addEventListener(name, resolve, { once: true }));
+
+export const Waits = meta.story({
+  beforeEach: async () => {
+    await told('go-on');
+    await write('Left behind by a story that waited');
+  },
+});
+export const FailsToLoad = meta.story({
+  loaders: async () => {
+    localStorage.setItem('left', 'behind');
+    await write('Left behind by a loader');
+    throw new Error('This loader fails.');
+  },
+});
+export const Slow = meta.story({
+  render: async ({ url }) => {
+    await told('go-on');
+    return { url };
+  },
+});
+export const Plain = meta.story({});
+`,
+);
+for (let tries = 0; tries < 100; tries++) {
+  const rows = await fetch(`${origin}/api/sidebar.json`).then((response) => response.text());
+  if (rows.includes('app-check--plain')) break;
+  await page.waitForTimeout(100);
+}
+const goOn = () =>
+  app.locator('body').evaluate(() => void window.dispatchEvent(new Event('go-on')));
+const none = async (name: string) => {
+  expect(`${name}: the list`, await shows('There are no notes yet.'), true);
+  expect(`${name}: nothing is left behind`, await app.getByText('Left behind').count(), 0);
+};
+
+// A story that is passed over while it loads does not hide the one before it, which is still busy.
+await visit('app-check--waits')();
+await app.locator('body').waitFor({ state: 'attached' });
+await page.waitForTimeout(500);
+let load = () => {};
+const loading = new Promise<void>((resolve) => (load = resolve));
+await page.route('**/preview/app-check--slow/entry.js*', async (route) => {
+  await loading;
+  await route.continue().catch(() => {});
+});
+await open('Slow')();
+await page.waitForTimeout(50);
+await ended(open('Plain'));
+await goOn();
+await page.waitForTimeout(200);
+load();
+await page.unroute('**/preview/app-check--slow/entry.js*');
+// The browser loads the list once more, from the database.
+await app.locator('body').evaluate(() => location.assign('/'));
+await page.waitForTimeout(300);
+await none('after two quick switches');
+
+// What a loader did before it failed is gone for the next story.
+expect(
+  'a loader that fails',
+  await ended(open('Fails To Load')),
+  'app-check--fails-to-load failed',
+);
+await ended(open('Plain'));
+await none('after a loader that failed');
+expect(
+  'and in the storage',
+  await app.locator('body').evaluate(() => localStorage.getItem('left')),
+  null,
+);
+
+// A background that is chosen while the page is on its way.
+await visit('app-check--slow')();
+await page.waitForTimeout(500);
+await page
+  .getByRole('button', { name: /background/i })
+  .first()
+  .click();
+await page.getByRole('menuitemradio', { name: 'Dark' }).click();
+await ended(goOn);
+expect('a background chosen while a page loads', await background(), 'rgb(51, 51, 51)');
 
 // A docs page has several apps at once, each with a database of its own.
 await page.goto(new URL(`${base}/docs/map--docs`, origin).href);

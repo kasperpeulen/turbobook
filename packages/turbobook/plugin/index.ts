@@ -239,13 +239,11 @@ export function turbobook({
         },
         ...(command === 'serve' && {
           server: {
-            // A project can have this package as a link, outside the folders Vite serves files from.
-            fs: {
-              allow: [
-                ...(userConfig.server?.fs?.allow ? [] : [searchForWorkspaceRoot(root)]),
-                searchForWorkspaceRoot(pkgDir),
-              ],
-            },
+            // A project can have this package as a link, outside the folders Vite serves files from by
+            // itself. A list the project gives is the project's.
+            ...(!userConfig.server?.fs?.allow && {
+              fs: { allow: [searchForWorkspaceRoot(root), searchForWorkspaceRoot(pkgDir)] },
+            }),
             // The dev server watches the project's folder, and the static build is written into it. Vite
             // leaves out its own `build.outDir`, which in dev is not this one: a build next to a running
             // dev server made it load every open page again, once per page the build wrote.
