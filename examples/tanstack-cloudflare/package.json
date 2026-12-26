@@ -26,6 +26,6 @@
     "turbobook": "workspace:*",
     "vite": "8.4.1",
     "vitest": "5.1.2",
-    "vitest-plugin-tanstack-cloudflare": "https://pkg.pr.new/kasperpeulen/vitest-plugin-tanstack-cloudflare@a37c3a1"
+    "vitest-plugin-tanstack-cloudflare": "https://pkg.pr.new/kasperpeulen/vitest-plugin-tanstack-cloudflare@a924916"
   }
 }

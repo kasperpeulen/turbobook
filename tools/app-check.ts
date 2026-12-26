@@ -310,6 +310,8 @@ const pages = {
   'notes--one-note': 'Groceries',
   'notes--empty': 'Notes',
   'profile--profile': 'Notes',
+  'profile--of-ada': 'Hello, Ada',
+  'notes--not-found': 'There is no such page',
 };
 for (const [storyId, title] of Object.entries(pages)) {
   const frame = page.locator(`iframe[data-story-frame="${storyId}"]`);
@@ -324,6 +326,13 @@ for (const [storyId, title] of Object.entries(pages)) {
     );
   expect(`${storyId} on a docs page`, found, true);
 }
+// More frames than a browser has connections to one host, and there is still one for the manager.
+const answered = await page.evaluate(
+  (url) => fetch(url, { signal: AbortSignal.timeout(3000) }).then(({ ok }) => ok, String),
+  `${origin}/api/sidebar.json`,
+);
+expect('the server next to a page full of apps', answered, true);
+
 // A page as tall as its window does not grow with the frame that is as tall as the page.
 await page.evaluate(() => window.scrollTo(0, 0));
 await page.setViewportSize({ width: 1250, height: 480 });
@@ -367,7 +376,11 @@ await ended(() => page.getByRole('menuitemradio', { name: 'Ada' }).click());
 expect('Ada is not', await heading(), 'Hello, Ada');
 
 // A story of one component, which has a preview file and so a page of its own.
-await ended(visit('stories-note-text--written'));
+expect(
+  'a component, with its styles',
+  await ended(visit('stories-note-text--written')),
+  'stories-note-text--written played',
+);
 expect('a component', await shows('Bread and tulips.'), true);
 await ended(visit('notes--empty'));
 

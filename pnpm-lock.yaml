@@ -307,8 +307,8 @@ importers:
         specifier: 5.1.2
         version: 5.1.2(@types/node@26.6.11)(@vitest/browser-playwright@5.1.2)(@vitest/ui@5.1.2)(vite@8.4.1(@types/node@26.6.11)(esbuild@0.28.2)(jiti@2.7.0))
       vitest-plugin-tanstack-cloudflare:
-        specifier: https://pkg.pr.new/kasperpeulen/vitest-plugin-tanstack-cloudflare@a37c3a1
-        version: https://pkg.pr.new/kasperpeulen/vitest-plugin-tanstack-cloudflare@a37c3a1(@tanstack/react-router@1.171.0(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(@tanstack/react-start@1.170.1(@types/react@19.3.3)(esbuild@0.28.2)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(rolldown@1.3.4)(vite@8.4.1(@types/node@26.6.11)(esbuild@0.28.2)(jiti@2.7.0)))(@vitest/browser-playwright@5.1.2)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(vite@8.4.1(@types/node@26.6.11)(esbuild@0.28.2)(jiti@2.7.0))(vitest@5.1.2)
+        specifier: https://pkg.pr.new/kasperpeulen/vitest-plugin-tanstack-cloudflare@a924916
+        version: https://pkg.pr.new/kasperpeulen/vitest-plugin-tanstack-cloudflare@a924916(@tanstack/react-router@1.171.0(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(@tanstack/react-start@1.170.1(@types/react@19.3.3)(esbuild@0.28.2)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(rolldown@1.3.4)(vite@8.4.1(@types/node@26.6.11)(esbuild@0.28.2)(jiti@2.7.0)))(@vitest/browser-playwright@5.1.2)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(vite@8.4.1(@types/node@26.6.11)(esbuild@0.28.2)(jiti@2.7.0))(vitest@5.1.2)
 
   examples/vue:
     dependencies:
@@ -491,8 +491,8 @@ importers:
         specifier: 8.4.1
         version: 8.4.1(@types/node@26.6.11)(esbuild@0.28.2)(jiti@2.7.0)
       vitest-plugin-tanstack-cloudflare:
-        specifier: https://pkg.pr.new/kasperpeulen/vitest-plugin-tanstack-cloudflare@a37c3a1
-        version: https://pkg.pr.new/kasperpeulen/vitest-plugin-tanstack-cloudflare@a37c3a1(@tanstack/react-router@1.171.0(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(@tanstack/react-start@1.170.1(@types/react@19.3.3)(esbuild@0.28.2)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(rolldown@1.3.4)(vite@8.4.1(@types/node@26.6.11)(esbuild@0.28.2)(jiti@2.7.0)))(@vitest/browser-playwright@5.1.2)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(vite@8.4.1(@types/node@26.6.11)(esbuild@0.28.2)(jiti@2.7.0))(vitest@5.1.2)
+        specifier: https://pkg.pr.new/kasperpeulen/vitest-plugin-tanstack-cloudflare@a924916
+        version: https://pkg.pr.new/kasperpeulen/vitest-plugin-tanstack-cloudflare@a924916(@tanstack/react-router@1.171.0(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(@tanstack/react-start@1.170.1(@types/react@19.3.3)(esbuild@0.28.2)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(rolldown@1.3.4)(vite@8.4.1(@types/node@26.6.11)(esbuild@0.28.2)(jiti@2.7.0)))(@vitest/browser-playwright@5.1.2)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(vite@8.4.1(@types/node@26.6.11)(esbuild@0.28.2)(jiti@2.7.0))(vitest@5.1.2)
 
   packages/turbobook:
     dependencies:
@@ -4441,8 +4441,8 @@ packages:
       vite:
         optional: true
 
-  vitest-plugin-tanstack-cloudflare@https://pkg.pr.new/kasperpeulen/vitest-plugin-tanstack-cloudflare@a37c3a1:
-    resolution: {integrity: sha512-dL809Efz9QxA1MiwqqKCfHxNS4A7a5eU6cmkaAMT5Oal4IdIRalAZu36cOt48oO601d51CELkDu8RN2FhO5dLw==, tarball: https://pkg.pr.new/kasperpeulen/vitest-plugin-tanstack-cloudflare@a37c3a1}
+  vitest-plugin-tanstack-cloudflare@https://pkg.pr.new/kasperpeulen/vitest-plugin-tanstack-cloudflare@a924916:
+    resolution: {integrity: sha512-BWtc2tZcUxek3RorVXy1ooJLdmFrT8MQv4FZUj1aq/P14iOBmNWvD9QjPeUZYIJrJwggn3uceGANRhwqkh2zhg==, tarball: https://pkg.pr.new/kasperpeulen/vitest-plugin-tanstack-cloudflare@a924916}
     version: 0.1.0
     engines: {node: '>=24'}
     peerDependencies:
@@ -8150,7 +8150,7 @@ snapshots:
     optionalDependencies:
       vite: 8.4.1(@types/node@26.6.11)(esbuild@0.28.2)(jiti@2.7.0)
 
-  vitest-plugin-tanstack-cloudflare@https://pkg.pr.new/kasperpeulen/vitest-plugin-tanstack-cloudflare@a37c3a1(@tanstack/react-router@1.171.0(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(@tanstack/react-start@1.170.1(@types/react@19.3.3)(esbuild@0.28.2)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(rolldown@1.3.4)(vite@8.4.1(@types/node@26.6.11)(esbuild@0.28.2)(jiti@2.7.0)))(@vitest/browser-playwright@5.1.2)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(vite@8.4.1(@types/node@26.6.11)(esbuild@0.28.2)(jiti@2.7.0))(vitest@5.1.2):
+  vitest-plugin-tanstack-cloudflare@https://pkg.pr.new/kasperpeulen/vitest-plugin-tanstack-cloudflare@a924916(@tanstack/react-router@1.171.0(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(@tanstack/react-start@1.170.1(@types/react@19.3.3)(esbuild@0.28.2)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(rolldown@1.3.4)(vite@8.4.1(@types/node@26.6.11)(esbuild@0.28.2)(jiti@2.7.0)))(@vitest/browser-playwright@5.1.2)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(vite@8.4.1(@types/node@26.6.11)(esbuild@0.28.2)(jiti@2.7.0))(vitest@5.1.2):
     dependencies:
       '@kasperpeulen/dom-locators': 0.1.0-alpha.0(vitest@5.1.2)
       '@kasperpeulen/vitest-plugin-rsc': 0.1.0-alpha.3(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(vite@8.4.1(@types/node@26.6.11)(esbuild@0.28.2)(jiti@2.7.0))(vitest@5.1.2)
