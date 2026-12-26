@@ -210,12 +210,14 @@ function Canvas({
   code,
   open: opened = false,
   toolbar,
+  bleeds,
   at,
 }: {
   story: DocsStory;
   code?: StoryCode;
   open?: boolean;
   toolbar?: boolean;
+  bleeds: boolean;
   at: string;
 }) {
   const [state, setState] = useState({ at, open: opened, scale: 1, reruns: 0 });
@@ -225,10 +227,18 @@ function Canvas({
   const set = (patch: Partial<typeof state>) => setState({ ...current, ...patch });
   return (
     <section className="my-6" data-testid="docs-story" data-story={story.id}>
-      <div className="border-border bg-canvas overflow-hidden rounded-md border shadow-sm">
+      <div
+        className={cn(
+          'border-border bg-canvas overflow-hidden rounded-md border shadow-sm',
+          bleeds && [BLEED, 'max-wide:rounded-none max-wide:border-x-0 max-wide:shadow-none'],
+        )}
+      >
         {toolbar && (
           <div
-            className="border-border flex h-10 items-center justify-between border-b px-1.5"
+            className={cn(
+              'border-border flex h-10 items-center justify-between border-b px-1.5',
+              bleeds && 'max-wide:px-5',
+            )}
             role="group"
             aria-label="Story tools"
           >
@@ -427,7 +437,14 @@ const Prose = ({ html }: { html: string }) => (
   />
 );
 
-function Part({ part, at }: { part: ArticlePart; at: string }) {
+/**
+ * On a narrow screen a story has all of its width: its frame goes over the padding of the article
+ * (`px-5`), and the text keeps it.
+ */
+const BLEED = 'max-wide:-mx-5';
+
+/** `onPage`: it stands on the page itself. What is inside a docs component has the room that component gives it. */
+function Part({ part, at, onPage }: { part: ArticlePart; at: string; onPage: boolean }) {
   switch (part.type) {
     case 'prose':
       return <Prose html={part.html} />;
@@ -441,7 +458,12 @@ function Part({ part, at }: { part: ArticlePart; at: string }) {
       return <p className="turbobook-subtitle">{part.text}</p>;
     case 'frame':
       return (
-        <div className="my-4" data-testid="docs-frame" data-story={part.story.id}>
+        // The author's own JSX can be a sentence of the text, and has no padding of its own: it stays in the text.
+        <div
+          className={cn('my-4', onPage && !part.inline && BLEED)}
+          data-testid="docs-frame"
+          data-story={part.story.id}
+        >
           <Frame story={part.story} />
         </div>
       );
@@ -452,6 +474,7 @@ function Part({ part, at }: { part: ArticlePart; at: string }) {
           code={part.code}
           open={part.open}
           toolbar={part.toolbar}
+          bleeds={onPage}
           at={at}
         />
       );
@@ -488,7 +511,7 @@ function Parts({ parts, at, pool = false }: { parts: ArticlePart[]; at: string; 
   const keys = parts.map((part, i) =>
     pool && (part.type === 'canvas' || part.type === 'frame') ? `frame-${frames++}` : `${at}:${i}`,
   );
-  return parts.map((part, i) => <Part key={keys[i]} part={part} at={`${at}:${i}`} />);
+  return parts.map((part, i) => <Part key={keys[i]} part={part} at={`${at}:${i}`} onPage={pool} />);
 }
 
 /**

@@ -182,16 +182,15 @@
     /* The `zoom` global, which the canvas hands down as a variable. */
     zoom: var(--zoom, 1);
   }
-  /* The `viewport` global: the frame has that size, and stands on a surface of its own. */
+  /* The `viewport` global: the frame has that size, and stands on a surface of its own, with room around it where the screen has room. */
   .turbobook-canvas[data-viewport] {
-    @apply bg-muted p-4;
+    @apply bg-muted wide:p-4;
   }
   .turbobook-canvas[data-viewport] iframe {
-    @apply bg-canvas border-border shrink-0 rounded-md border shadow-sm;
+    /* The size is the story's, so the line around it is an outline: it takes no room. */
+    @apply bg-canvas outline-border shrink-0 outline wide:rounded-md wide:shadow-sm;
     /* In the middle while it fits. A frame that is wider than the canvas starts at its left, where scrolling can reach all of it. */
     margin-inline: auto;
-    /* The size is the story's, so the border goes around it. */
-    box-sizing: content-box;
     width: calc(var(--viewport-width) * 1px);
     height: calc(var(--viewport-height) * 1px);
   }

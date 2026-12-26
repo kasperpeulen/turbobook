@@ -327,6 +327,47 @@ check(
   shownOnly,
 );
 
+// On a phone a story has all of the screen, and the text around it keeps its margin. So do the author's
+// own JSX, which can be a sentence, and a story inside a docs component, which has the room that gives it.
+await page.setViewportSize({ width: 390, height: 844 });
+/** From where to where a frame of the page goes, or what holds it: `&` is the story's box. */
+const across = async (id: string, story: string, found: string) => {
+  await page.goto(`${base}/docs/${id}`, { waitUntil: 'load' });
+  return docs
+    .locator(found.replace('&', `[data-story="${story}"]`))
+    .first()
+    .evaluate((element) => {
+      const { left, right } = element.getBoundingClientRect();
+      const { scrollWidth, clientWidth } = element.closest('[data-testid=docs]')!;
+      return [left, right, scrollWidth - clientWidth];
+    });
+};
+const narrow = {
+  canvas: await across('introduction--docs', 'example-button--primary', '& iframe'),
+  story: await across(
+    'example-header--docs',
+    'example-header--logged-in',
+    '&[data-testid=docs-frame] iframe',
+  ),
+  jsx: await across('example-header--docs', 'example-header--docs-inline-1', '& iframe'),
+  callout: await across('introduction--docs', 'example-button--secondary', '&'),
+  inCallout: await across('introduction--docs', 'example-button--secondary', '& iframe'),
+};
+const [from, to] = narrow.callout;
+check(
+  'on a narrow screen a story is as wide as the screen, and the text is not',
+  String(Object.values(narrow)) ===
+    String([
+      [0, 390, 0],
+      [0, 390, 0],
+      [20, 370, 0],
+      [from, to, 0],
+      [from + 1, to - 1, 0],
+    ]),
+  narrow,
+);
+await page.setViewportSize({ width: 1440, height: 900 });
+
 // ───────────────────────────── a page that is a story file ─────────────────────────────
 
 // `*.docs.tsx`: its doc comment is the page. Only the host has one.

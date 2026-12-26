@@ -376,7 +376,7 @@ await choose('Viewport', 'Small mobile');
 await expect(
   'viewport: the frame has the size that is the item’s value',
   () => frame().evaluate((element: HTMLElement) => [element.offsetWidth, element.offsetHeight]),
-  [322, 570],
+  [320, 568],
 );
 await expect('viewport: the toolbar names it', () => tool('Viewport').innerText(), 'Small mobile');
 await zoomTo('200%');
@@ -609,6 +609,19 @@ await expect(
 );
 await choose('Theme', 'Dark');
 await expect('narrow: a menu works', shown, { ...plain, theme: 'dark' });
+await choose('Viewport', 'Small mobile');
+await expect(
+  'narrow: a viewport has its own width, and nothing around it',
+  () =>
+    page
+      .getByTestId('canvas')
+      .locator('iframe')
+      .evaluate((frame) => {
+        const { left, top, width } = frame.getBoundingClientRect();
+        return [left, top - frame.parentElement!.getBoundingClientRect().top, width];
+      }),
+  [35, 0, 320],
+);
 
 await browser.close();
 console.log(JSON.stringify({ passed: passed.length, failed, problems }, null, 1));
