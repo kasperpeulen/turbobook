@@ -229,7 +229,7 @@ function fit() {
 new ResizeObserver(() => requestAnimationFrame(fit)).observe(document.documentElement);
 window.addEventListener('resize', () => {
   fit();
-  // Of another width, also when the root has the size it had, or is not there: a whole app.
+  // Also when the root has the size it had, or is not there: a whole app.
   current?.running?.measure();
 });
 

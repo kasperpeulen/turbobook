@@ -409,25 +409,6 @@ const answered = await page.evaluate(
 );
 expect('the server next to a page full of apps', answered, true);
 
-// A page as tall as its window does not grow with the frame that is as tall as the page.
-await page.evaluate(() => window.scrollTo(0, 0));
-await page.setViewportSize({ width: 1250, height: 480 });
-await page.reload();
-const tall = page.locator('iframe[data-story-frame="profile--profile"]');
-const height = () => tall.evaluate((frame) => frame.clientHeight);
-// Safari loads a frame when it is almost in sight.
-await tall.scrollIntoViewIfNeeded();
-await tall.contentFrame().getByRole('heading', { level: 1 }).waitFor({ state: 'attached' });
-await tall
-  .contentFrame()
-  .locator('body')
-  .evaluate((body) => void (body.style.cssText = 'min-height: 100vh; padding: 40px'));
-await page.waitForTimeout(300);
-const tallBefore = await height();
-await page.waitForTimeout(700);
-expect('a page as tall as its window', await height(), tallBefore);
-await page.setViewportSize({ width: 1440, height: 900 });
-
 // Every app has a window of one height, also where nobody knew that before it was shown.
 const frameHeight = (storyId: string) =>
   page.locator(`iframe[data-story-frame="${storyId}"]`).evaluate((frame) => frame.clientHeight);
@@ -479,6 +460,23 @@ const [diagram, content, font] = await page
 expect('the height of a diagram', diagram, content);
 expect('its font', font, 'system-ui, sans-serif');
 expect('a docs page has no address bar', await bar.count(), 0);
+// A story as tall as its window, and a bit, gets that height once: its frame does not grow with it.
+const room = (minHeight: string) =>
+  drawn('who-calls-whom')
+    .locator('#turbobook-root')
+    .evaluate((root, minHeight) => void (root.style.minHeight = minHeight), minHeight);
+const grown = () => frameHeight(`${HOW}--who-calls-whom`);
+await room('calc(100vh + 4px)');
+await page.waitForTimeout(300);
+const once = await grown();
+await page.waitForTimeout(500);
+expect('a story taller than its window is seen whole, once', once > diagram, true);
+expect('and grows no further', await grown(), once);
+// What is in a story later than the rest, as a picture is, is not cut off.
+await room('300px');
+await page.waitForTimeout(300);
+expect('a story that gets taller', await grown(), 300 + 32);
+await room('');
 // In a narrower window what is in the diagram takes more lines, and the frame gets that height: also
 // a page that was opened that narrow, where a static build knows the height of a wider one.
 const diagramHeights = () =>

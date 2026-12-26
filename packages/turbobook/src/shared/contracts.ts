@@ -468,7 +468,7 @@ export const isUp = (data: unknown): data is Up => {
 //      (`a11y/result`), and reports a fact of its own.
 //   7. report `core/render` { phase: 'played' } or { phase: 'failed' }, with `during: 'play'` when
 //      it was the test that failed. This is the last word of a run: a host waits for it.
-//   `core/height` whenever the height changes.
+//   `core/height` whenever the height changes, or the size of the window.
 //   `core/address`, of a whole app alone: before `rendered`, and after every navigation of the app.
 //   A render in place (the same story, other args or globals) reports nothing of its own, unless
 //   it throws: then `core/render` { phase: 'failed' }. A host that has to know what is on screen
@@ -648,8 +648,12 @@ export type GlobalType = {
 export const reports = {
   render: defineReport<RenderFact>('core/render'),
   prepared: defineReport<Prepared>('core/prepared'),
-  /** How tall the story is, and how wide its page was then. A whole app is as tall as a window (`APP_HEIGHT`). */
-  height: defineReport<{ height: number; width: number }>('core/height'),
+  /**
+   * How tall the story is, and how wide and how tall the window of its page was then: a story can be
+   * as tall as its window, and a frame that follows it would grow without end. A whole app is as
+   * tall as a window has to be (`APP_HEIGHT`).
+   */
+  height: defineReport<{ height: number; width: number; window: number }>('core/height'),
   /** Of a story that is a page of a whole app: the address the app is at, from its first slash. Said again after every navigation. */
   address: defineReport<{ url: string }>('core/address'),
   steps: defineReport<StepEntry>('core/steps', { mode: 'stream' }),

@@ -52,7 +52,7 @@ export type Running = {
   stop(): void;
   /** The same story with other args or globals: it is shown again, and nothing else of the run happens again. */
   update(state: Pick<PageState, 'args' | 'globals'>): void;
-  /** Says how tall the story is, when that changed. */
+  /** Says how tall the story is, when that or its window changed. */
   measure(): void;
   /** Says at which address the story is, when it is a whole app. */
   locate(): void;
@@ -134,7 +134,7 @@ export function runStory(
   else told?.addEventListener('abort', stopAsTold, { once: true });
   /** The state the run shows: what it was given, and what it was told since. */
   let current = { ...state };
-  let measured: { height?: number; width?: number } = {};
+  let measured = { height: 0, width: 0, window: 0 };
 
   /** A whole app is not in the element the story was given: it has a document, and a `<body>`, of its own. */
   const isApp = () => context !== undefined && context.canvasElement !== canvas;
@@ -153,10 +153,10 @@ export function runStory(
             parseFloat(paddingBottom),
         );
     // Of the whole window, with a scrollbar if it has one: whoever holds the frame knows it by that width.
-    const width = canvas.ownerDocument.defaultView!.innerWidth;
-    if (measured.height === height && measured.width === width) return;
-    measured = { height, width };
-    report(reports.height, { height, width });
+    const { innerWidth: width, innerHeight: window } = canvas.ownerDocument.defaultView!;
+    if (measured.height === height && measured.width === width && measured.window === window)
+      return;
+    report(reports.height, (measured = { height, width, window }));
   };
 
   const locate = () => {

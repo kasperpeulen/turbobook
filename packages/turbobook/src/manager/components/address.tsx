@@ -26,7 +26,7 @@ export const addressOf = (typed: string): string => {
 const ASKED_MS = 3000;
 
 export function Address({ storyId }: { storyId: StoryId }) {
-  const { data: story } = useQuery(storyOf(storyId));
+  const { data: story, isError } = useQuery(storyOf(storyId));
   const phase = useReport(reports.render, storyId)?.phase;
   const said = useReport(reports.address, storyId);
   // Until a story is on the page, the one before it is: its address stays. The first is what the server knows.
@@ -35,7 +35,8 @@ export function Address({ storyId }: { storyId: StoryId }) {
   if (address !== held) setHeld(address);
   // An address that was asked for stays in the field until the app says where it went.
   const [asked, setAsked] = useState<{ url: string; from: typeof said }>();
-  if (address === undefined) return null;
+  // There is no such story: the app of the last one is out of sight.
+  if (address === undefined || isError) return null;
   return (
     <AddressView
       address={asked && asked.from === said ? asked.url : address}

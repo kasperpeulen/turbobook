@@ -1187,7 +1187,7 @@ What the server can say, and which keys each depends on (in `plugin/server-api.t
 
 What is not there yet:
 
-- Before a run of a story (a dev server that has just started, a file that changed since), the first HTML has none of what it reports. The tab fills in what its own story page says: the Controls and Actions panels get their values a moment after the story has run, and a docs frame whose height nobody knows (it starts at 120 px) takes its story's height when the story is all there. A frame takes one height for every run and every width, so a picture in a story that arrives later than that can be cut off. A height that was known only gets larger on screen, where the story would be cut off: on a phone, say, as the runs measure at one width.
+- Before a run of a story (a dev server that has just started, a file that changed since), the first HTML has none of what it reports. The tab fills in what its own story page says: the Controls and Actions panels get their values a moment after the story has run, and a docs frame whose height nobody knows (it starts at 120 px) takes its story's height when the story is all there. On screen a frame only gets larger after that, where the story would be cut off: on a phone, say, as the runs measure at one width. A story that gets taller because its frame did (`100vh` and a margin) is not followed: it says how tall its window was.
 - All stories of one file share a revision, so an edit to one of them runs its siblings again.
 - A stylesheet that changes for every story (one new Tailwind class in a shared sheet) changes every story's revision.
 - A file a story reads without importing it (a `fetch('/data.json')`, an asset named in CSS) is not part of its revision.
