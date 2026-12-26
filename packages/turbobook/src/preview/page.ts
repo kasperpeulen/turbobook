@@ -163,11 +163,9 @@ function failLoading(run: Run, reason: unknown) {
   showError(error, true);
 }
 
-const measure = () => current?.running?.measure();
-new ResizeObserver(measure).observe(root);
-// The document too: a whole app is not in the root. A frame later, as measuring at the moment an app
-// puts another `<body>` in the page is an error in Safari ("ResizeObserver loop completed …").
-new ResizeObserver(() => requestAnimationFrame(measure)).observe(document.documentElement);
+// Not of a whole app, which is not in the root: it says how tall it is once it is shown and once it
+// was played. A page as tall as its window would grow with the frame, and the frame with the page.
+new ResizeObserver(() => current?.running?.measure()).observe(root);
 
 /** A story this page holds: its entry loaded, then its run. See the order in `contracts.ts`. */
 async function execute(run: Run, previous: Run | undefined) {
@@ -273,11 +271,12 @@ window.navigation?.addEventListener('navigate', (event) => {
   // A story that is a whole app is at an address of its own, and a reload is of that one.
   const next = reload && own ? current?.state : parseStoryPageUrl(base, event.destination.url);
   if (!next) return;
-  // Another story, another state of this one, and a document at an address of this page are not the
-  // story's to follow, which can be an app with a router. What it does to its own query and hash is.
+  // Another story, another state of this one, and this page loading again are not the story's to
+  // follow, which can be an app with a router. What it does itself is, also when an app has a page
+  // of its own at an address like this one's.
   if (
+    leaving ||
     isPageState(event.info) ||
-    !event.destination.sameDocument ||
     (own && storyPageUrl(base, next) !== (current && storyPageUrl(base, current.state)))
   )
     event.stopImmediatePropagation();
@@ -292,7 +291,7 @@ window.navigation?.addEventListener('navigate', (event) => {
     }
     return;
   }
-  // Where the story itself is, for when it stays.
+  // Where a whole app is, for when it stays.
   const { href } = location;
   const { state } = history;
   // Without these two, one change of an arg scrolls the story to the top and takes the focus out of its input.
@@ -303,7 +302,7 @@ window.navigation?.addEventListener('navigate', (event) => {
       if (reload) start(current!.state);
       else if (!sameStory || again || startsOver(next)) start(next);
       else {
-        if (!parseStoryPageUrl(base, href))
+        if (current!.story?.startsOver)
           History.prototype.replaceState.call(history, state, '', href);
         if (storyPageUrl(base, next) !== storyPageUrl(base, current!.state)) update(next);
       }

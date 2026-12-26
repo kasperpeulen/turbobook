@@ -132,6 +132,20 @@ expect(
 );
 expect('and its page', await shows('There is no such page'), true);
 
+// The app can have a page at an address like a story page's own: it stays there.
+await page.getByRole('textbox', { name: 'url' }).fill('/preview/123');
+await page.waitForTimeout(800);
+await page
+  .getByRole('button', { name: /background/i })
+  .first()
+  .click();
+await page.getByRole('menuitemradio', { name: 'Dark' }).click();
+await page.waitForTimeout(300);
+expect('a page of the app at /preview', new URL(page.frames()[1].url()).pathname, '/preview/123');
+await app.locator('body').evaluate(() => location.assign('/preview/456'));
+await page.waitForTimeout(500);
+expect('and the next one', new URL(page.frames()[1].url()).pathname, '/preview/456');
+
 // A background that was chosen before is painted on the app's own body, also on its next page.
 const background = () =>
   app.locator('body').evaluate((body) => getComputedStyle(body).backgroundColor);
@@ -310,6 +324,23 @@ for (const [storyId, title] of Object.entries(pages)) {
     );
   expect(`${storyId} on a docs page`, found, true);
 }
+// A page as tall as its window does not grow with the frame that is as tall as the page.
+await page.evaluate(() => window.scrollTo(0, 0));
+await page.setViewportSize({ width: 1250, height: 480 });
+await page.reload();
+const tall = page.locator('iframe[data-story-frame="profile--profile"]');
+const height = () => tall.evaluate((frame) => frame.clientHeight);
+await tall.contentFrame().getByRole('heading', { level: 1 }).waitFor({ state: 'attached' });
+await tall
+  .contentFrame()
+  .locator('body')
+  .evaluate((body) => void (body.style.cssText = 'min-height: 100vh; padding: 40px'));
+await page.waitForTimeout(300);
+const before = await height();
+await page.waitForTimeout(700);
+expect('a page as tall as its window', await height(), before);
+await page.setViewportSize({ width: 1440, height: 900 });
+
 const own = page.locator('iframe[data-story-frame="map--docs-inline-1"]');
 await own.scrollIntoViewIfNeeded();
 expect(

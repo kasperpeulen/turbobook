@@ -30,6 +30,7 @@ import { createRunner } from './vitest/runner.ts';
 
 export type { Addon, Tool, TurbobookOptions } from '../src/shared/contracts.ts';
 export type { Renderer } from './renderer.ts';
+export { PAGE_SCRIPT } from './story-page.ts';
 
 /** Where a dev server that listens says where it is, from the project's root: `{ url, pid }`. */
 export const RECORD = 'node_modules/.cache/turbobook/server.json';

@@ -1,6 +1,6 @@
 // The Vite half: `vitest-plugin-tanstack-cloudflare`, which runs a TanStack Start app and its
 // Cloudflare Worker in the tab of a Vitest test, on a story page too, in dev and in a static build.
-import { PREVIEW } from 'turbobook/vite';
+import { PAGE_SCRIPT, PREVIEW } from 'turbobook/vite';
 import type { EnvironmentModuleNode, Plugin, PluginOption } from 'vite';
 
 /** What the plugin sets up before anything else of a page that is not a Vitest test's. */
@@ -28,9 +28,8 @@ const storyPage = (): Plugin => ({
   // The story, the renderer and the Worker share one database: one copy of what holds it.
   config: () => ({ resolve: { dedupe: ['vitest-plugin-tanstack-cloudflare'] } }),
   // Before the rest of the page's own script. A Vitest test does not load that, and has its own setup.
-  transform: {
-    filter: { id: /\/turbobook\/src\/preview\/page\.ts$/ },
-    handler: (code) => ({ code: `import ${JSON.stringify(SETUP)};${code}`, map: null }),
+  transform(code, id) {
+    if (id === PAGE_SCRIPT) return { code: `import ${JSON.stringify(SETUP)};${code}`, map: null };
   },
   // A document runs the app once. Replaced in place, a file of it would bring a second Worker next
   // to the one that answers. So the page loads again; a story's own file is still replaced.

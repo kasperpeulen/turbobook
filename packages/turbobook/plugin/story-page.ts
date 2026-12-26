@@ -16,7 +16,7 @@ import { createImportClosure } from './preload.ts';
 
 const preview = path.join(import.meta.dirname, '../src/preview');
 /** The page's own script. */
-const PAGE_SCRIPT = path.join(preview, 'page.ts');
+export const PAGE_SCRIPT = path.join(preview, 'page.ts');
 /** The page's first script, inline: it reports what fails before the page's own script runs. */
 const FAIL_SCRIPT = EARLY_FAILURES;
 
