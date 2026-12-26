@@ -461,16 +461,15 @@ await drawn('try-it').getByRole('heading', { level: 1, name: 'Notes' }).waitFor(
 expect('the window of an app next to it', await frameHeight(`${HOW}--try-it`), APP_HEIGHT);
 // An app that is a little taller than its window scrolls: the end of it can be reached.
 const overflow = await drawn('try-it')
-  .locator('body')
-  .evaluate(async (body) => {
-    body.style.height = `${window.innerHeight - body.getBoundingClientRect().top}px`;
+  .locator('html')
+  .evaluate(async (html) => {
+    html.style.height = `${window.innerHeight + 20}px`;
     await new Promise((resolve) => setTimeout(resolve, 200));
-    const { scrollHeight, clientHeight } = document.documentElement;
-    const said = `${scrollHeight > clientHeight} ${getComputedStyle(document.documentElement).overflowY}`;
-    body.style.height = '';
+    const said = `${html.scrollHeight - window.innerHeight} ${getComputedStyle(html).overflowY}`;
+    html.style.height = '';
     return said;
   });
-expect('an app a little taller than its window', overflow, 'true visible');
+expect('an app a little taller than its window', overflow, '20 visible');
 const [diagram, content, font] = await page
   .locator(`iframe[data-story-frame="${HOW}--who-calls-whom"]`)
   .evaluate((frame: HTMLIFrameElement) => {
