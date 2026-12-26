@@ -341,6 +341,16 @@ await page.waitForTimeout(700);
 expect('a page as tall as its window', await height(), before);
 await page.setViewportSize({ width: 1440, height: 900 });
 
+// And the margin of the app's body is a part of its height. A static build knows that height; on a
+// dev server a frame that is on screen keeps the height it started with.
+const [frameHeight, pageHeight] = await page
+  .locator('iframe[data-story-frame="notes--one-note"]')
+  .evaluate((frame: HTMLIFrameElement) => [
+    frame.clientHeight,
+    frame.contentDocument!.documentElement.scrollHeight,
+  ]);
+if (isStatic) expect('the height of a page', frameHeight, pageHeight);
+
 const own = page.locator('iframe[data-story-frame="map--docs-inline-1"]');
 await own.scrollIntoViewIfNeeded();
 expect(

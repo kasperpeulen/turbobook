@@ -590,7 +590,7 @@ export default defineConfig({
 
 - **Everyone who can open it can read the Worker's code and the `vars`.** Give it made-up values, and put it behind a login when the code is not public.
 - **It has a domain of its own**, `storybook.example.com` and not a folder of a site: a story page takes the address of the app's page.
-- **It is for Chrome, Edge, Firefox from 147 and Safari from 26.2**, also on an iPhone: the app needs the Navigation API. An older browser says so in the place of the story.
+- **It is for Chrome, Edge and Safari from 26.2**, also on an iPhone: the app needs the Navigation API. An older browser says so in the place of the story. Firefox has it from 147, and was not tried.
 
 **A docs page** has these stories next to each other, each with a database of its own, and JSX of the author's own is React's, as in a React project.
 

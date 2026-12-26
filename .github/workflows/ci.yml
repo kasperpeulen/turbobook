@@ -40,7 +40,7 @@ jobs:
       - run: |
           pnpm --dir examples/tanstack-cloudflare build-turbobook
           pnpm --dir examples/tanstack-cloudflare dev &
-          node tools/serve.ts examples/tanstack-cloudflare/turbobook-static 6731 &
+          pnpm node tools/serve.ts examples/tanstack-cloudflare/turbobook-static 6731 &
           pnpm --dir examples/tanstack-cloudflare exec playwright install --with-deps webkit
           curl --retry 30 --retry-delay 1 --retry-connrefused -sfo /dev/null http://localhost:6730/__turbobook/
           pnpm node tools/app-check.ts

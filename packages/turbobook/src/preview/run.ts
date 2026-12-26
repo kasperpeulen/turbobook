@@ -134,12 +134,16 @@ export function runStory(
   const measure = () => {
     // Nothing to say before the story is there, or after another run took its place.
     if (!mounted || stopped) return;
-    // A whole app is not in the element the story was given: it has a `<body>` of its own, whose
-    // padding is part of its height.
+    // The room around the element is the padding of the page's `<body>`. A whole app is not in that
+    // element: it has a `<body>` of its own, and the room around that is its margin.
     const shown = context?.canvasElement ?? canvas;
-    const style = getComputedStyle(body);
+    const { paddingTop, paddingBottom, marginTop, marginBottom } = getComputedStyle(
+      shown === canvas ? body : shown,
+    );
     const around =
-      shown === canvas ? parseFloat(style.paddingTop) + parseFloat(style.paddingBottom) : 0;
+      shown === canvas
+        ? parseFloat(paddingTop) + parseFloat(paddingBottom)
+        : parseFloat(marginTop) + parseFloat(marginBottom);
     const height = Math.ceil(shown.getBoundingClientRect().height + around);
     const width = canvas.ownerDocument.documentElement.clientWidth;
     if (measured.height === height && measured.width === width) return;

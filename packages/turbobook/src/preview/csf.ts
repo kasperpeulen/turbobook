@@ -266,7 +266,7 @@ export function compose(levels: ProjectAnnotations[], projectLevels = 1) {
       }
       return args;
     },
-    /** The globals of the project's own tools. The others are the core's or an addon's (a background, the step debugger). */
+    /** The globals of the tools of the project and its addons. The others are the core's (a background, the step debugger). */
     projectGlobals: [...new Set(project.flatMap((level) => Object.keys(level.globalTypes ?? {})))],
     globals: (fromUrl: Globals): Globals => ({
       ...initialGlobals,
