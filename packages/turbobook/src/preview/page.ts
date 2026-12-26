@@ -218,13 +218,15 @@ const SLACK = 40;
  */
 const still = document.head.appendChild(document.createElement('style'));
 still.textContent = 'html{overflow-y:hidden!important}';
+still.media = 'not all';
 function fit() {
+  if (!(current && SHOWN_ONLY in current.state.globals)) return void (still.media = 'not all');
   // Measured without a scrollbar, which would make it narrower and so taller.
   still.media = 'all';
-  const fits = document.documentElement.scrollHeight - window.innerHeight < SLACK;
-  if (!fits || !(current && SHOWN_ONLY in current.state.globals)) still.media = 'not all';
+  if (document.documentElement.scrollHeight - window.innerHeight >= SLACK) still.media = 'not all';
 }
-new ResizeObserver(fit).observe(document.documentElement);
+// In the next frame: what is observed may not change in the same one.
+new ResizeObserver(() => requestAnimationFrame(fit)).observe(document.documentElement);
 window.addEventListener('resize', fit);
 
 /**
