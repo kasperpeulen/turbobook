@@ -496,6 +496,60 @@ if (!isStatic) {
   await docs.getByRole('heading', { name: 'One story, three ways' }).waitFor({ timeout: 5000 });
 }
 
+// ───────────────────────────── the canvas stays while a docs page is open ─────────────────────────────
+
+/** Marks the page in the canvas, or says whether it is still that one, and what it shows. */
+const canvasPage = (mark: boolean) =>
+  page.evaluate((mark) => {
+    const frame = document.querySelector<HTMLIFrameElement>('.turbobook-canvas iframe');
+    const inside = frame?.contentWindow as (Window & { __kept?: true }) | null | undefined;
+    if (inside && mark) inside.__kept = true;
+    return {
+      kept: inside?.__kept === true,
+      visible: frame?.checkVisibility({ visibilityProperty: true }) ?? false,
+      story: frame?.dataset.storyFrame,
+    };
+  }, mark);
+const goTo = (to: string) => page.evaluate((to) => window.__turbobookRouter.navigate({ to }), to);
+const inCanvas = page.locator('.turbobook-canvas iframe').contentFrame();
+
+await page.goto(`${base}/story/example-button--primary`, { waitUntil: 'load' });
+await inCanvas.locator('.storybook-button--primary').waitFor();
+await canvasPage(true);
+await goTo('/docs/example-header--docs');
+await docs.getByRole('heading', { name: 'One story, three ways' }).waitFor();
+const behindDocs = await canvasPage(false);
+check(
+  'the canvas stays behind a docs page, out of sight',
+  behindDocs.kept && !behindDocs.visible && behindDocs.story === undefined,
+  behindDocs,
+);
+await goTo('/story/example-button--large');
+await inCanvas.locator('.storybook-button--large').waitFor();
+const afterDocs = await canvasPage(false);
+check(
+  'the next story opens in the same document',
+  afterDocs.kept && afterDocs.visible && afterDocs.story === 'example-button--large',
+  afterDocs,
+);
+
+// And a page that opens without a story has a canvas ready before one is asked for.
+await page.goto(`${base}/docs/example-header--docs`, { waitUntil: 'load' });
+const ahead = await page
+  .waitForFunction(
+    () =>
+      document.querySelector<HTMLIFrameElement>('.turbobook-canvas iframe')?.contentWindow
+        ?.__turbobookPage?.started,
+    undefined,
+    { timeout: 10_000 },
+  )
+  .then(
+    () => true,
+    () => false,
+  );
+check('a docs page has a canvas ready', ahead);
+check('which nobody sees', !(await canvasPage(false)).visible);
+
 await browser.close();
 console.log(
   JSON.stringify(

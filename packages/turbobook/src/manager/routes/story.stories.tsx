@@ -9,6 +9,7 @@ import {
 import preview from '../../../.turbobook/preview.tsx';
 import { ActionsBadge } from '../../addons/actions/panel.tsx';
 import { actionCalls } from '../../shared/actions.ts';
+import { Canvas } from '../components/canvas.tsx';
 import StoryRoute from './story.tsx';
 
 const url = `/story/${SHOWN}`;
@@ -32,6 +33,13 @@ const meta = preview.meta({
   title: 'Shell/Story Page',
   component: StoryRoute,
   parameters: { layout: 'fullscreen', ...page() },
+  // With the canvas, which the shell has: a story's page is the two of them.
+  render: () => (
+    <>
+      <Canvas />
+      <StoryRoute />
+    </>
+  ),
   // The page under the toolbar is a part of the shell's grid: its canvas above, its panel below.
   decorators: [(Story) => <main className="turbobook-main h-[420px]">{Story()}</main>],
 });
