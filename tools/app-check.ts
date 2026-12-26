@@ -7,7 +7,7 @@ import { rmSync } from 'node:fs';
 import { readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 
-import { chromium, webkit } from 'playwright-core';
+import { chromium, webkit, type Locator } from 'playwright-core';
 
 import {
   APP_HEIGHT,
@@ -120,6 +120,23 @@ expect('a page that sends you elsewhere', await at('/'), '/');
 await bar.fill('/half-typed');
 await bar.press('Escape');
 expect('Escape', await bar.inputValue(), '/');
+
+// On a phone it has a row of its own, under the tools, which stay where they were.
+const box = async (locator: Locator) => (await locator.boundingBox())!;
+const zoom = page.getByRole('button', { name: /^Zoom/ });
+const before = await box(zoom);
+await page.setViewportSize({ width: 390, height: 800 });
+await page.waitForTimeout(200);
+const [phone, tool] = [await box(bar), await box(zoom)];
+expect('the bar on a phone is under the tools', phone.y >= tool.y + tool.height, true);
+expect('and as wide as the screen', phone.width > 300, true);
+expect('the tools stay in their row', tool.y, before.y);
+expect(
+  'the app is under the bar',
+  (await box(page.locator('iframe'))).y >= phone.y + phone.height,
+  true,
+);
+await page.setViewportSize({ width: 1440, height: 900 });
 
 // Reload runs the story again, from wherever the app is, and what was typed goes.
 await ended(() => page.getByRole('button', { name: 'Reload story' }).click());
@@ -376,9 +393,9 @@ await tall
   .locator('body')
   .evaluate((body) => void (body.style.cssText = 'min-height: 100vh; padding: 40px'));
 await page.waitForTimeout(300);
-const before = await height();
+const tallBefore = await height();
 await page.waitForTimeout(700);
-expect('a page as tall as its window', await height(), before);
+expect('a page as tall as its window', await height(), tallBefore);
 await page.setViewportSize({ width: 1440, height: 900 });
 
 // Every app has a window of one height, also where nobody knew that before it was shown.

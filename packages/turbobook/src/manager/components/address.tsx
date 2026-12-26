@@ -5,6 +5,7 @@
 // Going elsewhere is a navigation the manager does not mark (`shared/navigate.ts`), so it is the
 // app's to follow, as a link in it is. The story goes on, with its database and who is logged in:
 // "Reload story" is the way back to its start, and the arg `url` in Controls is what it starts with.
+import { GlobeIcon } from '@storybook/icons';
 import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
 
@@ -62,21 +63,27 @@ export function AddressView({
         event.currentTarget.querySelector('input')!.blur();
       }}
     >
-      <input
-        aria-label="Address in the app"
-        type="text"
-        inputMode="url"
-        enterKeyHint="go"
-        autoCapitalize="none"
-        autoComplete="off"
-        autoCorrect="off"
-        spellCheck={false}
-        value={typed ?? address}
-        onFocus={(event) => event.currentTarget.select()}
-        onChange={(event) => setTyped(event.currentTarget.value)}
-        onBlur={() => setTyped(undefined)}
-        onKeyDown={(event) => event.key === 'Escape' && event.currentTarget.blur()}
-      />
+      <label>
+        <span>
+          <GlobeIcon aria-hidden="true" />
+          <input
+            aria-label="Address in the app"
+            type="text"
+            dir="ltr"
+            inputMode="url"
+            enterKeyHint="go"
+            autoCapitalize="none"
+            autoComplete="off"
+            autoCorrect="off"
+            spellCheck={false}
+            value={typed ?? address}
+            onFocus={(event) => event.currentTarget.select()}
+            onChange={(event) => setTyped(event.currentTarget.value)}
+            onBlur={() => setTyped(undefined)}
+            onKeyDown={(event) => event.key === 'Escape' && event.currentTarget.blur()}
+          />
+        </span>
+      </label>
     </form>
   );
 }

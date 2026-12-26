@@ -8,7 +8,14 @@ const meta = preview.meta({
   component: AddressView,
   parameters: { layout: 'fullscreen', ...inManager({}) },
   args: { address: '/growers?country=nl', onGo: fn() },
-  decorators: [(Story) => <div className="turbobook-toolbar">{Story()}</div>],
+  // Where it has too little room, it is laid out against the page.
+  decorators: [
+    (Story) => (
+      <main className="turbobook-main min-h-32">
+        <div className="turbobook-toolbar">{Story()}</div>
+      </main>
+    ),
+  ],
 });
 
 /**
