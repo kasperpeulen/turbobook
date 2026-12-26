@@ -28,6 +28,8 @@ type Options = {
   describe: (error: unknown) => ErrorInfo;
 };
 
+type Queries = ReturnType<typeof within>;
+
 const isThenable = (value: unknown): value is PromiseLike<unknown> =>
   typeof (value as PromiseLike<unknown> | null)?.then === 'function';
 
@@ -293,9 +295,16 @@ function playContext(
   /** Testing Library's queries on an element, each a step that is named after `name`. A `find` query waits. */
   const queries = (name: string, element: HTMLElement) =>
     recorded(name, within(element), (method) => method.startsWith('find'));
-  const canvas = queries('canvas', context.canvasElement);
+  /** The same, on what is the element when a query is made: a whole app brings a `<body>` of its own once it is shown. */
+  const queriesNow = (name: string, element: () => HTMLElement) =>
+    recorded(
+      name,
+      new Proxy({} as Queries, { get: (_, method) => Reflect.get(within(element()), method) }),
+      (method) => method.startsWith('find'),
+    );
+  const canvas = queriesNow('canvas', () => context.canvasElement);
   // A menu, a tooltip or a dialog is drawn outside the story's element, on the page.
-  const screen = queries('screen', context.canvasElement.ownerDocument.body);
+  const screen = queriesNow('screen', () => context.canvasElement.ownerDocument.body);
   /** `within` of `turbobook/test`: the story's element is the `canvas`, as in the play function's context. */
   const withinIt = (element: HTMLElement) =>
     element === context.canvasElement
@@ -306,16 +315,10 @@ function playContext(
   const step = (label: string, body: (context: PlayContext) => unknown) =>
     group('step', [label], callerOf(step), () => body(playing));
   const mountStory = () =>
-    record(
-      'mount',
-      [],
-      async () => {
-        await mount();
-        // A whole app is on the page itself, and not in the element the story was given.
-        return queries('canvas', context.canvasElement);
-      },
-      { site: callerOf(mountStory), waits: true },
-    );
+    record('mount', [], async () => (await mount(), canvas), {
+      site: callerOf(mountStory),
+      waits: true,
+    });
 
   const waitForIt: typeof waitFor = (callback, options) =>
     record(

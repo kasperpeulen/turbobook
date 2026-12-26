@@ -194,7 +194,13 @@ export function runStory(
 
     report(reports.prepared, prepare(story, name));
 
-    for (const cleanup of cleanups.splice(0).reverse()) await cleanup();
+    // Every one runs, also after one that threw: what is left undone is the next story's to start with.
+    let undone: { error: unknown } | undefined;
+    for (const cleanup of cleanups.splice(0).reverse())
+      await Promise.resolve()
+        .then(cleanup)
+        .catch((error) => void (undone ??= { error }));
+    if (undone) throw undone.error;
     if (signal.aborted) return;
 
     const globals = story.globals(current.globals);
@@ -217,13 +223,9 @@ export function runStory(
 
     const mount = async () => {
       // The story before this one stayed on the page until now. The renderer swaps the two.
-      const arriving = show();
-      // One that takes a while is waited for, unless the run fails or another one takes its place meanwhile.
-      if (arriving)
-        await Promise.race([
-          arriving,
-          new Promise((resolve) => signal.addEventListener('abort', resolve, { once: true })),
-        ]);
+      // One that takes a while is waited for, also by a run that takes this one's place: until then
+      // it can still put something on the page.
+      await show();
       signal.throwIfAborted();
       mounted = true;
       storyShown();

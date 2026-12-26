@@ -79,8 +79,28 @@ expect(
   `${base}/story/notes--empty`,
 );
 
-// Shown anew it is as it was.
+// Reload runs the story again, from wherever the app is, and what was typed goes.
+await ended(() => page.getByRole('button', { name: 'Reload story' }).click());
+expect('a reload', await shows('There are no notes yet.'), true);
+
+// A tool of the canvas leaves the app as it is, also its address.
+await app.getByLabel('Title').fill('Half a title');
+await page
+  .getByRole('button', { name: /background/i })
+  .first()
+  .click();
+await page.getByRole('menuitemradio', { name: 'Dark' }).click();
+await page.waitForTimeout(300);
+expect('the text in a form', await app.getByLabel('Title').inputValue(), 'Half a title');
+expect('its address', new URL(page.frames()[1].url()).pathname, '/');
+
+// A story that is left before its page is there does not come back.
+await open('Not Found')();
 await ended(open('One Note'));
+await page.waitForTimeout(500);
+expect('the last one that was asked for', await heading(), 'Groceries');
+
+// Shown anew it is as it was.
 expect('back', await ended(open('Empty')), 'notes--empty played');
 expect('without the note', await shows('There are no notes yet.'), true);
 
@@ -102,8 +122,6 @@ expect('a component', await shows('Bread and tulips.'), true);
 await ended(visit('notes--empty'));
 
 // A file of the app that is saved: the page loads again as its story, not as the address it is at.
-// The page that goes can still show the Worker's new HTML with the browser's old code, and React says so.
-page.off('pageerror', uncaught);
 const file = path.join(project, 'src/routes/index.tsx');
 const source = await readFile(file, 'utf8');
 try {

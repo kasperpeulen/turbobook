@@ -144,6 +144,8 @@ const errorText = ({ message, stack = '', at }: ErrorInfo) =>
 
 /** What a failed run says, on the page. `cover`: nothing of the story is on the page, so the error is where it would be. */
 function showError(error: ErrorInfo, cover: boolean) {
+  // A whole app has put a `<body>` of its own in the place of the page's.
+  if (!errorElement.isConnected) document.body.append(errorElement);
   errorElement.textContent = errorText(error);
   errorElement.classList.toggle('under', !cover);
   errorElement.hidden = false;
@@ -159,7 +161,9 @@ function failLoading(run: Run, reason: unknown) {
   showError(error, true);
 }
 
-new ResizeObserver(() => current?.running?.measure()).observe(root);
+// The document too: a whole app is not in the root.
+const resized = new ResizeObserver(() => current?.running?.measure());
+for (const element of [root, document.documentElement]) resized.observe(element);
 
 /** A story this page holds: its entry loaded, then its run. See the order in `contracts.ts`. */
 async function execute(run: Run, previous: Run | undefined) {
@@ -250,16 +254,26 @@ window.navigation?.addEventListener('navigate', (event) => {
   // A page without a host made its own history with `showStory`: Back and Forward there are its own too.
   const own =
     isPageState(event.info) || (event.navigationType === 'traverse' && window.parent === window);
-  const next = parseStoryPageUrl(base, event.destination.url);
+  const reload = event.navigationType === 'reload';
+  // A story that is a whole app is at an address of its own, and a reload is of that one.
+  const next = reload && own ? current?.state : parseStoryPageUrl(base, event.destination.url);
   if (!next) return;
   // An address of this page is never the story's to follow, which can be an app with a router.
   event.stopImmediatePropagation();
   if (!current || leaving || !event.canIntercept || !own) return;
-  const reload = event.navigationType === 'reload';
   const sameStory = next.storyId === current.state.storyId;
   // A run that left nothing on the page has nothing to show again: it gets another try with its next state.
   const again = reload || (failed(current) && !mounted(current));
-  if (current.story?.composed.parameters.isolate && (!sameStory || again)) return;
+  if (current.story?.composed.parameters.isolate && (!sameStory || again)) {
+    if (reload) {
+      event.preventDefault();
+      fresh();
+    }
+    return;
+  }
+  // Where the story itself is, for when it stays.
+  const { href } = location;
+  const { state } = history;
   // Without these two, one change of an arg scrolls the story to the top and takes the focus out of its input.
   event.intercept({
     focusReset: 'manual',
@@ -267,7 +281,11 @@ window.navigation?.addEventListener('navigate', (event) => {
     async handler() {
       if (reload) start(current!.state);
       else if (!sameStory || again || startsOver(next)) start(next);
-      else if (storyPageUrl(base, next) !== storyPageUrl(base, current!.state)) update(next);
+      else if (storyPageUrl(base, next) !== storyPageUrl(base, current!.state)) {
+        if (!parseStoryPageUrl(base, href))
+          History.prototype.replaceState.call(history, state, '', href);
+        update(next);
+      }
     },
   });
 });

@@ -542,7 +542,7 @@ export const OneNote = meta.story({
 ```
 
 - **A story is a page**: its args are the `url` and the `headers` it is opened with, so Controls has the url, and another url opens another page. A `render` makes them from other args and from the globals, and may be asynchronous.
-- **Who is logged in, and what is in the database, are menus of the toolbar**: `globalTypes` of the preview file, read by its `beforeEach` and its `render`, and so there for every page. A page that is not for someone does what the app does: it redirects, or says so.
+- **Who is logged in, and what is in the database, are menus of the toolbar**: `globalTypes` of the preview file, read by its `beforeEach` and its `render`, and so there for every page. A page that is not for someone does what the app does: it redirects, or says so. A page the app answers with a 5xx fails the story.
 
 ```ts
 export default definePreview({
@@ -582,8 +582,11 @@ export default defineConfig({
 
 **What the core does for it.** `renderToCanvas` may return a promise, and the run waits for it. A run measures the element the story is in, which is then the app's own `<body>`. The address of a story page is the app's while an app is on it: a navigation to a story page is never the app's to follow, and a page that loads again puts its own address back first (`page.ts`).
 
+**A save** of a story runs it again in place. A save of a file the Worker is made of loads the page again: a document runs the app once, and replaced in place there would be two of it.
+
 **Not there:**
 
+- **JSX of your own on a docs page.** It would be a story of React, and this project's stories are pages. The blocks work, and so do docs components that the project's manager file exports.
 - **A static build.** The plugin asks a dev server for the modules of the app. `vite build` stops and says so.
 - **Two story pages at once in one browser** (a docs page with two of these stories, two tabs) share a cookie by which the plugin knows which tab a photo or a video is for, so a file that comes from the Worker can be missing in one of them.
 - **A refresh of a story that is open in a tab of its own.** The tab is at an address of the app by then, which the dev server does not have. In the manager a refresh is the manager's.

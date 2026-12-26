@@ -4,9 +4,13 @@
 //
 // - Start's own plugin compiles the app and does not serve it, as in a run of tests.
 // - The plugin's setup file runs before anything else of the page.
-import type { ConfigEnv, Plugin, PluginOption, UserConfig } from 'vite';
+import type { ConfigEnv, EnvironmentModuleNode, Plugin, PluginOption, UserConfig } from 'vite';
 
+/** In the path of every file of the plugin. */
+const PLUGIN = '/vitest-plugin-tanstack-cloudflare/';
 const SETUP = 'virtual:turbobook/tanstack-cloudflare/setup';
+/** The app's Worker, as the plugin has it: everything the Worker is made of is imported by it. */
+const WORKER = '\0virtual:tanstack-cloudflare/main';
 
 /**
  * What the setup file imports from Vitest, on a page that has none. The renderer opens and closes
@@ -50,7 +54,7 @@ async function asInATest(option: PluginOption): Promise<Plugin[]> {
 }
 
 function storyPage(): Plugin {
-  let setup: string[] = [];
+  let setup: string | undefined;
   let underVitest = false;
   return {
     name: 'turbobook:tanstack-cloudflare',
@@ -65,24 +69,35 @@ function storyPage(): Plugin {
     },
     configResolved(config) {
       underVitest = config.plugins.some(({ name }) => name === 'vitest');
-      setup = [
-        (config as { test?: { setupFiles?: string | string[] } }).test?.setupFiles ?? [],
-      ].flat();
+      // The plugin's own, and not one the project has for its tests.
+      const { setupFiles = [] } =
+        (config as { test?: { setupFiles?: string | string[] } }).test ?? {};
+      setup = [setupFiles].flat().find((file) => file.includes(PLUGIN));
+      if (!underVitest && !setup)
+        throw new Error(
+          'Turbobook: storyPages() was given no tanstackCloudflare(), or one without a setup file.',
+        );
     },
     resolveId: {
       order: 'pre',
       handler(source, importer) {
         if (source === SETUP) return `\0${SETUP}`;
         if (underVitest || !Object.hasOwn(VITEST, source)) return;
-        if (importer?.includes('/vitest-plugin-tanstack-cloudflare/'))
-          return `\0${SETUP}/${source}`;
+        if (importer?.includes(PLUGIN)) return `\0${SETUP}/${source}`;
       },
     },
     load(id) {
       // Under Vitest the setup file has run by now.
-      if (id === `\0${SETUP}`)
-        return underVitest ? '' : setup.map((file) => `import ${JSON.stringify(file)};`).join('\n');
+      if (id === `\0${SETUP}`) return underVitest ? '' : `import ${JSON.stringify(setup)};`;
       if (id.startsWith(`\0${SETUP}/`)) return VITEST[id.slice(SETUP.length + 2)];
+    },
+    // A document runs the app once. Replaced in place, a file of it would bring a second Worker next
+    // to the one that answers. So the page loads again; a story's own file is still replaced.
+    hotUpdate({ modules }) {
+      if (underVitest || this.environment.name !== 'client') return;
+      if (!isIn(this.environment.moduleGraph.getModuleById(WORKER), modules)) return;
+      this.environment.hot.send({ type: 'full-reload' });
+      return [];
     },
     // Before the page's own script. The plugin compiles every async function of the page to a call
     // of what this sets up. The renderer imports it again, to wait until it is done.
@@ -91,4 +106,11 @@ function storyPage(): Plugin {
       return [{ tag: 'script', attrs: { type: 'module', src: `/@id/${SETUP}` }, injectTo: 'head' }];
     },
   };
+}
+
+/** Whether `root` imports one of these, itself or through what it imports. */
+function isIn(root: EnvironmentModuleNode | undefined, modules: EnvironmentModuleNode[]) {
+  const seen = new Set(modules);
+  for (const module of seen) for (const importer of module.importers) seen.add(importer);
+  return root !== undefined && seen.has(root);
 }

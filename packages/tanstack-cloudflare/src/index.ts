@@ -35,15 +35,25 @@ const app: PreviewRenderer<Page | Promise<Page>> = {
     // Shown again with a global of a tool, say a background: the page that is open stays as it is.
     if (opened.has(context)) return;
     opened.add(context);
+    const { abortSignal: signal } = context;
+    // Another story takes its place while the page is still on its way: leaving it ends that.
+    const leave = () => void newBrowserContext();
     try {
-      await renderServer({ ...(await story(context)()), ssr: true });
+      const page = await story(context)();
+      if (signal.aborted) return;
+      signal.addEventListener('abort', leave, { once: true });
+      const { response } = await renderServer({ ...page, ssr: true });
+      // The app shows a page of its own then, which would pass for the story.
+      if (response && response.status >= 500)
+        throw new Error(`The app answered ${response.url} with status ${response.status}.`);
       // Where a play function looks: the page has a `<body>` of its own.
       context.canvasElement = document.body;
     } catch (error) {
-      // Another story took its place before the page was there.
-      if (context.abortSignal.aborted) return;
-      await cleanup();
+      if (signal.aborted) return;
+      await newBrowserContext();
       onError(error as Error);
+    } finally {
+      signal.removeEventListener('abort', leave);
     }
   },
 };
