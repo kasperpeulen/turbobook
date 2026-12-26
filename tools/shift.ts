@@ -40,7 +40,8 @@ const watchLayout = () => {
       });
   }).observe({ type: 'layout-shift', buffered: true });
   const tick = () => {
-    const heights = [...document.querySelectorAll('iframe')].map((frame) =>
+    // Not of the canvas, which is there out of sight.
+    const heights = [...document.querySelectorAll('.turbobook-page iframe')].map((frame) =>
       Math.round(frame.getBoundingClientRect().height),
     );
     if (JSON.stringify(window.__heights.at(-1)?.heights) !== JSON.stringify(heights))
