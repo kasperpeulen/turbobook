@@ -32,7 +32,7 @@ export async function splitComment(
   const lineOf = (node: Node) => start + (node.position?.start.line ?? 1) - 1;
   const unknown = (name: string, line: number) =>
     problem(
-      `{@link ${name}} on line ${line}: this file neither exports a story ${name} nor imports it.`,
+      `{@link ${name}} on line ${line}: this file has no story of that name, and no import of it that leads to a file.`,
     );
 
   /** A line that is a block, or was meant to be one. A paragraph can have both blocks and words. */
