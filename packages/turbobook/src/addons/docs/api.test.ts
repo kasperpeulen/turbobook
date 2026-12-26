@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 
 import {
   createApi,
+  type BlockProp,
   type DocsEntry,
   type DocsPart,
   type ServerApi,
@@ -64,6 +65,7 @@ async function answer(
   };
   const asked: string[] = [];
   const turbobook = {
+    base: '/book',
     index: async () => ({
       entries: new Map([entry, ...stories, ...more, inline].map((item) => [item.id, item])),
       rows: [],
@@ -97,6 +99,35 @@ async function answer(
 }
 const article = async (parts?: DocsPart[], page: Partial<DocsEntry> = {}, more?: StoryEntry[]) =>
   (await answer(parts, page, more)).parts;
+
+test('a link in prose leads to a story or a page, under its name when it has no words of its own', async () => {
+  const link = (of: BlockProp) => ({ of, name: 'Name', line: 3 });
+  const parts = await article(
+    [
+      {
+        type: 'prose',
+        html: '<p><a data-link="0"></a>, <a data-link="1">this page</a>, <a data-link="2"></a>, <a data-link="3"></a></p>',
+        links: [
+          link({ $story: 'example-button--primary' }),
+          link({ $stories: 'example-button' }),
+          link({ $stories: 'plain' }),
+          link({ $import: { file: '/project/src/Button.tsx', name: 'Button' } }),
+        ],
+      },
+    ],
+    {},
+    [story('Plain', { id: 'plain--one', name: 'A & B', componentId: 'plain' })],
+  );
+  assert.deepEqual(parts[0], {
+    type: 'prose',
+    html: '<p><a href="/book/story/example-button--primary">Primary</a>, <a href="/book/docs/example-button--docs">this page</a>, <a href="/book/story/plain--one">A &amp; B</a>, <code>Name</code></p>',
+  });
+  assert.match(
+    parts[1].type === 'problem' ? parts[1].message : '',
+    /Name\} on line 3 leads nowhere/,
+  );
+  assert.equal(parts.length, 2);
+});
 
 test('a generated page is the same blocks: title, subtitle, description, the first story, its controls, the other stories', async () => {
   const { parts, toc } = await answer();

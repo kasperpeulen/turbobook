@@ -24,14 +24,16 @@ import { toEstree } from 'hast-util-to-estree';
 import { toHtml } from 'hast-util-to-html';
 import { h } from 'hastscript';
 import rehypeAutolinkHeadings from 'rehype-autolink-headings';
+import { rehypeGithubAlerts } from 'rehype-github-alerts';
 import rehypeSlug from 'rehype-slug';
+import remarkGfm from 'remark-gfm';
 import { createHighlighter, type BundledLanguage } from 'shiki';
 import type { Plugin } from 'vite';
 
 import { INLINE_TAG, type BlockProp, type DocsPart, type Json } from '../src/shared/contracts.ts';
 
 /** A node of MDX's tree: Markdown as HTML elements (hast), and MDX's own nodes among them. */
-type Node = {
+export type Node = {
   type: string;
   position?: { start: { line: number } };
   children?: Node[];
@@ -129,6 +131,9 @@ const SCHEMA = {
   ...defaultSchema,
   clobber: defaultSchema.clobber?.filter((name) => name !== 'id'),
 };
+/** Markdown here is GitHub's, wherever it is written: tables, task lists, and an alert for a quote that starts with `[!NOTE]`. */
+const GITHUB = [remarkGfm];
+const alerts = rehypeGithubAlerts({});
 const anchors = rehypeAutolinkHeadings({
   behavior: 'prepend',
   properties: { className: ['turbobook-anchor'], ariaHidden: 'true', tabIndex: -1 },
@@ -138,9 +143,10 @@ const anchors = rehypeAutolinkHeadings({
 /**
  * A part of the tree as HTML for the manager. Only what Markdown can say gets through: a link to
  * `javascript:` would be the author's code running in the manager, one click later. What is added
- * after that is the server's own: the colours of code, and an anchor on every heading that has an id.
+ * after that is the server's own: the colours of code, an anchor on every heading that has an id,
+ * the look of an alert, and what `finish` adds.
  */
-const html = (node: Node, shiki: Highlighter): string => {
+const html = (node: Node, shiki: Highlighter, finish?: (tree: Node) => void): string => {
   const clean = sanitize(node as never, SCHEMA) as unknown as Node;
   const coloured = (node: Node): Node => {
     const code =
@@ -161,6 +167,8 @@ const html = (node: Node, shiki: Highlighter): string => {
   };
   const tree = { type: 'root', children: [coloured(clean)] };
   anchors(tree as never);
+  alerts(tree as never);
+  finish?.(tree);
   return toHtml(tree as never);
 };
 
@@ -172,7 +180,7 @@ const AUTHORED = new Set([
 ]);
 const some = (node: Node, test: (node: Node) => boolean): boolean =>
   test(node) || (node.children ?? []).some((child) => some(child, test));
-const each = (node: Node, visit: (node: Node) => void): void => (
+export const each = (node: Node, visit: (node: Node) => void): void => (
   visit(node),
   node.children?.forEach((child) => each(child, visit))
 );
@@ -618,22 +626,39 @@ export async function splitMdx(
   // Every heading gets an id from its text, once for the whole file, so no two are the same.
   const compiled = await compile(
     { value: source, path: file },
-    { jsxImportSource, rehypePlugins: [rehypeSlug, [split, { file, modules, resolve, out }]] },
+    {
+      jsxImportSource,
+      remarkPlugins: GITHUB,
+      rehypePlugins: [rehypeSlug, [split, { file, modules, resolve, out }]],
+    },
   );
   return { ...out, code: String(compiled) };
 }
 
-/** Markdown as the HTML it stands for, the way the prose of a docs page is made. HTML written in the text is left out. */
-export async function markdown(text: string): Promise<string> {
+/** Reads Markdown that is no MDX. HTML written in it is left out. `read` gets its tree, and what makes HTML of a piece of that. */
+export async function readMarkdown(
+  text: string,
+  read: (tree: Node, htmlOf: (node: Node, finish?: (tree: Node) => void) => string) => void,
+): Promise<void> {
   const shiki = await highlighter;
-  let made = '';
   await compile(text, {
     format: 'md',
+    remarkPlugins: GITHUB,
     rehypePlugins: [
       rehypeSlug,
-      () => (tree: Node) => void ((made = html(tree, shiki)), (tree.children = [])),
+      () => (tree: Node) => {
+        read(tree, (node, finish) => html(node, shiki, finish));
+        // Nothing of it is left to compile.
+        tree.children = [];
+      },
     ],
   });
+}
+
+/** Markdown as the HTML it stands for, the way the prose of a docs page is made. */
+export async function markdown(text: string): Promise<string> {
+  let made = '';
+  await readMarkdown(text, (tree, htmlOf) => void (made = htmlOf(tree)));
   return made;
 }
 

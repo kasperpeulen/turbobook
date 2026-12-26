@@ -592,7 +592,7 @@ export default defineConfig({
 - **It has a domain of its own**, `storybook.example.com` and not a folder of a site: a story page takes the address of the app's page.
 - **It is for Chrome, Edge and Safari from 26.2**, also on an iPhone: the app needs the Navigation API. An older browser says so in the place of the story. Firefox has it from 147, and was not tried.
 
-**A docs page** has these stories next to each other, each with a database of its own, and JSX of the author's own is React's, as in a React project.
+**A docs page** has these stories next to each other, each with a database of its own, and JSX of the author's own is React's, as in a React project. So is a story that renders JSX, a diagram on a `*.docs.tsx` page: `stories/adding-a-note.docs.tsx` of the example has both.
 
 **Not there:**
 
@@ -922,7 +922,7 @@ Not there: collapsing a group, a button that scrolls to the end or to the error,
 
 ## Docs pages
 
-A docs page is an MDX file, as in Storybook: prose, docs blocks under the names Storybook gives them, and JSX of the author's own with its own imports.
+A docs page is an MDX file, as in Storybook, or [a story file with the page in its doc comment](#a-page-in-typescript-docstsx). In MDX it is prose, docs blocks under the names Storybook gives them, and JSX of the author's own with its own imports.
 
 ```mdx
 import { Canvas, Controls, Meta } from 'turbobook/blocks';
@@ -986,6 +986,45 @@ All twelve of Storybook's core blocks are there. Not there: `Unstyled`, `useOf` 
 
 **The page a component gets without anyone writing one** (`autodocs`) is the same list of parts, written down once in `api.ts`: `Title`, `Subtitle`, `Description`, `Primary`, `Controls`, `Stories`. There is one way a docs page is made.
 
+### A page in TypeScript: `*.docs.tsx`
+
+A docs page can also be a story file. A file called `*.docs.ts` or `*.docs.tsx` holds CSF stories like any other's, and **the doc comment right above its meta is the page**, in Markdown. It is for a page whose stories are its own: a change that is explained, a chapter of an architecture, with diagrams that are plain TSX.
+
+```tsx
+// src/changes/optimistic-comments.docs.tsx
+import preview from '../../.turbobook/preview';
+import { CommentThread } from '../comments/CommentThread';
+import * as ThreadStories from '../comments/CommentThread.stories';
+
+/**
+ * # Comments post instantly
+ *
+ * A comment shows up the moment you press Enter.
+ *
+ * @canvas {@link Sending}
+ *
+ * @story {@link Flow}
+ *
+ * Nothing changed for a thread you can only read: {@link ThreadStories.ReadOnly}.
+ */
+const meta = preview.meta({ title: 'Changes/Comments post instantly', component: CommentThread });
+
+export const Sending = meta.story({ args: { comments: [{ text: 'Ship it', state: 'sending' }] } });
+export const Flow = meta.story({ render: () => <Diagram /> });
+```
+
+- **Three blocks**: `@canvas`, `@story` and `@controls`, each with one story, on a line of its own. They are the `Canvas`, `Story` and `Controls` of MDX. A page that needs another block, a prop of one, or a docs component of the project is an MDX file.
+- **`{@link Name}` in a sentence is a link**, under the story's name. `{@link Name other words}` says something else. A file that is imported whole leads to its docs page, or without one to its first story. A link to a web page is Markdown's own. In code, a link and a block are text.
+- **A name is what TypeScript takes it for**: a story the file exports, one it imports, or `Stories.Name` of a file it imports whole. So the editor goes to it and a rename changes the comment too. TypeScript does not say that a name is wrong; the page does, with the line.
+- **It is one row in the sidebar.** The stories of a docs file start with the tag `!dev`: they are tests with an address, a picture and a height like any story, and have no row. `tags: ['dev']` on the meta or on a story gives a row back. (Any title whose docs page is all the sidebar shows of it is one row, whichever way the page is made.)
+- **Without a `component`** every story brings its own `render`. A page can also have no stories at all.
+- **It works with every renderer**, because nothing about it is a renderer's: `*.docs.ts` in a Vue project, and with `@turbobook/tanstack-cloudflare` a page of the app next to a diagram in React.
+- **How**: `plugin/docs-comment.ts` reads the comment into the same `DocsPart`s an MDX file is split into, so the endpoint, the page and the static build know of one kind of page. The file needs no transform: a story page loads it like any story file.
+
+**To know.** The text cannot hold `*/`, which ends the comment (a glob such as `src/**/*.ts` does). HTML in it is left out. An import that only the comment names is still loaded by the story pages where the project has `verbatimModuleSyntax`; `import type * as ThreadStories` is not, and the link is the same. Oxlint's `no-unused-vars` does not count a name in a comment as a use: `oxlint.config.ts` switches it off for these files. A file `Button.docs.tsx` with the title of `Button.stories.tsx` is that component's page, and their stories share that title, so their names must differ.
+
+### More on every page
+
 **Docs components of the project's own.** An author writes a React component for the manager (its React, its Tailwind classes, or a stylesheet it imports), exports it from the project's manager file, and imports it in MDX from there:
 
 ```tsx
@@ -1012,6 +1051,8 @@ import * as ButtonStories from './Button.stories';
 - **The manager file runs on the server too**, in the render of every page of the manager, not only in the browser. So it touches no `window` or `document` when it is imported: a component may, when it is drawn in the browser.
 - An MDX edit is still data and relinks nothing. A change to a docs component relinks the manager, as any change to its source does.
 - An addon's docs component comes with the addon contract of SB-2682: its manager entry is then one more module the manager draws from, imported in MDX directly or re-exported by the project's manager file.
+
+**Markdown is GitHub's**, wherever it is written (MDX, a doc comment, a component's description, `<Markdown>`): tables, task lists, and an alert for a quote that starts with `[!NOTE]`, `[!TIP]`, `[!IMPORTANT]`, `[!WARNING]` or `[!CAUTION]`. An alert inside the author's own JSX stays a quote.
 
 **Headings, contents and code.** Every heading of Markdown gets an id from its text (`rehype-slug`) and an anchor, Storybook's link icon beside it (`rehype-autolink-headings`). A story's heading under `Stories` has Storybook's id, `anchor--<story id>`. The server makes every id unique across the whole page, the Markdown of blocks and the headings they make included: a later one gets `-1`, as within a file. The page's headings of the second and third level are its table of contents, those inside a docs component too; the server lists them in the page's answer, and the one in view is marked as the reader scrolls. The contents stand beside the article only where the article has its full width next to them (from 1192 px): the frames are as tall as they were measured at that width (`REPORT_WIDTH`), and the contents never take width from them. Code is coloured on the server by Shiki, GitHub's light and dark themes, so the manager runs no highlighter: fenced code, `Source` and a story's code. The code under a story that is its component and its args (no `render`) is written by the page from the args as they are now, `<Button label="Go" primary />`, coloured token by token with Shiki's colours, so it follows the controls; any other story shows its code as it stands in its file. A canvas with a toolbar reloads its story and zooms it as Storybook's does; a zoomed frame keeps its height, so nothing under it moves.
 
@@ -1071,9 +1112,9 @@ A block is drawn by the manager, from data, and none of this file runs there.
 - The module code of an MDX file is JavaScript, not TypeScript, as in MDX itself.
 - A zoomed frame shows what fits in its height: zoomed in, the bottom of the story is cut, as in Storybook.
 
-Not there: `Unstyled`, `useOf` and the blocks for design tokens, GitHub's Markdown (tables, task lists), a second written page per component (`<Meta name>`), and a story's code written from its args when it has a `render` of its own (Storybook fills a template of it).
+Not there: `Unstyled`, `useOf` and the blocks for design tokens, a second written page per component (`<Meta name>`), and a story's code written from its args when it has a `render` of its own (Storybook fills a template of it).
 
-`host/src/stories/Introduction.mdx` is a page of its own with the host's docs component `Callout` (`host/.turbobook/`), `Header.mdx` a component's page with every block and JSX in a sentence, `Notice.mdx` a page of stories that play. The stories `Pages/Docs` draw the page itself: its toolbar, zoom, a docs component and one that throws. `tools/docs-check.ts` checks them, in dev and with `--static`, and `packages/turbobook/plugin/mdx.test.ts` holds the rules of the split.
+`host/src/stories/Introduction.mdx` is a page of its own with the host's docs component `Callout` (`host/.turbobook/`), `Header.mdx` a component's page with every block and JSX in a sentence, `Notice.mdx` a page of stories that play, and `host/src/changes/optimistic-comments.docs.tsx` a page in TypeScript. The stories `Pages/Docs` draw the page itself: its toolbar, zoom, a docs component and one that throws. `tools/docs-check.ts` checks them, in dev and with `--static`, and `packages/turbobook/plugin/mdx.test.ts` holds the rules of the split.
 
 ## Runs outside the tab: Vitest
 

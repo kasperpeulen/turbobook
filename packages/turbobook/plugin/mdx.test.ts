@@ -38,6 +38,20 @@ test('Markdown is prose, as HTML, and neighbouring Markdown is one part', async 
   assert.doesNotMatch(code, /Title|bold/);
 });
 
+test('Markdown is GitHub’s: a table, a task list and an alert, in a page and in a text', async () => {
+  const source = `| A | B |\n| --- | --- |\n| \`one\` | two |\n\n- [x] done\n\n> [!WARNING]\n> Not **solved**.\n\n> Just a quote.\n`;
+  const { parts } = await split(source);
+  const html = parts[0].type === 'prose' ? parts[0].html : '';
+  assert.match(html, /<table>\n<thead>[^]*<td><code>one<\/code><\/td>/);
+  assert.match(html, /<input type="checkbox" checked disabled>/);
+  assert.match(
+    html,
+    /<div class="markdown-alert markdown-alert-warning"><p class="markdown-alert-title"><svg[^]*<\/svg>Warning<\/p><p>Not <strong>solved<\/strong>\.<\/p>/,
+  );
+  assert.match(html, /<blockquote>\n<p>Just a quote/);
+  assert.equal(await markdown(source), html);
+});
+
 test('an element from a blocks module is a block, with its props as data', async () => {
   const { parts } = await split(
     `${HEAD}\n<Meta title="Guides/Start" />\n\n<Canvas of={ButtonStories.Primary} sourceState="shown" open count={-2} list={['a', { b: true }]} />\n`,

@@ -233,6 +233,7 @@ export function createServerApi({
   const make = (touch: (key: ChangeKey) => void): ServerApi => {
     const api: ServerApi = {
       live,
+      base,
       index() {
         touch('index');
         return getIndex();

@@ -11,6 +11,8 @@ export type { BlockProp, DocsPart, ImportRef, Prop } from './contracts.ts';
  * prepared report and the component's meta. `report` is not there: nothing calls it yet.
  */
 export type ServerApi = Omit<Turbobook, 'index' | 'story' | 'report'> & {
+  /** Where Turbobook is served, without a trailing slash: what a link to one of its pages starts with. */
+  base: string;
   index(): Promise<StoryIndex>;
   /** Markdown as the HTML it stands for, made the way the prose of a docs page is. It is here because the server has the compiler, and an endpoint is linked without one. */
   markdown(text: string): Promise<string>;

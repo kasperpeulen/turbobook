@@ -1,6 +1,7 @@
 // The story index: the list of stories and docs pages, read from their files without running them.
 // A story file is CSF4 only: `const meta = preview.meta({...})` and `export const Name = meta.story({...})`.
-// A docs page is an MDX file (`mdx.ts` splits it), or the page a component gets for the tag `autodocs`.
+// A docs page is the doc comment above the meta of a `*.docs.ts` (`docs-comment.ts` reads it), an MDX
+// file (`mdx.ts` splits it), or the page a component gets for the tag `autodocs`.
 // The index holds what the text says for certain: ids, titles, names, tags. What a story's code makes
 // (its args, argTypes and parameters) is known once it has run, and comes from its reports.
 import { readFile } from 'node:fs/promises';
@@ -26,6 +27,7 @@ import {
 import type * as contracts from '../src/shared/contracts.ts';
 import { mergeParameters } from '../src/shared/toolbar.ts';
 import type { Row } from '../src/shared/tree.ts';
+import { splitComment } from './docs-comment.ts';
 import { docsModules, splitMdx, type Modules } from './mdx.ts';
 import { readGlobals, readPreview, readToolbarParameters, type Node } from './project-tools.ts';
 import { combineStorySorts } from './story-sort.ts';
@@ -51,7 +53,7 @@ export type Entry = StoryEntry | DocsEntry;
 /** `previews`: the preview files whose tags are in it. A change to one is a change to the list. */
 export type StoryIndex = { entries: Map<string, Entry>; rows: Row[]; previews: string[] };
 
-/** An MDX file as it was read. What its page is called, and whose it is, is known next to the stories. */
+/** A docs page as its file was read. What the page is called, and whose it is, is known next to the stories. */
 type DocsFile = {
   importPath: string;
   parts: DocsPart[];
@@ -59,7 +61,7 @@ type DocsFile = {
   title?: string;
   of?: string;
 };
-type Parsed = StoryEntry[] | DocsFile;
+type Parsed = { stories: StoryEntry[]; docs?: DocsFile };
 /** The files the index read, by path, kept while they do not change. */
 export type IndexCache = Map<string, Promise<Parsed>>;
 
@@ -149,21 +151,24 @@ const importedName = (specifier: ESTree.ImportDeclarationSpecifier) =>
         ? specifier.imported.name
         : specifier.imported.value;
 
-/** The `/** ... *\/` comment that ends right before `position`. */
-function docComment(code: string, position: number) {
+const lineAt = (code: string, position: number) => code.slice(0, position).split('\n').length;
+
+/** The `/** ... *\/` comment that ends right before `position`: its text, line by line, and the line of the file it starts on. */
+function commentAbove(code: string, position: number) {
   const match = /\/\*\*((?:[^*]|\*(?!\/))*)\*\/\s*$/.exec(code.slice(0, position));
-  return match?.[1]
-    .split('\n')
-    .map((line) => line.replace(/^\s*\*? ?/, ''))
-    .join('\n')
-    .trim();
+  if (!match) return;
+  const lines = match[1].split('\n').map((line) => line.replace(/^\s*\*? ?/, ''));
+  return { text: lines.join('\n'), line: lineAt(code, match.index) };
 }
+
+/** A story file that is a docs page too, by its name. */
+const isDocs = (file: string) => /\.docs\.[cm]?[jt]sx?$/.test(file);
 
 export async function parseStoryFile(
   file: string,
   root: string,
   resolve: Resolve,
-): Promise<StoryEntry[]> {
+): Promise<Parsed> {
   const code = await readFile(file, 'utf8');
   // Without brackets in the tree, as `parseAstAsync` gave it: `component: (Button)` is `Button`.
   const { program, errors } = parseSync(file, code, { preserveParens: false });
@@ -175,6 +180,7 @@ export async function parseStoryFile(
   const imports = new Map<string, { source: string; imported: string }>();
   let metaName: string | undefined;
   let metaInput: ESTree.Expression | undefined;
+  let metaStart = 0;
   /** What `.meta(…)` is called on: the preview, as the file imports it. */
   let previewName: string | undefined;
   const stories: {
@@ -211,6 +217,7 @@ export async function parseStoryFile(
       if (method.name === 'meta') {
         metaName = id.name;
         metaInput = input;
+        metaStart = statement.start;
         previewName = object.type === 'Identifier' ? object.name : undefined;
       } else if (
         statement.type === 'ExportNamedDeclaration' &&
@@ -226,7 +233,7 @@ export async function parseStoryFile(
       }
     }
   }
-  if (!metaName) return [];
+  if (!metaName) return { stories: [] };
 
   const importPath = `/${path.relative(root, file).split(path.sep).join('/')}`;
   const previewImport = previewName ? imports.get(previewName) : undefined;
@@ -246,7 +253,7 @@ export async function parseStoryFile(
     const problem = (at: Node, what: string) =>
       problems.push({
         file: path.relative(root, file),
-        line: code.slice(0, at.start).split('\n').length,
+        line: lineAt(code, at.start),
         message: `this is ${what}`,
       });
     const parameters = readToolbarParameters(node as unknown as Node, problem);
@@ -310,19 +317,50 @@ export async function parseStoryFile(
       ...(globals && { globals }),
       ...(problems.length > 0 && { problems }),
       metaTags: (value(metaInput, 'tags') as string[] | undefined) ?? [],
-      description: docComment(code, story.start),
-      line: code.slice(0, story.start).split('\n').length,
+      description: commentAbove(code, story.start)?.text.trim(),
+      line: lineAt(code, story.start),
       code: code.slice(story.start, story.end),
       component,
     });
   }
-  return [...byExport.values()];
+  const read = { stories: [...byExport.values()] };
+  if (!isDocs(file)) return read;
+
+  const files = new Map<string, string | undefined>();
+  for (const { source } of imports.values())
+    if (!files.has(source)) files.set(source, (await resolve(source, file))?.replace(/\?.*$/, ''));
+  /** What a name in the comment refers to: a story of this file, `Stories.Sending` of a file it imports whole, or an import. */
+  const find = (name: string): ImportRef | undefined => {
+    if (byExport.has(name)) return { $import: { file, name } };
+    const [head, member, ...more] = name.split('.');
+    const from = imports.get(head);
+    const importedFile = from && files.get(from.source);
+    if (!importedFile || more.length > 0 || (member && from.imported !== '*')) return;
+    return { $import: { file: importedFile, name: member ?? from.imported } };
+  };
+  const comment = commentAbove(code, metaStart);
+  return {
+    ...read,
+    docs: {
+      importPath,
+      title,
+      parts: comment
+        ? await splitComment(comment.text, { line: comment.line, find })
+        : [
+            {
+              type: 'problem',
+              message: `${importPath.slice(1)} has no page: the doc comment right above its meta, \`/** … */\`, is the page.`,
+            },
+          ],
+      inline: [],
+    },
+  };
 }
 
 const autoTitle = (importPath: string) =>
   importPath
     .replace(/^\/(src\/)?/, '')
-    .replace(/\.(stories\.\w+|mdx)$/, '')
+    .replace(/\.((stories|docs)\.\w+|mdx)$/, '')
     .split('/')
     .filter((part, i, parts) => part !== parts[i - 1])
     .join('/');
@@ -336,7 +374,7 @@ export async function parseDocsFile(
   root: string,
   resolve: Resolve,
   modules: Modules,
-): Promise<DocsFile> {
+): Promise<Parsed> {
   const importPath = `/${path.relative(root, file).split(path.sep).join('/')}`;
   const { parts, inline, warnings } = await splitMdx(await readFile(file, 'utf8'), file, {
     modules,
@@ -354,11 +392,14 @@ export async function parseDocsFile(
       message: `<Meta of> takes a story file that this file imports whole: \`import * as ButtonStories from './Button.stories'\`, and then \`of={ButtonStories}\`.`,
     });
   return {
-    importPath,
-    parts,
-    inline,
-    title: typeof title === 'string' ? title : undefined,
-    of: of?.$import?.name === '*' ? of.$import.file : undefined,
+    stories: [],
+    docs: {
+      importPath,
+      parts,
+      inline,
+      title: typeof title === 'string' ? title : undefined,
+      of: of?.$import?.name === '*' ? of.$import.file : undefined,
+    },
   };
 }
 
@@ -420,15 +461,16 @@ export async function buildIndex(
     read.getOrInsertComputed(file, async () =>
       readPreview(file, await readFile(file, 'utf8').catch(() => ''), root),
     );
+  // A docs file is a page: the sidebar has a row for that, and for a story of it that is tagged `dev`.
   const startOf = async (story: StoryEntry) => [
     ...DEFAULT_TAGS,
     ...projectTags,
     ...(story.preview ? (await previewOf(story.preview)).tags : []),
+    ...(isDocs(story.importPath) ? ['!dev'] : []),
   ];
   const stories = await Promise.all(
     perFile
-      .filter((parsed): parsed is StoryEntry[] => Array.isArray(parsed))
-      .flat()
+      .flatMap((parsed) => parsed.stories)
       .map(async (story) => {
         // The toolbar's parameters: the preview file's, and the meta's and the story's over them.
         const parameters = mergeParameters<ToolbarParameters>(
@@ -449,7 +491,13 @@ export async function buildIndex(
       }),
   );
 
-  // A prop that names an import names a story or a story file, where the import is one.
+  const docsFiles = perFile.flatMap((parsed) => parsed.docs ?? []);
+  const documentedBy = (docs: DocsFile) =>
+    docs.of ? stories.find((story) => path.join(root, story.importPath) === docs.of) : undefined;
+  const titleOf = (docs: DocsFile) =>
+    documentedBy(docs)?.title ?? docs.title ?? autoTitle(docs.importPath);
+
+  // A prop that names an import names a story or a story file, where the import is one. A docs file is one too, also without stories.
   const link = (prop: BlockProp): BlockProp => {
     if (Array.isArray(prop)) return prop.map(link);
     if (typeof prop !== 'object' || prop === null) return prop;
@@ -458,20 +506,18 @@ export async function buildIndex(
     const { file, name } = (prop as ImportRef).$import;
     const from = stories.filter((story) => path.join(root, story.importPath) === file);
     const story = from.find((story) => story.exportName === name);
-    return story
-      ? { $story: story.id }
-      : name === '*' && from.length > 0
-        ? { $stories: from[0].componentId }
-        : prop;
+    if (story) return { $story: story.id };
+    if (name !== '*') return prop;
+    const page = docsFiles.find((docs) => path.join(root, docs.importPath) === file);
+    const title = from[0]?.title ?? (page && titleOf(page));
+    return title === undefined ? prop : { $stories: toId(title) };
   };
 
   // The written pages first: a page of a component stands before its stories, and takes the place of a generated one.
   const written = new Map<string, DocsEntry>();
-  for (const docs of perFile.filter((parsed): parsed is DocsFile => !Array.isArray(parsed))) {
-    const documented = docs.of
-      ? stories.find((story) => path.join(root, story.importPath) === docs.of)
-      : undefined;
-    const title = documented?.title ?? docs.title ?? autoTitle(docs.importPath);
+  for (const docs of docsFiles) {
+    const documented = documentedBy(docs);
+    const title = titleOf(docs);
     // A page that names a title which has stories is the page of those too.
     const of =
       documented?.componentId ??
@@ -491,7 +537,9 @@ export async function buildIndex(
         ? { ...part, props: link(part.props) as Record<string, BlockProp> }
         : part.type === 'component'
           ? { ...part, children: part.children.map(linked) }
-          : part;
+          : part.type === 'prose' && part.links
+            ? { ...part, links: part.links.map((to) => ({ ...to, of: link(to.of) })) }
+            : part;
     const parts = (page.parts = docs.parts.map(linked));
     // A page has one file. A second file that says it is the same page is not taken, and the page says so.
     const first = written.get(page.id);
@@ -584,8 +632,9 @@ export async function buildIndex(
     const pages = all.filter(shown);
     if (pages.length === 0) continue;
     const parts = title.split('/');
-    // A page on its own is a leaf at its own title; a component is a branch with its pages below.
-    const branches = pages[0].type === 'docs' && !pages[0].of ? parts.slice(0, -1) : parts;
+    // A docs page on its own is a leaf at its title; a component is a branch with its pages below.
+    const alone = pages.length === 1 && pages[0].type === 'docs';
+    const branches = alone ? parts.slice(0, -1) : parts;
     const shared = branches.findIndex((part, i) => open[i] !== part);
     for (let depth = shared === -1 ? branches.length : shared; depth < branches.length; depth++) {
       const type =

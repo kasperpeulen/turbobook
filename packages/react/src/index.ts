@@ -46,7 +46,8 @@ export type MetaInput<
   TTypes extends AddonTypes = {},
 > = Annotations<ComponentProps<TComponent>, TTypes> & {
   title?: string;
-  component: TComponent;
+  /** What the stories show, unless they have a `render` of their own. */
+  component?: TComponent;
 };
 export type StoryInput<TArgs = Args, TTypes extends AddonTypes = {}> = Annotations<
   TArgs,

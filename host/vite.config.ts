@@ -22,7 +22,7 @@ export default defineConfig({
       stories: [
         '../packages/turbobook/src/manager/components/ui/*.stories.tsx',
         '../packages/*/src/**/*.stories.tsx',
-        'src/**/*.stories.tsx',
+        'src/**/*.{stories,docs}.tsx',
         'src/**/*.mdx',
       ],
       // Each addon is an imported function, and each is listed once more in .turbobook/preview.tsx.

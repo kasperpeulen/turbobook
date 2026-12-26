@@ -64,12 +64,101 @@
   padding-left: 24px;
   list-style: decimal;
 }
+/* Keep the bullet on ordinary items in a mixed list. */
+:is(.turbobook-prose li, li.turbobook-md).task-list-item {
+  list-style: none;
+}
+:is(
+    .turbobook-prose .task-list-item input,
+    .task-list-item input.turbobook-md
+  )[type='checkbox']:disabled {
+  appearance: none;
+  display: inline-grid;
+  place-content: center;
+  margin: 0 6px 0 -24px;
+  width: 14px;
+  height: 14px;
+  vertical-align: -2px;
+  border: 1px solid light-dark(#707982, #adb6c0);
+  border-radius: 3px;
+
+  &:checked {
+    background: light-dark(#006deb, #479dff);
+    border-color: transparent;
+  }
+  &:checked::after {
+    content: '';
+    box-sizing: border-box;
+    margin-bottom: 2px;
+    width: 5px;
+    height: 9px;
+    border: solid light-dark(white, #1b1c1d);
+    border-width: 0 2px 2px 0;
+    rotate: 45deg;
+  }
+}
+/* Only a prose part, since the article also holds the Controls and ArgTypes tables. */
+:is(.turbobook-prose-part table, table.turbobook-md) {
+  display: block;
+  overflow-x: auto;
+  margin: 16px 0;
+  border-collapse: collapse;
+  font-size: 14px;
+  line-height: 20px;
+}
+:is(.turbobook-prose-part :is(th, td), :is(th, td).turbobook-md) {
+  padding: 8px clamp(8px, 2vw, 16px);
+  border: 1px solid var(--turbobook-prose-border);
+  vertical-align: top;
+}
+:is(.turbobook-prose-part th, th.turbobook-md) {
+  background: var(--turbobook-prose-muted);
+  font-weight: 700;
+  text-wrap: balance;
+}
+:is(.turbobook-prose-part th, th.turbobook-md):not([align]) {
+  text-align: start;
+}
 :is(.turbobook-prose blockquote, blockquote.turbobook-md) {
   padding-left: 16px;
   border-left: 4px solid var(--turbobook-prose-border);
 }
 :is(.turbobook-prose blockquote > *, blockquote.turbobook-md > *) {
   margin: 0;
+}
+.turbobook-prose .markdown-alert {
+  margin: 16px 0;
+  padding: 4px 16px;
+  border-left: 4px solid var(--alert);
+}
+.turbobook-prose .markdown-alert-note {
+  --alert: var(--component);
+}
+.turbobook-prose .markdown-alert-tip {
+  --alert: var(--positive-foreground);
+}
+.turbobook-prose .markdown-alert-important {
+  --alert: light-dark(#7041b8, #c49aff);
+}
+.turbobook-prose .markdown-alert-warning {
+  --alert: var(--warning-foreground);
+}
+.turbobook-prose .markdown-alert-caution {
+  --alert: var(--destructive);
+}
+.turbobook-prose .markdown-alert-title {
+  display: flex;
+  align-items: center;
+  margin: 0;
+  color: var(--alert);
+  fill: currentColor;
+  font-weight: 700;
+}
+.turbobook-prose .markdown-alert > :nth-child(2) {
+  margin-top: 4px;
+}
+.turbobook-prose .markdown-alert > :last-child {
+  margin-bottom: 0;
 }
 :is(.turbobook-prose a, a.turbobook-md) {
   color: var(--turbobook-prose-link);

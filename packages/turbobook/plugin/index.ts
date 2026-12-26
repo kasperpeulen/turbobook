@@ -51,7 +51,7 @@ const previewFile = (root: string) =>
     .find(existsSync);
 
 export function turbobook({
-  stories = ['src/**/*.stories.{ts,tsx,js,jsx}', 'src/**/*.mdx'],
+  stories = ['src/**/*.{stories,docs}.{ts,tsx,js,jsx}', 'src/**/*.mdx'],
   addons = [],
   base = '/__turbobook',
   outDir = 'turbobook-static',
@@ -671,10 +671,16 @@ export function turbobook({
             ? { code: code.replace(/font-display:\s*optional/g, 'font-display: block'), map: null }
             : undefined;
         if (!api || id.includes('?')) return;
-        if (isTestFile(id)) readAgain?.(id);
+        if (!isTestFile(id)) return;
+        readAgain?.(id);
         // A story that is not a test (`!test`, or a piece of a docs page) runs only when every story does, and passes whatever it reports.
         const here = (await storiesIn(id)).filter((story) => everyStory || isTest(story));
-        if (here.length === 0) return;
+        // A docs page of words alone, or a file whose stories all say `!test`: to Vitest a file without a test is a mistake.
+        if (here.length === 0)
+          return {
+            code: `${code}\nimport { test as __turbobookTest } from 'vitest';\n__turbobookTest.skip('No story here is a test', () => {});\n`,
+            map: null,
+          };
         // With `screenshots` every story starts with the tag, so `!screenshot` takes it away.
         const shot = (story: StoryEntry) => story.tags.includes('screenshot');
         const js = JSON.stringify;

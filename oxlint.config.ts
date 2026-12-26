@@ -24,4 +24,12 @@ export default defineConfig({
     // takes a terminal's colour codes out of an assertion's message (`preview/run.ts`, `plain`).
     'eslint/no-control-regex': 'off',
   },
+  overrides: [
+    {
+      // The page of a docs file is its doc comment, which names what the file imports (`{@link
+      // ThreadStories.ReadOnly}`). TypeScript counts that as a use, and Oxlint does not.
+      files: ['**/*.docs.{ts,tsx}'],
+      rules: { 'eslint/no-unused-vars': 'off' },
+    },
+  ],
 });
