@@ -7,7 +7,7 @@ import { glob, mkdir, readFile, rename, rm, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
 
-import { normalizePath, type Plugin, type ResolvedConfig } from 'vite';
+import { normalizePath, searchForWorkspaceRoot, type Plugin, type ResolvedConfig } from 'vite';
 
 import type { Host, Server } from '../src/manager/server.tsx';
 import { createApp, type App } from '../src/server/app.ts';
@@ -237,13 +237,20 @@ export function turbobook({
             '@jridgewell/trace-mapping',
           ].map((name) => `turbobook > ${name}`),
         },
-        // The dev server watches the project's folder, and the static build is written into it. Vite
-        // leaves out its own `build.outDir`, which in dev is not this one: a build next to a running
-        // dev server made it load every open page again, once per page the build wrote.
-        // (`watch: null` is a user who switched watching off, and stays that.)
-        ...(command === 'serve' &&
-          userConfig.server?.watch !== null && {
-            server: {
+        ...(command === 'serve' && {
+          server: {
+            // A project can have this package as a link, outside the folders Vite serves files from.
+            fs: {
+              allow: [
+                ...(userConfig.server?.fs?.allow ? [] : [searchForWorkspaceRoot(root)]),
+                searchForWorkspaceRoot(pkgDir),
+              ],
+            },
+            // The dev server watches the project's folder, and the static build is written into it. Vite
+            // leaves out its own `build.outDir`, which in dev is not this one: a build next to a running
+            // dev server made it load every open page again, once per page the build wrote.
+            // (`watch: null` is a user who switched watching off, and stays that.)
+            ...(userConfig.server?.watch !== null && {
               watch: {
                 ignored: [
                   (file: string) =>
@@ -252,8 +259,9 @@ export function turbobook({
                     ),
                 ],
               },
-            },
-          }),
+            }),
+          },
+        }),
         ...(building && {
           builder: {
             buildApp: (builder) =>
@@ -565,24 +573,28 @@ export function turbobook({
     // The project that runs the stories is the one named `turbobook`, or `<project>:turbobook` in a
     // workspace of several. What only this plugin knows is filled in here, in place: what the
     // config it extends says about other tests (`include`, `setupFiles`) is not for this one.
-    config(userConfig) {
-      const test = userConfig.test;
-      const name = typeof test?.name === 'object' ? test.name.label : test?.name;
-      if (!test || !(name === NAME || name?.endsWith(`:${NAME}`))) return;
-      test.include = testFiles;
-      test.setupFiles = [];
-      // The runs of the dev server and the build (every story) look at what a story reports, and make no pictures: those are a command line's.
-      test.provide = {
-        ...test.provide,
-        turbobook: {
-          pictures:
-            everyStory || !screenshots
-              ? []
-              : typeof screenshots === 'object'
-                ? screenshots.platforms
-                : ['linux'],
-        },
-      };
+    // Before any other plugin's: what a plugin adds to it is for every test of the app.
+    config: {
+      order: 'pre',
+      handler(userConfig) {
+        const test = userConfig.test;
+        const name = typeof test?.name === 'object' ? test.name.label : test?.name;
+        if (!test || !(name === NAME || name?.endsWith(`:${NAME}`))) return;
+        test.include = testFiles;
+        test.setupFiles = [];
+        // The runs of the dev server and the build (every story) look at what a story reports, and make no pictures: those are a command line's.
+        test.provide = {
+          ...test.provide,
+          turbobook: {
+            pictures:
+              everyStory || !screenshots
+                ? []
+                : typeof screenshots === 'object'
+                  ? screenshots.platforms
+                  : ['linux'],
+          },
+        };
+      },
     },
 
     // A config that does not list that project itself is given it, once for every config that has

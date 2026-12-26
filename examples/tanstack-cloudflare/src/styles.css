@@ -1,0 +1,13 @@
+body {
+  max-width: 40rem;
+  margin: 0 auto;
+  padding: 2rem 1rem;
+  font: 1rem/1.5 system-ui;
+  color: #1f2933;
+}
+a {
+  color: #0b63ce;
+}
+[role='alert'] {
+  color: #b42318;
+}

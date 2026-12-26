@@ -23,7 +23,7 @@ import { callerOf, where, type Site } from './where.ts';
 
 type Options = {
   /** Shows the story. Given when the play function does that itself: otherwise the story is on the page already. */
-  mount?: () => void;
+  mount?: () => Promise<void>;
   /** What an error says, as a report carries it. */
   describe: (error: unknown) => ErrorInfo;
 };
@@ -50,12 +50,12 @@ export async function play(
     group,
     steps,
     settled,
-  } = playContext(context, describe, () => {
+  } = playContext(context, describe, async () => {
     if (!mount)
       throw new Error(
         'This story was shown before its play function ran. A play function that shows the story itself takes `mount` in its parameter: `play: async ({ mount }) => { … }`.',
       );
-    mount();
+    await mount();
     shown = true;
   });
   let failure: { error: unknown; says: ErrorInfo } | undefined;
@@ -119,7 +119,11 @@ export async function play(
  * that play function says, with the place in the author's file it came from. `group` is a step
  * that other steps happen in.
  */
-function playContext(context: StoryContext, describe: Options['describe'], mount: () => void) {
+function playContext(
+  context: StoryContext,
+  describe: Options['describe'],
+  mount: () => Promise<void>,
+) {
   // Aborted when another run takes the place of this one. The next step then throws, so a play
   // function ends at its next step and not at its last line. And it says nothing more: a late
   // word would be heard as the next run's.
@@ -302,7 +306,16 @@ function playContext(context: StoryContext, describe: Options['describe'], mount
   const step = (label: string, body: (context: PlayContext) => unknown) =>
     group('step', [label], callerOf(step), () => body(playing));
   const mountStory = () =>
-    record('mount', [], async () => (mount(), canvas), { site: callerOf(mountStory), waits: true });
+    record(
+      'mount',
+      [],
+      async () => {
+        await mount();
+        // A whole app is on the page itself, and not in the element the story was given.
+        return queries('canvas', context.canvasElement);
+      },
+      { site: callerOf(mountStory), waits: true },
+    );
 
   const waitForIt: typeof waitFor = (callback, options) =>
     record(

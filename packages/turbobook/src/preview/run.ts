@@ -181,7 +181,7 @@ export function runStory(
     }
     onShow?.();
     paint(context.globals, context.parameters);
-    story.render(canvas, context, (error) => fail(error, true));
+    return story.render(canvas, context, (error) => fail(error, true));
   };
 
   async function execute() {
@@ -214,17 +214,23 @@ export function runStory(
     await styled;
     if (signal.aborted) return;
 
-    const mount = () => {
+    const mount = async () => {
       // The story before this one stayed on the page until now. The renderer swaps the two.
-      show();
-      if (failed) throw signal.reason;
+      const arriving = show();
+      // One that takes a while is waited for, unless the run fails or another one takes its place meanwhile.
+      if (arriving)
+        await Promise.race([
+          arriving,
+          new Promise((resolve) => signal.addEventListener('abort', resolve, { once: true })),
+        ]);
+      signal.throwIfAborted();
       mounted = true;
       storyShown();
       report(reports.render, { phase: 'rendered', ms: ms() });
       measure();
     };
     // A play function that takes `mount` goes first, and shows the story when it is ready to.
-    if (!playing || !story.mountsItself) mount();
+    if (!playing || !story.mountsItself) await mount();
     let failure: { error: unknown; says?: ErrorInfo } | undefined;
     if (playing) {
       const { play } = await playing;
@@ -290,7 +296,7 @@ export function runStory(
       if (!context) return;
       context.globals = story.globals(current.globals);
       context.args = story.args(current.args, context.globals);
-      if (mounted) show();
+      if (mounted) void show();
     },
     measure,
   };

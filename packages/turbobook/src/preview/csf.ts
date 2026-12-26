@@ -300,8 +300,12 @@ export type Story = ReturnType<typeof compose> & {
   input: { name?: string };
   /** The meta's component. */
   component?: unknown;
-  /** Shows the story in `target`, or shows it again with what `context` now holds. One context is one mounted story. */
-  render(target: HTMLElement, context: StoryContext, onError: (error: Error) => void): void;
+  /** Shows the story in `target`, or shows it again with what `context` now holds. One context is one mounted story. A promise: the story is there once it resolves. */
+  render(
+    target: HTMLElement,
+    context: StoryContext,
+    onError: (error: Error) => void,
+  ): void | Promise<void>;
   /**
    * Runs the story in `canvas`: its loaders, its `beforeEach` hooks, the story shown, its play
    * function, its `afterEach` hooks, each reporting what it does (`run.ts`). CSF4's `run`. The story

@@ -1,0 +1,29 @@
+{
+  "name": "example-tanstack-cloudflare",
+  "private": true,
+  "description": "An app on TanStack Start and Cloudflare Workers with a D1 database. Its stories are pages of the whole app: the Worker and the database run in the tab.",
+  "type": "module",
+  "scripts": {
+    "dev": "vite --port ${PORT:-6730} --strictPort --host 0.0.0.0",
+    "test:stories": "vitest run"
+  },
+  "dependencies": {
+    "@tanstack/react-router": "1.171.0",
+    "@tanstack/react-start": "1.170.1",
+    "react": "19.3.1",
+    "react-dom": "19.3.1"
+  },
+  "devDependencies": {
+    "@cloudflare/workers-types": "^5.20261223.1",
+    "@turbobook/tanstack-cloudflare": "workspace:*",
+    "@types/react": "^19.3.3",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^6.3.1",
+    "@vitest/browser-playwright": "5.1.2",
+    "playwright": "1.65.2",
+    "turbobook": "workspace:*",
+    "vite": "8.4.1",
+    "vitest": "5.1.2",
+    "vitest-plugin-tanstack-cloudflare": "https://pkg.pr.new/kasperpeulen/vitest-plugin-tanstack-cloudflare@a45c98a"
+  }
+}

@@ -2,6 +2,7 @@
 // file, and each test calls the story's own `run` (`host.ts`). Every run outside a tab goes through
 // it: `vitest` on a command line (the plugin hands it to Vitest, `index.ts`), and the runner of the
 // dev server and the static build (`runner-process.ts`).
+import { existsSync } from 'node:fs';
 import path from 'node:path';
 
 /** The width a story is run at: a story frame in a docs article at full width (1000px, minus padding and border). */
@@ -22,6 +23,9 @@ export const STORY_MS = 10_000;
 
 type Browser = 'chromium' | 'firefox' | 'webkit';
 
+/** Not every Linux has Chrome, where Chromium is what people have. Playwright's own Chromium runs the stories there. */
+const chromeIsThere = process.platform !== 'linux' || existsSync('/opt/google/chrome/chrome');
+
 export async function browserOptions(browser: Browser = 'chromium') {
   const { playwright } = await import('@vitest/browser-playwright');
   return {
@@ -29,7 +33,7 @@ export async function browserOptions(browser: Browser = 'chromium') {
     headless: true,
     // The Chrome that is installed, as the people who read a Turbobook have it. Another browser is Playwright's own build.
     provider: playwright({
-      ...(browser === 'chromium' && { launchOptions: { channel: 'chrome' } }),
+      ...(browser === 'chromium' && chromeIsThere && { launchOptions: { channel: 'chrome' } }),
       // A test asks for no motion, as a person can. What animates and honours that (the manager
       // does) is at its end at once, so what a test sees does not depend on how fast its machine
       // is: a closing menu is gone, not fading for as long as the machine takes.

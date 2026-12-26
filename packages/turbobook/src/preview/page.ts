@@ -114,8 +114,18 @@ const styles = (hrefs: string[] = []) =>
       ),
   );
 
-function fresh() {
+/**
+ * The document is about to load again. A story that is a whole app is at an address of its own by
+ * then, and what loads again is this page: so its address is put back first, past what the app's
+ * router has put in place of `history`'s methods.
+ */
+function leave() {
   leaving = true;
+  if (current)
+    History.prototype.replaceState.call(history, null, '', storyPageUrl(base, current.state));
+}
+function fresh() {
+  leave();
   location.reload();
 }
 
@@ -231,9 +241,11 @@ window.navigation?.addEventListener('navigate', (event) => {
   // A page without a host made its own history with `showStory`: Back and Forward there are its own too.
   const own =
     isPageState(event.info) || (event.navigationType === 'traverse' && window.parent === window);
-  if (!current || leaving || !event.canIntercept || !own) return;
   const next = parseStoryPageUrl(base, event.destination.url);
   if (!next) return;
+  // An address of this page is never the story's to follow, which can be an app with a router.
+  event.stopImmediatePropagation();
+  if (!current || leaving || !event.canIntercept || !own) return;
   const reload = event.navigationType === 'reload';
   const sameStory = next.storyId === current.state.storyId;
   // A run that left nothing on the page has nothing to show again: it gets another try with its next state.
@@ -304,7 +316,7 @@ if (import.meta.hot) {
   // What failed may be fixed by what was just applied: a file that did not compile, a component that threw.
   import.meta.hot.on('vite:beforeUpdate', () => void updates++);
   import.meta.hot.on('vite:afterUpdate', () => current && failed(current) && start(current.state));
-  import.meta.hot.on('vite:beforeFullReload', () => void (leaving = true));
+  import.meta.hot.on('vite:beforeFullReload', leave);
 }
 
 const first = parseStoryPageUrl(base, location.href);

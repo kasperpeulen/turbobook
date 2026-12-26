@@ -520,7 +520,7 @@ An address that is not there keeps the shell: the build writes `404.html`, the m
 
 - **CSF4 only**, Storybook's newest story format: `definePreview`, `preview.meta`, `meta.story`.
 - **Vite only.**
-- **Two renderers**, React and Vue: each a package of its own (`@turbobook/react`, `@turbobook/vue`) that the preview file imports `definePreview` from. The manager is React in every project, so a project's own docs components are React in a Vue project too.
+- **Two renderers**, React and Vue: each a package of its own (`@turbobook/react`, `@turbobook/vue`) that the preview file imports `definePreview` from. The manager is React in every project, so a project's own docs components are React in a Vue project too. A third package, `@turbobook/tanstack-cloudflare`, shows no component: its stories are pages of a whole TanStack Start app, with its Cloudflare Worker and its database in the tab. See [the reference](docs/reference.md#a-story-of-a-whole-app-tanstack-start-on-cloudflare).
 - **No compatibility** with Storybook's URLs (`?path=`), its `index.json`, its `iframe.html` or its addon API.
 - **No "Clear all statuses"** in the test widget. A status is of the story's current source or it is not there: when a file changes, the status of what it reaches goes by itself, so there is nothing stale to clear.
 - **No count on the Controls tab.** A tab says only what the page already has (a fact of a run, or what the tab heard), so no tab costs a request. The rows of Controls are in an answer only its own panel asks for, so a page opened on another panel would ask for it just for one number.
@@ -530,6 +530,8 @@ An address that is not there keeps the shell: the build writes `404.html`, the m
 As of 4 December 2026.
 
 **Built, on `main`.** Everything in the ten choices above, except what they mark as not built or not solved. Every run outside the tab is a Vitest test that calls the story's own run, with pictures of every story kept on CI's Linux. An accessibility check runs on the story page, and its panel lists what it found. The sidebar shows how each story's last run went, and its test widget asks for a run of every story, a component or one story, with watch mode. A command line and a Node SDK give agents and programs the same data, with a dev server running or without one.
+
+A story can also be a page of a whole app on TanStack Start and Cloudflare Workers, by `vitest-plugin-tanstack-cloudflare`: on a dev server and under Vitest, and not yet in a static build. It was tried on a small example, which CI runs, and on a copy of one production app.
 
 **Decided, not built.** Decided on 4 December 2026, on a review of the design, and can still be reversed.
 
