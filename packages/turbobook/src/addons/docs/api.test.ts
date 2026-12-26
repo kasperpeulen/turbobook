@@ -290,6 +290,7 @@ test('prose passes as it is, and a piece of the author’s JSX is its inline sto
       {
         type: 'frame',
         story: { id: 'example-button--docs-inline-1', name: 'Docs inline 1', height: 120 },
+        inline: true,
       },
     ],
   );

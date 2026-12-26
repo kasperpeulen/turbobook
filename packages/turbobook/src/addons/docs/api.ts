@@ -42,7 +42,7 @@ export type ArticlePart =
   | { type: 'heading'; level: 1 | 2 | 3; text: string; id?: string }
   | { type: 'subtitle'; text: string }
   /** A story in its frame and nothing around it: `<Story>`, and a piece of the author's own JSX. */
-  | { type: 'frame'; story: DocsStory }
+  | { type: 'frame'; story: DocsStory; inline?: true }
   /** A story in its frame, and under it the story's code, open or not. `toolbar`: reload, zoom, and a link to its own page above it. */
   | { type: 'canvas'; story: DocsStory; code?: StoryCode; open?: boolean; toolbar?: boolean }
   | { type: 'source'; code: StoryCode; storyId?: string }
@@ -372,7 +372,13 @@ const article = (context: Context, all: StoryEntry[], parts: DocsPart[]): Promis
         case 'inline': {
           const story = all.find((story) => story.id === inlineStoryId(context.page.id, part.n));
           return story
-            ? [{ type: 'frame', story: (await frame(context, story, { withCode: false })).story }]
+            ? [
+                {
+                  type: 'frame',
+                  story: (await frame(context, story, { withCode: false })).story,
+                  inline: true,
+                },
+              ]
             : [];
         }
         case 'component':

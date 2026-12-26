@@ -327,28 +327,45 @@ check(
   shownOnly,
 );
 
-// On a phone a story has all of the screen, and what is written around it keeps its margin. A frame
-// inside a docs component (the last one here) has the room that component gives it.
+// On a phone a story has all of the screen, and the text around it keeps its margin. So do the author's
+// own JSX, which can be a sentence, and a story inside a docs component, which has the room that gives it.
 await page.setViewportSize({ width: 390, height: 844 });
-await page.goto(`${base}/docs/introduction--docs`, { waitUntil: 'load' });
-const narrow = await docs.evaluate((element) => {
-  const across = (found: Element) => {
-    const { left, right } = found.getBoundingClientRect();
-    return [left, right];
-  };
-  return {
-    frames: [...element.querySelectorAll('iframe')].map(across),
-    text: across(element.querySelector('p')!),
-    scrolls: element.scrollWidth > element.clientWidth,
-  };
-});
+/** From where to where a frame of the page goes, or what holds it. */
+const across = async (id: string, story: string, found: string) => {
+  await page.goto(`${base}/docs/${id}`, { waitUntil: 'load' });
+  return docs
+    .locator(`[data-story="${story}"]`)
+    .first()
+    .locator(found)
+    .first()
+    .evaluate((element) => {
+      const { left, right } = element.getBoundingClientRect();
+      const { scrollWidth, clientWidth } = element.closest('[data-testid=docs]')!;
+      return [left, right, scrollWidth - clientWidth];
+    });
+};
+const narrow = {
+  canvas: await across('introduction--docs', 'example-button--primary', 'iframe'),
+  story: await across(
+    'changes-comments-post-instantly--docs',
+    'changes-comments-post-instantly--flow',
+    'iframe',
+  ),
+  jsx: await across('example-header--docs', 'example-header--docs-inline-1', 'iframe'),
+  callout: await across('introduction--docs', 'example-button--secondary', ':scope'),
+  inCallout: await across('introduction--docs', 'example-button--secondary', 'iframe'),
+};
+const [from, to] = narrow.callout;
 check(
-  'on a narrow screen a frame is as wide as the screen, and the text is not',
-  String(narrow.frames.slice(0, 2)) === '0,390,0,390' &&
-    narrow.frames.length === 3 &&
-    narrow.frames[2][0] > 20 &&
-    String(narrow.text) === '20,370' &&
-    !narrow.scrolls,
+  'on a narrow screen a story is as wide as the screen, and the text is not',
+  String(Object.values(narrow)) ===
+    String([
+      [0, 390, 0],
+      [0, 390, 0],
+      [20, 370, 0],
+      [from, to, 0],
+      [from + 1, to - 1, 0],
+    ]),
   narrow,
 );
 await page.setViewportSize({ width: 1440, height: 900 });

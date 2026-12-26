@@ -376,7 +376,7 @@ await choose('Viewport', 'Small mobile');
 await expect(
   'viewport: the frame has the size that is the item’s value',
   () => frame().evaluate((element: HTMLElement) => [element.offsetWidth, element.offsetHeight]),
-  [322, 570],
+  [320, 568],
 );
 await expect('viewport: the toolbar names it', () => tool('Viewport').innerText(), 'Small mobile');
 await zoomTo('200%');

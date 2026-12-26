@@ -110,7 +110,7 @@ export const AStoryThatFailed = meta.story({
 export const InAViewport = meta.story({
   parameters: page({ url: at(url, { globals: { viewport: { value: '320-240' } } }) }),
   play: ({ canvas, expect }) => {
-    expect(canvas.getByTitle('Shadcn/Button / Variants').getBoundingClientRect().width).toBe(322);
+    expect(canvas.getByTitle('Shadcn/Button / Variants').getBoundingClientRect().width).toBe(320);
   },
 });
 
