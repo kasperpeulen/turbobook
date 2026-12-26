@@ -472,7 +472,22 @@ const once = await grown();
 await page.waitForTimeout(500);
 expect('a story taller than its window is seen whole, once', once > diagram, true);
 expect('and grows no further', await grown(), once);
-// What is in a story later than the rest, as a picture is, is not cut off.
+await room('');
+// Nor without end when it follows its window with a delay.
+await page.reload();
+await bothRan();
+await drawn('who-calls-whom')
+  .locator('#turbobook-root > *')
+  .evaluate(
+    (story: HTMLElement) => void (story.style.cssText = 'height: 100vh; transition: height 0.25s'),
+  );
+await page.waitForTimeout(1500);
+const settled = await grown();
+await page.waitForTimeout(1000);
+expect('a story that follows its window slowly', await grown(), settled);
+// What is in a story a moment later than the rest is not cut off.
+await page.reload();
+await bothRan();
 await room('300px');
 await page.waitForTimeout(300);
 expect('a story that gets taller', await grown(), 300 + 32);
@@ -491,8 +506,8 @@ const narrow = await diagramHeights();
 expect('the height of a narrow diagram', narrow.split(',')[0], narrow.split(',')[1]);
 expect('which is another one', narrow !== `${diagram},${content}`, true);
 await page.reload();
-await drawn('who-calls-whom').getByText('The Worker').waitFor();
-await page.waitForTimeout(700);
+await bothRan();
+await page.waitForTimeout(300);
 expect('the height of a diagram that was opened narrow', await diagramHeights(), narrow);
 await page.setViewportSize({ width: 1440, height: 900 });
 await page.evaluate(() => void (window.__ended = ['the same document']));
