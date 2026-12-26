@@ -1,0 +1,416 @@
+// Stories that are pages of a whole app (`@turbobook/tanstack-cloudflare`), on their own story pages,
+// of a dev server or a static build: the example app's own tests see them in Vitest's page only.
+// Usage: PROJECT=examples/tanstack-cloudflare PORT=6730 pnpm node tools/dev.ts
+//        PROJECT=examples/tanstack-cloudflare pnpm node tools/app-check.ts [base] [--static] [--browser chrome|webkit]
+// WEBKIT_SERVER=ws://… is a Playwright server with WebKit, for a machine that has none of its own.
+import { rmSync } from 'node:fs';
+import { readFile, writeFile } from 'node:fs/promises';
+import path from 'node:path';
+
+import { chromium, webkit } from 'playwright-core';
+
+import {
+  managerHref,
+  reports,
+  type RenderFact,
+} from '../packages/turbobook/src/shared/contracts.ts';
+import type { Heard } from './heard.ts';
+import { project } from './project.ts';
+
+declare const window: Window & typeof globalThis & { __ended: string[] };
+
+const args = process.argv.slice(2);
+const isStatic = args.includes('--static');
+const origin = args.find((arg) => arg.startsWith('http')) ?? 'http://localhost:6730/__turbobook';
+const base = new URL(origin).pathname.replace(/\/$/, '');
+const server = process.env.WEBKIT_SERVER;
+const browser = await (args[args.indexOf('--browser') + 1] !== 'webkit'
+  ? chromium.launch({ channel: 'chrome' })
+  : server
+    ? webkit.connect(server)
+    : webkit.launch());
+const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
+const problems: string[] = [];
+const expect = (name: string, actual: unknown, expected: unknown) =>
+  actual !== expected &&
+  problems.push(`${name}: ${JSON.stringify(actual)}, expected ${JSON.stringify(expected)}`);
+const uncaught = (error: Error) => problems.push(`an error nobody caught: ${error.message}`);
+page.on('pageerror', uncaught);
+/** Files that the browser itself stopped loading, as the page that asked for them was left. */
+const stopped = new Set<string>();
+page.on('requestfailed', (request) => {
+  if (/cancel|abort/i.test(request.failure()?.errorText ?? ''))
+    stopped.add(new URL(request.url()).pathname);
+});
+
+// How every run ended, as the manager hears it.
+await page.addInitScript((kind) => {
+  window.__ended = [];
+  window.addEventListener('message', ({ data }: MessageEvent<Heard>) => {
+    const { phase } = (data?.kind === kind ? data.value : {}) as Partial<RenderFact>;
+    if (phase === 'played' || phase === 'failed') window.__ended.push(`${data.storyId} ${phase}`);
+  });
+}, reports.render.kind);
+const app = page.frameLocator('iframe');
+const ended = async (act: () => Promise<unknown>) => {
+  await page.evaluate(() => void (window.__ended = []));
+  await act();
+  const last = () => page.evaluate(() => window.__ended.at(-1));
+  await page.waitForFunction(() => window.__ended?.length > 0, undefined, { timeout: 10_000 });
+  // In Safari a document that the manager sends on while it loads says that it failed, and goes.
+  if ((await last())?.endsWith('failed')) await page.waitForTimeout(500);
+  return last();
+};
+const open = (name: string) => () => page.getByRole('treeitem', { name, exact: true }).click();
+const heading = () => app.getByRole('heading', { level: 1 }).textContent();
+/** Waits for a text of the app, and says whether it came. */
+const shows = (text: string) =>
+  app
+    .getByText(text)
+    .waitFor({ timeout: 10_000 })
+    .then(
+      () => true,
+      () => false,
+    );
+
+// A page of the app, with the database it was given, and the play function that used it.
+const visit = (storyId: string) => () =>
+  page.goto(
+    new URL(managerHref(base, { kind: 'story', storyId, args: {}, globals: {} }), origin).href,
+  );
+expect('the first story', await ended(visit('notes--one-note')), 'notes--one-note played');
+expect('its page', await heading(), 'Groceries');
+
+// Another story takes its place, in the same document: another page, and a database of its own.
+expect('a switch', await ended(open('Empty')), 'notes--empty played');
+expect('nothing of the story before', await shows('There are no notes yet.'), true);
+
+// The app is the app: its router, its server functions, its database.
+await app.getByLabel('Title').fill('Written by hand');
+await app.getByRole('button', { name: 'Add a note' }).click();
+expect('a note that was added', await shows('Nothing is written here yet.'), true);
+await app.getByRole('link', { name: 'All notes' }).click();
+expect('and is in the list', await shows('Written by hand'), true);
+expect(
+  'the manager stays where it was',
+  new URL(page.url()).pathname,
+  `${base}/story/notes--empty`,
+);
+
+// Reload runs the story again, from wherever the app is, and what was typed goes.
+await ended(() => page.getByRole('button', { name: 'Reload story' }).click());
+expect('a reload', await shows('There are no notes yet.'), true);
+
+// A tool of the canvas leaves the app as it is, also its address.
+await app.getByLabel('Title').fill('Half a title');
+await page
+  .getByRole('button', { name: /background/i })
+  .first()
+  .click();
+await page.getByRole('menuitemradio', { name: 'Dark' }).click();
+await page.waitForTimeout(300);
+expect('the text in a form', await app.getByLabel('Title').inputValue(), 'Half a title');
+expect('its address', new URL(page.frames()[1].url()).pathname, '/');
+
+// A story that is left before its page is there does not come back.
+await open('Not Found')();
+await ended(open('One Note'));
+await page.waitForTimeout(500);
+expect('the last one that was asked for', await heading(), 'Groceries');
+
+// Shown anew it is as it was.
+expect('back', await ended(open('Empty')), 'notes--empty played');
+expect('without the note', await shows('There are no notes yet.'), true);
+
+// The url is an arg, so Controls opens another page.
+await ended(open('One Note'));
+await page.getByRole('textbox', { name: 'url' }).fill('/');
+expect('another url', await shows('Add a note'), true);
+
+// Typed key by key, every key opens a page, and the field keeps the focus through all of them.
+await ended(visit('notes--one-note'));
+await page.getByRole('textbox', { name: 'url' }).fill('/');
+await page.keyboard.type('nowhere', { delay: 50 });
+expect(
+  'a url that is typed',
+  await page.getByRole('textbox', { name: 'url' }).inputValue(),
+  '/nowhere',
+);
+expect('and its page', await shows('There is no such page'), true);
+
+// The app can have a page at an address like a story page's own: it stays there.
+await page.getByRole('textbox', { name: 'url' }).fill('/preview/123');
+await page.waitForTimeout(800);
+await page
+  .getByRole('button', { name: /background/i })
+  .first()
+  .click();
+await page.getByRole('menuitemradio', { name: 'Dark' }).click();
+await page.waitForTimeout(300);
+expect('a page of the app at /preview', new URL(page.frames()[1].url()).pathname, '/preview/123');
+await app.locator('body').evaluate(() => location.assign('/preview/456'));
+await page.waitForTimeout(500);
+expect('and the next one', new URL(page.frames()[1].url()).pathname, '/preview/456');
+
+// A background that was chosen before is painted on the app's own body, also on its next page.
+const background = () =>
+  app.locator('body').evaluate((body) => getComputedStyle(body).backgroundColor);
+await ended(() =>
+  page.goto(
+    new URL(
+      managerHref(base, {
+        kind: 'story',
+        storyId: 'notes--one-note',
+        args: {},
+        globals: { backgrounds: { value: 'dark' } },
+      }),
+      origin,
+    ).href,
+  ),
+);
+expect('a background', await background(), 'rgb(51, 51, 51)');
+await app.locator('body').evaluate(() => location.assign('/'));
+expect('a page the browser loads', await shows('Add a note'), true);
+expect('its background', await background(), 'rgb(51, 51, 51)');
+
+/** Dev only: what a story leaves behind, of stories that are written for it. */
+async function leavesNothing() {
+  // Stories no app would have: one that waits, one whose loader fails, one whose page is slow to say.
+  // They are there for as long as this check runs.
+  const written = path.join(project, 'stories/app-check.stories.ts');
+  await writeFile(
+    written,
+    `// Written by tools/app-check.ts, and gone when it ends.
+import { env } from 'cloudflare:workers';
+
+import preview from '../.turbobook/preview.ts';
+
+const meta = preview.meta({ title: 'App Check', args: { url: '/' } });
+const write = (title: string) =>
+  env.DB.prepare("insert into notes (title, body) values (?, '')").bind(title).run();
+const told = (name: string) =>
+  new Promise((resolve) => window.addEventListener(name, resolve, { once: true }));
+
+export const Waits = meta.story({
+  beforeEach: async () => {
+    await told('go-on');
+    await write('Left behind by a story that waited');
+  },
+});
+export const FailsToLoad = meta.story({
+  loaders: async () => {
+    localStorage.setItem('left', 'behind');
+    await write('Left behind by a loader');
+    throw new Error('This loader fails.');
+  },
+});
+export const FailsWhileAnotherLoads = meta.story({
+  loaders: [
+    async () => {
+      throw new Error('This loader fails.');
+    },
+    async () => {
+      await told('go-on');
+      await write('Left behind by the other loader');
+    },
+  ],
+});
+export const Leaves = meta.story({
+  play: async ({ canvas }) => {
+    location.assign('/notes/404');
+    // Found because the page changed, and not because the time for another try had come.
+    await canvas.findByRole('heading', { name: 'There is no such page' }, { interval: 5000 });
+  },
+});
+export const Slow = meta.story({
+  render: async ({ url }) => {
+    await told('go-on');
+    return { url };
+  },
+});
+export const Plain = meta.story({});
+`,
+    // Not over a file that someone else has there.
+    { flag: 'wx' },
+  );
+  process.on('exit', () => rmSync(written, { force: true }));
+  for (const signal of ['SIGINT', 'SIGTERM', 'SIGHUP'] as const)
+    process.once(signal, () => process.exit(1));
+  for (let tries = 0; tries < 100; tries++) {
+    const rows = await fetch(`${origin}/api/sidebar.json`).then((response) => response.text());
+    if (rows.includes('app-check--plain')) break;
+    await page.waitForTimeout(100);
+  }
+  const goOn = () =>
+    app.locator('body').evaluate(() => void window.dispatchEvent(new Event('go-on')));
+  const none = async (name: string) => {
+    expect(`${name}: the list`, await shows('There are no notes yet.'), true);
+    expect(`${name}: nothing is left behind`, await app.getByText('Left behind').count(), 0);
+  };
+
+  // A story that is passed over while it loads does not hide the one before it, which is still busy.
+  await visit('app-check--waits')();
+  await app.locator('body').waitFor({ state: 'attached' });
+  await page.waitForTimeout(500);
+  let load = () => {};
+  const loading = new Promise<void>((resolve) => (load = resolve));
+  await page.route('**/preview/app-check--slow/entry.js*', async (route) => {
+    await loading;
+    await route.continue().catch(() => {});
+  });
+  await open('Slow')();
+  await page.waitForTimeout(50);
+  await ended(open('Plain'));
+  await goOn();
+  await page.waitForTimeout(200);
+  load();
+  await page.unroute('**/preview/app-check--slow/entry.js*');
+  // The browser loads the list once more, from the database.
+  await app.locator('body').evaluate(() => location.assign('/'));
+  await page.waitForTimeout(300);
+  await none('after two quick switches');
+
+  // What a loader did before it failed is gone for the next story.
+  expect(
+    'a loader that fails',
+    await ended(open('Fails To Load')),
+    'app-check--fails-to-load failed',
+  );
+  await ended(open('Plain'));
+  await none('after a loader that failed');
+  expect(
+    'and in the storage',
+    await app.locator('body').evaluate(() => localStorage.getItem('left')),
+    null,
+  );
+
+  // One of two loaders fails, and the other is still busy when the next story is asked for.
+  await open('Fails While Another Loads')();
+  await page.waitForTimeout(300);
+  await ended(open('Plain'));
+  await goOn();
+  await page.waitForTimeout(200);
+  await app.locator('body').evaluate(() => location.assign('/'));
+  await page.waitForTimeout(300);
+  await none('after a loader that was still busy');
+
+  // A query that waits sees the page the browser loads meanwhile.
+  expect('a query over two pages', await ended(open('Leaves')), 'app-check--leaves played');
+
+  // A background that is chosen while the page is on its way.
+  await visit('app-check--slow')();
+  await page.waitForTimeout(500);
+  await page
+    .getByRole('button', { name: /background/i })
+    .first()
+    .click();
+  await page.getByRole('menuitemradio', { name: 'Dark' }).click();
+  await ended(goOn);
+  expect('a background chosen while a page loads', await background(), 'rgb(51, 51, 51)');
+}
+if (!isStatic) await leavesNothing();
+
+// A docs page has several apps at once, each with a database of its own.
+await page.goto(new URL(`${base}/docs/map--docs`, origin).href);
+const pages = {
+  'notes--one-note': 'Groceries',
+  'notes--empty': 'Notes',
+  'profile--profile': 'Notes',
+  'profile--of-ada': 'Hello, Ada',
+  'notes--not-found': 'There is no such page',
+};
+for (const [storyId, title] of Object.entries(pages)) {
+  const frame = page.locator(`iframe[data-story-frame="${storyId}"]`);
+  await frame.scrollIntoViewIfNeeded();
+  const found = await frame
+    .contentFrame()
+    .getByRole('heading', { level: 1, name: title })
+    .waitFor({ timeout: 10_000 })
+    .then(
+      () => true,
+      () => false,
+    );
+  expect(`${storyId} on a docs page`, found, true);
+}
+// More frames than a browser has connections to one host, and there is still one for the manager.
+const answered = await page.evaluate(
+  (url) => fetch(url, { signal: AbortSignal.timeout(3000) }).then(({ ok }) => ok, String),
+  `${origin}/api/sidebar.json`,
+);
+expect('the server next to a page full of apps', answered, true);
+
+// A page as tall as its window does not grow with the frame that is as tall as the page.
+await page.evaluate(() => window.scrollTo(0, 0));
+await page.setViewportSize({ width: 1250, height: 480 });
+await page.reload();
+const tall = page.locator('iframe[data-story-frame="profile--profile"]');
+const height = () => tall.evaluate((frame) => frame.clientHeight);
+await tall.contentFrame().getByRole('heading', { level: 1 }).waitFor({ state: 'attached' });
+await tall
+  .contentFrame()
+  .locator('body')
+  .evaluate((body) => void (body.style.cssText = 'min-height: 100vh; padding: 40px'));
+await page.waitForTimeout(300);
+const before = await height();
+await page.waitForTimeout(700);
+expect('a page as tall as its window', await height(), before);
+await page.setViewportSize({ width: 1440, height: 900 });
+
+// And the margin of the app's body is a part of its height. A static build knows that height; on a
+// dev server a frame that is on screen keeps the height it started with.
+const [frameHeight, pageHeight] = await page
+  .locator('iframe[data-story-frame="notes--one-note"]')
+  .evaluate((frame: HTMLIFrameElement) => [
+    frame.clientHeight,
+    frame.contentDocument!.documentElement.scrollHeight,
+  ]);
+if (isStatic) expect('the height of a page', frameHeight, pageHeight);
+
+const own = page.locator('iframe[data-story-frame="map--docs-inline-1"]');
+await own.scrollIntoViewIfNeeded();
+expect(
+  "the author's own JSX on it",
+  await own.contentFrame().locator('p').first().textContent({ timeout: 10_000 }),
+  'Bread and tulips.',
+);
+
+// Who is logged in is a menu of the toolbar. Another choice is another run: here without a redirect.
+await ended(visit('profile--profile'));
+expect('nobody is sent to the notes', await heading(), 'Notes');
+await page.getByRole('button', { name: 'Nobody' }).click();
+await ended(() => page.getByRole('menuitemradio', { name: 'Ada' }).click());
+expect('Ada is not', await heading(), 'Hello, Ada');
+
+// A story of one component, which has a preview file and so a page of its own.
+expect(
+  'a component, with its styles',
+  await ended(visit('stories-note-text--written')),
+  'stories-note-text--written played',
+);
+expect('a component', await shows('Bread and tulips.'), true);
+await ended(visit('notes--empty'));
+
+if (!isStatic) {
+  // A file of the app that is saved: the page loads again as its story, not as the address it is at.
+  const file = path.join(project, 'src/routes/index.tsx');
+  const source = await readFile(file, 'utf8');
+  try {
+    await writeFile(file, source.replace('<h1>Notes</h1>', '<h1>Saved</h1>'));
+    expect('a save', await shows('Saved'), true);
+  } finally {
+    await writeFile(file, source);
+  }
+  expect('and back', await shows('Add a note'), true);
+}
+
+await browser.close();
+// WebKit can say of such a file that it may not load it, "due to access control checks".
+const left = problems.filter(
+  (problem) =>
+    !(
+      problem.endsWith('due to access control checks.') &&
+      [...stopped].some((file) => problem.includes(file))
+    ),
+);
+console.log(JSON.stringify({ problems: left, stopped: [...stopped] }, null, 2));
+process.exitCode = left.length > 0 ? 1 : 0;

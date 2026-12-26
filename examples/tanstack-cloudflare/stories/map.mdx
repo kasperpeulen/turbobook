@@ -1,0 +1,25 @@
+import { Meta, Story } from 'turbobook/blocks';
+
+import { NoteText } from '../src/note-text.tsx';
+import * as Notes from './notes.stories.ts';
+import * as Profile from './profile.stories.ts';
+
+<Meta title="Map" />
+
+# The app, page by page
+
+Every page is the whole app, with a database of its own.
+
+<Story of={Notes.OneNote} />
+
+What a note says is a component of its own:
+
+<NoteText body="Bread and tulips." />
+
+<Story of={Notes.Empty} />
+
+<Story of={Profile.Profile} />
+
+<Story of={Profile.OfAda} />
+
+<Story of={Notes.NotFound} />

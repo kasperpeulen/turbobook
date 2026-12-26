@@ -481,6 +481,33 @@ if (only.includes('alone')) {
       alone.ownState.sameDocument && alone.ownState.url === '',
       alone.ownState,
     );
+    // What a story does to its own query and hash, a listener of the story hears.
+    alone.ownNavigations = await page.evaluate(async () => {
+      const heard: string[] = [];
+      const listener = (event: NavigateEvent) => {
+        const { search, hash } = new URL(event.destination.url);
+        heard.push(search + hash);
+        // A link of a story with a router: without this the browser would load the page again.
+        if (search === '?page=3') event.intercept();
+      };
+      window.navigation.addEventListener('navigate', listener);
+      history.pushState(null, '', '?tab=2');
+      location.hash = 'there';
+      await window.navigation.back().finished;
+      await window.navigation.forward().finished;
+      const link = Object.assign(document.createElement('a'), { href: '?page=3' });
+      document.body.append(link);
+      link.click();
+      link.remove();
+      await window.navigation.transition?.finished;
+      window.navigation.removeEventListener('navigate', listener);
+      return heard;
+    });
+    check(
+      'own state: a listener of the story hears its own navigations',
+      String(alone.ownNavigations) === '?tab=2,?tab=2#there,?tab=2,?tab=2#there,?page=3',
+      alone.ownNavigations,
+    );
     await show(pageUrl('fixture-greeting--links-to-another'));
     await page.getByRole('button', { name: 'Show the played story' }).click();
     await page.getByText('Hello, Storybook!').waitFor();

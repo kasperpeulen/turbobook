@@ -31,26 +31,33 @@ export type RenderAnnotations<TArgs = Args, TElement = unknown> = Annotations<TA
 
 /** How a renderer shows a story. The names are Storybook's. */
 export type PreviewRenderer<TElement = unknown> = {
+  /**
+   * A story is made by its hooks as much as by its args: a whole app shows what a `beforeEach` put
+   * in its database. So other args, or another global of the project's (who is logged in), run the
+   * story again from its start, instead of showing it again as it is.
+   */
+  startsOver?: boolean;
   /** What a story shows that has no `render` of its own: its component (`context.component`), given its args. */
   render(args: Args, context: StoryContext): TElement;
   /**
    * Shows a story in `canvas`. `story(context)` makes it: the story's render inside its decorators,
    * as a component of the renderer that reads what `context` holds. A story that arrives is on the
-   * page when this returns: the run reports it as rendered and measures it right after. Called
-   * again with the same context when that holds other args or globals: the story is shown again,
-   * as it is, when the renderer schedules it. Another context is another story, or the same one run
-   * again: it takes the place of the one before. What fails while the story is shown goes to
-   * `onError`, and nothing of the story is then shown.
+   * page when this returns, or when the promise it returns resolves (a whole app has to load): the
+   * run reports it as rendered and measures it right after. Called again with the same context when
+   * that holds other args or globals: the story is shown again, as it is, when the renderer
+   * schedules it. Another context is another story, or the same one run again: it takes the place
+   * of the one before. What fails while the story is shown goes to `onError`, and nothing of the
+   * story is then shown.
    */
   renderToCanvas(
     canvas: HTMLElement,
     context: StoryContext,
     story: (context: StoryContext) => () => TElement,
     onError: (error: Error) => void,
-  ): void;
+  ): void | Promise<void>;
 };
 
-type Level = ProjectAnnotations & RenderAnnotations<any, any>;
+type Level = ProjectAnnotations & Pick<RenderAnnotations<any, any>, 'decorators' | 'render'>;
 export type PreviewInput = Level & {
   /**
    * The story page's halves of the project's addons. Each is a level of annotations outside this
@@ -104,6 +111,7 @@ function defineStory(
   const story: Story = {
     ...compose(levels, project.length),
     component,
+    startsOver: renderer.startsOver,
     input: own.at(-1)!,
     extend: (input) => defineStory(renderer, project, [...own, input], component),
     // The run is the same for every renderer (`run.ts`): what a renderer adds is how the story is shown.

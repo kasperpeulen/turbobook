@@ -266,20 +266,23 @@ export function compose(levels: ProjectAnnotations[], projectLevels = 1) {
       }
       return args;
     },
+    /** The globals of the tools of the project and its addons. The others are the core's (a background, the step debugger). */
+    projectGlobals: [...new Set(project.flatMap((level) => Object.keys(level.globalTypes ?? {})))],
     globals: (fromUrl: Globals): Globals => ({
       ...initialGlobals,
       ...fromUrl,
       ...composed.globals,
     }),
 
-    /** The preview's loaders, then the meta's, then the story's. Those of one level run together. */
+    /** The preview's loaders, then the meta's, then the story's. Those of one level run together, and all of them are over before one that failed is said: what is still busy can write. */
     async load(context: StoryContext) {
       for (const level of loaders) {
         if (context.abortSignal.aborted) return;
-        Object.assign(
-          context.loaded,
-          ...(await Promise.all(level.map((loader) => loader(context)))),
-        );
+        const results = await Promise.allSettled(level.map(async (loader) => loader(context)));
+        for (const result of results) {
+          if (result.status === 'rejected') throw result.reason;
+          Object.assign(context.loaded, result.value);
+        }
       }
     },
     /** One after the other, outermost first. Every cleanup is handed over as soon as it exists, so a hook that throws leaves none behind. */
@@ -300,8 +303,14 @@ export type Story = ReturnType<typeof compose> & {
   input: { name?: string };
   /** The meta's component. */
   component?: unknown;
-  /** Shows the story in `target`, or shows it again with what `context` now holds. One context is one mounted story. */
-  render(target: HTMLElement, context: StoryContext, onError: (error: Error) => void): void;
+  /** Other args, or another global of the project's, are another run of the story (`PreviewRenderer`). */
+  startsOver?: boolean;
+  /** Shows the story in `target`, or shows it again with what `context` now holds. One context is one mounted story. A promise: the story is there once it resolves. */
+  render(
+    target: HTMLElement,
+    context: StoryContext,
+    onError: (error: Error) => void,
+  ): void | Promise<void>;
   /**
    * Runs the story in `canvas`: its loaders, its `beforeEach` hooks, the story shown, its play
    * function, its `afterEach` hooks, each reporting what it does (`run.ts`). CSF4's `run`. The story

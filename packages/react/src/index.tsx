@@ -113,7 +113,8 @@ const roots = new WeakMap<HTMLElement, Root>();
 /** The components of a mounted story, by its context. */
 const mounted = new WeakMap<StoryContext, ComponentType>();
 
-const react: PreviewRenderer<ReactNode> = {
+/** How React shows a story: also for a renderer whose stories are something else, and that has React on its docs pages. */
+export const react: PreviewRenderer<ReactNode> = {
   render(args, { component }) {
     const Target = component as ComponentType<any>;
     return <Target {...args} />;

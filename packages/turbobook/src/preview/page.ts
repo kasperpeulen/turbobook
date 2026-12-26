@@ -41,6 +41,8 @@ const done = (run?: Run) => Boolean(run?.unloaded || run?.running?.done);
 
 /** How long a run that was told to stop may take, before the next one gets a fresh document instead. */
 const STOP_MS = 100;
+/** How long a story that starts over waits for another arg. */
+const TYPING_MS = 250;
 
 const root = document.getElementById('turbobook-root')!;
 const errorElement = document.getElementById('turbobook-error')!;
@@ -114,8 +116,18 @@ const styles = (hrefs: string[] = []) =>
       ),
   );
 
-function fresh() {
+/**
+ * The document is about to load again. A story that is a whole app is at an address of its own by
+ * then, and what loads again is this page: so its address is put back first, past what the app's
+ * router has put in place of `history`'s methods.
+ */
+function leave() {
   leaving = true;
+  if (current)
+    History.prototype.replaceState.call(history, null, '', storyPageUrl(base, current.state));
+}
+function fresh() {
+  leave();
   location.reload();
 }
 
@@ -134,6 +146,8 @@ const errorText = ({ message, stack = '', at }: ErrorInfo) =>
 
 /** What a failed run says, on the page. `cover`: nothing of the story is on the page, so the error is where it would be. */
 function showError(error: ErrorInfo, cover: boolean) {
+  // A whole app has put a `<body>` of its own in the place of the page's.
+  if (!errorElement.isConnected) document.body.append(errorElement);
   errorElement.textContent = errorText(error);
   errorElement.classList.toggle('under', !cover);
   errorElement.hidden = false;
@@ -149,6 +163,8 @@ function failLoading(run: Run, reason: unknown) {
   showError(error, true);
 }
 
+// Not of a whole app, which is not in the root: it says how tall it is once it is shown and once it
+// was played. A page as tall as its window would grow with the frame, and the frame with the page.
 new ResizeObserver(() => current?.running?.measure()).observe(root);
 
 /** A story this page holds: its entry loaded, then its run. See the order in `contracts.ts`. */
@@ -158,14 +174,21 @@ async function execute(run: Run, previous: Run | undefined) {
   report(reports.render, { phase: 'loading' });
 
   // A run that is told to stop while its story is still on its way has nothing to stop or undo: it ends there.
+  const stopped = new Promise<never>((_, reject) =>
+    signal.addEventListener('abort', () => reject(signal.reason), { once: true }),
+  );
+  stopped.catch(() => {});
+  // Every key typed in a control would open another page of an app, and Safari allows a tab 100
+  // changes of its address in 10 seconds. The last key counts.
+  if (
+    previous?.story?.startsOver &&
+    previous.state.storyId === run.state.storyId &&
+    JSON.stringify(previous.state.args) !== JSON.stringify(run.state.args)
+  )
+    await Promise.race([new Promise((resolve) => setTimeout(resolve, TYPING_MS)), stopped]);
   const loading = load(run.state.storyId);
   loading.catch(() => {});
-  const entry = await Promise.race([
-    loading,
-    new Promise<never>((_, reject) =>
-      signal.addEventListener('abort', () => reject(signal.reason), { once: true }),
-    ),
-  ]);
+  const entry = await Promise.race([loading, stopped]);
   const story = (run.story = entry.default);
   // A story that shares its document with nothing gets a fresh one, unless this one still is.
   if (story.composed.parameters.isolate && previous) return fresh();
@@ -210,11 +233,24 @@ function start(state: PageState) {
   // The story that is leaving stays on the page until the next one is ready, and takes no more input.
   if (shown) root.inert = true;
   const run: Run = (current = { state, abort: new AbortController(), ended: Promise.resolve() });
+  // The same story: what it is, is known before it is loaded again.
+  if (previous?.state.storyId === state.storyId) run.story = previous.story;
   startRun(state);
-  run.ended = execute(run, previous).catch((error) => {
+  const executed = execute(run, previous).catch((error) => {
     // What a run throws after it was told to stop is the stopping. Before the story is there, it is the page's to say.
     if (!run.abort.signal.aborted && !run.running) failLoading(run, error);
   });
+  // One that is told to stop while its story loads is over before the run it waits for is: the next one waits for both.
+  run.ended = Promise.all([executed, previous?.ended]).then(() => {});
+}
+
+/** Whether the story on the page is another one with this state: see `startsOver`. */
+function startsOver(next: PageState) {
+  const { state, story } = current!;
+  if (!story?.startsOver) return false;
+  const made = ({ args, globals }: PageState) =>
+    JSON.stringify([args, story.projectGlobals.map((name) => globals[name])]);
+  return made(next) !== made(state);
 }
 
 /** The same story with other args or globals: it is shown again, and nothing else of the run happens again. */
@@ -231,22 +267,45 @@ window.navigation?.addEventListener('navigate', (event) => {
   // A page without a host made its own history with `showStory`: Back and Forward there are its own too.
   const own =
     isPageState(event.info) || (event.navigationType === 'traverse' && window.parent === window);
-  if (!current || leaving || !event.canIntercept || !own) return;
-  const next = parseStoryPageUrl(base, event.destination.url);
-  if (!next) return;
   const reload = event.navigationType === 'reload';
+  // A story that is a whole app is at an address of its own, and a reload is of that one.
+  const next = reload && own ? current?.state : parseStoryPageUrl(base, event.destination.url);
+  if (!next) return;
+  // Another story, another state of this one, and this page loading again are not the story's to
+  // follow, which can be an app with a router. What it does itself is, also when an app has a page
+  // of its own at an address like this one's.
+  if (
+    leaving ||
+    isPageState(event.info) ||
+    (own && storyPageUrl(base, next) !== (current && storyPageUrl(base, current.state)))
+  )
+    event.stopImmediatePropagation();
+  if (!current || leaving || !event.canIntercept || !own) return;
   const sameStory = next.storyId === current.state.storyId;
   // A run that left nothing on the page has nothing to show again: it gets another try with its next state.
   const again = reload || (failed(current) && !mounted(current));
-  if (current.story?.composed.parameters.isolate && (!sameStory || again)) return;
+  if (current.story?.composed.parameters.isolate && (!sameStory || again)) {
+    if (reload) {
+      event.preventDefault();
+      fresh();
+    }
+    return;
+  }
+  // Where a whole app is, for when it stays.
+  const { href } = location;
+  const { state } = history;
   // Without these two, one change of an arg scrolls the story to the top and takes the focus out of its input.
   event.intercept({
     focusReset: 'manual',
     scroll: 'manual',
     async handler() {
       if (reload) start(current!.state);
-      else if (!sameStory || again) start(next);
-      else if (storyPageUrl(base, next) !== storyPageUrl(base, current!.state)) update(next);
+      else if (!sameStory || again || startsOver(next)) start(next);
+      else {
+        if (current!.story?.startsOver)
+          History.prototype.replaceState.call(history, state, '', href);
+        if (storyPageUrl(base, next) !== storyPageUrl(base, current!.state)) update(next);
+      }
     },
   });
 });
@@ -304,7 +363,7 @@ if (import.meta.hot) {
   // What failed may be fixed by what was just applied: a file that did not compile, a component that threw.
   import.meta.hot.on('vite:beforeUpdate', () => void updates++);
   import.meta.hot.on('vite:afterUpdate', () => current && failed(current) && start(current.state));
-  import.meta.hot.on('vite:beforeFullReload', () => void (leaving = true));
+  import.meta.hot.on('vite:beforeFullReload', leave);
 }
 
 const first = parseStoryPageUrl(base, location.href);

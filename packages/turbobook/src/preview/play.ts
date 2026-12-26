@@ -2,7 +2,7 @@
 // `mount`, `waitFor` and `spyOn`. Each of them says what it was asked to do, as a step of the run
 // (`core/steps`). Nothing is patched for that: these are the objects the page hands out, and each
 // stands in front of the library that does the work. Only a story that has a test loads this.
-import { waitFor, within } from '@testing-library/dom';
+import { getConfig, queries, waitFor, type BoundFunctions } from '@testing-library/dom';
 import { userEvent, type UserEvent } from '@testing-library/user-event';
 import { restoreAllMocks, spyOn } from '@vitest/spy';
 import { processError } from '@vitest/utils/error';
@@ -23,7 +23,7 @@ import { callerOf, where, type Site } from './where.ts';
 
 type Options = {
   /** Shows the story. Given when the play function does that itself: otherwise the story is on the page already. */
-  mount?: () => void;
+  mount?: () => Promise<void>;
   /** What an error says, as a report carries it. */
   describe: (error: unknown) => ErrorInfo;
 };
@@ -50,12 +50,12 @@ export async function play(
     group,
     steps,
     settled,
-  } = playContext(context, describe, () => {
+  } = playContext(context, describe, async () => {
     if (!mount)
       throw new Error(
         'This story was shown before its play function ran. A play function that shows the story itself takes `mount` in its parameter: `play: async ({ mount }) => { … }`.',
       );
-    mount();
+    await mount();
     shown = true;
   });
   let failure: { error: unknown; says: ErrorInfo } | undefined;
@@ -119,7 +119,11 @@ export async function play(
  * that play function says, with the place in the author's file it came from. `group` is a step
  * that other steps happen in.
  */
-function playContext(context: StoryContext, describe: Options['describe'], mount: () => void) {
+function playContext(
+  context: StoryContext,
+  describe: Options['describe'],
+  mount: () => Promise<void>,
+) {
   // Aborted when another run takes the place of this one. The next step then throws, so a play
   // function ends at its next step and not at its last line. And it says nothing more: a late
   // word would be heard as the next run's.
@@ -286,23 +290,59 @@ function playContext(context: StoryContext, describe: Options['describe'], mount
       },
       { site, waits: true },
     );
-  /** Testing Library's queries on an element, each a step that is named after `name`. A `find` query waits. */
-  const queries = (name: string, element: HTMLElement) =>
-    recorded(name, within(element), (method) => method.startsWith('find'));
-  const canvas = queries('canvas', context.canvasElement);
+  /**
+   * Testing Library's queries, each a step that is named after `name`. What they look in is asked of
+   * every query, and again while a `find` waits: a whole app brings a `<body>` of its own once it is
+   * shown, and another with every page it loads. So that wait watches `watched`, which stays.
+   */
+  const queriesOf = (
+    name: string,
+    element: () => HTMLElement,
+    watched: () => Node = () => element().ownerDocument,
+  ) => {
+    const now = (method: string, args: unknown[]) =>
+      (queries as Record<string, (...args: any[]) => unknown>)[method](element(), ...args);
+    const find =
+      (method: string) =>
+      (what: unknown, options?: unknown, wait?: Parameters<typeof waitFor>[1]) =>
+        waitFor(() => now(method.replace('find', 'get'), [what, options]), {
+          container: watched() as HTMLElement,
+          // As Testing Library says it, with what it looked in and not all that was watched.
+          onTimeout: (error) =>
+            Object.assign(error, {
+              message: getConfig().getElementError(error.message, element()).message,
+            }),
+          ...wait,
+        });
+    const all = Object.keys(queries).map((method) => [
+      method,
+      method.startsWith('find') ? find(method) : (...args: unknown[]) => now(method, args),
+    ]);
+    return recorded(name, Object.fromEntries(all) as BoundFunctions<typeof queries>, (method) =>
+      method.startsWith('find'),
+    );
+  };
+  const canvas = queriesOf('canvas', () => context.canvasElement);
   // A menu, a tooltip or a dialog is drawn outside the story's element, on the page.
-  const screen = queries('screen', context.canvasElement.ownerDocument.body);
+  const screen = queriesOf('screen', () => context.canvasElement.ownerDocument.body);
   /** `within` of `turbobook/test`: the story's element is the `canvas`, as in the play function's context. */
   const withinIt = (element: HTMLElement) =>
     element === context.canvasElement
       ? canvas
       : element === context.canvasElement.ownerDocument.body
         ? screen
-        : queries('within', element);
+        : queriesOf(
+            'within',
+            () => element,
+            () => element,
+          );
   const step = (label: string, body: (context: PlayContext) => unknown) =>
     group('step', [label], callerOf(step), () => body(playing));
   const mountStory = () =>
-    record('mount', [], async () => (mount(), canvas), { site: callerOf(mountStory), waits: true });
+    record('mount', [], async () => (await mount(), canvas), {
+      site: callerOf(mountStory),
+      waits: true,
+    });
 
   const waitForIt: typeof waitFor = (callback, options) =>
     record(

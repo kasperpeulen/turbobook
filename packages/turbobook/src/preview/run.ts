@@ -134,12 +134,17 @@ export function runStory(
   const measure = () => {
     // Nothing to say before the story is there, or after another run took its place.
     if (!mounted || stopped) return;
-    const style = getComputedStyle(body);
-    const height = Math.ceil(
-      canvas.getBoundingClientRect().height +
-        parseFloat(style.paddingTop) +
-        parseFloat(style.paddingBottom),
+    // The room around the element is the padding of the page's `<body>`. A whole app is not in that
+    // element: it has a `<body>` of its own, and the room around that is its margin.
+    const shown = context?.canvasElement ?? canvas;
+    const { paddingTop, paddingBottom, marginTop, marginBottom } = getComputedStyle(
+      shown === canvas ? body : shown,
     );
+    const around =
+      shown === canvas
+        ? parseFloat(paddingTop) + parseFloat(paddingBottom)
+        : parseFloat(marginTop) + parseFloat(marginBottom);
+    const height = Math.ceil(shown.getBoundingClientRect().height + around);
     const width = canvas.ownerDocument.documentElement.clientWidth;
     if (measured.height === height && measured.width === width) return;
     measured = { height, width };
@@ -181,7 +186,7 @@ export function runStory(
     }
     onShow?.();
     paint(context.globals, context.parameters);
-    story.render(canvas, context, (error) => fail(error, true));
+    return story.render(canvas, context, (error) => fail(error, true));
   };
 
   async function execute() {
@@ -193,7 +198,13 @@ export function runStory(
 
     report(reports.prepared, prepare(story, name));
 
-    for (const cleanup of cleanups.splice(0).reverse()) await cleanup();
+    // Every one runs, also after one that threw: what is left undone is the next story's to start with.
+    let undone: { error: unknown } | undefined;
+    for (const cleanup of cleanups.splice(0).reverse())
+      await Promise.resolve()
+        .then(cleanup)
+        .catch((error) => void (undone ??= { error }));
+    if (undone) throw undone.error;
     if (signal.aborted) return;
 
     const globals = story.globals(current.globals);
@@ -214,17 +225,24 @@ export function runStory(
     await styled;
     if (signal.aborted) return;
 
-    const mount = () => {
+    const mount = async () => {
       // The story before this one stayed on the page until now. The renderer swaps the two.
-      show();
-      if (failed) throw signal.reason;
+      // One that takes a while is waited for, also by a run that takes this one's place: until then
+      // it can still put something on the page.
+      // Told other args or globals meanwhile, it shows those.
+      let shownWith;
+      do {
+        shownWith = current;
+        await show();
+        signal.throwIfAborted();
+      } while (shownWith !== current);
       mounted = true;
       storyShown();
       report(reports.render, { phase: 'rendered', ms: ms() });
       measure();
     };
     // A play function that takes `mount` goes first, and shows the story when it is ready to.
-    if (!playing || !story.mountsItself) mount();
+    if (!playing || !story.mountsItself) await mount();
     let failure: { error: unknown; says?: ErrorInfo } | undefined;
     if (playing) {
       const { play } = await playing;
@@ -290,7 +308,7 @@ export function runStory(
       if (!context) return;
       context.globals = story.globals(current.globals);
       context.args = story.args(current.args, context.globals);
-      if (mounted) show();
+      if (mounted) void show();
     },
     measure,
   };

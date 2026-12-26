@@ -12,6 +12,7 @@ The detail of each part of Turbobook, written by whoever built it. The explanati
 - [Controls](#controls)
 - [The session](#the-session)
 - [The story page](#the-story-page)
+- [A story of a whole app: TanStack Start on Cloudflare](#a-story-of-a-whole-app-tanstack-start-on-cloudflare)
 - [A play function is a test](#a-play-function-is-a-test)
 - [An addon on the story page](#an-addon-on-the-story-page)
 - [Accessibility](#accessibility)
@@ -498,10 +499,11 @@ A renderer is a package, `@turbobook/<name>`, with a half for the story page and
 
 **On the story page** the renderer adds how a story is shown, and nothing else. Everything else of a story is the core's and exists once (`src/preview/define.ts`, `csf.ts`, `run.ts`): the levels (addons, preview, meta, story), the decorators in their order, args, globals, loaders, hooks, play, the run. A renderer's `definePreview(input)` calls the core's `definePreview(renderer, input)` with itself, and adds the types of its framework. The renderer is two functions, named as in Storybook:
 
-|                                                   |                                                                                                                                                                                                                                                                                                                                                                                               |
-| ------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `render(args, context)`                           | What a story shows that has no `render` of its own: its component (`context.component`, the meta's) with its args.                                                                                                                                                                                                                                                                            |
-| `renderToCanvas(canvas, context, story, onError)` | Puts the story on the page; it is there when this returns. `story(context)` is the story's render inside its decorators, as a function that both React and Vue take as a component. Called again with the same context when that holds other args or globals; another context takes the place of the one before. What fails while the story is shown goes to `onError`, and covers the story. |
+|                                                   |                                                                                                                                                                                                                                                                                                                                                                                                                                        |
+| ------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `render(args, context)`                           | What a story shows that has no `render` of its own: its component (`context.component`, the meta's) with its args.                                                                                                                                                                                                                                                                                                                     |
+| `startsOver`                                      | Not set by React and Vue. Set, other args or another global of the project's run the story again from its start: see [A story of a whole app](#a-story-of-a-whole-app-tanstack-start-on-cloudflare).                                                                                                                                                                                                                                   |
+| `renderToCanvas(canvas, context, story, onError)` | Puts the story on the page; it is there when this returns, or when the promise it returns resolves. `story(context)` is the story's render inside its decorators, as a function that both React and Vue take as a component. Called again with the same context when that holds other args or globals; another context takes the place of the one before. What fails while the story is shown goes to `onError`, and covers the story. |
 
 A decorator is `(Story, context) => element`, where `Story` is a component of the renderer (`<Story />` in React, `h(Story)` in Vue) and calling it gives what it shows. So the core composes the decorators once, for every renderer.
 
@@ -514,6 +516,92 @@ A decorator is `(Story, context) => element`, where `Story` is a component of th
 **Which React.** `@turbobook/react` imports `react` as a peer, so a project's story pages render with the project's React, while the manager renders with its own. In this workspace a renderer package is a link, and would find the React of its own folder: `resolve.dedupe: ['react', 'react-dom']` in the project's `vite.config.ts` makes it the project's (`['vue']` in a Vue app). `examples/react-18` proves it: the host's example and fixture stories, shown with React 18, next to a story whose play function fails on any other React; the manager and its panels are on React 19 there.
 
 **The examples.** `examples/vue` has the host's example and fixture components as Vue single-file components, with stories of the same titles and names, so every check runs against it. `examples/react-18` lists the host's story files themselves. A check runs against either with `PROJECT` (`tools/project.ts`): `PROJECT=examples/vue PORT=6710 pnpm check`. Not yet: a renderer installed from npm instead of linked must not be pre-bundled by Vite, which would give it its own copy of the run; the core can exclude the package it found.
+
+## A story of a whole app: TanStack Start on Cloudflare
+
+`packages/tanstack-cloudflare` is `@turbobook/tanstack-cloudflare`, a renderer whose stories are pages of the app itself. [`vitest-plugin-tanstack-cloudflare`](https://github.com/kasperpeulen/vitest-plugin-tanstack-cloudflare) does the work: it runs the app's Cloudflare Worker, its D1 database and its browser code in one tab. The renderer is a few lines around its `renderServer()`, after the Storybook framework for Next.js in `storybookjs/e2e-stories`. So links, loaders, server functions, cookies and SQL are the app's own, and nothing of the router or of a server function is mocked.
+
+```ts
+// .turbobook/preview.ts
+import { definePreview } from '@turbobook/tanstack-cloudflare';
+export default definePreview();
+
+// stories/notes.stories.ts
+import { env } from 'cloudflare:workers';
+
+import preview from '../.turbobook/preview.ts';
+
+const meta = preview.meta({ title: 'Notes' });
+
+export const OneNote = meta.story({
+  args: { url: '/notes/1' },
+  beforeEach: async () => {
+    await env.DB.prepare("insert into notes (title) values ('Groceries')").run();
+  },
+});
+```
+
+- **A story is a page**: its args are the `url` and the `headers` it is opened with, so Controls has the url, and another url opens another page. A `render` makes them from other args and from the globals, and may be asynchronous.
+- **Who is logged in, and what is in the database, are menus of the toolbar**: `globalTypes` of the preview file, read by its `beforeEach` and its `render`, and so there for every page. A page that is not for someone does what the app does: it redirects, or says so. A page the app answers with a 5xx fails the story.
+
+```ts
+export default definePreview({
+  globalTypes: { viewer: { toolbar: { title: 'Viewer', items: ['nobody', 'ada'] } } },
+  initialGlobals: { viewer: 'nobody' },
+  render: async ({ url }, { globals }) => ({
+    url,
+    headers: globals.viewer === 'nobody' ? {} : { cookie: await cookieOf(globals.viewer) },
+  }),
+});
+```
+
+- **Another arg, or another global of the project's, is another run** (`startsOver` of the renderer): the hooks fill the database again, and the page is opened again. A global of a tool, a background or the step debugger, leaves the page as it is.
+- **Stories of one component** can stand next to these, made with a second preview file whose `definePreview` is that of `@turbobook/react`. What they import is compiled as the Worker's code, as everything in a story file is: that is right for a button, and not for a component that calls a server function or navigates. That one is shown on its page. The stylesheets are those the preview file or the story file imports: one that a component of the app imports itself is not there.
+- **A story starts as a new visitor with an empty database**, and its `beforeEach` fills it: `env` there is the Worker's own. When the story goes, its page is left and the databases are as they were. In between, the app is the app: a click on a link opens the next page, a form writes to the database.
+- **A play function's `canvas` is the page's `<body>`**, and it can read the database: `env.DB.prepare(…)`.
+- **The Vite config is one of its own**, `turbobook.config.ts` next to the app's `vite.config.ts`, as the plugin wants it for tests: `tanstackCloudflare()` takes the place of `cloudflare()` and `tanstackStart()`, which run the Worker in workerd. `vite --config turbobook.config.ts` serves the stories, and `vitest run --config turbobook.config.ts stories` runs them: without the name of their folder Vitest takes the app's own test files too.
+
+```ts
+// turbobook.config.ts
+import { storyPages } from '@turbobook/tanstack-cloudflare/vite';
+import react from '@vitejs/plugin-react';
+import { turbobook } from 'turbobook/vite';
+import { defineConfig } from 'vite';
+import { tanstackCloudflare } from 'vitest-plugin-tanstack-cloudflare';
+
+export default defineConfig({
+  plugins: [
+    storyPages(tanstackCloudflare, { d1: { DB: { migrations: 'drizzle' } } }),
+    react(),
+    turbobook({ stories: ['stories/**/*.stories.ts'] }),
+  ],
+});
+```
+
+**What `storyPages()` is for** (`vite.ts`). It gives the project's own `tanstackCloudflare` its options, and the name of the Vite environment the story pages are built in. It has the plugin's `standalone` run before the page's own script: what the plugin's setup file is for a Vitest test. And it loads a page again when a file of the Worker is saved.
+
+**What the core does for it.** `renderToCanvas` may return a promise, and the run waits for it. A run measures the element the story is in, which is then the app's own `<body>`. The address of a story page is the app's while an app is on it: a navigation to a story page is never the app's to follow, and a page that loads again puts its own address back first (`page.ts`).
+
+**A save** of a story runs it again in place. A save of a file the Worker is made of loads the page again: a document runs the app once, and replaced in place there would be two of it.
+
+**The url is typed in Controls** key by key, and every url is another page. So a story that starts over waits for a quarter of a second without another arg (`TYPING_MS` in `page.ts`).
+
+**A static build** is `vite build --config turbobook.config.ts --mode turbobook`, like that of any project: the Worker, its migrations and SQLite are in it, and every story runs once while it is made. [What the plugin says of a host](https://github.com/kasperpeulen/vitest-plugin-tanstack-cloudflare#without-vitest-and-as-a-static-build) holds here too:
+
+- **Everyone who can open it can read the Worker's code and the `vars`.** Give it made-up values, and put it behind a login when the code is not public.
+- **It has a domain of its own**, `storybook.example.com` and not a folder of a site: a story page takes the address of the app's page.
+- **It is for Chrome, Edge and Safari from 26.2**, also on an iPhone: the app needs the Navigation API. An older browser says so in the place of the story. Firefox has it from 147, and was not tried.
+
+**A docs page** has these stories next to each other, each with a database of its own, and JSX of the author's own is React's, as in a React project.
+
+**Not there:**
+
+- **Two story pages at once on a dev server** (a docs page with two of these stories, two tabs) share a cookie by which the plugin knows which tab a photo or a video is for, so a file that comes from the Worker can be missing in one of them. A static build has a Service Worker for that.
+- **A refresh of a story that is open in a tab of its own.** The tab is at an address of the app by then, which is no file and no page of the dev server. In the manager a refresh is the manager's.
+- **More than some 20 other stories in 10 seconds in Safari**, which allows a tab 100 changes of its address in that time. Past that it refuses for a few seconds, and a story can fail.
+- What the plugin itself [does not do](https://github.com/kasperpeulen/vitest-plugin-tanstack-cloudflare#limits), such as Queues, KV and Images.
+
+`examples/tanstack-cloudflare` is a small app with these stories. CI runs them, and then `tools/app-check.ts`, which checks the same stories on their own story pages: those of the dev server, and those of a static build, in Chrome and in WebKit.
 
 ## A play function is a test
 

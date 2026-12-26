@@ -1,0 +1,29 @@
+{
+  "name": "@turbobook/tanstack-cloudflare",
+  "version": "0.0.0",
+  "private": true,
+  "description": "The TanStack Start renderer of Turbobook: a story is a page of the whole app, with its Cloudflare Worker and its database in the tab, by vitest-plugin-tanstack-cloudflare.",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./jsx-runtime": "./src/jsx-runtime.ts",
+    "./vite": "./vite.ts",
+    "./node": "./node.ts",
+    "./package.json": "./package.json"
+  },
+  "dependencies": {
+    "@turbobook/react": "workspace:*"
+  },
+  "devDependencies": {
+    "@types/react": "^19.3.3",
+    "react": "19.3.1",
+    "turbobook": "workspace:*",
+    "vite": "8.4.1",
+    "vitest-plugin-tanstack-cloudflare": "https://pkg.pr.new/kasperpeulen/vitest-plugin-tanstack-cloudflare@a924916"
+  },
+  "peerDependencies": {
+    "react": ">=18",
+    "turbobook": "workspace:*",
+    "vitest-plugin-tanstack-cloudflare": "*"
+  }
+}
