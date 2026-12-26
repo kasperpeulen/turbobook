@@ -7,6 +7,7 @@
 // the painted globals on `body`, and the story itself in its canvas. Everything else of a document
 // (which story it holds, how it gets another one, where an error is written) is its caller's.
 import {
+  APP_HEIGHT,
   reports,
   SHOWN_ONLY,
   type ErrorInfo,
@@ -51,6 +52,8 @@ export type Running = {
   update(state: Pick<PageState, 'args' | 'globals'>): void;
   /** Says how tall the story is, when that changed. */
   measure(): void;
+  /** Says at which address the story is, when it is a whole app. */
+  locate(): void;
 };
 
 /** What the `beforeEach` hooks of the last story of this document left to undo. The next run undoes it first. */
@@ -130,25 +133,32 @@ export function runStory(
   let current = { ...state };
   let measured: { height?: number; width?: number } = {};
 
+  /** A whole app is not in the element the story was given: it has a document, and a `<body>`, of its own. */
+  const isApp = () => context !== undefined && context.canvasElement !== canvas;
+
   /** How tall the story is. A frame cannot size itself to its content, so the run says it. */
   const measure = () => {
     // Nothing to say before the story is there, or after another run took its place.
     if (!mounted || stopped) return;
-    // The room around the element is the padding of the page's `<body>`. A whole app is not in that
-    // element: it has a `<body>` of its own, and the room around that is its margin.
-    const shown = context?.canvasElement ?? canvas;
-    const { paddingTop, paddingBottom, marginTop, marginBottom } = getComputedStyle(
-      shown === canvas ? body : shown,
-    );
-    const around =
-      shown === canvas
-        ? parseFloat(paddingTop) + parseFloat(paddingBottom)
-        : parseFloat(marginTop) + parseFloat(marginBottom);
-    const height = Math.ceil(shown.getBoundingClientRect().height + around);
+    // The room around the element is the padding of the page's `<body>`.
+    const { paddingTop, paddingBottom } = getComputedStyle(body);
+    const height = isApp()
+      ? APP_HEIGHT
+      : Math.ceil(
+          canvas.getBoundingClientRect().height +
+            parseFloat(paddingTop) +
+            parseFloat(paddingBottom),
+        );
     const width = canvas.ownerDocument.documentElement.clientWidth;
     if (measured.height === height && measured.width === width) return;
     measured = { height, width };
     report(reports.height, { height, width });
+  };
+
+  const locate = () => {
+    if (!mounted || stopped || !isApp()) return;
+    const { pathname, search, hash } = canvas.ownerDocument.location;
+    report(reports.address, { url: `${pathname}${search}${hash}` });
   };
 
   /**
@@ -238,6 +248,7 @@ export function runStory(
       } while (shownWith !== current);
       mounted = true;
       storyShown();
+      locate();
       report(reports.render, { phase: 'rendered', ms: ms() });
       measure();
     };
@@ -262,8 +273,9 @@ export function runStory(
     if (signal.aborted) return;
     if (failure) return fail(failure.error, !mounted, failure.says);
     // Every run that did not fail ends here, with or without a play function: a host waits for one phase.
-    // What play did to the height is said before the run is said to be over.
+    // What play did to the height, and where it went, is said before the run is said to be over.
     measure();
+    locate();
     done = true;
     over();
     report(reports.render, { phase: 'played', ms: ms() });
@@ -311,5 +323,6 @@ export function runStory(
       if (mounted) void show();
     },
     measure,
+    locate,
   };
 }

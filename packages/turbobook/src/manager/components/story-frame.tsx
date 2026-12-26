@@ -182,22 +182,28 @@ export function StoryFrame({
 
   // Docs: the frame is as tall as its story.
   const reported = useReport(reports.height, storyId)?.height;
-  const start = () =>
-    known === undefined
-      ? undefined
-      : (measured.get(storyId) ?? (known === 'unknown' ? DEFAULT_HEIGHT : known));
-  let [sized, setSized] = useState(() => ({ storyId, height: start() }));
+  const start = () => {
+    const height = measured.get(storyId) ?? (known === 'unknown' ? undefined : known);
+    return known === undefined
+      ? { storyId }
+      : { storyId, height: height ?? DEFAULT_HEIGHT, guessed: height === undefined };
+  };
+  let [sized, setSized] = useState<{ storyId: StoryId; height?: number; guessed?: boolean }>(start);
   // The frame was given another story: it starts at that story's height.
-  if (sized.storyId !== storyId) setSized((sized = { storyId, height: start() }));
-  const { height } = sized;
+  if (sized.storyId !== storyId) setSized((sized = start()));
+  const { height, guessed } = sized;
   useEffect(() => {
     // A zoomed story is laid out at another width, so the height it reports is not its own: it is not kept.
     if (known === undefined || reported === undefined || scale !== 1) return;
     measured.set(storyId, reported);
-    // What is on screen does not move. A frame that was never seen (it is below the viewport) can still become right.
-    if (frame.current!.getBoundingClientRect().top >= window.innerHeight)
-      setSized({ storyId, height: reported });
-  }, [storyId, reported, scale, known]);
+    // What is on screen does not move. A frame that was never seen (it is below the viewport) can
+    // still become right, and so can one whose height was a guess, once: when its story is all there.
+    if (
+      (guessed && phase === 'played') ||
+      frame.current!.getBoundingClientRect().top >= window.innerHeight
+    )
+      setSized({ storyId, height: reported, guessed: guessed && phase !== 'played' });
+  }, [storyId, reported, scale, known, guessed, phase]);
 
   // Zoomed: the page inside is `scale` times the frame's size, drawn at `1 / scale`. A margin gives back the height the scaling took, or takes what it added.
   // In whole pixels, as a frame's height is: the margin is then exactly what the frame is short of, or over.

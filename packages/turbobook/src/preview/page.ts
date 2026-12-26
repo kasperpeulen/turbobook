@@ -163,8 +163,6 @@ function failLoading(run: Run, reason: unknown) {
   showError(error, true);
 }
 
-// Not of a whole app, which is not in the root: it says how tall it is once it is shown and once it
-// was played. A page as tall as its window would grow with the frame, and the frame with the page.
 new ResizeObserver(() => current?.running?.measure()).observe(root);
 
 /** A story this page holds: its entry loaded, then its run. See the order in `contracts.ts`. */
@@ -308,6 +306,12 @@ window.navigation?.addEventListener('navigate', (event) => {
       }
     },
   });
+});
+
+// Where a whole app is, after it went there. By then a navigation of the host is over too, and has
+// put the app's address back.
+window.navigation?.addEventListener('navigatesuccess', () => {
+  if (!leaving) current?.running?.locate();
 });
 
 // A key the story did not use goes to the host, so its shortcuts work while the focus is in the story.

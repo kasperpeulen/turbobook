@@ -32,6 +32,7 @@ import { story as storyOf } from '../read.ts';
 import { rerun } from '../rerun.ts';
 import { useGlobal, usePageState, useToolbarParameters, useTools } from '../session.ts';
 import { useShortcuts } from '../shortcuts.ts';
+import { Address } from './address.tsx';
 import { iconOf } from './icons.ts';
 import { Tool } from './tool.tsx';
 import { Button } from './ui/button.tsx';
@@ -339,6 +340,7 @@ export function Toolbar({
         return <Drawn key={tool.name} tool={tool} own={defaults[tool.name]} locked={locked} />;
       })}
       {problems.length > 0 && <Unread problems={problems} />}
+      {storyId && <Address storyId={storyId} />}
       <div className="ml-auto flex items-center gap-1 pl-2">
         <Tool label={'Reload story'} className={ON_CANVAS}>
           <button type="button" onClick={rerun}>

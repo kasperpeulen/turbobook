@@ -385,6 +385,8 @@ export const MANAGER_GAP_MS = 125;
 //
 //   A navigation without the mark is the story's own and stays the browser's: `history.pushState`,
 //   a link to `#section`, a form, and `location.reload()`, which is also Vite's full reload.
+//   So that is how a host opens another page of a whole app: `frame.contentWindow.location.assign(url)`,
+//   which is to the app what a click on a link is. The app then says where it is (`core/address`).
 //   A marked navigation that the page does not take loads a fresh document. That is what happens
 //   when the page's script is broken or not loaded yet, and always when host and page are on
 //   different origins. So a fresh page is the fallback of the platform, not a second code path of ours.
@@ -467,6 +469,7 @@ export const isUp = (data: unknown): data is Up => {
 //   7. report `core/render` { phase: 'played' } or { phase: 'failed' }, with `during: 'play'` when
 //      it was the test that failed. This is the last word of a run: a host waits for it.
 //   `core/height` whenever the height changes.
+//   `core/address`, of a whole app alone: before `rendered`, and after every navigation of the app.
 //   A render in place (the same story, other args or globals) reports nothing of its own, unless
 //   it throws: then `core/render` { phase: 'failed' }. A host that has to know what is on screen
 //   loads a fresh page for that state.
@@ -605,6 +608,13 @@ export const PAUSE_AFTER = 'pauseAfter';
  */
 export const SHOWN_ONLY = 'shownOnly';
 
+/**
+ * How tall a whole app says it is, in pixels. An app is made for a window, and scrolls in it: what
+ * is as tall as the window, stays at its bottom or opens over it has no place in a frame that is as
+ * tall as the page.
+ */
+export const APP_HEIGHT = 600;
+
 /** The story as its own code composed it (CSF4 `story.composed`), encoded. */
 export type Prepared = {
   name: string;
@@ -638,7 +648,10 @@ export type GlobalType = {
 export const reports = {
   render: defineReport<RenderFact>('core/render'),
   prepared: defineReport<Prepared>('core/prepared'),
+  /** How tall the story is, and how wide its page was then. A whole app is as tall as a window (`APP_HEIGHT`). */
   height: defineReport<{ height: number; width: number }>('core/height'),
+  /** Of a story that is a page of a whole app: the address the app is at, from its first slash. Said again after every navigation. */
+  address: defineReport<{ url: string }>('core/address'),
   steps: defineReport<StepEntry>('core/steps', { mode: 'stream' }),
   test: defineReport<TestFact>('core/test'),
   /** A picture of the story as its run left it, a PNG as base64. Only a run that was asked for pictures reports it (`RunAsk.pictures`). */

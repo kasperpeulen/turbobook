@@ -407,6 +407,7 @@ How it fits together:
 - **An icon** is an imported component in a manager entry, and in a preview file a name of `src/manager/components/icons.ts` (typed). A name it does not know shows the tool's title.
 - **Four buttons are not tools**: "Reload story", "Open the story page in a new tab", "Copy story link" (the manager's URL, which is the whole state of the page) and, where a server can do it, "Open in editor" (the story's file). They are about the story in the canvas, so the toolbar has them where there is a canvas. They are at the right, with the layout's buttons, so a tool is in the same place on every page. Each has Storybook's key: `⌥ R`, `⌥ ⇧ I`, `⌥ ⇧ L`, `⌥ ⇧ E`.
 - **Zoom is Storybook's**: the percentage, and behind it a field, zoom in and out by Storybook's steps (25% to 800%), and 50%, 100% and 200%. `⌥ =` and `⌥ -` zoom in and out and `⌥ 0` goes back to 100%; on the button itself the arrows go by 1%, with shift by 10%. 100% is held nowhere, so a link at 100% says nothing of it (`components/zoom.tsx`).
+- **The address bar is not a tool either** (`components/address.tsx`): it sets no value of the session. It is there for a story that says it is at an address, by the fact `core/address`, which only [a whole app](#a-story-of-a-whole-app-tanstack-start-on-cloudflare) does, whichever renderer shows it. A story of a component has none, and its toolbar is as it was. It takes the room between the tools and the buttons, so nothing moves when it comes.
 - **Measure is Storybook's** too, an addon as outline is (`packages/addon-measure`): a switch that sets Storybook's global `measureEnabled`, and a preview entry that draws, over the element under the pointer, its margin, border, padding and content in Storybook's colours, with what each band measures and the size of the content.
 
 Not there: a key of a tool of an addon (Storybook's `M` for measure), the size fields and the rotate switch of the viewport (`isRotated` in a link does turn the frame), Storybook's `parameters.backgrounds.grid` (the size of the grid's cells), and tools in a preview file other than the project's own (`.turbobook/preview.tsx` at the root).
@@ -558,6 +559,7 @@ export default definePreview({
 - **Another arg, or another global of the project's, is another run** (`startsOver` of the renderer): the hooks fill the database again, and the page is opened again. A global of a tool, a background or the step debugger, leaves the page as it is.
 - **Stories of one component** can stand next to these, made with a second preview file whose `definePreview` is that of `@turbobook/react`. What they import is compiled as the Worker's code, as everything in a story file is: that is right for a button, and not for a component that calls a server function or navigates. That one is shown on its page. The stylesheets are those the preview file or the story file imports: one that a component of the app imports itself is not there.
 - **A story starts as a new visitor with an empty database**, and its `beforeEach` fills it: `env` there is the Worker's own. When the story goes, its page is left and the databases are as they were. In between, the app is the app: a click on a link opens the next page, a form writes to the database.
+- **The toolbar has an address bar**: it says where the app is, follows every link, redirect and Back, and goes where you type, with Enter: `/growers`, `growers`, or a URL pasted whole, of which the host is left out. That is a navigation of the app, as a click on a link is: its database and who is logged in stay. "Reload story" goes back to where the story starts, and the `url` in Controls is what it starts with. So a link to the story opens it at its start, and not at the address in the bar.
 - **A play function's `canvas` is the page's `<body>`**, and it can read the database: `env.DB.prepare(…)`.
 - **The Vite config is one of its own**, `turbobook.config.ts` next to the app's `vite.config.ts`, as the plugin wants it for tests: `tanstackCloudflare()` takes the place of `cloudflare()` and `tanstackStart()`, which run the Worker in workerd. `vite --config turbobook.config.ts` serves the stories, and `vitest run --config turbobook.config.ts stories` runs them: without the name of their folder Vitest takes the app's own test files too.
 
@@ -580,7 +582,7 @@ export default defineConfig({
 
 **What `storyPages()` is for** (`vite.ts`). It gives the project's own `tanstackCloudflare` its options, and the name of the Vite environment the story pages are built in. It has the plugin's `standalone` run before the page's own script: what the plugin's setup file is for a Vitest test. And it loads a page again when a file of the Worker is saved.
 
-**What the core does for it.** `renderToCanvas` may return a promise, and the run waits for it. A run measures the element the story is in, which is then the app's own `<body>`. The address of a story page is the app's while an app is on it: a navigation to a story page is never the app's to follow, and a page that loads again puts its own address back first (`page.ts`).
+**What the core does for it.** `renderToCanvas` may return a promise, and the run waits for it. A story whose `canvasElement` is no longer the element it was given is a whole app, and that is all a renderer has to do for the rest: the run says where the app is (`core/address`), when it is shown and after each `navigatesuccess` of the page's `navigation`, and says that it is as tall as a window (`APP_HEIGHT`, 600 px). The manager opens another address with `location.assign` on the frame, a navigation without the host's mark, which is the app's to follow. The address of a story page is the app's while an app is on it: a navigation to a story page is never the app's to follow, and a page that loads again puts its own address back first (`page.ts`).
 
 **A save** of a story runs it again in place. A save of a file the Worker is made of loads the page again: a document runs the app once, and replaced in place there would be two of it.
 
@@ -592,7 +594,7 @@ export default defineConfig({
 - **It has a domain of its own**, `storybook.example.com` and not a folder of a site: a story page takes the address of the app's page.
 - **It is for Chrome, Edge and Safari from 26.2**, also on an iPhone: the app needs the Navigation API. An older browser says so in the place of the story. Firefox has it from 147, and was not tried.
 
-**A docs page** has these stories next to each other, each with a database of its own, and JSX of the author's own is React's, as in a React project. So is a story that renders JSX, a diagram on a `*.docs.tsx` page: `stories/adding-a-note.docs.tsx` of the example has both.
+**A docs page** has these stories next to each other, each with a database of its own and in a window of 600 px that it scrolls in, so what the app gives the height of its window, or puts at its bottom, is where it belongs. And JSX of the author's own is React's, as in a React project. So is a story that renders JSX, a diagram on a `*.docs.tsx` page: `stories/adding-a-note.docs.tsx` of the example has both.
 
 **Not there:**
 
@@ -1107,7 +1109,7 @@ A block is drawn by the manager, from data, and none of this file runs there.
 **To know.**
 
 - **A frame's height is what a run through Vitest measured, for a run that played.** A story that grows while it plays (12 of the 68 here) therefore has a frame on a docs page that is taller than the story it shows: 46 px of white under `Fixture/Notice`'s stories. Never shorter, and nothing moves. Where a frame's height comes from is being decided apart from this piece; it is in one place, `Frame` in `docs.tsx`.
-- Markdown in a frame is in the system's font: the manager's own font is a file of the manager.
+- Markdown in a frame, and anything else the project gives no font, is in the system's font (`src/preview/style.ts`): the manager's own font is a file of the manager. The rule is in the first cascade layer of the page, so any rule of the project goes over it.
 - An MDX file that does not parse leaves the index as it was, with the reason in the terminal, like a story file that does not parse. Its page shows what it last was. A file that never parsed has no page yet, and when there is no index to keep (at startup, in a build) the reason is the answer.
 - **The transform takes every MDX file under the `stories` globs**, in the app's own Vite pipeline, and the default globs now have `src/**/*.mdx`. An app that renders MDX files of its own names other globs for its docs pages: such a file would reach the app as the module of a story page, which draws nothing.
 - An inline story is a story to the server too: a static build runs it, with the accessibility check, and its status is kept. Nothing shows that status.
@@ -1184,7 +1186,7 @@ What the server can say, and which keys each depends on (in `plugin/server-api.t
 
 What is not there yet:
 
-- Before a run of a story (a dev server that has just started, a file that changed since), the first HTML has none of what it reports. The tab fills in what its own story page says: the Controls and Actions panels get their values a moment after the story has run, and a docs frame whose height nobody knows grows once.
+- Before a run of a story (a dev server that has just started, a file that changed since), the first HTML has none of what it reports. The tab fills in what its own story page says: the Controls and Actions panels get their values a moment after the story has run, and a docs frame whose height nobody knows (it starts at 120 px) takes its story's height once, when the story is all there.
 - All stories of one file share a revision, so an edit to one of them runs its siblings again.
 - A stylesheet that changes for every story (one new Tailwind class in a shared sheet) changes every story's revision.
 - A file a story reads without importing it (a `fetch('/data.json')`, an asset named in CSS) is not part of its revision.

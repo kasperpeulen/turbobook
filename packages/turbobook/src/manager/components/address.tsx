@@ -1,0 +1,82 @@
+// The address bar: where the app is that the open story is a page of, and a field to go elsewhere
+// in it. A story says that it is at an address by its fact `core/address`, which only a whole app
+// has: a story of a component has no bar, and nothing here knows which renderer it was.
+//
+// Going elsewhere is a navigation the manager does not mark (`shared/navigate.ts`), so it is the
+// app's to follow, as a link in it is. The story goes on, with its database and who is logged in:
+// "Reload story" is the way back to its start, and the arg `url` in Controls is what it starts with.
+import { useQuery } from '@tanstack/react-query';
+import { useState } from 'react';
+
+import { reports, type StoryId } from '../../shared/contracts.ts';
+import { story as storyOf } from '../read.ts';
+import { useReport } from '../reports.ts';
+
+/** What was typed, as an address in the app: `growers` is `/growers`, and of a whole URL it is what comes after the host. */
+export const addressOf = (typed: string): string => {
+  const text = typed.trim();
+  const url = /^https?:\/\//i.test(text) ? URL.parse(text) : null;
+  // Two slashes at the start would be another host.
+  return `/${(url ? `${url.pathname}${url.search}${url.hash}` : text).replace(/^[/\\]+/, '')}`;
+};
+
+export function Address({ storyId }: { storyId: StoryId }) {
+  const { data: story } = useQuery(storyOf(storyId));
+  const phase = useReport(reports.render, storyId)?.phase;
+  const said = useReport(reports.address, storyId);
+  // Until a story is on the page, the one before it is: its address stays. The first is what the server knows.
+  const [held, setHeld] = useState(story?.address);
+  const address = phase === undefined || phase === 'loading' ? held : said?.url;
+  if (address !== held) setHeld(address);
+  // An address that was asked for stays in the field until the app says where it went.
+  const [asked, setAsked] = useState<{ url: string; from: typeof said }>();
+  if (address === undefined) return null;
+  return (
+    <AddressView
+      address={asked && asked.from === said ? asked.url : address}
+      onGo={(url) => {
+        setAsked({ url, from: said });
+        document
+          .querySelector<HTMLIFrameElement>('.turbobook-canvas iframe')
+          ?.contentWindow?.location.assign(url);
+      }}
+    />
+  );
+}
+
+/** The bar as it looks. What is typed is not the address before Enter; Escape, and leaving the field, put the address back. */
+export function AddressView({
+  address,
+  onGo,
+}: {
+  address: string;
+  onGo: (address: string) => void;
+}) {
+  const [typed, setTyped] = useState<string>();
+  return (
+    <form
+      className="turbobook-address"
+      onSubmit={(event) => {
+        event.preventDefault();
+        onGo(addressOf(typed ?? address));
+        event.currentTarget.querySelector('input')!.blur();
+      }}
+    >
+      <input
+        aria-label="Address in the app"
+        type="text"
+        inputMode="url"
+        enterKeyHint="go"
+        autoCapitalize="none"
+        autoComplete="off"
+        autoCorrect="off"
+        spellCheck={false}
+        value={typed ?? address}
+        onFocus={(event) => event.currentTarget.select()}
+        onChange={(event) => setTyped(event.currentTarget.value)}
+        onBlur={() => setTyped(undefined)}
+        onKeyDown={(event) => event.key === 'Escape' && event.currentTarget.blur()}
+      />
+    </form>
+  );
+}

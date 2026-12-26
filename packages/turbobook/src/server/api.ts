@@ -520,6 +520,7 @@ export const core = createApi()
         ) as FactFields;
         if (status !== undefined || count !== undefined) facts[kind] = { status, count };
       }
+      const address = (kept[reports.address.kind]?.value as { url: string } | undefined)?.url;
       c.set('text', () =>
         blocks(
           `# ${title.split('/').join(' / ')} / ${name}: \`${id}\``,
@@ -557,6 +558,8 @@ export const core = createApi()
         prepared,
         status,
         facts,
+        // Where the last run left a story that is a page of a whole app.
+        ...(address && { address }),
         // What the toolbar draws from, read from the text: so it is right before the story ran.
         ...(parameters && { parameters }),
         ...(globals && { globals }),

@@ -10,6 +10,7 @@ import path from 'node:path';
 import { chromium, webkit } from 'playwright-core';
 
 import {
+  APP_HEIGHT,
   managerHref,
   reports,
   type RenderFact,
@@ -97,6 +98,29 @@ expect(
   `${base}/story/notes--empty`,
 );
 
+// The address bar goes along, and leads elsewhere in the same app: its database is as it was left.
+const bar = page.getByRole('textbox', { name: 'Address in the app' });
+/** Waits until the address bar says this, and gives what it says. */
+const at = async (address: string) => {
+  for (let tries = 0; tries < 100 && (await bar.inputValue()) !== address; tries++)
+    await page.waitForTimeout(50);
+  return bar.inputValue();
+};
+expect('the address after a link', await at('/'), '/');
+await bar.fill('notes/1?from=bar#top');
+await bar.press('Enter');
+expect('an address that is typed', await shows('Nothing is written here yet.'), true);
+expect('and what the bar makes of it', await at('/notes/1?from=bar#top'), '/notes/1?from=bar#top');
+await page.evaluate(() => history.back());
+expect('Back, in the app', await shows('Written by hand'), true);
+expect('and in the bar', await at('/'), '/');
+await bar.fill('/profile');
+await bar.press('Enter');
+expect('a page that sends you elsewhere', await at('/'), '/');
+await bar.fill('/half-typed');
+await bar.press('Escape');
+expect('Escape', await bar.inputValue(), '/');
+
 // Reload runs the story again, from wherever the app is, and what was typed goes.
 await ended(() => page.getByRole('button', { name: 'Reload story' }).click());
 expect('a reload', await shows('There are no notes yet.'), true);
@@ -111,6 +135,7 @@ await page.getByRole('menuitemradio', { name: 'Dark' }).click();
 await page.waitForTimeout(300);
 expect('the text in a form', await app.getByLabel('Title').inputValue(), 'Half a title');
 expect('its address', new URL(page.frames()[1].url()).pathname, '/');
+expect('and in the bar', await bar.inputValue(), '/');
 
 // A story that is left before its page is there does not come back.
 await open('Not Found')();
@@ -356,15 +381,11 @@ await page.waitForTimeout(700);
 expect('a page as tall as its window', await height(), before);
 await page.setViewportSize({ width: 1440, height: 900 });
 
-// And the margin of the app's body is a part of its height. A static build knows that height; on a
-// dev server a frame that is on screen keeps the height it started with.
-const [frameHeight, pageHeight] = await page
-  .locator('iframe[data-story-frame="notes--one-note"]')
-  .evaluate((frame: HTMLIFrameElement) => [
-    frame.clientHeight,
-    frame.contentDocument!.documentElement.scrollHeight,
-  ]);
-if (isStatic) expect('the height of a page', frameHeight, pageHeight);
+// Every app has a window of one height, also where nobody knew that before it was shown.
+const frameHeight = (storyId: string) =>
+  page.locator(`iframe[data-story-frame="${storyId}"]`).evaluate((frame) => frame.clientHeight);
+for (const storyId of Object.keys(pages))
+  expect(`the window of ${storyId}`, await frameHeight(storyId), APP_HEIGHT);
 
 const own = page.locator('iframe[data-story-frame="map--docs-inline-1"]');
 await own.scrollIntoViewIfNeeded();
@@ -389,6 +410,17 @@ await page.goto(new URL(`${base}/docs/${HOW}--docs`, origin).href);
 await bothRan();
 await drawn('who-calls-whom').getByText('The Worker').waitFor();
 await drawn('try-it').getByRole('heading', { level: 1, name: 'Notes' }).waitFor();
+// A frame is as tall as what is in it, and a diagram has a font to read.
+expect('the window of an app next to it', await frameHeight(`${HOW}--try-it`), APP_HEIGHT);
+const [diagram, content, font] = await page
+  .locator(`iframe[data-story-frame="${HOW}--who-calls-whom"]`)
+  .evaluate((frame: HTMLIFrameElement) => {
+    const { body } = frame.contentDocument!;
+    return [frame.clientHeight, body.offsetHeight, getComputedStyle(body).fontFamily];
+  });
+expect('the height of a diagram', diagram, content);
+expect('its font', font, 'system-ui, sans-serif');
+expect('a docs page has no address bar', await bar.count(), 0);
 await page.evaluate(() => void (window.__ended = ['the same document']));
 await page.getByRole('button', { name: 'Nobody' }).click();
 await page.getByRole('menuitemradio', { name: 'Ada' }).click();
@@ -416,6 +448,7 @@ expect(
   'stories-note-text--written played',
 );
 expect('a component', await shows('Bread and tulips.'), true);
+expect('and no address bar', await bar.count(), 0);
 await ended(visit('notes--empty'));
 
 if (!isStatic) {

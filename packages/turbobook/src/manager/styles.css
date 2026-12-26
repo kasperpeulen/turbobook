@@ -482,6 +482,12 @@
   .turbobook-toolbar > * {
     flex-shrink: 0;
   }
+  .turbobook-address {
+    @apply min-w-32 flex-1;
+  }
+  .turbobook-address input {
+    @apply bg-muted h-7 w-full rounded-md px-3 text-[12px];
+  }
   :root[data-toolbar='hidden'] .turbobook-toolbar {
     display: none;
   }
