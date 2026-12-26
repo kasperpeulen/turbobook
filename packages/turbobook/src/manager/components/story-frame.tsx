@@ -86,7 +86,6 @@ export function StoryFrame({
   const [src, setSrc] = useState(url);
   const sent = useRef({ url, reruns, storyId, at: 0 });
   const heard = useRef<ReturnType<typeof listen>>(undefined);
-  const asideAtFirst = useRef(aside);
   // A link is followed from where this frame is now, not from where it was when it started listening.
   const show = useEffectEvent(useShowStory(storyId));
 
@@ -95,7 +94,6 @@ export function StoryFrame({
     const page = element.contentWindow!;
     // Joined once for the frame, with the story it was first sent to. A later one it is told (`shows`).
     const joined = (heard.current = listen(page, sent.current.storyId, show));
-    joined.aside(asideAtFirst.current);
 
     // A document that loads is owed a report. One that stays silent is not a story page that works:
     // the story navigated itself away and was reloaded there, or the server answered with something

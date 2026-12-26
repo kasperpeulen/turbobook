@@ -498,10 +498,6 @@
   .turbobook-canvas {
     grid-area: page;
   }
-  /* A story that is on its way takes the place of the page that is there. */
-  .turbobook-canvas:not([data-aside]) + .turbobook-page:not(:has(> .turbobook-story)) {
-    display: none;
-  }
   /* Out of sight, and as large as it was: the story in it stays as it is laid out. */
   .turbobook-canvas[data-aside] {
     visibility: hidden;

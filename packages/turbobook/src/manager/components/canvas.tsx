@@ -100,8 +100,12 @@ function Story({ storyId, open, opened, arrived }: Props) {
     '--viewport-height': sized?.height,
   } as CSSProperties;
   const shown = open && !isMissing;
-  // The page that is on screen makes place once the story is there.
-  const inSight = shown && (arrived || (render !== undefined && render.phase !== 'loading'));
+  // The story is on its way before that, behind the page that is on screen.
+  const inSight = shown && arrived;
+  // The first frame waits until the story is known to be there: what a static host has at another address is the manager.
+  const [known, setKnown] = useState(story !== undefined);
+  if (!known && story) setKnown(true);
+  if (!known) return null;
   return (
     <div
       className="turbobook-canvas"
@@ -109,7 +113,6 @@ function Story({ storyId, open, opened, arrived }: Props) {
       data-viewport={sized ? '' : undefined}
       data-testid={shown ? 'canvas' : undefined}
       data-aside={inSight ? undefined : ''}
-      inert={!shown}
     >
       {/* One frame for every story: the next story is a navigation of the page inside it. */}
       <StoryFrame
