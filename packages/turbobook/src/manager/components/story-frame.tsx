@@ -231,7 +231,7 @@ export function StoryFrame({
     // Another height with another window: the story follows its frame (`100vh` and a margin), and a
     // frame that followed the story would grow without end.
     const stays =
-      seen?.height === reported.height ||
+      (seen?.height === reported.height && reported.height >= height) ||
       (sameWidth && seen.window !== reported.window) ||
       performance.now() - happened.current > SETTLE_MS;
     if (!stays) measured.set(storyId, reported.height);
