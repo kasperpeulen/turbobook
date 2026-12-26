@@ -571,28 +571,37 @@ import { tanstackCloudflare } from 'vitest-plugin-tanstack-cloudflare';
 
 export default defineConfig({
   plugins: [
-    storyPages(tanstackCloudflare({ d1: { DB: { migrations: 'drizzle' } } })),
+    storyPages(tanstackCloudflare, { d1: { DB: { migrations: 'drizzle' } } }),
     react(),
     turbobook({ stories: ['stories/**/*.stories.ts'] }),
   ],
 });
 ```
 
-**What `storyPages()` is for** (`vite.ts`). The plugin is made for a page of Vitest, and a story page is not one. `storyPages()` tells Start's plugin that this is a run of tests, which compiles the app and does not serve it, and it runs the plugin's own setup file before the page's script, with something empty in the place of what that file imports from Vitest. Under Vitest it does nothing. When the plugin has an entry for a host that is not Vitest, this goes.
+**What `storyPages()` is for** (`vite.ts`). It gives the project's own `tanstackCloudflare` its options, and the name of the Vite environment the story pages are built in. It has the plugin's `standalone` run before the page's own script: what the plugin's setup file is for a Vitest test. And it loads a page again when a file of the Worker is saved.
 
 **What the core does for it.** `renderToCanvas` may return a promise, and the run waits for it. A run measures the element the story is in, which is then the app's own `<body>`. The address of a story page is the app's while an app is on it: a navigation to a story page is never the app's to follow, and a page that loads again puts its own address back first (`page.ts`).
 
 **A save** of a story runs it again in place. A save of a file the Worker is made of loads the page again: a document runs the app once, and replaced in place there would be two of it.
 
+**The url is typed in Controls** key by key, and every url is another page. So a story that starts over waits for a quarter of a second without another arg (`TYPING_MS` in `page.ts`).
+
+**A static build** is `vite build --config turbobook.config.ts --mode turbobook`, like that of any project: the Worker, its migrations and SQLite are in it, and every story runs once while it is made. [What the plugin says of a host](https://github.com/kasperpeulen/vitest-plugin-tanstack-cloudflare#without-vitest-and-as-a-static-build) holds here too:
+
+- **Everyone who can open it can read the Worker's code and the `vars`.** Give it made-up values, and put it behind a login when the code is not public.
+- **It has a domain of its own**, `storybook.example.com` and not a folder of a site: a story page takes the address of the app's page.
+- **It is for Chrome, Edge, Firefox from 147 and Safari from 26.2**, also on an iPhone: the app needs the Navigation API. An older browser says so in the place of the story.
+
+**A docs page** has these stories next to each other, each with a database of its own, and JSX of the author's own is React's, as in a React project.
+
 **Not there:**
 
-- **JSX of your own on a docs page.** It would be a story of React, and this project's stories are pages. The blocks work, and so do docs components that the project's manager file exports.
-- **A static build.** The plugin asks a dev server for the modules of the app. `vite build` stops and says so.
-- **Two story pages at once in one browser** (a docs page with two of these stories, two tabs) share a cookie by which the plugin knows which tab a photo or a video is for, so a file that comes from the Worker can be missing in one of them.
-- **A refresh of a story that is open in a tab of its own.** The tab is at an address of the app by then, which the dev server does not have. In the manager a refresh is the manager's.
-- What the plugin itself [does not do](https://github.com/kasperpeulen/vitest-plugin-tanstack-cloudflare#limits): bindings such as Queues, KV and Images, and any browser but Chromium.
+- **Two story pages at once on a dev server** (a docs page with two of these stories, two tabs) share a cookie by which the plugin knows which tab a photo or a video is for, so a file that comes from the Worker can be missing in one of them. A static build has a Service Worker for that.
+- **A refresh of a story that is open in a tab of its own.** The tab is at an address of the app by then, which is no file and no page of the dev server. In the manager a refresh is the manager's.
+- **More than some 20 other stories in 10 seconds in Safari**, which allows a tab 100 changes of its address in that time. Past that it refuses for a few seconds, and a story can fail.
+- What the plugin itself [does not do](https://github.com/kasperpeulen/vitest-plugin-tanstack-cloudflare#limits), such as Queues, KV and Images.
 
-`examples/tanstack-cloudflare` is a small app with these stories. CI runs them, and then `tools/app-check.ts`, which checks the same stories on the dev server's own story pages.
+`examples/tanstack-cloudflare` is a small app with these stories. CI runs them, and then `tools/app-check.ts`, which checks the same stories on their own story pages: those of the dev server, and those of a static build, in Chrome and in WebKit.
 
 ## A play function is a test
 

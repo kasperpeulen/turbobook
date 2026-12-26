@@ -6,6 +6,7 @@
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
+    "./jsx-runtime": "./src/jsx-runtime.ts",
     "./vite": "./vite.ts",
     "./node": "./node.ts",
     "./package.json": "./package.json"
@@ -14,11 +15,14 @@
     "@turbobook/react": "workspace:*"
   },
   "devDependencies": {
+    "@types/react": "^19.3.3",
+    "react": "19.3.1",
     "turbobook": "workspace:*",
     "vite": "8.4.1",
-    "vitest-plugin-tanstack-cloudflare": "https://pkg.pr.new/kasperpeulen/vitest-plugin-tanstack-cloudflare@a45c98a"
+    "vitest-plugin-tanstack-cloudflare": "https://pkg.pr.new/kasperpeulen/vitest-plugin-tanstack-cloudflare@a37c3a1"
   },
   "peerDependencies": {
+    "react": ">=18",
     "turbobook": "workspace:*",
     "vitest-plugin-tanstack-cloudflare": "*"
   }

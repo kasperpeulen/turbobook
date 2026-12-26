@@ -41,6 +41,8 @@ const done = (run?: Run) => Boolean(run?.unloaded || run?.running?.done);
 
 /** How long a run that was told to stop may take, before the next one gets a fresh document instead. */
 const STOP_MS = 100;
+/** How long a story that starts over waits for another arg. */
+const TYPING_MS = 250;
 
 const root = document.getElementById('turbobook-root')!;
 const errorElement = document.getElementById('turbobook-error')!;
@@ -161,9 +163,11 @@ function failLoading(run: Run, reason: unknown) {
   showError(error, true);
 }
 
-// The document too: a whole app is not in the root.
-const resized = new ResizeObserver(() => current?.running?.measure());
-for (const element of [root, document.documentElement]) resized.observe(element);
+const measure = () => current?.running?.measure();
+new ResizeObserver(measure).observe(root);
+// The document too: a whole app is not in the root. A frame later, as measuring at the moment an app
+// puts another `<body>` in the page is an error in Safari ("ResizeObserver loop completed …").
+new ResizeObserver(() => requestAnimationFrame(measure)).observe(document.documentElement);
 
 /** A story this page holds: its entry loaded, then its run. See the order in `contracts.ts`. */
 async function execute(run: Run, previous: Run | undefined) {
@@ -172,14 +176,21 @@ async function execute(run: Run, previous: Run | undefined) {
   report(reports.render, { phase: 'loading' });
 
   // A run that is told to stop while its story is still on its way has nothing to stop or undo: it ends there.
+  const stopped = new Promise<never>((_, reject) =>
+    signal.addEventListener('abort', () => reject(signal.reason), { once: true }),
+  );
+  stopped.catch(() => {});
+  // Every key typed in a control would open another page of an app, and Safari allows a tab 100
+  // changes of its address in 10 seconds. The last key counts.
+  if (
+    previous?.story?.startsOver &&
+    previous.state.storyId === run.state.storyId &&
+    JSON.stringify(previous.state.args) !== JSON.stringify(run.state.args)
+  )
+    await Promise.race([new Promise((resolve) => setTimeout(resolve, TYPING_MS)), stopped]);
   const loading = load(run.state.storyId);
   loading.catch(() => {});
-  const entry = await Promise.race([
-    loading,
-    new Promise<never>((_, reject) =>
-      signal.addEventListener('abort', () => reject(signal.reason), { once: true }),
-    ),
-  ]);
+  const entry = await Promise.race([loading, stopped]);
   const story = (run.story = entry.default);
   // A story that shares its document with nothing gets a fresh one, unless this one still is.
   if (story.composed.parameters.isolate && previous) return fresh();
@@ -224,6 +235,8 @@ function start(state: PageState) {
   // The story that is leaving stays on the page until the next one is ready, and takes no more input.
   if (shown) root.inert = true;
   const run: Run = (current = { state, abort: new AbortController(), ended: Promise.resolve() });
+  // The same story: what it is, is known before it is loaded again.
+  if (previous?.state.storyId === state.storyId) run.story = previous.story;
   startRun(state);
   const executed = execute(run, previous).catch((error) => {
     // What a run throws after it was told to stop is the stopping. Before the story is there, it is the page's to say.

@@ -5,6 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "vite --port ${PORT:-6730} --strictPort --host 0.0.0.0",
+    "build-turbobook": "vite build --mode turbobook",
     "test:stories": "vitest run"
   },
   "dependencies": {
@@ -25,6 +26,6 @@
     "turbobook": "workspace:*",
     "vite": "8.4.1",
     "vitest": "5.1.2",
-    "vitest-plugin-tanstack-cloudflare": "https://pkg.pr.new/kasperpeulen/vitest-plugin-tanstack-cloudflare@a45c98a"
+    "vitest-plugin-tanstack-cloudflare": "https://pkg.pr.new/kasperpeulen/vitest-plugin-tanstack-cloudflare@a37c3a1"
   }
 }

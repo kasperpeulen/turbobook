@@ -35,11 +35,19 @@ jobs:
       - run: pnpm build:examples
       # The stories that are pages of a whole app on TanStack Start, its Worker and its database in the tab.
       - run: pnpm test:app
-      # And on the story pages of a dev server, which run the app without Vitest around it.
+      # And on their own story pages, which run the app without Vitest around it: of a dev server, and
+      # of a static build, also in the engine of Safari.
       - run: |
+          pnpm --dir examples/tanstack-cloudflare build-turbobook
           pnpm --dir examples/tanstack-cloudflare dev &
+          node tools/serve.ts examples/tanstack-cloudflare/turbobook-static 6731 &
+          pnpm --dir examples/tanstack-cloudflare exec playwright install --with-deps webkit
           curl --retry 30 --retry-delay 1 --retry-connrefused -sfo /dev/null http://localhost:6730/__turbobook/
-          PROJECT=examples/tanstack-cloudflare pnpm node tools/app-check.ts
+          pnpm node tools/app-check.ts
+          pnpm node tools/app-check.ts http://localhost:6731 --static
+          pnpm node tools/app-check.ts http://localhost:6731 --static --browser webkit
+        env:
+          PROJECT: examples/tanstack-cloudflare
       # What was just checked is what the demo serves: the deploy job uploads these files and builds nothing.
       - run: cp .github/vercel.json host/turbobook-static/vercel.json
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

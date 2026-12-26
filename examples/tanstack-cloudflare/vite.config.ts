@@ -11,7 +11,7 @@ export default defineConfig({
   // The stories of a component render with this app's React.
   resolve: { dedupe: ['react', 'react-dom'] },
   plugins: [
-    storyPages(tanstackCloudflare({ d1: { DB: { migrations: 'migrations' } } })),
+    storyPages(tanstackCloudflare, { d1: { DB: { migrations: 'migrations' } } }),
     react(),
     turbobook({ stories: ['stories/*.mdx', 'stories/*.stories.ts'] }),
   ],

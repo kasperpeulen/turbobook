@@ -6,6 +6,8 @@
 // answer the request, in this tab, and the app's own browser code hydrates what it sent. So links,
 // loaders, server functions, cookies and the database are the app's, and nothing is mocked. What a
 // story starts from, it puts in the database in a `beforeEach`.
+import { react } from '@turbobook/react';
+import { isValidElement } from 'react';
 import {
   definePreview as define,
   type Args,
@@ -20,7 +22,6 @@ import {
   renderServer,
   type RenderServerOptions,
 } from 'vitest-plugin-tanstack-cloudflare/test';
-import 'virtual:turbobook/tanstack-cloudflare/setup';
 
 /** The page a story opens. Its args, or what its `render` makes of them. `headers`: a `cookie` is how a story is logged in. */
 export type Page = Pick<RenderServerOptions, 'url' | 'headers'>;
@@ -31,7 +32,7 @@ const opened = new WeakSet<StoryContext>();
 const app: PreviewRenderer<Page | Promise<Page>> = {
   startsOver: true,
   render: (args: Args) => args,
-  async renderToCanvas(_canvas, context, story, onError) {
+  async renderToCanvas(canvas, context, story, onError) {
     // Shown again with a global of a tool, say a background: the page that is open stays as it is.
     if (opened.has(context)) return;
     opened.add(context);
@@ -42,6 +43,9 @@ const app: PreviewRenderer<Page | Promise<Page>> = {
     try {
       const page = await story(context)();
       if (signal.aborted) return;
+      // The author's own JSX on a docs page is no page of the app: it stands where a component would.
+      if (isValidElement(page))
+        return react.renderToCanvas(canvas, context, () => () => page, onError);
       signal.addEventListener('abort', leave, { once: true });
       const { response } = await renderServer({ ...page, ssr: true });
       // The app shows a page of its own then, which would pass for the story.

@@ -531,7 +531,7 @@ As of 4 December 2026.
 
 **Built, on `main`.** Everything in the ten choices above, except what they mark as not built or not solved. Every run outside the tab is a Vitest test that calls the story's own run, with pictures of every story kept on CI's Linux. An accessibility check runs on the story page, and its panel lists what it found. The sidebar shows how each story's last run went, and its test widget asks for a run of every story, a component or one story, with watch mode. A command line and a Node SDK give agents and programs the same data, with a dev server running or without one.
 
-A story can also be a page of a whole app on TanStack Start and Cloudflare Workers, by `vitest-plugin-tanstack-cloudflare`: on a dev server and under Vitest, and not yet in a static build. It was tried on a small example, which CI runs, and on a copy of one production app.
+A story can also be a page of a whole app on TanStack Start and Cloudflare Workers, by `vitest-plugin-tanstack-cloudflare`: on a dev server, under Vitest and in a static build, which also runs in Safari from 26.2. It was tried on a small example, which CI runs, and on a copy of one production app.
 
 **Decided, not built.** Decided on 4 December 2026, on a review of the design, and can still be reversed.
 
